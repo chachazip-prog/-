@@ -166,6 +166,8 @@ export interface BossTourDef {
   readonly firstTutorialId?: string;
   /** 자리에 도착한 뒤 앉기(콘 없음, 초, T-155). 없으면 0 */
   readonly sitSec?: number;
+  /** D-156 ③: 순회 걷기 중 칸마다 뒤돌아보기 확률(leadRoaming.walk.glanceBackChancePerTile). 없으면 앉은 순찰(액터 sim) 값 */
+  readonly glanceBackChancePerTile?: number;
   /**
    * 복귀 전조(BUG-018, T-164): endTell이 없는 목적지에서 떠나기 전 마지막 이 초(대기와 겹침, 대기가 짧으면 늘림)와
    * 퇴근 전 조기 복귀(tourReturnEarly)의 출발 = 걷기 방향 몸 돌림 전조(시선 없음, 화면 밖 화살표 선행). 없으면 0(전조 없음, 옛 동작)

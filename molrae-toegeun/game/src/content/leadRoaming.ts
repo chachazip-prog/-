@@ -103,6 +103,11 @@ export function buildLeadTour(inp: LeadTourInput): BossTourDef | null {
   const dp = inp.dayPhaseSec;
   const W = inp.walker;
   const sitSec = W?.sitSec ?? 0;
+  // D-156 ③(T-185): 순회 걷기 뒤돌아보기 확률(leadRoaming.walk.glanceBackChancePerTile). 있으면 런타임 순회 NPC와 자리 비움 추정 모두 이 값,
+  // 없으면 기존처럼 액터 sim 값(앉은 순찰 정의에서 물려받음)
+  const walkGlanceRaw = obj(R['walk'])['glanceBackChancePerTile'];
+  const walkGlance = typeof walkGlanceRaw === 'number' && Number.isFinite(walkGlanceRaw) ? Math.max(0, Math.min(1, walkGlanceRaw)) : undefined;
+  const glancePerTile = walkGlance ?? W?.glanceBackChancePerTile ?? 0;
   const departWait = Math.max(0, W?.departWaitSec ?? 0);
   // BUG-018: 복귀 전조(endTell 없는 목적지 = 대기 끝 겹침, 조기 복귀 출발). leadRoaming.returnTell.sec, 없으면 standTell.sec(GDD v3 §3-1 '복귀 전조 1.0초')
   const rtRaw = obj(R['returnTell']);
@@ -162,7 +167,7 @@ export function buildLeadTour(inp: LeadTourInput): BossTourDef | null {
     let sec = standTellSec + tiles / speed + sitSec + route.reduce((t, s) => t + (s.endTell ? s.waitSec + s.endTell.sec : Math.max(s.waitSec, returnTellSec)), 0);
     if (W) {
       sec += route.reduce((t, s) => t + (s.waitSec > 0 ? (s.lookChance ?? 0) * lookCost : 0), 0);
-      sec += mid * W.glanceBackChancePerTile * lookCost;
+      sec += mid * glancePerTile * lookCost;
       sec += corners * W.turnTellSec * W.cornerTellShare;
     }
     return round1(sec);
@@ -395,6 +400,7 @@ export function buildLeadTour(inp: LeadTourInput): BossTourDef | null {
     ...(dropped.length ? { droppedInterrupts: dropped } : {}),
     speedTilesPerSec: speed,
     ...(sitSec > 0 ? { sitSec } : {}),
+    ...(walkGlance !== undefined ? { glanceBackChancePerTile: walkGlance } : {}),
     coneActiveIn: arr(R['coneActiveIn']).map((x) => str(x)) as BossTourDef['coneActiveIn'] & string[],
     standSfx: [str(stand['sfxNew']), str(stand['sfxFallback'])].filter((s) => s),
     firstLookPlain: true, ceoWaitsForSeat: true,

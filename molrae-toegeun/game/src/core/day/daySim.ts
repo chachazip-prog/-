@@ -2649,6 +2649,7 @@ export class DaySim {
         thenPatrol: def.firstLookPlain ? `${def.seatPatrolId}#after_tour` : def.seatPatrolId, waypoints: wps,
         ...(def.speedTilesPerSec !== undefined ? { speedTilesPerSec: def.speedTilesPerSec } : {}),
         ...(def.coneActiveIn ? { coneActiveIn: def.coneActiveIn } : {}),
+        ...(def.glanceBackChancePerTile !== undefined ? { glanceBackChancePerTile: def.glanceBackChancePerTile } : {}),
       };
       let npc: PatrolNpc;
       try { npc = this.floor.replaceNpc(seat, tour); } catch { st.next++; continue; } // 경로 없음(생성 층 오류) → 이 회차 건너뜀
