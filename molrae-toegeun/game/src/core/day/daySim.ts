@@ -24,6 +24,8 @@ import { addSuspicion } from '../suspicion';
 import { PrintJob, createActivity, createGrabActivity, emptyEffects, type Activity, type ActivityEffects, type ActivityView } from './missions';
 import { evaluateMissionConditions } from './modifiers';
 import type { CameraView } from '../camera';
+import { applyItemBoost, type CloakView, type DayItems } from './items';
+import { createRng } from '../rng';
 import type {
   BossTourDef, DayContent, DayInterruptDef, DayOutcome, DayPhase, DayResult, LeaveStage, MissionDef, MissionState, TalkZoneDef,
 } from './types';
@@ -73,7 +75,12 @@ export type DayEvent =
   /** 길 안내 켜짐·꺼짐(칩 톡·자동). reason: chip(칩 톡) · auto(튜토리얼·퇴근) · arrive · timeout · toggle */
   | { t: number; type: 'guide'; on: boolean; id: string; reason: 'chip' | 'auto' | 'arrive' | 'timeout' | 'toggle' | 'replaced' }
   /** 행동 버튼 입력 결과(사운드·연출) */
-  | { t: number; type: 'action'; kind: ActionKind; source: 'button' | 'playfield' | 'chip' };
+  | { t: number; type: 'action'; kind: ActionKind; source: 'button' | 'playfield' | 'chip' }
+  // ── T-175 아이템·동료 ──
+  /** 망토: on = 켬, warn = 끝나기 endWarnSec 전, off = 끝, dodge = 말걸기를 막음(혼잣말 표시용 npc) */
+  | { t: number; type: 'cloak'; stage: 'on' | 'warn' | 'off' | 'dodge'; npc?: string }
+  /** 동료: tell = 등장 예고(arriveTellSec 전), arrive, missionDone(대신 끝낸 미션), distractEnd */
+  | { t: number; type: 'helper'; stage: 'tell' | 'arrive' | 'missionDone' | 'distractEnd'; missionId?: string; points?: number };
 
 /** 행동 버튼 상태(control-dpad §4-2, 위가 먼저) */
 export type ActionKind = 'greet' | 'nod' | 'activity' | 'gate' | 'pack' | 'accept' | 'use' | 'start' | 'none';
@@ -129,6 +136,23 @@ export interface DaySimOptions {
   readonly skipCeoVisit?: boolean;
   /** 이미 본 튜토리얼 문구 키(재방문 생략, GDD §13). 이 키의 hint 이벤트는 다시 나오지 않음 */
   readonly seenHints?: Iterable<string>;
+  /** T-175 이번 판 장착 아이템(없으면 아이템 없는 판 = 기존과 같음) */
+  readonly items?: DayItems;
+  /** T-175 동료(초대 링크로 받은 동료를 출근 준비에서 부름, D-143). 없으면 등장 없음 */
+  readonly helper?: DayHelper;
+}
+
+/** 동료 효과(rules.helper, 확률 0: 효과는 사용자가 고르고 등장 시각만 시드로 정함) */
+export interface DayHelper {
+  readonly effect: 'do_mission' | 'distract_lead';
+  readonly appearAtRatio: readonly [number, number];
+  readonly arriveTellSec: number;
+  /** 대신 끝낸 미션 점수 배율(0.5) */
+  readonly slackPointsMul: number;
+  /** 팀장 붙잡기 시간(초) */
+  readonly distractSec: number;
+  /** 등장 시각 시드(데이터 rngSeedFormat 'day-{day}-helper'). 판 RNG와 분리 */
+  readonly seed: string;
 }
 
 /** 직업 표시용 단계: 지금 플레이어 상태(의심 상승률 선택에 씀) */
@@ -308,12 +332,32 @@ export class DaySim {
   private firstUnlockSeen = false;
   private wasAtSeatStill = true;
 
+  // ── T-175 아이템·동료 ──
+  private readonly itemsOn: DayItems | null;
+  private cloakRules: import('./items').CloakRules | null = null;
+  private cloakAutoAt: number | null = null;
+  private cloakLeft = 0;
+  private cloakUsed = false;
+  private cloakWarned = false;
+  /** 망토가 이미 막은 말걸기 NPC(알림 반경을 벗어나면 다시 셈) */
+  private cloakDodged = new Set<PatrolNpc>();
+  private helperDef: DayHelper | null = null;
+  private helperAt = 0;
+  private helperState: 'none' | 'pending' | 'tell' | 'arrived' | 'done' = 'none';
+  private helperDistractUntil: number | null = null;
+  private helperArrived = false;
+
   // ── 이어하기(D-050) ──
   continued = false;
   private endedFrom: { phase: DayPhase; leaveStage: LeaveStage } | null = null;
 
-  constructor(content: DayContent, opts: DaySimOptions, seed: string = content.seed) {
+  constructor(content0: DayContent, opts: DaySimOptions, seed: string = content0.seed) {
+    // T-175: 아이템은 판 시작 때 한 번 적용(이동 속도·미션 진행 수치). 아이템 없는 판은 원본 그대로
+    const content = contentWithItems(content0, opts.items);
     this.content = content;
+    if (opts.items?.cloak) { this.cloakRules = opts.items.cloak; this.cloakAutoAt = opts.items.cloakAutoAtSec ?? null; }
+    this.itemsOn = opts.items ?? null;
+    if (opts.helper) this.setupHelper(opts.helper);
     this.floor = new FloorSim(content.floor, seed, {
       camera: { rules: content.camera, view: opts.view },
       autoEscape: false,
@@ -921,6 +965,8 @@ export class DaySim {
       return;
     }
     if (this.slowMoLeft > 0) this.slowMoLeft = Math.max(0, this.slowMoLeft - dt);
+    if (this.cloakRules) this.cloakStep(dt);
+    if (this.helperDef) this.helperStep();
     if (this.phase === 'day') {
       this.ceoPreStep();
       if (!this.clockPaused) {
@@ -1046,7 +1092,144 @@ export class DaySim {
     const st = this.talkState.get(intId);
     if (st && st.count >= int.maxPerDay) return false;
     if (st && this.time - st.lastAt < int.cooldownSec) return false;
+    if (this.cloakLeft > 0) { this.cloakBlockTalk(npc, intId); return false; }
     return true;
+  }
+
+  /**
+   * T-175 망토: 말걸기 전조가 시작될 상황(알림 반경 안·위장 건너뛰기 아님)이면 막고, 그 방해의 하루 횟수 1회·쿨다운을 쓴 것으로 친다
+   * (consumeTriggerCount, features-v4 §4-5). 같은 NPC는 반경을 벗어났다 다시 들어올 때만 다시 센다
+   */
+  private cloakBlockTalk(npc: PatrolNpc, intId: string): void {
+    const p = this.floor.player;
+    const inR = Math.hypot(p.x - npc.x, p.y - npc.y) <= npc.talkNoticeRadius;
+    if (!inR) { this.cloakDodged.delete(npc); return; }
+    if (npc.def.talk?.skipIfPlayerDisguised && this.floor.playerStill) return;
+    if (this.cloakDodged.has(npc)) return;
+    this.cloakDodged.add(npc);
+    if (this.cloakRules?.consumeTriggerCount !== false) this.noteTalk(intId);
+    this.push({ t: this.time, type: 'cloak', stage: 'dodge', npc: npc.def.id });
+  }
+
+  // ── T-175 망토(판 중 버튼) ─────────────────────────────
+
+  get cloak(): CloakView {
+    const r = this.cloakRules;
+    return {
+      equipped: !!r, used: this.cloakUsed, left: this.cloakLeft, durationSec: r?.durationSec ?? 0,
+      canActivate: this.cloakCanActivate(), ending: this.cloakLeft > 0 && this.cloakLeft <= (r?.endWarnSec ?? 0),
+    };
+  }
+
+  /** 켤 수 없는 상태: 적발 컷인(판 끝), 대표님 얼음·인사 QTE, 게이트 타이밍, 이미 성립한 말걸기 중(blockedDuring) */
+  private cloakCanActivate(): boolean {
+    if (!this.cloakRules || this.cloakUsed) return false;
+    if (this.phase !== 'day' && this.phase !== 'leave') return false;
+    if (this.frozenAll || this.qteActive) return false;
+    if (this.phase === 'leave' && this.leaveStage === 'gate') return false;
+    if (this.floor.player.mode === 'talked') return false;
+    return true;
+  }
+
+  /** 망토 켜기(씬: HUD 버튼, 봇: cloakAutoAtSec). 반환: 켰는가 */
+  activateCloak(): boolean {
+    if (!this.cloakCanActivate()) return false;
+    const r = this.cloakRules!;
+    this.cloakUsed = true;
+    this.cloakLeft = r.durationSec;
+    this.cloakWarned = false;
+    this.cloakDodged.clear();
+    this.push({ t: this.time, type: 'cloak', stage: 'on' });
+    if (r.cancelPendingTell) {
+      for (const n of this.floor.npcs) {
+        if (n.mode !== 'tell' || n.tellKind !== 'talk' || !n.def.talk) continue;
+        const intId = n.def.actorId ? this.content.actors[n.def.actorId]?.talkEnabledBy : undefined;
+        if (!n.cancelTalkInPlace(0)) continue;
+        this.cloakDodged.add(n);
+        if (intId && r.consumeTriggerCount) this.noteTalk(intId);
+        this.push({ t: this.time, type: 'cloak', stage: 'dodge', npc: n.def.id });
+      }
+    }
+    return true;
+  }
+
+  private cloakStep(dt: number): void {
+    if (this.cloakAutoAt !== null && !this.cloakUsed && this.time >= this.cloakAutoAt && this.activateCloak()) this.cloakAutoAt = null;
+    if (this.cloakLeft <= 0) return;
+    this.cloakLeft = Math.max(0, this.cloakLeft - dt);
+    if (!this.cloakWarned && this.cloakLeft <= (this.cloakRules?.endWarnSec ?? 0)) { this.cloakWarned = true; this.push({ t: this.time, type: 'cloak', stage: 'warn' }); }
+    if (this.cloakLeft === 0) { this.cloakDodged.clear(); this.push({ t: this.time, type: 'cloak', stage: 'off' }); }
+  }
+
+  // ── T-175 동료(D-143) ───────────────────────────────
+
+  private setupHelper(h: DayHelper): void {
+    this.helperDef = h;
+    const rng = createRng(h.seed);
+    const [a, b] = h.appearAtRatio;
+    this.helperAt = this.content.dayPhaseSec * (a + rng.next() * Math.max(0, b - a));
+    this.helperState = 'pending';
+  }
+
+  /** 동료가 등장했는가·등장 예정 시각(표시·QA) */
+  get helperView(): { state: 'none' | 'pending' | 'tell' | 'arrived' | 'done'; atSec: number; effect: DayHelper['effect'] | null; distracting: boolean } {
+    return { state: this.helperState, atSec: this.helperAt, effect: this.helperDef?.effect ?? null, distracting: this.helperDistractUntil !== null };
+  }
+
+  private helperStep(): void {
+    const h = this.helperDef;
+    if (!h || this.helperState === 'none' || this.helperState === 'done') return;
+    if (this.phase === 'leave') {
+      // 퇴근 구간에는 등장하지 않음(blockedDuring leave_phase). 붙잡기 중이었다면 그대로 끝까지(팀장 통화 타이머가 처리)
+      if (this.helperState !== 'arrived') this.helperState = 'done';
+      return;
+    }
+    if (this.phase !== 'day') return;
+    if (this.helperState === 'pending' && this.dayTime >= this.helperAt - h.arriveTellSec) {
+      this.helperState = 'tell';
+      this.push({ t: this.time, type: 'helper', stage: 'tell' });
+    }
+    if (this.helperState === 'tell' && this.dayTime >= this.helperAt && !this.frozenAll && this.ceoState !== 'tell' && this.ceoState !== 'talk') {
+      if (h.effect === 'do_mission') {
+        const m = this.helperPickMission();
+        this.helperState = 'done';
+        this.helperArrived = true;
+        this.push({ t: this.time, type: 'helper', stage: 'arrive' });
+        if (m) {
+          m.state = 'done';
+          if (this.pendingMission === m) this.pendingMission = null;
+          const pts = m.def.reward.slackPoints * h.slackPointsMul;
+          this.addPoints(pts);
+          this.push({ t: this.time, type: 'missionDone', id: m.def.id, points: pts });
+          this.push({ t: this.time, type: 'helper', stage: 'missionDone', missionId: m.def.id, points: pts });
+        }
+      } else {
+        // 팀장 붙잡기 = 기존 '통화 중' 기회와 같은 처리(시선·말걸기 꺼짐). 앉아서 기다리는 중일 때만 → 아니면 다음 스텝에 다시
+        const tl = this.floor.findNpc((n) => n.def.actorId === 'team_lead' && !!n.def.seated);
+        if (tl && tl.mode === 'wait' && !tl.suppressed) {
+          tl.startPhone(h.distractSec);
+          this.helperState = 'arrived';
+          this.helperArrived = true;
+          this.helperDistractUntil = this.time + h.distractSec;
+          this.push({ t: this.time, type: 'helper', stage: 'arrive' });
+        }
+      }
+    }
+    if (this.helperState === 'arrived' && this.helperDistractUntil !== null && this.time >= this.helperDistractUntil) {
+      this.helperDistractUntil = null;
+      this.helperState = 'done';
+      this.push({ t: this.time, type: 'helper', stage: 'distractEnd' });
+    }
+  }
+
+  /** 남은 미션 중 제한 시간이 가장 긴 것(퇴근 제외, 지금 하는 중·들고 오는 중 제외). 열린 미션 우선 [추정: 예상 시간 대신 제한 시간 사용] */
+  private helperPickMission(): MissionRuntime | null {
+    const cand = this.missions.filter((m) => m !== this.activeMission && (m.state === 'open' || m.state === 'locked'));
+    const open = cand.filter((m) => m.state === 'open');
+    const pool = open.length > 0 ? open : cand;
+    let best: MissionRuntime | null = null;
+    for (const m of pool) if (!best || m.def.timeLimitSec > best.def.timeLimitSec) best = m;
+    return best;
   }
 
   /** 플레이어가 게이트 사용 칸 위에 있는가 */
@@ -1199,7 +1382,22 @@ export class DaySim {
     }
   }
 
+  /** T-175 결과에 붙는 아이템·동료 기록(아이템·동료 없는 판은 빈 객체 = 기존 결과와 같음) */
+  private itemResultFields(): { itemsUsed?: import('./items').ItemId[]; cloakUnused?: boolean; helperUsed?: boolean } {
+    const it = this.itemsOn;
+    const used: import('./items').ItemId[] = [];
+    if (it?.missionMul) used.push('mission_boost');
+    if (it?.moveMul) used.push('move_boost');
+    if (this.cloakUsed) used.push('cloak');
+    return {
+      ...(used.length > 0 ? { itemsUsed: used } : {}),
+      ...(this.cloakRules && !this.cloakUsed ? { cloakUnused: true } : {}),
+      ...(this.helperArrived ? { helperUsed: true } : {}),
+    };
+  }
+
   private end(outcome: DayOutcome): void {
+    this.cloakLeft = 0;
     if (this.phase === 'ended') return;
     this.endedFrom = { phase: this.phase, leaveStage: this.leaveStage };
     const c = this.content;
@@ -1230,6 +1428,7 @@ export class DaySim {
       slackPoints: points, salary, timeSec: this.content.introSec + this.time, clockMin: this.clockMin, caughtBy: by, reactionKey: reaction,
       continued: this.continued, eyeContact: this.eyeContact, ceoVisit,
       ...(this.couponStamps > 0 ? { couponStamps: this.couponStamps } : {}),
+      ...this.itemResultFields(),
     };
     this.phase = 'ended';
     this.push({ t: this.time, type: 'phase', phase: 'ended' });
@@ -2726,4 +2925,29 @@ function pathLen(floor: FloorSim, a: Tile, b: Tile): number {
 function floorPath(floor: FloorSim, a: Tile, b: Tile): number | null {
   const p = findPath(floor.map, a, b);
   return p ? p.length : null;
+}
+
+/**
+ * T-175 아이템을 판 콘텐츠에 적용(새 객체, 원본 캐시는 그대로).
+ * - 이동: playerSpeedTilesPerSec × moveMul + 화면 밖 화살표 '접촉까지 남은 시간' 선행 조건(contactLeadSec)
+ * - 미션: itemBoost 진행 수치 × missionMul(퇴근 제외)
+ */
+export function contentWithItems(c: DayContent, it: DayItems | undefined): DayContent {
+  if (!it) return c;
+  let out = c;
+  if (it.moveMul && it.moveMul !== 1) {
+    const r = c.floor.rules;
+    out = { ...out, floor: { ...out.floor, rules: {
+      ...r, playerSpeedTilesPerSec: r.playerSpeedTilesPerSec * it.moveMul,
+      ...(it.contactLeadSec !== undefined ? { contactLeadSec: it.contactLeadSec } : {}),
+    } } };
+  }
+  if (it.missionMul && it.missionMul !== 1) {
+    const k = it.missionMul;
+    out = { ...out, missions: out.missions.map((m) => {
+      const ops = it.missionBoosts?.[m.id] ?? m.itemBoost;
+      return !ops || ops.length === 0 ? m : { ...m, params: applyItemBoost(m.params, ops, k) };
+    }) };
+  }
+  return out;
 }

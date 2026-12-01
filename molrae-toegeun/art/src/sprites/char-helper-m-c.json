@@ -1,0 +1,9 @@
+{
+ "name": "helper_m_c",
+ "variantOf": "helper",
+ "lean": true,
+ "swap": {
+  "shirt": "wood_sh",
+  "shirt_sh": "hair"
+ }
+}

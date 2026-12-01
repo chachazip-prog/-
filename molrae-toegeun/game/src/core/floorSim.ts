@@ -75,6 +75,11 @@ export interface FloorRules {
    * 없으면 예측하지 않음(실제 콘 = 지금 위치 기준)
    */
   readonly turnWarnLeadSec?: number;
+  /**
+   * T-175(features-v4 §4-4, I-7): 화면 밖 화살표 선행 조건 '접촉까지 남은 시간'. 플레이어와 NPC가 서로 최대 속도로 다가갈 때
+   * 실제 콘에 닿기까지 남은 시간이 이 값 이하면 approaching(넓은 콘 각도 안). 없으면 기존 거리 기준만(이동 아이템 판에서만 켬)
+   */
+  readonly contactLeadSec?: number;
 }
 
 /** DaySim 등 상위 규칙이 FloorSim 판정에 끼어드는 지점 (모두 선택) */
@@ -685,6 +690,13 @@ export class FloorSim {
       if (turning) return 'turning';
     }
     if (npc.mode === 'talk') return 'none';
+    const cl = this.rules.contactLeadSec;
+    if (cl !== undefined && cl > 0 && npc.cone.range > 0 && (npc.coneActive || npc.coneResumesWalking)) {
+      const vn = npc.mode === 'walk' ? Math.max(0, npc.def.speedTilesPerSec) : 0;
+      const closing = this.rules.playerSpeedTilesPerSec + vn;
+      const gap = Math.max(0, Math.hypot(pp.x - npc.x, pp.y - npc.y) - npc.cone.range);
+      if (closing > 0 && gap / closing <= cl && inCone(npc.pos, npc.facing, { range: npc.cone.range + closing * cl, halfAngleDeg: wide.halfAngleDeg }, pp)) return 'approaching';
+    }
     if (los && !npc.coneActive && npc.mode !== 'tell' && !npc.coneResumesWalking) return 'none';
     if (inCone(npc.pos, npc.facing, wide, pp) && (!los || hasLineOfSight(this.map, npc.pos, pp))) return 'approaching';
     if (th.approachPathTilesWithin !== undefined && npc.mode === 'walk') {

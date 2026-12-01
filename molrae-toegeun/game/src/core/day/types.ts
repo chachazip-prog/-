@@ -45,6 +45,8 @@ export interface MissionDef {
   readonly tutorialId?: string;
   /** 공범 합류 시 적용(events[].accompliceEffect, T-136: 제안 수락 순간 적용). cupsRequired = 덮어쓰기, bitesRequiredMultiplier = 한 입 수 배율 */
   readonly accompliceEffect?: { readonly cupsRequired?: number; readonly bitesRequiredMultiplier?: number };
+  /** T-175 미션 스피드업 아이템이 바꾸는 진행형 수치(events·missions itemBoost). 없으면 효과 없음 */
+  readonly itemBoost?: readonly import('./items').ItemBoostOp[];
   /**
    * 변형(REQ-015, T-144 확장 지점). 정적 항목(제한 시간·장소·params·무조건 보상 배수)은 buildDay가 이미 반영했고,
    * 여기 남은 목록은 조건(condition)이 있는 변형 — DaySim이 완료 시점에 판정한다(core/day/modifiers.ts)
@@ -605,4 +607,11 @@ export interface DayResult {
   readonly ceoVisit?: 'none' | 'skipped' | 'cancelled' | 'done';
   /** 오늘 받은 카페 쿠폰 도장(T-145, 도감 카운터) */
   readonly couponStamps?: number;
+  // ── T-175 ──
+  /** 이번 판에 효과를 준 아이템(망토는 켰을 때만) */
+  readonly itemsUsed?: readonly import('./items').ItemId[];
+  /** 망토를 장착했지만 켜지 않음(가방 반환 안내) */
+  readonly cloakUnused?: boolean;
+  /** 동료가 등장한 판 */
+  readonly helperUsed?: boolean;
 }

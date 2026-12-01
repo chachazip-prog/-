@@ -36,10 +36,14 @@ export interface CloakRules {
 export interface DayItems {
   /** 미션 스피드업 배율(없으면 미장착) */
   readonly missionMul?: number;
+  /** 미션 id → itemBoost(데이터 events·missions). 없으면 MissionDef.itemBoost */
+  readonly missionBoosts?: Readonly<Record<string, readonly ItemBoostOp[]>>;
   /** 이동 스피드업 배율(없으면 미장착) */
   readonly moveMul?: number;
   /** 망토 장착(예약). 켜야 소모 */
   readonly cloak?: CloakRules;
+  /** 이동 스피드업 판의 화면 밖 화살표 선행 조건: 접촉까지 남은 시간(초) ≤ 이 값이면 approaching(전조 0.4 + 유예 0.12) */
+  readonly contactLeadSec?: number;
   /** QA 훅: 근무·퇴근 경과와 무관한 sim 시간(초)에 망토 자동 켬(--items cloak@t) */
   readonly cloakAutoAtSec?: number;
 }

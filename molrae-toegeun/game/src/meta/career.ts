@@ -121,6 +121,11 @@ export function applyDayResultV2(p0: ProgressV2, cfg: StageConfig, lb: Leaderboa
   const bestRankedSlack = ranked && slack > (p0.bestRankedSlack[key] ?? 0) ? { ...p0.bestRankedSlack, [key]: slack } : p0.bestRankedSlack;
   const careerScore = careerSum(bestRankedSlack);
   let p: ProgressV2 = { ...p0, bestStars, bestSlackAny, bestRankedSlack, careerScore, lastSelectedDay: day };
+  // 출근부 기능이 꺼져 있으면(days.stages.enabled false) 지금 규칙 그대로: ★1 이상이면 다음 날 해금, 승진 관문 없음
+  if (!cfg.enabled) {
+    p = { ...p, unlockedDay: r.stars >= 1 ? Math.max(p.unlockedDay, day + 1) : p.unlockedDay };
+    return { progress: p, careerDelta: careerScore - p0.careerScore, promotedOnReplay: false };
+  }
   const R = rankOfDay(cfg, day);
   let unlocked = p.unlockedDay;
   if (r.stars >= 1 && (!R || R.to === null || day < R.to)) unlocked = Math.max(unlocked, day + 1);
@@ -175,7 +180,7 @@ export function totalStars(p: ProgressV2, cfg: StageConfig): { have: number; max
 
 export interface RankPromoView { readonly have: number; readonly need: number | null; readonly done: boolean; readonly waiting: boolean }
 
-export function rankPromoView(p: ProgressV2, cfg: StageConfig, r: RankSpan): RankPromoView {
+export function rankPromoView(p: ProgressV2, r: RankSpan): RankPromoView {
   if (r.to === null) return { have: 0, need: null, done: false, waiting: false };
   const have = rankStars(p, r);
   const done = p.unlockedDay > r.to || rankPassed(p, r);
