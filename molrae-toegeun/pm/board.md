@@ -123,4 +123,4 @@
 | T-178 | mt-pixel-artist | v4 아트: 아이템 아이콘 3종, 망토 겹침, 운동화 먼지, 출근부 칸 5상태·자물쇠·별, 무한 아이콘, HUD 망토 버튼·게이지, 간판·현판, 야식 상자, 상점 카드, 도우미 | T-173 | 완료 |
 | T-179 | mt-compliance | 문구 검토: shop.withdrawal_note(청약철회), shop.device_only_note(기기 저장·유실), invite.share_text(공유) | T-177 | 완료 |
 | T-180 | mt-game-designer | copy-review-v4.md §6 문구 수정·신규 키 반영, 검사기 금지어(혜택·경품)·효과 수치 자리표시자 검사 | T-179 | 완료 |
-| T-181 | mt-game-designer | 검사기 경고 오탐 확인 + 문구 키 추가(settings.title·settings.back·stage.back·invite 링크 생성 실패): rules.helper.looks spriteKey helper_f/m가 anims.json에 idle·walk 4방향이 있는데도 경고(need 변수 재정의 등 의심) | T-178 | 진행 |
+| T-181 | mt-game-designer | 검사기 경고 오탐 확인 + 문구 키 추가(settings.title·settings.back·stage.back·invite 링크 생성 실패): rules.helper.looks spriteKey helper_f/m가 anims.json에 idle·walk 4방향이 있는데도 경고(need 변수 재정의 등 의심) | T-178 | 완료 |

@@ -499,7 +499,7 @@ ANIMS = os.path.join(ROOT, "..", "assets", "sprites", "anims.json")
 if os.path.exists(ANIMS):
     with open(ANIMS, encoding="utf-8") as fa:
         anim_keys = {a["key"] for a in json.load(fa)["anims"]}
-    need = [f"{st}_{d}" for st in ("idle", "walk") for d in ("down", "up", "left", "right")]
+    ANIM_NEED = need = [f"{st}_{d}" for st in ("idle", "walk") for d in ("down", "up", "left", "right")]
     sprite_refs = [("rules.characters.playerSpriteKey", rules["characters"].get("playerSpriteKey"))]
     for name, key in (("bosses", "bosses"), ("npcs", "npcs")):
         for a in T[name][key]:
@@ -1536,9 +1536,12 @@ else:
     if fm_["f"] != fm_["m"] or set(l["variant"] for l in looks_) != {"f", "m"}:
         err("rules.helper.looks: 남녀 같은 수·같은 옷 구성(D-087 대칭)")
     if os.path.exists(ANIMS):
-        miss_sk = sorted({l["spriteKey"] for l in looks_ if not all(f"{l['spriteKey']}/{n}" in anim_keys for n in need)})
+        miss_sk = sorted({l["spriteKey"] for l in looks_ if not all(f"{l['spriteKey']}/{n}" in anim_keys for n in ANIM_NEED)})
         if miss_sk:
             (err if HP_.get("enabled") else warns.append)(f"rules.helper.looks spriteKey {miss_sk}: anims.json에 idle·walk 4방향 없음(아트 T-178 진행 중이면 정상)")
+        miss_of = sorted({f"{l['spriteKey']}_{l['outfit']}" for l in looks_ if not all(f"{l['spriteKey']}_{l['outfit']}/{n}" in anim_keys for n in ANIM_NEED)})
+        if miss_of:
+            (err if HP_.get("enabled") else warns.append)(f"rules.helper.looks 옷 색 시트 {miss_of}: anims.json에 idle·walk 4방향 없음(T-181)")
     nk_ = HP_.get("nicknameKeys", [])
     NN_ = T["strings.ko"].get("copyRules", {}).get("helperNicknames", {})
     sneaky_ = T["strings.ko"]["copyRules"]["facilityCombo"]["sneakyWords"]

@@ -564,7 +564,11 @@
     "shop.purchase_canceled": "구매를 취소했어요. 결제되지 않았어요",
     "shop.restore_none": "이 토스 계정으로 산 광고 제거가 없어요",
     "shop.restore_failed": "지금은 구매 내역을 불러오지 못했어요. 잠시 뒤 다시 해 주세요",
-    "shop.restore_scope_note": "복원은 광고 제거에만 해당해요. 아이템은 기기에 저장돼 복원되지 않아요"
+    "shop.restore_scope_note": "복원은 광고 제거에만 해당해요. 아이템은 기기에 저장돼 복원되지 않아요",
+    "settings.title": "설정",
+    "settings.back": "뒤로",
+    "stage.back": "뒤로",
+    "invite.link_failed": "지금은 동료 링크를 만들 수 없어요. 잠시 뒤 다시 해 주세요"
   },
   "uiIcons": {
     "prep.ceo_forecast": "ui_icon_megaphone",

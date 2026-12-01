@@ -52,7 +52,7 @@ for (let day = 3; day <= 60; day++) {
     for (let s = 0; s < nS; s++) {
       const seed = `qa168g-${day}-${s}`;
       const sim = new DaySim(c, { view: CAMERA_VIEW }, seed);
-      const bot = new Bot({ ...BOTS['disguise']!, preferFacility: true } as typeof BOTS['disguise'], sim, seed);
+      const bot = new Bot(BOTS['disguise']!, sim, seed);
       const pend = new Map<string, { npc: PatrolNpc; d0: number }>();
       for (let i = 0; i < Math.round(200 / H) && sim.phase !== 'ended'; i++) {
         bot.act(); sim.step();
