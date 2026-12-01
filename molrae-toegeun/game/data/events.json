@@ -223,7 +223,8 @@
       "awayFromDesk": true,
       "isFinale": true,
       "unlockRank": "intern",
-      "timeLimitSec": 30,
+      "timeLimitSec": 32,
+      "_t186Note": "T-186(D-156): rules.day.overtimeAt 18:20과 맞춤(17:48 + 32초 × 1분/초). 코드는 overtimeAt을 씀, 이 값은 문서·예산용",
       "expectedDurationSec": 19,
       "accompliceAllowed": false,
       "reward": { "slackPoints": 250, "earlyLeaveBonusPoints": 100 },
@@ -247,7 +248,7 @@
       },
       "failReactionKeys": ["react.leave.gate_fail", "react.leave.overtime"],
       "tutorialId": "tut_leave",
-      "_designNote": "하루의 클라이맥스이자 '퇴근 방해' 이벤트(interrupts 중 phases에 leave 포함)가 몰리는 구간. 최소 = 짐 1.5 + 이동 11.0 + 게이트 약 1.5 + 엘리베이터 2.25 ≈ 16.3초, 방해 1~3개·우회 포함 예상 19~24초. 17:48 시작, 1초 = 1분 → 보통 18:00 전후 게이트 도착. 18:18까지 못 나가면 야근."
+      "_designNote": "하루의 클라이맥스이자 '퇴근 방해' 이벤트(interrupts 중 phases에 leave 포함)가 몰리는 구간. 최소 = 짐 1.5 + 이동 11.0 + 게이트 약 1.5 + 엘리베이터 2.25 ≈ 16.3초, 방해 1~3개·우회 포함 예상 19~24초. 17:48 시작, 1초 = 1분 → 보통 18:00 전후 게이트 도착. 18:20까지 못 나가면 야근(T-186, 기존 18:18)."
     }
   ]
 }

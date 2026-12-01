@@ -1000,6 +1000,7 @@ helper: {                                // D-143·D-146 Q11 확정
 | `missions.missionPool.new` 공과금 `timeLimitSec` | 20 → 24 | 공과금 별도 조정(§14-3) |
 | `missions.modifiers` `avoid.team_lead`·`avoid.snitch` | `appliesToTags: ["away"]` 추가 | 자리 미션에서 피할 수 없는 판정 제거(§14-3) |
 | `npcs.security_guard.sim.talk` | radius 1.1→1.5, noticeRadius 2.0→1.7, catchRadius 1.6→2.0 | 무반응 성립 ≥ 75% |
+| `rules.day.overtimeAt` / `events.leave.timeLimitSec` | "18:18" → "18:20" / 30 → 32 | T-186(D-156), 차장 퇴근 초과 차 7.5 → 2.0%p |
 | `npcs.snitch.casting` | fixed m → rotate(relation_block2) | D-152(공범은 G8 상한 때문에 보류, 주석 `_t183Note`) |
 | `rules.characters.casting.rotation.hash.firstDaySameIf` | `hash % 2 == 0` → `fmix32(hash) % 2 == 0`, `fmix32` 식 필드 추가, testVectors `firstSame` 갱신(director false·restroom_side true·buddy false) | D-155(T-182) |
 

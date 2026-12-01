@@ -128,4 +128,4 @@
 | T-183 | mt-game-designer | T-168 기획: D-153 맵 중립 보정, 공과금 조정, 차장 퇴근 초과, 순회 콘 의심 14%→15~35%, 경비 무반응 성립 56.7%→≥75%, 급해 화장실 0일 의도 확인, D-152 회전 데이터, D-154 사양 정의 반영 | T-168 | 완료 |
 | T-184 | mt-qa-tester | T-182·T-183 반영 후 재측정(balance 전체·합격선 9개·G2~G4·G8) 및 아이템 I-1~I-9 | T-182, T-183 | 대기 |
 | T-185 | mt-client-dev | T-183 연동: restroomTimeParity, left_early 토스트, belowApproach* 읽기 확인, glanceBackChancePerTile 연동, fmix32로 135·171일 맵 변경 원인 확인 | T-183 | 진행 |
-| T-186 | mt-game-designer | 야근 시각 18:18→18:20 반영(D-156) | T-183 | 진행 |
+| T-186 | mt-game-designer | 야근 시각 18:18→18:20 반영(D-156) | T-183 | 완료 |
