@@ -128,7 +128,8 @@ export class CompanyScene extends Phaser.Scene {
     placeText(this.preview, cx, 96, 0.5, 0.5);
     const msg = c.error === 'invalid_char' ? str.t('company.invalid_char') : c.error === 'too_long' ? str.t('company.too_long') : str.t('company.input_hint', { n: c.length });
     setPixelText(this.hint, msg);
-    this.hint.setTint(c.error && c.error !== 'empty' ? color('point') : color('dark'));
+    // 빨강은 상사·위험 전용(D-025) → 오류도 같은 진한 글자색, 문구로 구분
+    this.hint.setTint(c.error && c.error !== 'empty' ? color('outline') : color('dark'));
     placeText(this.hint, cx, 160, 0.5, 0.5);
     this.confirm.setEnabled(c.ok);
   }

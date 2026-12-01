@@ -1384,6 +1384,15 @@ export class DaySim {
     }
   }
 
+  /**
+   * QA 훅(T-175): 지금 판을 즉시 끝냄(결과 화면·야식 버튼 확인용). 씬은 로컬 mock + URL ?qaEnd=에서만 부른다. 판정 경로와 무관
+   */
+  forceEnd(outcome: 'overtime' | 'caught' | 'leave'): void {
+    if (this.phase === 'ended' || this.phase === 'intro') return;
+    if (outcome === 'caught') this.endedFrom = null;
+    this.end(outcome);
+  }
+
   /** T-175 결과에 붙는 아이템·동료 기록(아이템·동료 없는 판은 빈 객체 = 기존 결과와 같음) */
   private itemResultFields(): { itemsUsed?: import('./items').ItemId[]; cloakUnused?: boolean; helperUsed?: boolean } {
     const it = this.itemsOn;

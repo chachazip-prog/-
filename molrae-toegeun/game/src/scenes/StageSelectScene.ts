@@ -184,25 +184,34 @@ export class StageSelectScene extends Phaser.Scene {
   }
 
   private drawCell(g: Phaser.GameObjects.Graphics, x: number, y: number, day: number, st: CellState, sel: boolean, needStars: boolean): void {
-    const artKey = st === 'locked' ? 'locked' : st === 'new' ? 'new' : st === 'trying' ? 'try' : st === 'perfect' ? 'perfect' : 'clear';
+    const artKey = st === 'locked' ? 'locked' : st === 'new' ? 'new_0' : st === 'trying' ? 'try' : st === 'perfect' ? 'perfect' : 'clear';
     const cellArt = frameOf(this, ART.cell(artKey));
-    if (cellArt) this.pageObjs.push(this.add.image(x + CELL_W / 2, y + CELL_H / 2, ATLAS_KEY, cellArt).setDepth(2));
+    if (cellArt) {
+      const sp = this.add.sprite(x + CELL_W / 2, y + CELL_H / 2, ATLAS_KEY, cellArt).setDepth(2);
+      // 새 날 테두리 깜빡임(2fps ≤ 3Hz, visualCues)
+      if (st === 'new' && this.anims.exists('ui/stage_cell_new')) sp.play('ui/stage_cell_new');
+      this.pageObjs.push(sp);
+    }
     else {
       g.fillStyle(st === 'locked' ? color('light') : 0xffffff, 1).fillRect(x, y, CELL_W, CELL_H);
       g.lineStyle(st === 'perfect' ? 2 : 1, st === 'perfect' ? color('point2') : color('mid'), 1).strokeRect(x + 0.5, y + 0.5, CELL_W - 1, CELL_H - 1);
     }
-    if (needStars) g.lineStyle(1, color('cool'), 1).strokeRect(x - 1.5, y - 1.5, CELL_W + 3, CELL_H + 3);
+    if (needStars) {
+      const sh = frameOf(this, ART.cell('short'));
+      if (sh) this.pageObjs.push(this.add.image(x + CELL_W / 2, y + CELL_H / 2, ATLAS_KEY, sh).setDepth(3));
+      else g.lineStyle(1, color('cool'), 1).strokeRect(x - 1.5, y - 1.5, CELL_W + 3, CELL_H + 3);
+    }
     if (sel) {
       const sa = frameOf(this, ART.cell('select'));
       if (sa) this.pageObjs.push(this.add.image(x + CELL_W / 2, y + CELL_H / 2, ATLAS_KEY, sa).setDepth(4));
       else g.lineStyle(2, color('cool'), 1).strokeRect(x - 1, y - 1, CELL_W + 2, CELL_H + 2);
     }
     const num = addPixelText(this, 0, 0, String(day), { role: 'num', color: st === 'locked' ? color('mid') : color('outline') }).setDepth(5);
-    placeText(num, x + CELL_W / 2, y + 9, 0.5, 0.5);
+    placeText(num, x + CELL_W / 2, y + 8, 0.5, 0.5); // 아트 §19: 숫자 8px (14, 4~11)
     this.pageObjs.push(num);
     const iy = y + 25;
     if (st === 'locked') {
-      const lk = addArt(this, x + CELL_W / 2, iy, ART.lock, 5);
+      const lk = addArt(this, x + 14, y + 27, ART.lock, 5); // 자물쇠 (10, 23) 8×8
       if (lk) this.pageObjs.push(lk);
       else { g.fillStyle(color('mid'), 1).fillRect(x + CELL_W / 2 - 3, iy - 1, 6, 5); g.lineStyle(1, color('mid'), 1).strokeRect(x + CELL_W / 2 - 2.5, iy - 4.5, 5, 4); }
     } else if (st === 'new') {

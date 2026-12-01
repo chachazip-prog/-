@@ -244,7 +244,7 @@ export function companyNameConfig(tables: Tables): CompanyNameConfig {
 
 export type HelperEffect = 'do_mission' | 'distract_lead';
 
-export interface HelperLook { readonly id: number; readonly variant: 'm' | 'f'; readonly spriteKey: string }
+export interface HelperLook { readonly id: number; readonly variant: 'm' | 'f'; readonly spriteKey: string; readonly outfit?: string }
 
 export interface HelperConfig {
   readonly enabled: boolean;
@@ -270,6 +270,7 @@ export function helperConfig(tables: Tables): HelperConfig {
   const inv = obj(h['invite']);
   const looks: HelperLook[] = arr(h['looks']).map(obj).filter((l) => typeof l['id'] === 'number').map((l) => ({
     id: l['id'] as number, variant: l['variant'] === 'm' ? 'm' : 'f', spriteKey: str(l['spriteKey'], l['variant'] === 'm' ? 'helper_m' : 'helper_f'),
+    ...(typeof l['outfit'] === 'string' ? { outfit: l['outfit'] } : {}),
   }));
   const nicks = arr(h['nicknameKeys']).filter((x): x is string => typeof x === 'string');
   return {

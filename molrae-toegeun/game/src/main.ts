@@ -10,6 +10,13 @@ import { GameScene } from './scenes/GameScene';
 import { PrepScene } from './scenes/PrepScene';
 import { CharSelectScene } from './scenes/CharSelectScene';
 import { TitleScene } from './scenes/TitleScene';
+import { StageSelectScene } from './scenes/StageSelectScene';
+import { CompanyScene } from './scenes/CompanyScene';
+import { SettingsScene } from './scenes/SettingsScene';
+import { InviteScene } from './scenes/InviteScene';
+import { ShopScene } from './scenes/ShopScene';
+import { intakeInviteLink, startupIap } from './state/services';
+import { refreshCompanyName } from './state/v4';
 
 const PARENT_ID = 'game';
 
@@ -21,6 +28,10 @@ async function start(): Promise<void> {
   const parent = document.getElementById(PARENT_ID) ?? document.body;
   // T-170 조작대 손잡이 설정(저장값) + 세이프 에어리어: 캔버스 아래 레터박스가 홈 표시줄보다 좁으면 그 차이만큼 조작대를 올림(control-dpad §8-4)
   await loadControlHand(platform.storage).catch(() => null);
+  // T-175: 받은 동료 링크(?inv=숫자 코드) 저장 + 회사 이름 읽기(기능이 꺼져 있으면 아무것도 안 함). 결제 미지급 주문 재지급은 뒤에서
+  await intakeInviteLink().catch(() => null);
+  await refreshCompanyName().catch(() => null);
+  void startupIap().catch((e) => console.warn('[iap] 시작 처리 실패', e));
   {
     const pw = parent.clientWidth || window.innerWidth, ph = parent.clientHeight || window.innerHeight;
     const z = integerZoomFor(pw, ph);
@@ -46,7 +57,7 @@ async function start(): Promise<void> {
       autoCenter: Phaser.Scale.CENTER_BOTH,
       zoom: integerZoomFor(parent.clientWidth || window.innerWidth, parent.clientHeight || window.innerHeight),
     },
-    scene: [BootScene, AudioScene, TitleScene, CharSelectScene, PrepScene, GameScene],
+    scene: [BootScene, AudioScene, TitleScene, CharSelectScene, PrepScene, GameScene, StageSelectScene, CompanyScene, SettingsScene, InviteScene, ShopScene],
   });
   // 소리 설정(꺼도 시각 신호는 그대로, rules.visualCues.alwaysOn)
   void loadProgress(platform.storage).then((p) => audio.setMuted(!p.soundOn || new URLSearchParams(location.search).get('sound') === 'off'));

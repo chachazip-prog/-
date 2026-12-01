@@ -11,12 +11,12 @@
       "derivedFrom": "Galmuri11 2.40.3",
       "source": "vendor/fonts/galmuri/Galmuri11.bdf",
       "sourceSha256": "f72dba056f163f250b4af62ac08736391f82c8f680abb554e5fc0997f29e9936",
-      "glyphs": 2538,
+      "glyphs": 2539,
       "atlas": "1024x512",
       "lineHeight": 13,
       "base": 11,
-      "pngSha256": "552c587685d3b1a440b81517b230638f7c20baf96094d97948285ff92c4267f5",
-      "jsonSha256": "de1aba780ccd261b09dbf538df8765005680976f4d3e501c4121c58ecac9a5bd",
+      "pngSha256": "798b8d2843e46a56f6db0442b0b495075e6666c3242fc53bb4c150875f15bedb",
+      "jsonSha256": "605db4529d7df508e55caceb2b2e60ee44974a1047680bbb3d67e3e27e218e23",
       "allowedMissing": []
     },
     {
@@ -25,12 +25,12 @@
       "derivedFrom": "Galmuri9 2.40.3",
       "source": "vendor/fonts/galmuri/Galmuri9.bdf",
       "sourceSha256": "e87a1a4f7c5ce72b72802959fce27a3221d05e1f60f4610092d6922ad0456733",
-      "glyphs": 2538,
+      "glyphs": 2539,
       "atlas": "512x512",
       "lineHeight": 10,
       "base": 9,
-      "pngSha256": "5f8a07d63c5de9e10b0c8c11d59fc22edf24958b4cd416776d6723d5e3105bd5",
-      "jsonSha256": "370b036c9e1d9ac08a353c9e96cf64654737b8ebe8024113ba336299ae1fddc5",
+      "pngSha256": "7ecaf35425eaf1ecb86c0edcce686c3e15df95ac37d980fb374a8c6d924185c4",
+      "jsonSha256": "cb4b89a5c9595f154a2e8a7bec1245c95f0c626f99785c96611a35f98de70858",
       "allowedMissing": []
     },
     {

@@ -11,6 +11,8 @@ import { UiButton } from '../ui/button';
 import { addPixelText, fitPanel, placeText, setPixelText, setWrap, type UIText } from '../ui/pixelText';
 import type { GameSceneData } from './GameScene';
 import { SceneKey } from './keys';
+import { v4 } from '../state/v4';
+import { createPrepV4 } from './prepV4';
 
 export interface PrepSceneData { day?: number; playerVariant?: PlayerVariant | null }
 
@@ -41,6 +43,13 @@ export class PrepScene extends Phaser.Scene {
   }
 
   create(): void {
+    // T-175: v4 기능(회사 이름·출근부·아이템·동료·결제) 중 하나라도 켜지면 새 출근 준비. 모두 꺼져 있으면 지금 화면 그대로
+    const f = v4().flags;
+    if (f.company || f.stages || f.items || f.helper || f.iapItems || f.iapRemoveAds) { createPrepV4(this, this.day, this.variant); return; }
+    this.createLegacy();
+  }
+
+  private createLegacy(): void {
     const str = getStrings();
     const c = loadDayContent(this.day, this.variant);
     const ink = color('outline');
@@ -140,6 +149,7 @@ export class PrepScene extends Phaser.Scene {
   }
 
   override update(_t: number, delta: number): void {
+    if (!this.toast) return;
     if (this.toastLeft > 0) {
       this.toastLeft -= delta / 1000;
       if (this.toastLeft <= 0) { this.toast.setVisible(false); this.toastBg.setVisible(false); }

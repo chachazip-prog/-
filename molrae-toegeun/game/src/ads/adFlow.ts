@@ -52,6 +52,24 @@ export class AdFlow {
     return key;
   }
 
+  /**
+   * T-175 광고 제거 권리자의 '바로 이어하기'(D-138·D-146 Q6 A): 광고 없이, 이어하기 자리의 하루 한도(maxPerDay)를 광고 이어하기와 함께 씀.
+   * 광고가 아니므로 보상형 하루 총량(12회)에는 넣지 않고, 광고 지원 여부와도 무관
+   */
+  async canFreeContinue(): Promise<boolean> {
+    const p = this.rewarded.placements['continue'];
+    if (!p) return false;
+    const now = Date.now();
+    const c = rollDay(await loadAdCounters(this.platform.storage, now), now);
+    return (c.rewardedByPlacementToday['continue'] ?? 0) < p.maxPerDay;
+  }
+
+  async recordFreeContinue(): Promise<void> {
+    const now = Date.now();
+    const c = rollDay(await loadAdCounters(this.platform.storage, now), now);
+    await saveAdCounters(this.platform.storage, { ...c, rewardedByPlacementToday: { ...c.rewardedByPlacementToday, continue: (c.rewardedByPlacementToday['continue'] ?? 0) + 1 } });
+  }
+
   /** 보상형 노출(사용자가 버튼을 누른 뒤). 보상 수령 시에만 'rewarded' */
   async showRewarded(placementId: string): Promise<RewardedOutcome> {
     if (!(await this.canOffer(placementId))) return 'unavailable';
@@ -70,11 +88,11 @@ export class AdFlow {
    * 한 판 종료 처리 + 결과 → 다음 날 전환의 전면광고. notice는 예고 표시(초) 후 resolve되는 콜백.
    * 광고 미지원 환경에서는 판정하지 않음.
    */
-  async afterGame(rewardedWatchedThisGame: boolean, notice: (key: string, sec: number) => Promise<void>): Promise<void> {
+  async afterGame(rewardedWatchedThisGame: boolean, notice: (key: string, sec: number) => Promise<void>, iapRemoveAds = false): Promise<void> {
     const now = Date.now();
     let c = onGameFinished(await loadAdCounters(this.platform.storage, now), now);
     if (this.platform.ads.isSupported()) {
-      const d = decideInterstitial(this.interstitial, c, now, { iapRemoveAds: false, duringPlay: false, rewardedWatchedThisGame });
+      const d = decideInterstitial(this.interstitial, c, now, { iapRemoveAds, duringPlay: false, rewardedWatchedThisGame });
       if (d.show) {
         const loaded = this.platform.ads.isLoaded('interstitial') || (await this.platform.ads.preload('interstitial'));
         if (loaded) {

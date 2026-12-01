@@ -3,7 +3,7 @@
  * [설정] [랭킹] / 로고 / 건물 + 회사 간판 / 직급 · 64일 중 n일차 / ★ · 커리어 점수 / [n일차 출근] / [출근부] [동료 보내기] / 랭킹 고지
  */
 import Phaser from 'phaser';
-import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../config/display';
+import { LOGICAL_WIDTH } from '../config/display';
 import { devPlayerVariant, getStrings } from '../content';
 import { helperNickKey } from '../meta/invite';
 import { rankOfDay } from '../meta/config';
@@ -29,7 +29,7 @@ export function createTitleV4(scene: Phaser.Scene, toastKey: string | undefined)
   const cx = LOGICAL_WIDTH / 2;
   const ink = color('outline');
   scene.cameras.main.setBackgroundColor(color('wall'));
-  const toast = new Toast(scene, LOGICAL_HEIGHT - 40);
+  const toast = new Toast(scene, 200);
   let forced = 0;
   try { forced = Number(new URLSearchParams(window.location.search).get('day')) || 0; } catch { /* noop */ }
   const storage = getPlatform().storage;
@@ -51,9 +51,11 @@ export function createTitleV4(scene: Phaser.Scene, toastKey: string | undefined)
       for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) g.fillStyle(color('cool'), 1).fillRect(cx - 38 + c * 20, 104 + r * 20, 12, 12);
     }
     if (f.company) {
-      const sign = addArt(scene, cx, 88, ART.sign);
-      if (!sign) { g.fillStyle(0xffffff, 1).fillRect(cx - 44, 78, 88, 18); g.lineStyle(1, ink, 1).strokeRect(cx - 43.5, 78.5, 88, 18); }
-      placeText(addPixelText(scene, 0, 0, companyNameNow(), { role: 'label', color: ink }), cx, 88, 0.5, 0.5);
+      // 아트 §19: 빌딩 144×96(중심 cx,120 → 왼쪽 위 cx−72, 72), 간판 104×20을 (20, 12)에, 글자 영역 96×12 = 간판 (4, 4)
+      const sy = bld ? 72 + 12 + 10 : 88;
+      const sign = addArt(scene, bld ? cx - 72 + 20 + 52 : cx, sy, ART.sign);
+      if (!sign) { g.fillStyle(0xffffff, 1).fillRect(cx - 44, sy - 10, 88, 18); g.lineStyle(1, ink, 1).strokeRect(cx - 43.5, sy - 9.5, 88, 18); }
+      placeText(addPixelText(scene, 0, 0, companyNameNow(), { role: 'label', color: ink }), sign ? sign.x : cx, sy, 0.5, 0.5);
     }
     // 직급 · 진행
     const R = rankOfDay(V.stages, day);
@@ -72,22 +74,22 @@ export function createTitleV4(scene: Phaser.Scene, toastKey: string | undefined)
       if (!variant) scene.scene.start(SceneKey.CharSelect, { mode: 'first', day: d } satisfies CharSelectData);
       else scene.scene.start(SceneKey.Prep, { day: d, playerVariant: variant } satisfies PrepSceneData);
     };
-    const go = new UiButton(scene, 10, 208, LOGICAL_WIDTH - 20, 34, str.t('stage.go', { n: day }), { depth: 10, style: 'primary' });
+    const go = new UiButton(scene, 10, 204, LOGICAL_WIDTH - 20, 32, str.t('stage.go', { n: day }), { depth: 10, style: 'primary' });
     buttons.push({ b: go, act: () => startDay(day) });
     // 보조 버튼: 출근부(2일차를 ★1 이상으로 마친 뒤 = unlockedDay > selectUnlockAfterDay), 동료 보내기
     const sec: { label: string; act: () => void }[] = [];
     if (f.stages && p.unlockedDay > V.stages.selectUnlockAfterDay) sec.push({ label: str.t('stage.select_button'), act: () => scene.scene.start(SceneKey.StageSelect, { playerVariant: variant } satisfies StageSelectData) });
     if (f.helper) sec.push({ label: str.t('invite.button'), act: () => scene.scene.start(SceneKey.Invite, {}) });
     const sw = sec.length === 1 ? LOGICAL_WIDTH - 20 : Math.floor((LOGICAL_WIDTH - 26) / 2);
-    sec.forEach((s, i) => buttons.push({ b: new UiButton(scene, 10 + i * (sw + 6), 250, sw, 28, s.label, { depth: 10, style: 'normal', role: 'label' }), act: s.act }));
+    sec.forEach((s, i) => buttons.push({ b: new UiButton(scene, 10 + i * (sw + 6), 242, sw, 26, s.label, { depth: 10, style: 'normal', role: 'label' }), act: s.act }));
     // 상단 [설정] [랭킹]
     buttons.push({ b: new UiButton(scene, 4, 4, 36, 20, tk(str, 'settings.title'), { depth: 10, style: 'normal', role: 'label' }), act: () => scene.scene.start(SceneKey.Settings, {}) });
     const lb = getPlatform().leaderboard;
     if (f.leaderboard && lb.isSupported()) {
       buttons.push({ b: new UiButton(scene, LOGICAL_WIDTH - 40, 4, 36, 20, str.t('lb.button'), { depth: 10, style: 'normal', role: 'label' }), act: () => { void lb.open(); } });
       // D-140 고지: 랭킹 버튼과 같은 화면에 '아이템·이어하기를 쓴 판도 랭킹에 반영돼요'
-      const note = addPixelText(scene, 0, 0, `${str.t(V.leaderboard.noticeKey)}\n${str.t('lb.rule_note')}`, { role: 'label', color: color('dark'), align: 'center', lineSpacing: 2 });
-      setWrap(note, LOGICAL_WIDTH - 16); placeText(note, cx, 286, 0.5, 0);
+      const note = addPixelText(scene, 0, 0, str.t(V.leaderboard.noticeKey), { role: 'label', color: color('dark'), align: 'center', lineSpacing: 2 });
+      setWrap(note, LOGICAL_WIDTH - 16); placeText(note, cx, 274, 0.5, 0);
     }
     ready = true;
     // 받은 동료 링크 안내(앱 시작 때 저장됨)

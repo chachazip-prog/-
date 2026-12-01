@@ -21,6 +21,17 @@ const BAR_X = 52;
 
 export type BorderStage = 'calm' | 'alert' | 'finale' | 'danger';
 
+/** T-175 HUD 추가 표시(기능이 꺼져 있으면 없음 = 기존 HUD 그대로) */
+export interface HudV4 {
+  /** 시계 아래 '12/64'(8px 숫자, 직급 라벨 자리). 엔드리스는 숫자 + ui_endless */
+  readonly dayCounter?: { readonly n: number; readonly total: number; readonly endless: boolean };
+  /** 망토 장착 판: 오른쪽 끝 24×24 버튼(판정 28×28) */
+  readonly cloak?: boolean;
+}
+
+/** 망토 버튼 판정 영역(HUD 오른쪽 끝 28×24, 화면 위쪽 끝까지) */
+export const CLOAK_HIT = { x: LOGICAL_WIDTH - 28, y: 0, w: 28, h: HUD_TOP_PX } as const;
+
 export class Hud {
   private readonly g: Phaser.GameObjects.Graphics;
   private readonly border: Phaser.GameObjects.Graphics;
@@ -48,7 +59,12 @@ export class Hud {
   private hintLeft = 0;
   private flash: { color: number; alpha: number; left: number; on: number; off: number } | null = null;
 
-  constructor(scene: Phaser.Scene, private readonly sim: DaySim, private readonly str: Strings, private readonly deck: DeckLayout) {
+  private readonly cloakImg: Phaser.GameObjects.Image | null = null;
+  private readonly endlessImg: Phaser.GameObjects.Image | null = null;
+  /** 망토가 있을 때 오른쪽 HUD를 좁힘(px) */
+  private readonly rightShift: number = 0;
+
+  constructor(scene: Phaser.Scene, private readonly sim: DaySim, private readonly str: Strings, private readonly deck: DeckLayout, private readonly v4: HudV4 = {}) {
     this.hasAtlas = scene.textures.exists(ATLAS_KEY);
     const tex0 = this.hasAtlas ? scene.textures.get(ATLAS_KEY) : null;
     this.chipFrames = !!tex0 && tex0.has('ui/chip_small');
@@ -58,12 +74,21 @@ export class Hud {
     const fixed = <T extends Phaser.GameObjects.Components.ScrollFactor & Phaser.GameObjects.Components.Depth>(o: T): T => { o.setScrollFactor(0); o.setDepth(DEPTH + 1); return o; };
     const fixedAt = <T extends Phaser.GameObjects.Components.ScrollFactor & Phaser.GameObjects.Components.Depth>(o: T, d: number): T => { o.setScrollFactor(0); o.setDepth(d); return o; };
     this.clock = fixed(addPixelText(scene, 0, 0, fmtClock(sim.clockMin), { role: 'num', color: ink })); // 데이터 시계(rules.day.clockStart)
-    this.rank = fixed(addPixelText(scene, 0, 0, str.t(`rank.${sim.content.rankId}.name`), { role: 'label', color: color('dark') }));
+    const dc = v4.dayCounter;
+    this.rank = dc
+      ? fixed(addPixelText(scene, 0, 0, dc.endless ? String(dc.n) : str.t('hud.day_counter', { n: dc.n, total: dc.total }), { role: 'num', color: color('dark') }))
+      : fixed(addPixelText(scene, 0, 0, str.t(`rank.${sim.content.rankId}.name`), { role: 'label', color: color('dark') }));
+    if (dc?.endless && this.hasAtlas && scene.textures.get(ATLAS_KEY).has('ui_endless')) this.endlessImg = fixed(scene.add.image(0, 18, ATLAS_KEY, 'ui_endless'));
+    if (v4.cloak) {
+      this.rightShift = 22;
+      const tex = this.hasAtlas ? scene.textures.get(ATLAS_KEY) : null;
+      if (tex?.has('ui/cloak_btn')) this.cloakImg = fixedAt(scene.add.image(LOGICAL_WIDTH - 12, 12, ATLAS_KEY, 'ui/cloak_btn'), DEPTH + 2);
+    }
     placeText(fixed(addPixelText(scene, 0, 0, str.t('hud.suspicion'), { role: 'label', color: ink })), 30, 6, 0, 0.5);
     placeText(fixed(addPixelText(scene, 0, 0, str.t('hud.work'), { role: 'label', color: ink })), 30, 18, 0, 0.5);
     this.pct = fixed(addPixelText(scene, 0, 0, '0%', { role: 'num', color: ink }));
     this.snack = fixed(addPixelText(scene, 0, 0, '1', { role: 'num', color: ink }));
-    if (this.hasAtlas) fixed(scene.add.image(150, 18, ATLAS_KEY, 'icon_snack'));
+    if (this.hasAtlas) fixed(scene.add.image(150 - (v4.cloak ? 22 : 0), 18, ATLAS_KEY, 'icon_snack'));
     sim.missions.forEach((m, i) => {
       const c = deck.chips[i];
       if (!c) return;
@@ -97,6 +122,34 @@ export class Hud {
   }
 
   private readonly cleanText: UIText;
+
+  /** 망토 버튼: 켜기 전 = 버튼(쓸 수 없으면 흐림), 켠 뒤 = 남은 초 원형 게이지(ui/cloak_gauge_n, n = 남은 초 올림), 마지막 endWarnSec는 2Hz로 gauge_off와 교대 */
+  private drawCloak(g: Phaser.GameObjects.Graphics, t: number): void {
+    const cv = this.sim.cloak;
+    const cx = LOGICAL_WIDTH - 12, cy = 12;
+    const img = this.cloakImg;
+    if (cv.left > 0) {
+      const n = Math.ceil(cv.left);
+      const blinkOff = cv.ending && Math.floor(t * 4) % 2 === 1;
+      const key = blinkOff ? 'ui/cloak_gauge_off' : `ui/cloak_gauge_${Math.min(15, n)}`;
+      if (img && img.scene.textures.get(ATLAS_KEY).has(key)) { img.setFrame(key).setVisible(true).setAlpha(1); return; }
+      img?.setVisible(false);
+      if (blinkOff) return;
+      const frac = cv.left / Math.max(0.001, cv.durationSec);
+      g.lineStyle(3, cv.ending ? color('point2') : color('cool'), 1);
+      g.beginPath(); g.arc(cx, cy, 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac, false); g.strokePath();
+      return;
+    }
+    const can = cv.canActivate;
+    if (img) {
+      const tex = img.scene.textures.get(ATLAS_KEY);
+      img.setVisible(true).setAlpha(cv.used ? 0.4 : 1).setFrame(!can && tex.has('ui/cloak_btn_dim') ? 'ui/cloak_btn_dim' : 'ui/cloak_btn');
+      return;
+    }
+    g.fillStyle(0xffffff, 1).fillRect(cx - 11, cy - 11, 22, 22);
+    g.lineStyle(1, can ? color('outline') : color('mid'), 1).strokeRect(cx - 10.5, cy - 10.5, 21, 21);
+    g.fillStyle(can ? color('cool') : color('light'), 1).fillTriangle(cx, cy - 7, cx - 6, cy + 7, cx + 6, cy + 7);
+  }
   private readonly chipFrames: boolean;
 
   /** 지금 떠 있는 안내 문구 키(튜토리얼 연출 동기화용) */
@@ -153,11 +206,12 @@ export class Hud {
     setPixelText(this.clock, fmtClock(sim.clockMin));
     placeText(this.clock, 3, 6, 0, 0.5);
     placeText(this.rank, 3, 18, 0, 0.5);
+    if (this.endlessImg) this.endlessImg.setPosition(Math.round(this.rank.getBounds().right) + 6, 18);
     // 의심 게이지 (visualCues.suspicionHigh: 임계 이상이면 빨강 맥동, 아래는 노랑)
     const sv = sim.suspicion;
     const cue = (sim.content.visualCues['suspicionHigh'] ?? {}) as Record<string, unknown>;
     const thr = typeof cue['threshold'] === 'number' ? cue['threshold'] as number : 0.7;
-    const bw = 92;
+    const bw = 92 - this.rightShift;
     g.fillStyle(color('light'), 1).fillRect(BAR_X, 3, bw, 6);
     const danger = sv >= thr;
     const gd = overlay('gauge_danger');
@@ -167,7 +221,7 @@ export class Hud {
     setPixelText(this.pct, `${Math.round(sv * 100)}%`);
     placeText(this.pct, BAR_X + bw + 4, 6, 0, 0.5);
     // 업무 게이지 + 할당량 눈금
-    const ww = 80;
+    const ww = 80 - this.rightShift;
     g.fillStyle(color('light'), 1).fillRect(BAR_X, 15, ww, 6);
     const met = sim.work >= sim.content.work.quota;
     g.fillStyle(met ? color('green_sh') : color('shirt'), 1).fillRect(BAR_X, 15, Math.round(ww * sim.work), 6);
@@ -176,7 +230,8 @@ export class Hud {
     g.fillStyle(color('outline'), 1).fillRect(qx, 13, 1, 10);
     if (sim.seatedWorking && Math.floor(t * 2) % 2 === 0) g.fillStyle(0xffffff, 0.5).fillRect(BAR_X, 15, Math.round(ww * sim.work), 2);
     setPixelText(this.snack, String(sim.snackStock));
-    placeText(this.snack, 158, 18, 0, 0.5);
+    placeText(this.snack, 158 - this.rightShift, 18, 0, 0.5);
+    if (this.v4.cloak) this.drawCloak(g, t);
 
     // 하단 미션 칩(조작대 안 2×2, 배경은 Deck)
     const leaving = sim.phase === 'leave' || (sim.phase === 'ended' && sim.result?.outcome !== 'caught' && sim.leaveTime > 0);

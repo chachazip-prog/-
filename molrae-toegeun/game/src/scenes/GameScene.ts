@@ -22,6 +22,29 @@ import { Hud, missionChipLabel, type BorderStage } from '../ui/hud';
 import type { PlayerVariant } from '../content/gender';
 import { addPixelText, fitPanel, placeText, setPixelText, setWrap, textBox, type UIText } from '../ui/pixelText';
 import { SceneKey } from './keys';
+import type { ItemId } from '../core/day/items';
+import type { HelperCode } from '../meta/invite';
+import type { HelperEffect } from '../meta/config';
+import { gameV4Init, GameV4 } from './gameV4';
+import { v4, companyNameNow } from '../state/v4';
+import { removeAdsEntitled } from '../state/services';
+import { supersededKeys } from '../content/strings';
+import { onAdGrant } from '../meta/inventory';
+import { loadInventory, loadProfile, saveInventory } from '../state/progress';
+import { openPicker } from '../ui/v4ui';
+import type { CompanySceneData } from './CompanyScene';
+import type { StageSelectData } from './StageSelectScene';
+import type { PrepSceneData } from './PrepScene';
+
+/** v4 결과 화면을 쓰는가(출근부·랭킹·회사 이름·아이템·동료 중 하나라도 켜짐). 모두 꺼져 있으면 지금 결과 화면 그대로 */
+function v4ResultOn(): boolean { const f = v4().flags; return f.stages || f.leaderboard || f.company || f.items || f.helper; }
+
+/** rules.leaderboard가 켜지면 옛 문구 키 대체(copyRules.supersededKeys, null = 표시 안 함) */
+function lbKey(key: string): string | null {
+  if (!v4().flags.leaderboard) return key;
+  const m = supersededKeys(getDataTables());
+  return key in m ? m[key]! : key;
+}
 
 /** 렌더링 기준값 (게임플레이 수치 아님) */
 const CONE_RAYS = 14;
@@ -39,7 +62,18 @@ const SUSP_LOOP_FROM = 0.5;
 /** 화면 안에 들어오는 가운데 x(토스트 폭 기준) */
 function textBoxCenterX(t: UIText, cx: number): number { const hw = textBox(t).w / 2 + 5; return Math.min(LOGICAL_WIDTH - hw, Math.max(hw, cx)); }
 
-export interface GameSceneData { day?: number; skipCeo?: boolean; seenHints?: readonly string[]; playerVariant?: PlayerVariant | null }
+export interface GameSceneData {
+  day?: number; skipCeo?: boolean; seenHints?: readonly string[]; playerVariant?: PlayerVariant | null;
+  // ── T-175 ──
+  /** 이번 판 효과 아이템(출근 준비에서 소모 확정. 망토는 예약) */
+  items?: readonly ItemId[];
+  /** QA·로컬: 망토 자동 켬 sim 시각 */
+  cloakAutoAtSec?: number;
+  /** 부른 동료(코드·효과) */
+  helper?: { code: HelperCode; effect: HelperEffect };
+  /** 출근 준비에서 보상형(아이템 광고·CEO 패스)을 봤음 → 이 판 뒤 전면광고 건너뜀(D-031 ⑧, features-v4 §7-2) */
+  rewardedBefore?: boolean;
+}
 
 type Overlay = 'none' | 'cutin' | 'offer' | 'result' | 'busy';
 
@@ -154,7 +188,13 @@ export class GameScene extends Phaser.Scene {
     this.skipCeo = data.skipCeo === true;
     this.seenHints = new Set(data.seenHints ?? []);
     this.variant = data.playerVariant ?? null;
+    this.v4data = data;
   }
+
+  private qaEnd: { outcome: 'overtime' | 'caught' | 'leave'; sec: number } | null = null;
+  /** T-175 v4 확장(아이템·망토·동료·결과 화면). 판 데이터 그대로 보관 */
+  private v4data: GameSceneData = {};
+  private v4x!: GameV4;
 
   /** 이번 판 외형(그림 전용). 판 도중에는 바뀌지 않음(D-088 다음 판부터) */
   private variant: PlayerVariant | null = null;
@@ -167,14 +207,17 @@ export class GameScene extends Phaser.Scene {
   create(): void {
     const str = getStrings();
     const content = loadDayContent(this.day, this.variant);
-    this.sim = new DaySim(content, { view: cameraViewNow(), skipCeoVisit: this.skipCeo, seenHints: this.seenHints }, urlParam('seed') ?? content.seed);
+    const v4opts = gameV4Init(this.day, this.v4data);
+    const qe = urlParam('qaEnd');
+    this.qaEnd = getPlatform().name === 'mock' && (qe === 'overtime' || qe === 'caught' || qe === 'leave') ? { outcome: qe, sec: Number(urlParam('qaEndSec')) || 2 } : null;
+    this.sim = new DaySim(content, { view: cameraViewNow(), skipCeoVisit: this.skipCeo, seenHints: this.seenHints, ...v4opts }, urlParam('seed') ?? content.seed);
     this.cues = buildSoundCues(getDataTables());
     // 위험 단계 임계(rules.visualCues: suspicionHigh.threshold·dangerBorder.alertSuspicionMin, T-136). 없으면 경고 후 단계 상승 없음(적발 1.0만)
     const th = stageThresholdsFromCues(content.visualCues);
     if (!th) console.warn('[data] rules.visualCues 임계값 없음(suspicionHigh.threshold / dangerBorder.alertSuspicionMin)');
     this.stage = new DangerStageTracker(th ?? { dangerSuspicion: 1, alertSuspicion: 1 }, bgmHysteresisSec());
     this.ads = new AdFlow(getPlatform());
-    this.rewardedThisGame = false;
+    this.rewardedThisGame = this.v4data.rewardedBefore === true;
     this.salaryDoubled = false;
     this.overlay = 'none';
     this.ovObjects = [];
@@ -231,6 +274,7 @@ export class GameScene extends Phaser.Scene {
     const sk = content.skins;
     this.playerKey = sk && this.atlasHas(`${sk.player}/idle_down`) ? sk.player : (sk?.playerFallback ?? content.playerSpriteKey ?? 'player');
     this.player = this.add.sprite(0, 0, ATLAS_KEY, `${this.playerKey}/idle_up`).setOrigin(0.5, 1);
+    this.events.once('v4-ready', () => this.v4x.attachPlayer(this.player));
     for (let i = 0; i < 96; i++) this.routeDots.push({ img: this.img(0, 0, 'dot/hint').setDepth(D.path).setVisible(false) });
     for (let i = 0; i < 4; i++) this.missionArrows.push(this.img(0, 0, 'ui/edge_down').setScrollFactor(0).setDepth(9000).setVisible(false));
     this.playerLabelBg = this.add.rectangle(0, 0, 1, 1, 0xffffff, 0.85).setDepth(D.overhead);
@@ -262,7 +306,8 @@ export class GameScene extends Phaser.Scene {
       lift: deckLiftPx(), chips: this.sim.missions.length,
       deadZonePx: content.controls.deadZonePx, axisHysteresisDeg: content.controls.axisHysteresisDeg,
     });
-    this.hud = new Hud(this, this.sim, str, this.deck.layout);
+    this.v4x = new GameV4(this, this.sim, this.day, this.v4data);
+    this.hud = new Hud(this, this.sim, str, this.deck.layout, this.v4x.hudOptions());
     this.bannerBg = this.add.rectangle(0, 0, 1, 1, 0xffffff, 0.94).setScrollFactor(0).setDepth(11000).setStrokeStyle(1, color('dark'));
     this.banner = addPixelText(this, 0, 0, '', { role: 'body', color: color('outline'), align: 'center', lineSpacing: 3 }).setScrollFactor(0).setDepth(11001);
     const weekday = str.t(`day.weekday.${content.weekday}`);
@@ -286,6 +331,7 @@ export class GameScene extends Phaser.Scene {
     // 개발 빌드 전용: 자동화(스크린샷·수동 디버그) 훅. 프로덕션 번들에서는 제거됨
     if (import.meta.env.DEV) (window as unknown as { __mtDay?: DaySim; __mtScene?: GameScene }).__mtDay = this.sim;
     if (import.meta.env.DEV) (window as unknown as { __mtScene?: GameScene }).__mtScene = this;
+    this.events.emit('v4-ready');
     this.syncView(0);
   }
 
@@ -333,6 +379,7 @@ export class GameScene extends Phaser.Scene {
 
   private onPointerDown(pointer: Phaser.Input.Pointer): void {
     const sim = this.sim;
+    if (this.modal) { this.modal.hit(pointer.x, pointer.y); return; }
     if (this.overlay !== 'none') {
       // 오버레이 버튼만 받음. 결과·제안 화면이 뜬 직후 보호 시간(rules.input.resultInputGuardSec, BUG-006)
       if (this.overlay === 'cutin' || this.overlay === 'busy' || this.overlayAge < sim.content.resultInputGuardSec) return;
@@ -355,6 +402,8 @@ export class GameScene extends Phaser.Scene {
       this.afterAction(sim.pressAction('button'));
       return;
     }
+    // T-175 망토 버튼(HUD 오른쪽 끝). HUD 톡은 이동을 멈추지 않음(hudTapDoesNotStop)
+    if (this.v4x.hitCloak(x, y)) return;
     // ③ HUD(칩·제안 말풍선·안내 상자)
     const hit = this.hud.hitTest(x, y);
     if (hit === 'offer') { if (sim.acceptOffer()) audio.sfx('sfx_pop'); return; }
@@ -437,6 +486,8 @@ export class GameScene extends Phaser.Scene {
     this.t += dt;
     // 튜토리얼 슬로모(표시 시간만 늦춤, 판정은 같은 고정 스텝)
     if (this.overlay === 'none') this.sim.advance(dt * this.sim.timeScale);
+    // QA 훅(로컬 mock 전용): ?qaEnd=overtime|leave|caught&qaEndSec=3 → 근무 시작 뒤 n초에 판을 끝냄(결과 화면 확인용)
+    if (this.qaEnd && this.sim.phase === 'day' && this.sim.dayTime >= this.qaEnd.sec) { this.sim.forceEnd(this.qaEnd.outcome); this.qaEnd = null; }
     for (const e of this.sim.drainEvents()) this.onDayEvent(e);
     for (const e of this.sim.drainFloorEvents()) this.onFloorEvent(e);
     if (this.result) this.resultAge += dt;
@@ -541,6 +592,8 @@ export class GameScene extends Phaser.Scene {
       }
       case 'phase': if (e.phase === 'day') { this.banner.setVisible(false); this.bannerBg.setVisible(false); } break;
       case 'result': this.onResult(); break;
+      case 'cloak':
+      case 'helper': this.v4x.onEvent(e, (npc, text, sec) => this.npcSay(npc, text, sec), (t) => this.showToast(t)); break;
       default: break;
     }
   }
@@ -913,6 +966,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.hud.update(dt, t, stage);
+    this.v4x.sync(dt, pw);
   }
 
   /** T-133 표시: 공범, 얼음 비네트, 중앙 문구, 경로 힌트, 화면 밖 미션 장소 화살표 */
@@ -1222,10 +1276,12 @@ export class GameScene extends Phaser.Scene {
     this.overlay = 'busy';
     const sim = this.sim;
     // ⑥ 광고 미지원·하루 상한이면 제안 화면을 건너뜀(누를 수 없는 버튼 금지)
-    const can = sim.canContinue && (await this.ads.canOffer('continue'));
+    // T-175(D-138): 광고 제거 권리자는 광고 없이 '바로 이어하기'(하루 한도는 이어하기 자리와 공유)
+    const free = sim.canContinue && (await removeAdsEntitled());
+    const can = sim.canContinue && (free ? await this.ads.canFreeContinue() : await this.ads.canOffer('continue'));
     if (!this.scene.isActive()) return;
     this.clearOverlay();
-    if (can) this.showContinueOffer(); else this.showResult();
+    if (can) this.showContinueOffer(free); else this.showResult();
   }
 
   private clearOverlay(): void {
@@ -1260,16 +1316,31 @@ export class GameScene extends Phaser.Scene {
    * 이어하기 제안(D-050 ①~⑦): 탭 전 광고 없음, 같은 크기 거절 버튼, 카운트다운 없음, 광고·보상 명시,
    * 보상 수령 때만 재개(실패·중도 종료 = 결과 + 안내, 자동 재시도 없음), 중립적 거절 문구.
    */
-  private showContinueOffer(): void {
+  private showContinueOffer(free = false): void {
     const str = getStrings();
     const pl = this.ads.placement('continue');
     this.overlay = 'offer';
     this.overlayAge = 0;
-    const lines = [str.t('result.title_caught'), '', str.t(pl?.descKey ?? 'ad.continue_desc'), '', str.t('ad.continue_leaderboard_note')];
+    const raw = pl as unknown as Record<string, unknown> | undefined;
+    const freeDesc = typeof raw?.['freeDescKey'] === 'string' ? raw['freeDescKey'] as string : 'continue.free_desc';
+    const freeLabel = typeof raw?.['freeLabelKey'] === 'string' ? raw['freeLabelKey'] as string : 'continue.free';
+    const note = lbKey('ad.continue_leaderboard_note');
+    const lines = [str.t('result.title_caught'), '', str.t(free ? freeDesc : (pl?.descKey ?? 'ad.continue_desc')), ...(note ? ['', str.t(note)] : [])];
     const bottom = this.panel(lines.join('\n'), LOGICAL_HEIGHT * 0.32, 72);
     const y1 = bottom + 14;
-    const yes = this.addButton(y1, str.t(pl?.labelKey ?? 'ad.continue'), () => { void this.watchContinue(); });
+    // D-050 ②③⑦: 같은 크기·카운트다운 없음·중립 거절. 바로 이어하기는 광고 아이콘·광고 없음
+    const yes = this.addButton(y1, str.t(free ? freeLabel : (pl?.labelKey ?? 'ad.continue')), () => { void (free ? this.freeContinue() : this.watchContinue()); });
     this.addButton(y1 + yes.h + 8, str.t(pl?.declineLabelKey ?? 'ad.continue_decline'), () => { this.clearOverlay(); this.showResult(); });
+  }
+
+  private async freeContinue(): Promise<void> {
+    this.overlay = 'busy';
+    for (const b of this.buttons) b.b.setEnabled(false);
+    await this.ads.recordFreeContinue();
+    if (!this.scene.isActive()) return;
+    this.clearOverlay();
+    if (this.sim.continueFromCheckpoint()) { this.overlay = 'none'; this.result = null; return; }
+    this.showResult();
   }
 
   private async watchContinue(): Promise<void> {
@@ -1297,6 +1368,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private showResult(): void {
+    if (v4ResultOn()) { this.showResultV4(); return; }
     const r = this.sim.result;
     if (!r) return;
     const str = getStrings();
@@ -1339,6 +1411,133 @@ export class GameScene extends Phaser.Scene {
     // '오늘 광고 끝'(D-031·D-066): 하루 보상형 상한이면 보상형 버튼은 canOffer에서 숨겨지고, 안내 토스트는 하루 1회
     void this.notifyDailyCap();
     y += 0;
+  }
+
+  /** 야식 광고·아이템 고르기 창(모달) */
+  private modal: { hit: (x: number, y: number) => boolean; destroy: () => void } | null = null;
+
+  /**
+   * T-175 결과 화면(features-v4 §2-3·§5·§8): 회사 부제, 기존 결과 줄, 커리어 점수(제출 성공 뒤에만 '랭킹 반영'), 승진·재심사, 안 쓴 망토 반환 안내.
+   * 버튼: [보상형 1개(야근 = 야식, 그 외 = 월급 2배)] / [다음 날 출근] / [다시 하기][출근부]
+   */
+  private showResultV4(): void {
+    const r = this.sim.result;
+    if (!r) return;
+    const str = getStrings();
+    const V = v4();
+    this.overlay = 'busy';
+    this.overlayAge = 0;
+    this.result = this.result ?? addPixelText(this, -100, -100, '', { role: 'label' }).setVisible(false);
+    this.resultAge = 0;
+    void this.v4x.commitResult(r).then(async (res) => {
+      if (!this.scene.isActive()) return;
+      this.overlay = 'result';
+      this.overlayAge = 0;
+      const reaction = r.outcome !== 'caught' && r.reactionKey ? str.t(r.reactionKey, { name: str.t('ui.player_default_name') }, Math.floor(r.timeSec)) : '';
+      const skipped = r.continued ? lbKey('result.leaderboard_skipped_continue') : null;
+      const extra: string[] = [];
+      if (V.flags.leaderboard) {
+        const best = res.progress.bestRankedSlack[String(this.day)] ?? 0;
+        extra.push(res.careerDelta > 0
+          ? (res.submitted ? str.t('lb.career_up', { n: res.careerDelta }) : str.t('lb.career_score', { n: res.progress.careerScore.toLocaleString('ko-KR') }))
+          : str.t('lb.career_same', { n: best }));
+      }
+      if (res.promotedTo) {
+        const prev = V.stages.ranks.find((x) => x.order < res.promotedTo!.order && x.to !== null && x.to + 1 === res.promotedTo!.from);
+        const head = res.promotedOnReplay ? `${str.t('result.promotion_passed_replay')}
+` : '';
+        extra.push(head + (V.flags.company ? str.t('promo.title_company', { company: companyNameNow(), rank: str.t(res.promotedTo.nameKey) }) : str.t(prev ? `rank.${prev.id}.promotion` : 'result.promotion_ready')));
+      } else if (res.promoWaitStars !== undefined && res.promoWaitStars > 0) extra.push(str.t('result.promotion_short', { n: res.promoWaitStars }));
+      if (r.cloakUnused) extra.push(str.t('item.cloak.unused_return'));
+      const lines = [
+        V.flags.company ? str.t('result.subtitle_company', { company: companyNameNow(), n: this.day }) : '',
+        str.t(r.titleKey),
+        str.t('result.stars', { n: r.stars }),
+        reaction,
+        r.eyeContact ? str.t('boss.ceo.eye_contact') : '',
+        str.t('result.missions', { n: r.missionsDone, total: r.missionsTotal }),
+        `${str.t('hud.work')} ${Math.round(r.work * 100)}% / ${Math.round(r.quota * 100)}% · ${str.t('result.peak_suspicion', { n: Math.round(r.peakSuspicion * 100) })}`,
+        str.t('result.slack_points', { n: r.slackPoints }),
+        skipped ? str.t(skipped) : '',
+        ...extra,
+        this.handSettingLine(),
+      ].filter((l) => l !== '');
+      const bottom = this.panel(lines.join('\n'), LOGICAL_HEIGHT * 0.32, 96);
+      const sal = addPixelText(this, 0, 0, str.t('result.salary', { n: this.salaryNow() }), { role: 'body', color: color('outline') }).setScrollFactor(0).setDepth(OV + 1);
+      placeText(sal, LOGICAL_WIDTH / 2, bottom + 10, 0.5, 0.5);
+      this.ovObjects.push(sal);
+      this.salaryText = sal;
+      const adY = bottom + 20;
+      const nav = adY + 30;
+      const half = Math.floor((LOGICAL_WIDTH - 44 - 6) / 2);
+      const nextOk = res.progress.unlockedDay >= this.day + 1;
+      if (V.flags.stages) {
+        if (nextOk) this.addButton(nav, str.t('ui.next_day'), () => { void this.finishDay('next'); });
+        const ry = nextOk ? nav + 32 : nav;
+        this.addButtonAt(22, ry, half, str.t('result.replay'), () => { void this.finishDay('replay'); });
+        this.addButtonAt(22 + half + 6, ry, half, str.t('result.to_select'), () => { void this.finishDay('select'); });
+      } else this.addButton(nav, str.t(r.stars >= 1 ? 'ui.next_day' : 'ui.retry'), () => { void this.finishDay(r.stars >= 1 ? 'next' : 'replay'); });
+      // 보상형 버튼은 하나만: 야근 결과 = 야식(아이템 해금 뒤), 아니면 월급 2배. 팝업 자동 제안 없음(버튼만)
+      const snack = r.outcome === 'overtime' && V.flags.items && this.day >= V.items.unlockDay && (await this.canNightSnack());
+      if (!this.scene.isActive() || this.overlay !== 'result') return;
+      if (snack) this.addButton(adY, str.t('ad.night_snack'), () => { void this.watchNightSnack(); });
+      else if (r.salary > 0 && (await this.ads.canOffer('salary_double')) && this.scene.isActive() && this.overlay === 'result') {
+        this.addButton(adY, str.t(this.ads.placement('salary_double')?.labelKey ?? 'ad.salary_double'), () => { void this.watchSalaryDouble(); });
+      }
+      void this.notifyDailyCap();
+    });
+  }
+
+  private addButtonAt(x: number, y: number, w: number, text: string, act: () => void): UiButton {
+    const b = new UiButton(this, x, y, w, 26, text, { depth: OV + 2, style: 'normal', role: 'label' });
+    this.buttons.push({ b, act });
+    return b;
+  }
+
+  private async canNightSnack(): Promise<boolean> {
+    if (!(await this.ads.canOffer('night_snack'))) return false;
+    const inv = await loadInventory(getPlatform().storage);
+    const max = this.ads.placement('night_snack')?.maxPerDay ?? 1;
+    return inv.nightSnackToday < max;
+  }
+
+  /** 야식 광고(D-139·D-141): 보상 수령 후 아이템 3종 중 하나를 직접 고름(확률 0). 중도 종료면 안내 후 버튼 다시 활성 */
+  private async watchNightSnack(): Promise<void> {
+    const str = getStrings();
+    const V = v4();
+    const label = str.t('ad.night_snack');
+    const btn = this.buttons.find((x) => x.b.label.text === label);
+    this.overlay = 'busy';
+    btn?.b.setEnabled(false);
+    const r = await this.ads.showRewarded('night_snack');
+    if (!this.scene.isActive()) return;
+    this.overlay = 'result';
+    if (r !== 'rewarded') {
+      btn?.b.setEnabled(true);
+      const pl = this.ads.placement('night_snack');
+      const k = r === 'not_completed' ? (pl?.notCompletedKey ?? 'ad.night_snack_not_completed') : (pl?.unavailableKey ?? 'ad.continue_unavailable');
+      if (r === 'unavailable') btn?.b.setVisible(false);
+      this.showOverlayToast(str.t(k));
+      return;
+    }
+    this.rewardedThisGame = true;
+    if (btn) { btn.b.setVisible(false); btn.b.enabled = false; }
+    const pickKey = (this.ads.placement('night_snack') as unknown as Record<string, unknown> | undefined)?.['pickTitleKey'];
+    const inv0 = await loadInventory(getPlatform().storage);
+    this.modal = openPicker(this, str.t(typeof pickKey === 'string' ? pickKey : 'night.pick_title'), V.items.items.map((d) => ({
+      id: d.id, label: str.t(d.nameKey), sub: str.t('item.stock', { n: inv0.items[d.id] }), icon: [`icon_item_${d.id}`], enabled: inv0.items[d.id] < V.items.inventoryMaxPerType,
+    })), (id) => {
+      this.modal = null;
+      void (async () => {
+        const st = getPlatform().storage;
+        const g = onAdGrant(await loadInventory(st), V.items, id as ItemId, 'night_snack');
+        await saveInventory(st, g.inv);
+        if (!this.scene.isActive()) return;
+        const name = str.t(V.items.items.find((d) => d.id === id)!.nameKey);
+        this.showOverlayToast(`${str.t('item.granted_toast', { item: name })}\n${str.t('night.done_line')}`);
+      })();
+    }, { depth: OV + 20 });
+    void this.notifyDailyCap();
   }
 
   private handSettingLine(): string {
@@ -1404,15 +1603,18 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** 다음 날(또는 다시): 진행·월급 저장 → 리더보드(이어간 판 제외, D-056) → 전면광고 판정·예고 → 출근 준비 */
-  private async finishDay(): Promise<void> {
+  private async finishDay(target: 'next' | 'replay' | 'select' = 'next'): Promise<void> {
     const r = this.sim.result;
     if (!r) return;
     this.overlay = 'busy';
     for (const b of this.buttons) b.b.setEnabled(false);
     const platform = getPlatform();
     const prog = await loadProgress(platform.storage);
-    await saveProgress(platform.storage, { ...applyDayResult(prog, this.day, r.stars), wallet: prog.wallet + this.salaryNow(), seenHints: [...this.seenHints] });
-    const submit = !r.continued || this.sim.content.continueAd?.submitScoreToLeaderboard === true;
+    const v4on = v4ResultOn();
+    // T-175: v4 결과 화면은 결과 확정 때 진행을 이미 반영(commitResult) → 여기서는 월급·본 안내만
+    await saveProgress(platform.storage, { ...(v4on ? prog : applyDayResult(prog, this.day, r.stars)), wallet: prog.wallet + this.salaryNow(), seenHints: [...this.seenHints] });
+    // 리더보드: rules.leaderboard가 켜지면 커리어 점수(결과 확정 때 제출), 꺼져 있으면 지금 경로(판 점수, 이어간 판 제외)
+    const submit = !v4().flags.leaderboard && (!r.continued || this.sim.content.continueAd?.submitScoreToLeaderboard === true);
     if (submit && platform.leaderboard.isSupported() && r.slackPoints > 0) void platform.leaderboard.submitScore(r.slackPoints);
     this.events.emit('day-finished', { day: this.day, result: r });
     this.game.events.emit('mt-day-finished', { day: this.day, result: r });
@@ -1420,8 +1622,20 @@ export class GameScene extends Phaser.Scene {
     await this.ads.afterGame(this.rewardedThisGame, (key, sec) => new Promise<void>((res) => {
       this.showOverlayToast(getStrings().t(key), sec);
       this.time.delayedCall(sec * 1000, () => res());
-    }));
-    const next = r.stars >= 1 ? Math.min(this.day + 1, Math.max(lastAuthoredDay() + 50, this.day + 1)) : this.day;
-    this.scene.start(SceneKey.Prep, { day: next, playerVariant: this.variant });
+    }), await removeAdsEntitled());
+    if (!v4on) {
+      const next = r.stars >= 1 ? Math.min(this.day + 1, Math.max(lastAuthoredDay() + 50, this.day + 1)) : this.day;
+      this.scene.start(SceneKey.Prep, { day: next, playerVariant: this.variant });
+      return;
+    }
+    const nextDay = target === 'next' ? this.day + 1 : this.day;
+    const prep: PrepSceneData = { day: nextDay, playerVariant: this.variant };
+    // 회사 이름: 1일차 첫 퇴근 성공 결과 직후 한 번(건너뛰기 가능, D-146 Q10 A)
+    if (v4().flags.company && this.day === 1 && r.stars >= 1 && !(await loadProfile(platform.storage)).companyAsked) {
+      this.scene.start(SceneKey.Company, { mode: 'welcome', next: prep } satisfies CompanySceneData);
+      return;
+    }
+    if (target === 'select') this.scene.start(SceneKey.StageSelect, { playerVariant: this.variant, day: this.day } satisfies StageSelectData);
+    else this.scene.start(SceneKey.Prep, prep);
   }
 }
