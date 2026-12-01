@@ -521,5 +521,203 @@
     "catchRadiusRule": "radius < catchRadius <= radius × 2. 목표: 반응 없이 지나치면 75% 이상 성립, 0.3초 안에 반대로 피하면 최소 35% 이상 취소(QA 검증)",
     "releaseSecRule": "releaseSec ≥ 그 액터의 최대 실제 전조(max(warnSec, sim.tellSec 최댓값)) + movement.postTalkHoldSec(0.5)",
     "_designNote": "D-043: 모든 말걸기 전에 말풍선 0.5초 이상 + 다가오는 동작. 말걸기 중·후 의심 가산 없음(시간 손실만). T-124: 위장 중인 플레이어에게는 지나가는 NPC가 말을 걸지 않음 → 위장이 보상받음. T-132(D-054): 액터별 talk.warnSec(말풍선 길이, 실제 = max(warnSec, sim.tellSec)), talk.catchRadius(전조 끝에 이 거리 안이면 성립, 밖이면 취소 후 그쪽을 돌아봄 — 돌아보는 콘은 정상 판정이므로 피한 뒤 멈춰 위장해야 안전), talk.releaseSec(말걸기 직후 그 NPC 시선 무시) 확정."
+  },
+  "leaderboard": {
+    "enabled": false,
+    "_enabledNote": "T-177 기능 플래그. false면 지금 경로(판마다 slackPoints 제출, 이어간 판 제외 = continueAd.submitScoreToLeaderboard false)를 그대로 씀. T-175가 커리어 점수 제출을 켜면 이 블록이 그 필드를 대체(supersedes)",
+    "metric": "career_best_slack_sum",
+    "_metricNote": "D-146 Q2 A: 커리어 점수 = Σ 날짜별 최고 땡땡이 점수. 줄어들지 않는 누적 지표라 리더보드 방식(최고점 유지/덮어쓰기)과 무관, 같은 날 반복은 그날 최고를 넘을 때만 오름",
+    "excludeContinued": false,
+    "_excludeContinuedNote": "D-140: 이어하기 판도 포함(D-056·D-064의 '랭킹에 안 올라감' 폐지). 이어하기는 하루 1번·의심 60% 재개 그대로",
+    "includeItemGames": true,
+    "includeHelperGames": true,
+    "submitOnlyWhenIncreased": true,
+    "retryUnsubmittedOnNextResult": true,
+    "supersedes": [
+      "continueAd.submitScoreToLeaderboard"
+    ],
+    "noticeKey": "lb.include_note",
+    "_noticeNote": "D-140 고지: 리더보드 버튼 옆·이어하기 제안·출근 준비 아이템 칸에 표시. 마케팅 '실력 랭킹' 표현 금지",
+    "ruleNoteKey": "lb.rule_note",
+    "careerUpKey": "lb.career_up",
+    "careerSameKey": "lb.career_same",
+    "continueNoteKey": "continue.ranked_note"
+  },
+  "companyName": {
+    "enabled": false,
+    "_enabledNote": "T-177 기능 플래그. false면 회사 이름 화면·문구 치환 없음",
+    "minLen": 1,
+    "maxLen": 8,
+    "charset": "ksx1001_hangul+ascii_alnum+space",
+    "collapseSpaces": true,
+    "trim": true,
+    "defaultKey": "company.default",
+    "suggestKeys": [
+      "company.suggest_1",
+      "company.suggest_2",
+      "company.suggest_3"
+    ],
+    "askAt": "after_day1_result",
+    "_askAtNote": "D-146 Q10 A: 1일차 결과 직후 '입사 축하' 화면, 건너뛰기 가능(기본값 저장). 설정에서 언제든 변경",
+    "storagePath": "mt.profile.v1.companyName",
+    "neverExport": [
+      "share",
+      "leaderboard",
+      "eventLog",
+      "invite_link"
+    ],
+    "forbidInFacilityLines": true,
+    "allowedParticlesAfter": [
+      "에",
+      "의",
+      "도",
+      "에서",
+      "까지",
+      "만",
+      "부터"
+    ],
+    "_particleNote": "{company} 바로 뒤 한글은 받침 무관 조사로 시작해야 함(검사기). {helper}·{item}도 같은 규칙"
+  },
+  "helper": {
+    "enabled": false,
+    "_enabledNote": "T-177 기능 플래그. false면 동료 링크 읽기·출근 준비 동료 칸·판 중 등장 모두 없음",
+    "unlockDay": 6,
+    "perGameMax": 1,
+    "perRealDayMax": 2,
+    "_perDayNote": "링크는 누구나 열 수 있으므로(보상 없음, 소모 안 함) 하루 2판으로 도움 폭을 묶음. 아이템보다 작은 도움",
+    "dayBoundary": "local_midnight",
+    "consumable": false,
+    "appearAtRatio": [
+      0.35,
+      0.6
+    ],
+    "rngStream": "helper",
+    "rngSeedFormat": "day-{day}-helper",
+    "_rngNote": "등장 '시각'만 시드로 정함(같은 날 = 같은 시각). 등장 여부·효과는 사용자가 정함 — 확률 0. generator.rngStreams 목록은 건드리지 않음(기존 스트림 시드 불변)",
+    "arriveTellSec": 1.5,
+    "arriveKey": "helper.arrive",
+    "effects": {
+      "do_mission": {
+        "pick": "longest_expected_remaining_non_finale",
+        "slackPointsMul": 0.5,
+        "doneKey": "helper.mission_done",
+        "labelKey": "helper.effect_mission"
+      },
+      "distract_lead": {
+        "durationSec": 8,
+        "treatAs": "team_lead_phone_opportunity",
+        "lineKey": "helper.distract_line",
+        "endKey": "helper.distract_end",
+        "labelKey": "helper.effect_distract",
+        "_note": "끝날 때 팀장 기존 복귀 전조(≥ 0.4초) 그대로"
+      }
+    },
+    "blockedDays": [
+      "ceo_visit"
+    ],
+    "_blockedDaysNote": "대표님 순시 날은 동료를 부를 수 없음(helper.ceo_day). 순시 구간과 등장 시각 충돌 계산을 없애 결정적·단순하게",
+    "blockedDuring": [
+      "leave_phase"
+    ],
+    "lanyard": "lanyard_yellow",
+    "_lanyardNote": "features-v4 §9. 아트 스타일 가이드는 노랑(point2)을 보상·의심 표시 색으로 남겨 두었음 → 아트 T-178이 다른 색을 제안하면 이 값만 바꿈(빨강·주황 금지 D-037)",
+    "countsTowardScreenCap": true,
+    "rankingIncluded": true,
+    "invite": {
+      "_comment": "D-143(오너 결정): 일반 공유 링크에 숫자 코드만. 보내는 쪽 보상 없음. 토스 식별키·게임센터 닉네임·회사 이름·플레이어 성별 선택값 미포함. 자유 입력 텍스트 없음(받는 화면에 사용자 생성 텍스트가 뜨지 않음)",
+      "queryParam": "inv",
+      "payloadFormat": "{version}.{look}.{nick}",
+      "version": 1,
+      "deepLinkPath": "intoss://{app}/?inv={payload}",
+      "parse": {
+        "unknownVersion": "ignore_link",
+        "nonInteger": "ignore_link",
+        "outOfRange": "ignore_link",
+        "extraFields": "ignore_link"
+      },
+      "_parseNote": "화이트리스트: 정수 3개, 범위 안일 때만 저장. 하나라도 어긋나면 링크 전체를 조용히 무시(기본값으로 채워 만든 동료가 생기지 않게)",
+      "receivedMax": 5,
+      "dedupeBy": [
+        "look",
+        "nick"
+      ],
+      "whenFull": "drop_oldest",
+      "ignoreOwnLink": true,
+      "_ownLinkNote": "이 기기에서 만든 코드(최근 10개, mt.helpers.v1.ownCodes)와 같으면 저장하지 않고 invite.own_link 안내. 서버가 없어 완벽히 막을 수는 없음(보상이 없어 문제 작음)",
+      "ownCodesKeep": 10,
+      "senderMustPickLook": true,
+      "_senderLookNote": "모습은 기본값 없이 고름(D-088과 같은 원칙). 플레이어 캐릭터 성별에서 자동으로 정하지 않음 → 성별 선택값이 링크로 나가지 않음(D-095)",
+      "defaultNick": 1,
+      "entryPoints": [
+        "title_menu",
+        "result_button",
+        "settings"
+      ],
+      "autoPrompt": false,
+      "shareTextKey": "invite.share_text",
+      "storagePath": "mt.helpers.v1"
+    },
+    "looks": [
+      {
+        "id": 1,
+        "variant": "f",
+        "spriteKey": "helper_f",
+        "outfit": "outfit_a"
+      },
+      {
+        "id": 2,
+        "variant": "m",
+        "spriteKey": "helper_m",
+        "outfit": "outfit_a"
+      },
+      {
+        "id": 3,
+        "variant": "f",
+        "spriteKey": "helper_f",
+        "outfit": "outfit_b"
+      },
+      {
+        "id": 4,
+        "variant": "m",
+        "spriteKey": "helper_m",
+        "outfit": "outfit_b"
+      },
+      {
+        "id": 5,
+        "variant": "f",
+        "spriteKey": "helper_f",
+        "outfit": "outfit_c"
+      },
+      {
+        "id": 6,
+        "variant": "m",
+        "spriteKey": "helper_m",
+        "outfit": "outfit_c"
+      }
+    ],
+    "_looksNote": "남녀 각 3벌(옷 색만 다름, D-093·D-111 머리 규칙 그대로). 남녀 수·옷 색 동일(D-087 대칭). 아트 키는 D-103 규칙 helper_<m|f>, 옷 색은 팔레트 교체(아트 T-178 확인)",
+    "nicknameKeys": [
+      "helper.nick.01",
+      "helper.nick.02",
+      "helper.nick.03",
+      "helper.nick.04",
+      "helper.nick.05",
+      "helper.nick.06",
+      "helper.nick.07",
+      "helper.nick.08",
+      "helper.nick.09",
+      "helper.nick.10",
+      "helper.nick.11",
+      "helper.nick.12",
+      "helper.nick.13",
+      "helper.nick.14",
+      "helper.nick.15",
+      "helper.nick.16",
+      "helper.nick.17",
+      "helper.nick.18",
+      "helper.nick.19",
+      "helper.nick.20"
+    ],
+    "_nicknameNote": "프리셋 별명(번호로만 전달). 톤 원칙: 업무 상황 공감 코미디, 8자 이하, 외모·성별·나이·출신 표현 금지, 비하·자조 비속어(루팡·노예 등) 금지, 성+직함(김대리 등) 금지(실존 인물처럼 읽힘), 실존 상표 금지, '몰래'·시설 단어 금지, 술 금지. 검사기: 길이·시설 단어·금칙 단어"
   }
 }

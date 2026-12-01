@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "_comment": "광고 규칙 테이블. 근거: D-023(플레이 중 광고 금지), D-027(CEO 패스는 출근 준비 화면), D-028(보상형 + 예고형 전면, 배너 없음), D-030(광고 제거 = 전면만 제거), D-031(전면 빈도), D-021(공유 리워드 없음), D-022(버전별 폴백은 개발 담당). 빈도 수치 변경은 오너 승인 사항.",
+  "_comment": "광고 규칙 테이블. 근거: D-023(플레이 중 광고 금지), D-027(CEO 패스는 출근 준비 화면), D-028(보상형 + 예고형 전면, 배너 없음), D-030(광고 제거 = 전면만 제거 → D-138로 이어하기 광고까지 제거), D-031(전면 빈도), D-021(공유 리워드 없음), D-022(버전별 폴백은 개발 담당). 빈도 수치 변경은 오너 승인 사항.",
   "global": {
     "neverDuringPlay": true,
     "playStates": ["intro", "day_phase", "leave_phase", "caught_cutin"],
@@ -58,7 +58,12 @@
         "onNotEarned": "go_to_result_no_retry",
         "onAdUnavailable": "skip_offer_screen",
         "submitScoreToLeaderboard": false,
-        "_comment": "적발 컷인이 끝나 플레이가 멈춘 뒤 제안. rules.continueAd. 수용 기준 D-050 ①~⑧은 design/gdd.md §6-5. D-056: 이어간 판은 리더보드 미제출"
+        "freeWhenEntitled": "remove_ads",
+        "freeLabelKey": "continue.free",
+        "freeDescKey": "continue.free_desc",
+        "freeLeaderboardNoteKey": "continue.ranked_note",
+        "_t177Note": "T-177: D-138 광고 제거 구매자는 광고 없이 '바로 이어하기'(continue.free). 하루 한도는 이 자리의 maxPerDay 1을 함께 씀(D-146 Q6 A), 의심 0.6 재개 그대로. 권리(remove_ads)가 꺼져 있으면(결제 미출시) 지금과 같음. D-140: 이어간 판도 랭킹 포함 — 단 submitScoreToLeaderboard는 지금 제출 경로용으로 false 유지하고, rules.leaderboard.enabled가 켜지면 그 블록(excludeContinued false)이 대체",
+        "_comment": "적발 컷인이 끝나 플레이가 멈춘 뒤 제안. rules.continueAd. 수용 기준 D-050 ①~⑧은 design/gdd.md §6-5. D-056(이어간 판 리더보드 미제출)은 D-140으로 폐지 예정 — 커리어 점수 제출(rules.leaderboard) 전환 시점에 적용"
       },
       {
         "id": "salary_double",
@@ -68,12 +73,48 @@
         "maxPerDay": 12,
         "effect": "double_soft_currency_this_game",
         "buttonOnlyNoPopup": true,
-        "_comment": "게임 내 월급(소프트 재화)만 2배. 토스포인트·현금성 없음(D-004)"
+        "hiddenOnScreens": ["result_overtime_when_night_snack"],
+        "_comment": "게임 내 월급(소프트 재화)만 2배. 토스포인트·현금성 없음(D-004). T-177: 야식 버튼이 보이는 야근 결과 화면에서는 숨김(D-141·D-146 Q8, 결과 화면 보상형 버튼 1개)"
+      },
+      {
+        "id": "item_grant",
+        "screen": "prep",
+        "labelKey": "ad.item_grant",
+        "notCompletedKey": "ad.item_grant_not_completed",
+        "unavailableKey": "ad.continue_unavailable",
+        "condition": "items_enabled_and_unlocked_and_type_grant_left_and_stock_below_max",
+        "maxPerDay": 9,
+        "perTypePerDay": 3,
+        "effect": "grant_chosen_item_1",
+        "onNotEarned": "keep_button_reenabled",
+        "onAdUnavailable": "hide_button",
+        "buttonOnlyNoPopup": true,
+        "featureFlag": "items",
+        "_comment": "T-177(D-135·D-141): 출근 준비 화면에서만. 사용자가 받을 종류를 먼저 고르고(재고 0인 슬롯을 고르면 버튼 표시) 광고 보상 수령 시 그 종류 1개(확률 0). 종류별 하루 3회 = 합계 9(maxPerDay = perTypePerDay × 3, 검사기). 거절은 버튼을 누르지 않는 것 — 팝업 없음. 보상형 전체 12회(D-031) 안"
+      },
+      {
+        "id": "night_snack",
+        "screen": "result_overtime",
+        "labelKey": "ad.night_snack",
+        "descKey": "ad.night_snack_desc",
+        "notCompletedKey": "ad.night_snack_not_completed",
+        "unavailableKey": "ad.continue_unavailable",
+        "condition": "items_enabled_and_unlocked_and_overtime_result",
+        "maxPerDay": 1,
+        "effect": "grant_chosen_item_1",
+        "pickTitleKey": "night.pick_title",
+        "hidesPlacements": ["salary_double"],
+        "onNotEarned": "keep_button_reenabled",
+        "onAdUnavailable": "hide_button",
+        "buttonOnlyNoPopup": true,
+        "featureFlag": "items",
+        "_comment": "T-177(D-139·D-141·D-146 Q8 A): 야근 확정 결과 화면에 버튼 하나. 보상 = 아이템 1개 직접 고르기(확률 0), 하루 1번. 같은 화면 월급 2배 숨김. 실존 브랜드·로고·배달앱 패러디·술 그림 금지(그림은 로고 없는 야식 상자). 보상이 게임 안 아이템이라 결과 기반 포인트 금지(D-004)와 다름"
       }
     ]
   },
   "iap": {
-    "remove_ads": { "priceKrw": 2900, "removes": ["interstitial"], "keepsRewarded": true, "featureFlag": "iap_remove_ads", "enabledUntilBusinessApproved": false }
+    "remove_ads": { "priceKrw": 2900, "removes": ["interstitial", "continue_ad"], "keepsRewarded": true, "keepsRewardedPlacements": ["ceo_pass", "salary_double", "item_grant", "night_snack"], "featureFlag": "iap_remove_ads", "enabledUntilBusinessApproved": false, "nameKey": "shop.remove_ads_name", "descKey": "shop.remove_ads_desc",
+      "_t177Note": "D-138·D-145: 전면광고 + 이어하기 광고 제거, 가격 2,900원 유지(오너). keepsRewarded(true)는 개발 호환용으로 그대로 두고, 남는 보상형 자리 목록은 새 키 keepsRewardedPlacements(스키마 2 유지, 키 교체 없음). 이어하기는 광고 없이 '바로 이어하기'로 남음(continue.freeWhenEntitled). 결제는 사업자 확정 후(D-028)" }
   },
   "counters": {
     "persist": ["installDate", "gamesPlayedLifetime", "gamesSinceLastInterstitial", "interstitialShownToday", "lastInterstitialAt", "rewardedShownToday", "rewardedByPlacementToday"],

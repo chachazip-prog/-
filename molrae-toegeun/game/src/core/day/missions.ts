@@ -5,6 +5,7 @@
  * activityScale: 노출 배율(낮잠 고개 반쯤 숙임 = headDownVisibleStateMultiplier).
  */
 import type { Mechanic } from './types';
+import { BELOW_BAND_MUL_PARAM } from './items';
 
 export type ActivityStatus = 'running' | 'success' | 'fail';
 export type ActivityPosture = 'activity' | 'paused' | 'safe';
@@ -91,8 +92,11 @@ class PourActivity implements Activity {
   private readonly overflow: number;
   private readonly cupsRequired: number;
   private readonly tapAboveBand: string;
+  /** T-175 미션 스피드업(belowBandOnly): 목표 띠 아래 구간에서만 따르는 속도 배율. 띠 안·위는 원래 속도(판정 창 보존) */
+  private readonly belowMul: number;
   constructor(p: Readonly<Record<string, unknown>>) {
     this.rate = num(p, 'pourRatePerSec', 0.45);
+    this.belowMul = num(p, BELOW_BAND_MUL_PARAM, 1);
     this.band = range(p, 'targetBand', [0.75, 0.92]);
     this.overflow = num(p, 'overflowAt', 1);
     this.cupsRequired = Math.max(1, Math.round(num(p, 'cupsRequired', 1)));
@@ -100,7 +104,12 @@ class PourActivity implements Activity {
   }
   tick(dt: number, _c: ActivityCtx, fx: ActivityEffects): ActivityStatus {
     if (this.paused) return 'running';
-    this.level += this.rate * dt;
+    if (this.belowMul !== 1 && this.level < this.band[0]) {
+      // 띠 시작까지는 빠르게, 넘는 순간부터 남은 시간은 원래 속도(한 스텝 안 경계 분할)
+      const fast = this.rate * this.belowMul;
+      const tTo = (this.band[0] - this.level) / fast;
+      this.level = tTo >= dt ? this.level + fast * dt : this.band[0] + this.rate * (dt - tTo);
+    } else this.level += this.rate * dt;
     if (this.level >= this.overflow) { fx.event = 'coffeeOverflow'; return 'fail'; }
     return 'running';
   }

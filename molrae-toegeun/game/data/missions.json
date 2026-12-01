@@ -122,6 +122,12 @@
         "timeoutPenalty": {
           "suspicion": 0.15
         },
+        "itemBoost": [
+          {
+            "param": "pickupSec",
+            "op": "div"
+          }
+        ],
         "params": {
           "pickupSec": 1.5,
           "tapPauses": true,
@@ -177,6 +183,12 @@
         "timeoutPenalty": {
           "suspicion": 0.1
         },
+        "itemBoost": [
+          {
+            "param": "secPerPage",
+            "op": "div"
+          }
+        ],
         "params": {
           "startAtSeatSec": 0.5,
           "pagesRequired": 4,
@@ -238,6 +250,12 @@
         "timeoutPenalty": {
           "suspicion": 0.1
         },
+        "itemBoost": [
+          {
+            "param": "bitesRequired",
+            "op": "ceilDiv"
+          }
+        ],
         "params": {
           "bitesRequired": 5,
           "minIntervalSec": 0.55,
@@ -297,6 +315,12 @@
         "timeoutPenalty": {
           "suspicion": 0.1
         },
+        "itemBoost": [
+          {
+            "param": "cartFillPerSec",
+            "op": "mul"
+          }
+        ],
         "params": {
           "cartFillPerSec": 0.35,
           "itemsRequired": 3,
@@ -356,6 +380,12 @@
         "timeoutPenalty": {
           "suspicion": 0.1
         },
+        "itemBoost": [
+          {
+            "param": "orderSec",
+            "op": "div"
+          }
+        ],
         "params": {
           "orderSec": 2.5,
           "tapPauses": true,
@@ -413,6 +443,13 @@
         "timeoutPenalty": {
           "suspicion": 0.1
         },
+        "itemBoost": [
+          {
+            "param": "pourRatePerSec",
+            "op": "mul",
+            "belowBandOnly": true
+          }
+        ],
         "params": {
           "pourRatePerSec": 0.5,
           "targetBand": [

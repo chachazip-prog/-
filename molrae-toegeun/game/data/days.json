@@ -1031,5 +1031,21 @@
       "ifShort": "승진 보류. 지난 날을 다시 해서 최고 별 갱신(최고 기록만 반영)",
       "dayUnlock": "전날을 ★1 이상(적발 아님)으로 마치면 다음 날 해금"
     }
+  },
+  "stages": {
+    "enabled": false,
+    "_enabledNote": "T-177 기능 플래그. false면 지금처럼 타이틀 '{n}일차 출근'만(출근부·HUD 일차 표시 없음). 판 안 동작과 무관",
+    "careerTotalDays": 64,
+    "_careerTotalNote": "D-146 Q1 A: 승진 구간 인턴~부장 = max(ranks[*].dayRange[1]). 검사기가 ranks와 대조. 65일차부터 임원 엔드리스(따로 표기)",
+    "endlessFromDay": 65,
+    "successMinStars": 2,
+    "_successNote": "출근부 '성공' = ★2 이상 = 밸런스 목표(초반 성공률 70~80%)의 성공 정의",
+    "selectUnlockAfterDay": 2,
+    "promotionRecheckOnReplay": true,
+    "endlessPageSize": 15,
+    "hudFormat": "n_over_total",
+    "endlessIcon": "ui_endless",
+    "regressionMaxDay": 400,
+    "_regressionNote": "D-146: 엔드리스 생성 맵 QA 회귀 범위 400일(G17 폴백 0). 생성 검증은 런타임에 그대로 돎"
   }
 }

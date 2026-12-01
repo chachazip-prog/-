@@ -22,6 +22,7 @@
       "reward": { "slackPoints": 150 },
       "failPenalty": { "suspicion": 0.15 },
       "timeoutPenalty": { "suspicion": 0.0 },
+      "itemBoost": [{ "param": "pourRatePerSec", "op": "mul", "belowBandOnly": true }],
       "params": {
         "pourRatePerSec": 0.45,
         "targetBand": [0.75, 0.92],
@@ -64,6 +65,7 @@
       "reward": { "slackPoints": 200 },
       "failPenalty": { "suspicion": 0.0 },
       "timeoutPenalty": { "suspicion": 0.2 },
+      "itemBoost": [{ "param": "insideRestSec", "op": "div" }],
       "params": {
         "insideRestSec": 3.0,
         "insideBonusMaxSec": 4.0,
@@ -99,6 +101,7 @@
       "reward": { "slackPoints": 180 },
       "failPenalty": { "suspicion": 0.2 },
       "timeoutPenalty": { "suspicion": 0.0 },
+      "itemBoost": [{ "param": "fatigueRecoverPerSec", "op": "mul" }],
       "params": {
         "fatigueStart": 1.0,
         "fatigueRecoverPerSec": 0.25,
@@ -140,6 +143,7 @@
       "reward": { "slackPoints": 170 },
       "failPenalty": { "suspicion": 0.0 },
       "timeoutPenalty": { "suspicion": 0.1 },
+      "itemBoost": [{ "param": "cartFillPerSec", "op": "mul" }],
       "params": {
         "cartFillPerSec": 0.3,
         "itemsRequired": 2,
@@ -179,6 +183,7 @@
       "reward": { "slackPoints": 160, "snackStock": 1 },
       "failPenalty": { "suspicion": 0.0 },
       "timeoutPenalty": { "suspicion": 0.0 },
+      "itemBoost": [{ "param": "bitesRequired", "op": "ceilDiv" }],
       "params": {
         "bitesRequired": 6,
         "minIntervalSec": 0.55,
