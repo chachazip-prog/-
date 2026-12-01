@@ -474,6 +474,8 @@ export interface Fairness {
   onsets: number;
   onsetNoLead: number;
   onsetNoLeadSamples: string[];
+  /** 선행 0.4초 미달: 인물·원인·상태별 수 */
+  onsetNoLeadBy: Record<string, number>;
   onsetCauses: Record<string, number>;
   looks: number;
   lookShortTell: number;
@@ -484,7 +486,7 @@ export interface Fairness {
 }
 
 export function newFairness(): Fairness {
-  return { gazeTicks: 0, offscreenGazeTicks: 0, cameraMismatchTicks: 0, unexplainedRiseTicks: 0, onsets: 0, onsetNoLead: 0, onsetNoLeadSamples: [], onsetCauses: {}, looks: 0, lookShortTell: 0, lookWithoutTell: 0, lookSamples: [], fakes: {}, hudRowGazeTicks: 0 };
+  return { gazeTicks: 0, offscreenGazeTicks: 0, cameraMismatchTicks: 0, unexplainedRiseTicks: 0, onsets: 0, onsetNoLead: 0, onsetNoLeadSamples: [], onsetNoLeadBy: {}, onsetCauses: {}, looks: 0, lookShortTell: 0, lookWithoutTell: 0, lookSamples: [], fakes: {}, hudRowGazeTicks: 0 };
 }
 
 export interface TalkStat { warn: number; armed: number; talk: number; cancel: Record<string, number>; releaseGainTicks: number; postHoldViol: number; talkSec: number }
@@ -785,6 +787,7 @@ export function runDay(content0: DayContent, botP: BotParams, seed: string, opts
         const ok = window.length >= LEAD && window.every(Boolean);
         if (!ok) {
           fair.onsetNoLead++;
+          { const k = `${key}|${cause}|${s.mode}->${n.mode}|${n.stopId ?? '-'}|${sim.phase}`; fair.onsetNoLeadBy[k] = (fair.onsetNoLeadBy[k] ?? 0) + 1; }
           if (fair.onsetNoLeadSamples.length < 8) fair.onsetNoLeadSamples.push(`${content.day}일 ${seed} t=${now.toFixed(2)} ${key} 창 ${window.filter(Boolean).length}/${LEAD}틱 ${cause}`);
         }
       }
