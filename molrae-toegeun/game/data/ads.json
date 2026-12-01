@@ -86,11 +86,12 @@
         "maxPerDay": 9,
         "perTypePerDay": 3,
         "effect": "grant_chosen_item_1",
+        "labelVars": { "left": "today_remaining_for_chosen_type", "max": "perTypePerDay" },
         "onNotEarned": "keep_button_reenabled",
         "onAdUnavailable": "hide_button",
         "buttonOnlyNoPopup": true,
         "featureFlag": "items",
-        "_comment": "T-177(D-135·D-141): 출근 준비 화면에서만. 사용자가 받을 종류를 먼저 고르고(재고 0인 슬롯을 고르면 버튼 표시) 광고 보상 수령 시 그 종류 1개(확률 0). 종류별 하루 3회 = 합계 9(maxPerDay = perTypePerDay × 3, 검사기). 거절은 버튼을 누르지 않는 것 — 팝업 없음. 보상형 전체 12회(D-031) 안"
+        "_comment": "T-180: 버튼 {left}/{max} = 그 종류의 오늘 남은 횟수/종류별 하루 상한(본 횟수 아님). T-177(D-135·D-141): 출근 준비 화면에서만. 사용자가 받을 종류를 먼저 고르고(재고 0인 슬롯을 고르면 버튼 표시) 광고 보상 수령 시 그 종류 1개(확률 0). 종류별 하루 3회 = 합계 9(maxPerDay = perTypePerDay × 3, 검사기). 거절은 버튼을 누르지 않는 것 — 팝업 없음. 보상형 전체 12회(D-031) 안"
       },
       {
         "id": "night_snack",
@@ -113,7 +114,8 @@
     ]
   },
   "iap": {
-    "remove_ads": { "priceKrw": 2900, "removes": ["interstitial", "continue_ad"], "keepsRewarded": true, "keepsRewardedPlacements": ["ceo_pass", "salary_double", "item_grant", "night_snack"], "featureFlag": "iap_remove_ads", "enabledUntilBusinessApproved": false, "nameKey": "shop.remove_ads_name", "descKey": "shop.remove_ads_desc",
+    "remove_ads": { "priceKrw": 2900, "removes": ["interstitial", "continue_ad"], "keepsRewarded": true, "keepsRewardedPlacements": ["ceo_pass", "salary_double", "item_grant", "night_snack"], "featureFlag": "iap_remove_ads", "enabledUntilBusinessApproved": false, "nameKey": "shop.remove_ads_name", "descKey": "shop.remove_ads_desc", "withdrawalNoteKey": "shop.remove_ads_withdrawal_note", "refundContactKey": "shop.refund_contact", "restoreKeys": ["shop.restore", "shop.restore_done", "shop.restore_none", "shop.restore_failed", "shop.restore_scope_note"],
+      "_t180Note": "D-148: 광고 제거 청약철회 기본안 = 7일 안 취소 가능, 취소 시 광고 복귀(결제를 켜기 전 오너 확정, 제한하려면 전문가 확인). 복원은 광고 제거만(아이템은 기기 저장이라 복원 대상 아님)",
       "_t177Note": "D-138·D-145: 전면광고 + 이어하기 광고 제거, 가격 2,900원 유지(오너). keepsRewarded(true)는 개발 호환용으로 그대로 두고, 남는 보상형 자리 목록은 새 키 keepsRewardedPlacements(스키마 2 유지, 키 교체 없음). 이어하기는 광고 없이 '바로 이어하기'로 남음(continue.freeWhenEntitled). 결제는 사업자 확정 후(D-028)" }
   },
   "counters": {

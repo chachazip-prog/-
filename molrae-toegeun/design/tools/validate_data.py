@@ -1449,9 +1449,14 @@ else:
         err("rules.leaderboard: 아이템·동료 판 포함(D-135·D-146 Q11)")
     if LB_.get("metric") != "career_best_slack_sum" or LB_.get("submitOnlyWhenIncreased") is not True:
         err("rules.leaderboard: 커리어 점수(날짜별 최고 합)·올랐을 때만 제출(D-146 Q2)")
-    if S.get(LB_.get("noticeKey", "")) != "아이템·이어하기를 쓴 판도 랭킹에 반영돼요":
-        err("rules.leaderboard.noticeKey 문구가 D-140 고지와 다름")
+    nt_ = S.get(LB_.get("noticeKey", ""), "")
+    for w_ in ("아이템", "이어하기") + (("동료",) if rules.get("helper") else ()):
+        if w_ not in nt_:
+            err(f"rules.leaderboard.noticeKey 문구에 '{w_}' 없음(D-140 고지, 동료 판 포함 D-146 Q11·D-148)")
 SUP_ = T["strings.ko"].get("copyRules", {}).get("supersededKeys", {})
+for old_ in ("ad.continue_leaderboard_note", "result.leaderboard_skipped_continue"):
+    if old_ in S and old_ not in SUP_.get("keys", {}):
+        err(f"copyRules.supersededKeys에 {old_} 없음(D-140과 정반대 문구, T-180)")
 for old_, new_ in SUP_.get("keys", {}).items():
     if old_ not in S or (new_ is not None and new_ not in S):
         err(f"copyRules.supersededKeys: {old_} → {new_} 키 없음")
@@ -1569,10 +1574,75 @@ else:
     for p_, k_, v_ in walk_json(HP_):
         if k_ in ("reward", "rewards", "senderReward", "inviteReward"):
             err(f"rules.helper{p_}: 초대 보상 필드 금지(D-143 보내는 쪽 보상 없음)")
-    st_ = S.get(inv_.get("shareTextKey", ""), "")
-    if re.search(r"(지급|보상|받아|선물|공짜|무료)", st_):
-        err(f"strings.{inv_.get('shareTextKey')}: 공유 문구에 보상 약속 금지(컴플라이언스 §7-4 ③)")
+    SH_ = T["strings.ko"].get("copyRules", {}).get("shareText", {})
+    sh_words = SH_.get("forbiddenWords") or ["지급", "보상", "받아", "선물", "공짜", "무료"]
+    for w_ in ("혜택", "경품"):
+        if w_ not in sh_words:
+            err(f"copyRules.shareText.forbiddenWords에 '{w_}' 없음(T-180)")
+    for key_ in set(SH_.get("keys", [])) | {inv_.get("shareTextKey", "")}:
+        hit_ = [w_ for w_ in sh_words if w_ in S.get(key_, "")]
+        if hit_:
+            err(f"strings.{key_}: 공유 문구 금지어 {hit_}(보상·혜택 약속 금지, D-143·copy-review-v4 §3-1)")
     V4_REPORT.append(f"동료 기능 {'켜짐' if HP_.get('enabled') else '꺼짐'} · 모습 {len(looks_)} · 별명 {len(nk_)} · 하루 {HP_.get('perRealDayMax')}판")
+
+# (7b) 효과 수치 자리표시자 ↔ 데이터 대조 (T-180, copy-review-v4 RF-1)
+def data_path(path_):
+    cur_ = T
+    for part_ in re.findall(r"[^.\[\]]+|\[[^\]]+\]", path_):
+        if part_.startswith("["):
+            k_, v_ = part_[1:-1].split("=")
+            cur_ = next((x for x in cur_ if isinstance(x, dict) and str(x.get(k_)) == v_), None)
+        else:
+            cur_ = cur_.get(part_) if isinstance(cur_, dict) else None
+        if cur_ is None:
+            return None
+    return cur_
+
+
+def fmt_num(v_):
+    return ("%f" % v_).rstrip("0").rstrip(".") if isinstance(v_, float) else str(v_)
+
+
+DPH_ = T["strings.ko"].get("copyRules", {}).get("dataPlaceholders", {}).get("keys", {})
+if not DPH_:
+    err("strings.ko.copyRules.dataPlaceholders 없음(T-180)")
+dph_report = []
+for key_, phs_ in DPH_.items():
+    txt_ = S.get(key_)
+    if not isinstance(txt_, str):
+        err(f"copyRules.dataPlaceholders.{key_}: 문자열 없음")
+        continue
+    for ph_, path_ in phs_.items():
+        val_ = data_path(path_)
+        if not isinstance(val_, (int, float)) or isinstance(val_, bool):
+            err(f"copyRules.dataPlaceholders.{key_}.{ph_}: 데이터 경로 {path_} 값이 숫자가 아님")
+            continue
+        if ph_ not in txt_:
+            err(f"strings.{key_}: 자리표시자 {ph_} 없음(효과 수치는 데이터에서 채움, T-180)")
+        if re.search(r"(?<![\d.])" + re.escape(fmt_num(val_)) + r"(?![\d.])", txt_):
+            err(f"strings.{key_}: 데이터 값 {fmt_num(val_)}을 숫자로 직접 씀 → {ph_}로(T-180)")
+        dph_report.append(f"{key_} {ph_}={fmt_num(val_)}")
+# 아이템·동료 효과 수치가 다른 문구에 하드코딩됐는지(배·초 단위)
+eff_vals_ = {}
+if IT_:
+    for it_ in IT_.get("items", []):
+        e_ = it_.get("effect", {})
+        if "mul" in e_ and it_["id"] == "mission_boost":
+            eff_vals_[fmt_num(e_["mul"]) + "배"] = "items.mission_boost.mul"
+        if "durationSec" in e_:
+            eff_vals_[fmt_num(e_["durationSec"]) + "초"] = f"items.{it_['id']}.durationSec"
+if HP_:
+    eff_vals_[fmt_num(HP_.get("effects", {}).get("distract_lead", {}).get("durationSec", -1)) + "초"] = "helper.distract_lead.durationSec"
+for k_, v_ in S.items():
+    if not (k_.startswith(("item.", "helper.", "shop.", "ad.item_grant", "ad.night_snack"))) or not isinstance(v_, str):
+        continue
+    for lit_, src_ in eff_vals_.items():
+        if re.search(r"(?<![\d.])" + re.escape(lit_), v_):
+            err(f"strings.{k_}: 효과 수치 '{lit_}' 하드코딩 → 자리표시자 + copyRules.dataPlaceholders({src_}), T-180")
+if "{left}" not in S.get("ad.item_grant", "") or "남은" not in S.get("ad.item_grant", ""):
+    err("strings.ad.item_grant: '남은 횟수' {left}/{max}로 의미 명시(T-180)")
+if dph_report:
+    V4_REPORT.append("문구 수치 자리표시자: " + " · ".join(dph_report))
 
 # (8) 문구 형식
 if len(S.get("item.cloak.button_hint", "")) > 3:

@@ -125,10 +125,14 @@
       }
     ],
     "noticeKeys": [
-      "shop.device_only_note",
       "shop.consume_note",
-      "shop.withdrawal_note"
+      "shop.device_only_note",
+      "shop.withdrawal_note",
+      "shop.refund_contact",
+      "shop.trial_note",
+      "shop.minor_note"
     ],
-    "grantedOrderIdsKeep": 50
+    "grantedOrderIdsKeep": 50,
+    "_noticeNote": "T-180(D-148, copy-review-v4 §2-8): 이 문구들은 구매 버튼과 같은 화면, 결제 전에 표시. 좁으면 접기 영역에 두되 첫 구매 때는 펼친 상태. shop.buy·shop.close는 같은 크기·같은 강조(D-141)"
   }
 }

@@ -556,6 +556,7 @@ interface AdsTable {
 | 2 (T-171) | 2026-11-26 | D-131(조작 사양 Q1~Q9 승인) §12 반영 + 개발 T-164 데이터 요청 + D-130 회의 검토. **필드 추가·값 수정만, 키 이름·계층 변경 없음, 폐지 필드·키는 남김(Q9 A) → schemaVersion 2 유지**(layout·missions 3 유지, 상세 `data-schema-v3-draft.md` §8 T-171). 아래 상세 |
 | 초안 (T-173) | 2026-12-01 | **미반영 초안**(QA T-168이 현재 데이터로 측정 중이라 JSON은 바꾸지 않음). 새 테이블 `items.json`(schemaVersion 2로 시작) + `days.stages`·`rules.leaderboard`·`rules.companyName`·`rules.helper`·`ads` 자리 2개·`iap` 변경·미션 `itemBoost`. 기존 키 이름·계층 변경은 `ads.iap.remove_ads.removes` 값과 `keepsRewarded` → `keepsRewardedPlacements` 교체 1건뿐(아래 §13-5, 개발 합의 필요). 규칙은 `design/features-v4.md` |
 | 2 (T-177) | 2026-12-01 | T-173 초안 반영 + D-140·D-141·D-143~D-146. **필드·테이블 추가와 값 추가만, 키 이름·계층 변경 없음 → schemaVersion 2 유지**(layout·missions 3 유지). 새 테이블 `items.json`(2). `days.stages`·`rules.leaderboard`·`rules.companyName`·`rules.helper`·미션 `itemBoost`·`ads` 자리 2개·continue 무광고 필드·`keepsRewardedPlacements`(새 키, `keepsRewarded`는 유지). 값 변경 2건: `ads.iap.remove_ads.removes`에 `continue_ad` 추가, `strings.result.star3` 30% → 15%. 초안 대비 바뀐 점: `excludeContinued` true → false(D-140), `dailyUseCap` 4 → null(D-144), `adGrantPerDay` 3 → `adGrantPerTypePerDay` 3(D-141), 꾸러미 S/L → 종류별 3개 상품(D-145), `suggestKey` → `suggestKeys`, `storageKey` → `storagePath`, 동료 링크 블록(D-143). 모든 새 기능 `enabled: false`. 상세 §13 |
+| 2 (T-180) | 2026-12-01 | D-148: 컴플라이언스 문구 수정안 반영(strings 수정 9·추가 8, 효과 수치 자리표시자 5곳 + `copyRules.dataPlaceholders`·`shareText`), `items.iap.noticeKeys`, `ads` remove_ads 고지 키·item_grant `labelVars`. **필드 추가·문구 수정만 → schemaVersion 2 유지**. 상세 §13-6 |
 
 ### v1 → v2 상세
 - **신규 테이블**: `maps`, `patrols`, `interrupts`, `ads`.
@@ -973,6 +974,14 @@ helper: {                                // D-143·D-146 Q11 확정
   - `variableParticles`: `{company}`·`{helper}`·`{item}` 뒤 받침 무관 조사만(검사기 오류).
   - `helperNicknames`: 별명 8자·금지 단어.
 - 검사기: '랭킹에 안 올라감' 류 문구 금지(supersededKeys 제외, D-140), 시설 문구에 `{company}` 금지, `shop.*`에 원화 숫자 금지·`{price}` 사용, `item.cloak.button_hint` ≤ 3자.
+- **T-180(D-148, `compliance/copy-review-v4.md` §6 반영)**
+  - 문구 수정: `shop.withdrawal_note`(본안)·`shop.device_only_note`·`shop.consume_note`·`shop.purchase_failed`·`shop.remove_ads_desc`(하루 1번)·`shop.restore`·`shop.restore_done`·`invite.share_text`·`lb.include_note`(동료 포함).
+  - 문구 추가 8개: `shop.refund_contact`·`shop.remove_ads_withdrawal_note`(7일 취소·취소 시 광고 복귀, 결제 켜기 전 오너 확정)·`shop.trial_note`·`shop.minor_note`·`shop.purchase_canceled`·`shop.restore_none`·`shop.restore_failed`·`shop.restore_scope_note`.
+  - 효과 수치 자리표시자: `item.mission_boost.desc` `{mult}`, `item.cloak.desc` `{sec}`, `helper.effect_distract` `{sec}`, `shop.inventory_full` `{max}`, `ad.item_grant` `{max}`. 대응 데이터 경로는 `copyRules.dataPlaceholders`(숫자는 끝의 0을 지운 10진수). 검사기: 자리표시자 존재·데이터 값 숫자·같은 값 직접 쓰기 금지, 아이템·동료 효과 수치('1.5배'·'15초'·'8초') 하드코딩 금지.
+  - `ad.item_grant` "광고 보고 {item} 받기 (오늘 남은 횟수 {left}/{max})": `{left}` = 그 종류 오늘 남은 횟수(본 횟수 아님), `ads` item_grant `labelVars`.
+  - `copyRules.shareText`: 공유 문구 금지어(지급·보상·선물·공짜·무료·포인트·아이템·혜택·경품·받아).
+  - 옛 문구 `ad.continue_leaderboard_note`·`result.leaderboard_skipped_continue`가 `supersededKeys`에 있는지 검사(정반대 문구 동시 표시 방지).
+  - 상점 고지 키: `items.iap.noticeKeys` 6개(결제 전 같은 화면), `ads.iap.remove_ads.withdrawalNoteKey`·`refundContactKey`·`restoreKeys`.
 
 ### 13-7. Storage (개발 소유, 참고)
 `mt.progress.v2`·`mt.profile.v1`·`mt.inventory.v1`(하루 사용 수 없음, 광고 받기 종류별 카운터)·`mt.helpers.v1`·`mt.entitlements.v1` 구조는 features-v4 §11에 있습니다.

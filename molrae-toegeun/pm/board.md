@@ -121,4 +121,4 @@
 | T-177 | mt-game-designer | v4 데이터 반영(기능 플래그 기본 off 또는 동작 불변), 문구 약 100키, 기획서 D-140·D-143~D-146 반영 수정, result.star3 문구 수정 | T-173 | 완료 |
 | T-178 | mt-pixel-artist | v4 아트: 아이템 아이콘 3종, 망토 겹침, 운동화 먼지, 출근부 칸 5상태·자물쇠·별, 무한 아이콘, HUD 망토 버튼·게이지, 간판·현판, 야식 상자, 상점 카드, 도우미 | T-173 | 진행 |
 | T-179 | mt-compliance | 문구 검토: shop.withdrawal_note(청약철회), shop.device_only_note(기기 저장·유실), invite.share_text(공유) | T-177 | 완료 |
-| T-180 | mt-game-designer | copy-review-v4.md §6 문구 수정·신규 키 반영, 검사기 금지어(혜택·경품)·효과 수치 자리표시자 검사 | T-179 | 진행 |
+| T-180 | mt-game-designer | copy-review-v4.md §6 문구 수정·신규 키 반영, 검사기 금지어(혜택·경품)·효과 수치 자리표시자 검사 | T-179 | 완료 |
