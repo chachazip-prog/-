@@ -527,7 +527,7 @@ export interface RunResult {
   day: number; bot: string; seed: string; rank: string;
   outcome: string; stars: number; timeSec: number; peak: number; work: number; quota: number;
   missionsDone: number; missionsTotal: number; missionsRequired: number;
-  missions: { id: string; started: boolean; state: string; reason?: string; sec?: number; goSec?: number; backSec?: number }[];
+  missions: { id: string; started: boolean; state: string; reason?: string; sec?: number; goSec?: number | undefined; backSec?: number | undefined }[];
   /** 업무 할당량·필수 미션을 처음 다 채운 근무 시각(초). 근무 여유 = dayPhaseSec − readyAt */
   readyAt: number | null; dayPhaseSec: number;
   caughtBy: string | null; caughtCause: string | null;

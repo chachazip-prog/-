@@ -619,7 +619,7 @@
     "blockedDuring": [
       "leave_phase"
     ],
-    "lanyard": "lanyard_yellow",
+    "lanyard": "lanyard_white",
     "_lanyardNote": "features-v4 §9. 아트 스타일 가이드는 노랑(point2)을 보상·의심 표시 색으로 남겨 두었음 → 아트 T-178이 다른 색을 제안하면 이 값만 바꿈(빨강·주황 금지 D-037)",
     "countsTowardScreenCap": true,
     "rankingIncluded": true,
