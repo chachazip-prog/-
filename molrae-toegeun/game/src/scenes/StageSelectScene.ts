@@ -1,0 +1,222 @@
+/**
+ * T-175 출근부(스테이지 선택, features-v4 §2). 64일(승진 구간) + 65일부터 임원 엔드리스(15칸 페이지).
+ * 칸 상태: 잠김·NEW·도전 중(★0)·통과(★1)·성공(★2 이상, successMinStars)·완벽(★3). 칸을 누르면 상세, [n일차 출근]으로 출근 준비(두 단계).
+ * 재플레이: 별은 최고 기록만, 결과 직후 승진 재심사(meta/career.applyDayResultV2).
+ */
+import Phaser from 'phaser';
+import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../config/display';
+import { getStrings, loadDayContent } from '../content';
+import type { PlayerVariant } from '../content/gender';
+import { cellState, rankPromoView, stageTabs, tabIndexOfDay, totalStars, type CellState, type ProgressV2, type StageTab } from '../meta/career';
+import { getPlatform } from '../platform';
+import { color } from '../render/palette';
+import { ATLAS_KEY } from '../render/sprites';
+import { loadProgress } from '../state/progress';
+import { v4 } from '../state/v4';
+import { UiButton } from '../ui/button';
+import { addPixelText, placeText, setPixelText, setWrap, type UIText } from '../ui/pixelText';
+import { ART, Toast, addArt, drawStars, frameOf, tk } from '../ui/v4ui';
+import { SceneKey } from './keys';
+import type { PrepSceneData } from './PrepScene';
+
+export interface StageSelectData { playerVariant?: PlayerVariant | null; day?: number }
+
+const CELL_W = 28, CELL_H = 36, GAP = 6, LEFT = 8, TOP = 60;
+
+export class StageSelectScene extends Phaser.Scene {
+  private p!: ProgressV2;
+  private tabs: StageTab[] = [];
+  private tab = 0;
+  private selected = 1;
+  private variant: PlayerVariant | null = null;
+  private pageObjs: Phaser.GameObjects.GameObject[] = [];
+  private cellHits: { day: number; x: number; y: number }[] = [];
+  private g!: Phaser.GameObjects.Graphics;
+  private tabLabel!: UIText;
+  private promo!: UIText;
+  private detail!: UIText;
+  private goBtn!: UiButton;
+  private back!: UiButton;
+  private prev!: UiButton;
+  private next!: UiButton;
+  private toast!: Toast;
+  private ready = false;
+  private downX: number | null = null;
+  private shake: { day: number; left: number } | null = null;
+  private wantDay = 0;
+
+  constructor() { super(SceneKey.StageSelect); }
+
+  init(data: StageSelectData): void {
+    this.variant = data?.playerVariant ?? null;
+    this.wantDay = data?.day ?? 0;
+    this.ready = false;
+    this.pageObjs = [];
+  }
+
+  create(): void {
+    const str = getStrings();
+    const ink = color('outline');
+    const cx = LOGICAL_WIDTH / 2;
+    this.cameras.main.setBackgroundColor(color('wall'));
+    this.add.rectangle(0, 0, LOGICAL_WIDTH, 24, 0xffffff, 1).setOrigin(0, 0);
+    placeText(addPixelText(this, 0, 0, str.t('stage.select_title'), { role: 'body', color: ink }), cx, 12, 0.5, 0.5);
+    this.back = new UiButton(this, 3, 3, 24, 18, tk(str, 'stage.back'), { depth: 10, style: 'normal', role: 'label' });
+    this.g = this.add.graphics().setDepth(1);
+    this.prev = new UiButton(this, 6, 27, 22, 18, '◀', { depth: 10, style: 'normal', role: 'label' });
+    this.next = new UiButton(this, LOGICAL_WIDTH - 28, 27, 22, 18, '▶', { depth: 10, style: 'normal', role: 'label' });
+    this.tabLabel = addPixelText(this, 0, 0, '', { role: 'label', color: ink });
+    this.promo = addPixelText(this, 0, 0, '', { role: 'label', color: color('dark') });
+    this.add.rectangle(8, 186, LOGICAL_WIDTH - 16, 48, 0xffffff, 0.96).setOrigin(0, 0).setStrokeStyle(1, color('mid'));
+    this.detail = addPixelText(this, 0, 0, '', { role: 'label', color: ink, lineSpacing: 3 });
+    setWrap(this.detail, LOGICAL_WIDTH - 28);
+    this.goBtn = new UiButton(this, 10, 240, LOGICAL_WIDTH - 20, 34, '', { depth: 10, style: 'primary' });
+    this.toast = new Toast(this, LOGICAL_HEIGHT - 50);
+    void loadProgress(getPlatform().storage).then((p) => {
+      if (!this.scene.isActive()) return;
+      this.p = p;
+      const cfg = v4().stages;
+      this.tabs = stageTabs(p, cfg);
+      this.selected = Math.min(p.unlockedDay, Math.max(1, this.wantDay || p.unlockedDay));
+      this.tab = tabIndexOfDay(this.tabs, this.selected);
+      const ts = totalStars(p, cfg);
+      const starTxt = addPixelText(this, 0, 0, str.t('stage.total_stars', { have: ts.have, max: ts.max }), { role: 'label', color: ink });
+      placeText(starTxt, LOGICAL_WIDTH - 4, 12, 1, 0.5);
+      const foot = this.p.unlockedDay >= cfg.endlessFromDay
+        ? str.t('stage.footer_endless', { total: cfg.careerTotalDays, n: this.p.unlockedDay - cfg.endlessFromDay + 1 })
+        : str.t('stage.footer', { total: cfg.careerTotalDays, n: this.p.unlockedDay });
+      placeText(addPixelText(this, 0, 0, foot, { role: 'label', color: color('dark') }), cx, 296, 0.5, 0.5);
+      this.drawPage();
+      this.ready = true;
+    });
+    this.input.on(Phaser.Input.Events.POINTER_DOWN, (ptr: Phaser.Input.Pointer) => { this.downX = ptr.x; });
+    this.input.on(Phaser.Input.Events.POINTER_UP, (ptr: Phaser.Input.Pointer) => this.onUp(ptr));
+  }
+
+  private onUp(ptr: Phaser.Input.Pointer): void {
+    if (!this.ready) return;
+    const dx = this.downX !== null ? ptr.x - this.downX : 0;
+    this.downX = null;
+    // 직급 탭 스와이프
+    if (Math.abs(dx) > 36 && ptr.y > 24 && ptr.y < 186) { this.turn(dx < 0 ? 1 : -1); return; }
+    const x = ptr.x, y = ptr.y;
+    if (this.back.contains(x, y)) { this.scene.start(SceneKey.Title, {}); return; }
+    if (this.prev.contains(x, y)) { this.turn(-1); return; }
+    if (this.next.contains(x, y)) { this.turn(1); return; }
+    if (this.goBtn.contains(x, y)) {
+      this.scene.start(SceneKey.Prep, { day: this.selected, playerVariant: this.variant } satisfies PrepSceneData);
+      return;
+    }
+    const c = this.cellHits.find((h) => x >= h.x - 2 && x < h.x + CELL_W + 2 && y >= h.y - 2 && y < h.y + CELL_H + 2);
+    if (!c) return;
+    if (c.day > this.p.unlockedDay) {
+      this.shake = { day: c.day, left: 0.3 };
+      this.toast.show(getStrings().t('stage.locked_toast'));
+      return;
+    }
+    this.selected = c.day;
+    this.drawPage();
+  }
+
+  private turn(d: number): void {
+    const n = Phaser.Math.Clamp(this.tab + d, 0, this.tabs.length - 1);
+    if (n === this.tab) return;
+    this.tab = n;
+    this.drawPage();
+  }
+
+  private drawPage(): void {
+    const str = getStrings();
+    const cfg = v4().stages;
+    for (const o of this.pageObjs) o.destroy();
+    this.pageObjs = [];
+    this.cellHits = [];
+    const g = this.g;
+    g.clear();
+    const t = this.tabs[this.tab]!;
+    const r = t.rank;
+    setPixelText(this.tabLabel, t.endless ? str.t('stage.rank_tab_endless', { from: t.from, to: t.to }) : str.t('stage.rank_tab', { rank: str.t(r.nameKey), from: t.from, to: t.to }));
+    placeText(this.tabLabel, LOGICAL_WIDTH / 2, 36, 0.5, 0.5);
+    this.prev.setEnabled(this.tab > 0);
+    this.next.setEnabled(this.tab < this.tabs.length - 1);
+    const rankLocked = this.p.unlockedDay < t.from;
+    const pv = rankPromoView(this.p, r);
+    let promo = '';
+    if (rankLocked) promo = str.t('stage.rank_locked');
+    else if (!t.endless && pv.need !== null) {
+      promo = pv.done ? str.t('stage.promo_done')
+        : pv.waiting ? str.t('stage.promo_wait', { n: Math.max(0, pv.need - pv.have) })
+          : str.t('stage.promo_need', { n: Math.max(0, pv.need - pv.have), have: pv.have, need: pv.need });
+    } else if (t.endless) promo = str.t('stage.endless_label');
+    setPixelText(this.promo, promo);
+    placeText(this.promo, LOGICAL_WIDTH / 2, 51, 0.5, 0.5);
+    // 칸(엔드리스 마지막 페이지는 frontier까지만)
+    const last = t.endless ? Math.min(t.to, Math.max(t.from, this.p.unlockedDay)) : t.to;
+    let i = 0;
+    for (let d = t.from; d <= last; d++, i++) {
+      const col = i % 5, row = Math.floor(i / 5);
+      let x = LEFT + col * (CELL_W + GAP);
+      const y = TOP + row * (CELL_H + GAP);
+      if (this.shake?.day === d) x += Math.round(Math.sin(this.shake.left * 60) * 2);
+      this.cellHits.push({ day: d, x, y });
+      this.drawCell(g, x, y, d, cellState(this.p, cfg, d), d === this.selected, pv.waiting && (this.p.bestStars[String(d)] ?? 0) < 2);
+    }
+    // 상세
+    const d = this.selected;
+    const st = cellState(this.p, cfg, d);
+    let det = '';
+    try {
+      const c = loadDayContent(d, this.variant);
+      const rk = cfg.ranks.find((x) => d >= x.from && (x.to === null || d <= x.to));
+      det = str.t('stage.detail_title', { n: d, rank: rk ? str.t(rk.nameKey) : '', weekday: str.t(`day.weekday.${c.weekday}`) });
+      const best = this.p.bestStars[String(d)];
+      if (best === undefined) det += `\n${str.t('stage.detail_none')}`;
+      else {
+        const label = str.t(best >= 3 ? 'stage.label_perfect' : best >= 2 ? 'stage.label_leave' : best >= 1 ? 'stage.label_overtime' : 'stage.label_caught');
+        det += `\n${str.t('stage.detail_best', { stars: best, label, points: this.p.bestSlackAny[String(d)] ?? 0 })}`;
+      }
+      det += `\n${str.t('stage.detail_missions', { n: c.missions.length, req: c.missionsRequired })}`;
+    } catch { det = str.t('stage.detail_none'); }
+    void st;
+    setPixelText(this.detail, det);
+    placeText(this.detail, 14, 191, 0, 0);
+    this.goBtn.setText(str.t('stage.go', { n: d }));
+  }
+
+  private drawCell(g: Phaser.GameObjects.Graphics, x: number, y: number, day: number, st: CellState, sel: boolean, needStars: boolean): void {
+    const artKey = st === 'locked' ? 'locked' : st === 'new' ? 'new' : st === 'trying' ? 'try' : st === 'perfect' ? 'perfect' : 'clear';
+    const cellArt = frameOf(this, ART.cell(artKey));
+    if (cellArt) this.pageObjs.push(this.add.image(x + CELL_W / 2, y + CELL_H / 2, ATLAS_KEY, cellArt).setDepth(2));
+    else {
+      g.fillStyle(st === 'locked' ? color('light') : 0xffffff, 1).fillRect(x, y, CELL_W, CELL_H);
+      g.lineStyle(st === 'perfect' ? 2 : 1, st === 'perfect' ? color('point2') : color('mid'), 1).strokeRect(x + 0.5, y + 0.5, CELL_W - 1, CELL_H - 1);
+    }
+    if (needStars) g.lineStyle(1, color('cool'), 1).strokeRect(x - 1.5, y - 1.5, CELL_W + 3, CELL_H + 3);
+    if (sel) {
+      const sa = frameOf(this, ART.cell('select'));
+      if (sa) this.pageObjs.push(this.add.image(x + CELL_W / 2, y + CELL_H / 2, ATLAS_KEY, sa).setDepth(4));
+      else g.lineStyle(2, color('cool'), 1).strokeRect(x - 1, y - 1, CELL_W + 2, CELL_H + 2);
+    }
+    const num = addPixelText(this, 0, 0, String(day), { role: 'num', color: st === 'locked' ? color('mid') : color('outline') }).setDepth(5);
+    placeText(num, x + CELL_W / 2, y + 9, 0.5, 0.5);
+    this.pageObjs.push(num);
+    const iy = y + 25;
+    if (st === 'locked') {
+      const lk = addArt(this, x + CELL_W / 2, iy, ART.lock, 5);
+      if (lk) this.pageObjs.push(lk);
+      else { g.fillStyle(color('mid'), 1).fillRect(x + CELL_W / 2 - 3, iy - 1, 6, 5); g.lineStyle(1, color('mid'), 1).strokeRect(x + CELL_W / 2 - 2.5, iy - 4.5, 5, 4); }
+    } else if (st === 'new') {
+      const t = addPixelText(this, 0, 0, getStrings().t('stage.cell_new'), { role: 'num', color: color('cool') }).setDepth(5);
+      placeText(t, x + CELL_W / 2, iy, 0.5, 0.5);
+      this.pageObjs.push(t);
+    } else drawStars(this, g, x + CELL_W / 2, iy, this.p.bestStars[String(day)] ?? 0, 5, this.pageObjs);
+  }
+
+  override update(_t: number, delta: number): void {
+    if (this.shake) {
+      this.shake.left -= delta / 1000;
+      if (this.shake.left <= 0) this.shake = null;
+      if (this.ready) this.drawPage();
+    }
+  }
+}

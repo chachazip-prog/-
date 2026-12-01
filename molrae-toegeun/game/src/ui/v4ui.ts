@@ -136,3 +136,17 @@ export function drawStars(scene: Phaser.Scene, g: Phaser.GameObjects.Graphics, c
     else g.lineStyle(1, color('mid'), 1).strokeRect(x - 2.5, y - 2.5, 5, 5);
   }
 }
+
+/**
+ * 문구 키가 아직 없을 때의 임시 대체(PM에 키 추가 요청 목록과 같음). 키가 생기면 데이터 문구가 우선
+ * [임시] settings.title / settings.company / settings.restore / settings.back / stage.back / item.empty_ad_hint
+ */
+const PENDING_KEYS: Readonly<Record<string, string>> = {
+  'settings.title': '설정',
+  'settings.back': '돌아가기',
+  'stage.back': '←',
+};
+export function tk(str: { has(k: string): boolean; t(k: string, v?: Readonly<Record<string, string | number>>): string }, key: string, vars?: Readonly<Record<string, string | number>>): string {
+  if (str.has(key)) return str.t(key, vars);
+  return PENDING_KEYS[key] ?? str.t(key, vars);
+}

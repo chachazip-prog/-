@@ -13,6 +13,8 @@ import { addPixelText, fitPanel, placeText, setPixelText, setWrap } from '../ui/
 import type { CharSelectData } from './CharSelectScene';
 import { SceneKey } from './keys';
 import type { PrepSceneData } from './PrepScene';
+import { v4 } from '../state/v4';
+import { createTitleV4 } from './titleV4';
 
 export interface TitleSceneData { toastKey?: string | undefined }
 
@@ -27,6 +29,13 @@ export class TitleScene extends Phaser.Scene {
   init(data: TitleSceneData): void { this.toastKey = data?.toastKey; this.ready = false; }
 
   create(): void {
+    // T-175: v4 기능(출근부·회사 이름·커리어 랭킹·동료)이 하나라도 켜지면 새 타이틀. 모두 꺼져 있으면 지금 타이틀 그대로
+    const f = v4().flags;
+    if (f.stages || f.company || f.leaderboard || f.helper || f.items) { createTitleV4(this, this.toastKey); return; }
+    this.createLegacy();
+  }
+
+  private createLegacy(): void {
     const str = getStrings();
     const cx = LOGICAL_WIDTH / 2;
     this.cameras.main.setBackgroundColor(color('wall'));

@@ -527,7 +527,9 @@ export interface RunResult {
   day: number; bot: string; seed: string; rank: string;
   outcome: string; stars: number; timeSec: number; peak: number; work: number; quota: number;
   missionsDone: number; missionsTotal: number; missionsRequired: number;
-  missions: { id: string; started: boolean; state: string; reason?: string; sec?: number }[];
+  missions: { id: string; started: boolean; state: string; reason?: string; sec?: number; goSec?: number; backSec?: number }[];
+  /** 업무 할당량·필수 미션을 처음 다 채운 근무 시각(초). 근무 여유 = dayPhaseSec − readyAt */
+  readyAt: number | null; dayPhaseSec: number;
   caughtBy: string | null; caughtCause: string | null;
   leaveStart: number; leaveSec: number | null; leaveIntsStarted: string[]; leaveTalkSec: number; leaveBlockedSec: number;
   gateAttempts: number; gateFails: number; earlyBonus: boolean; slack: number;
@@ -611,6 +613,8 @@ export function runDay(content0: DayContent, botP: BotParams, seed: string, opts
   const guideOnAt = new Map<string, number>();
   const arrowWas = new WeakMap<PatrolNpc, boolean>();
   let assistPendAt = -1;
+  let readyAt: number | null = null; let leftSeatT = -1; let wasSeat = true;
+  const goSec = new Map<string, number>(); const backSec = new Map<string, number>(); let backFor: { id: string; t: number } | null = null;
   const maxSteps = Math.round((opts.maxSec ?? 200) / H);
 
   for (let i = 0; i < maxSteps && sim.phase !== 'ended'; i++) {
@@ -659,12 +663,21 @@ export function runDay(content0: DayContent, botP: BotParams, seed: string, opts
       if (pp.firstTileCommitted) { pad.commitTicks++; if (f.seeing.some(Boolean)) pad.commitGazeTicks++; }
     }
     if (sim.phase !== 'intro') pad.playSec += H;
+    if (readyAt === null && sim.phase === 'day' && sim.work >= content.work.quota && sim.missionsDone() >= content.missionsRequired) readyAt = sim.dayTime;
+    {
+      const at = sim.playerAtSeat;
+      if (wasSeat && !at) leftSeatT = f.time;
+      if (!wasSeat && at && backFor) { if (!backSec.has(backFor.id)) backSec.set(backFor.id, f.time - backFor.t); backFor = null; }
+      wasSeat = at;
+    }
     const dayEv: DayEvent[] = sim.drainEvents();
     const flEv: SimEvent[] = sim.drainFloorEvents();
     const now = f.time;
     const delta = f.suspicion.value - before;
     let instant = '';
     for (const e of dayEv) {
+      if (e.type === 'missionDone' && content.missions.find((m) => m.id === e.id)?.awayFromDesk && !sim.playerAtSeat) backFor = { id: e.id, t: now };
+      if (e.type === 'missionStart' && leftSeatT >= 0 && !sim.playerAtSeat && !goSec.has(e.id)) goSec.set(e.id, now - leftSeatT);
       if (e.type === 'missionStart') { missionStart.set(e.id, now); if (assistPendAt >= 0) { pad.useAssistStarts++; assistPendAt = -1; } }
       if (e.type === 'guide') {
         const k = `${e.on ? 'on' : 'off'}:${e.reason}`; pad.guide[k] = (pad.guide[k] ?? 0) + 1;
@@ -830,7 +843,7 @@ export function runDay(content0: DayContent, botP: BotParams, seed: string, opts
   }
   Object.assign(pad, { eta: sim.padEta, trips: sim.padMetrics.trips, shortestSec: sim.padMetrics.shortestSec, movingSec: sim.padMetrics.movingSec, bumps: f.padStats.bumps, cornerAssists: f.padStats.cornerAssists });
   const r = sim.result;
-  const snapsMissions = sim.missions.map((m) => ({ id: m.def.id, started: missionStart.has(m.def.id), ...(mres.get(m.def.id) ?? { state: m.state }) }));
+  const snapsMissions = sim.missions.map((m) => ({ id: m.def.id, started: missionStart.has(m.def.id), ...(mres.get(m.def.id) ?? { state: m.state }), ...(goSec.has(m.def.id) ? { goSec: goSec.get(m.def.id) } : {}), ...(backSec.has(m.def.id) ? { backSec: backSec.get(m.def.id) } : {}) }));
   const leaveEnd = r && (r.outcome === 'leave' || r.outcome === 'leave_short') ? r.timeSec : null;
   // 게이트 단계 상승 중 정체 규칙 외(위장 정체 0.03×배율이 아닌 상승) — 단계 내 상승률로 판정
   return {
@@ -845,7 +858,7 @@ export function runDay(content0: DayContent, botP: BotParams, seed: string, opts
     bgGaze, bgArrow, bgBlocked, bgWaitTicks: bgWait,
     gateStageRise: gateRise, gateStageNonStaleRise: gateNonStale, gateStageSec: gateSec,
     int08TellRise: int08Rise, int08TellTicks: int08Ticks, int04BlockWaitSec: int04Wait,
-    suspGain, talk, fair, pad,
+    suspGain, talk, fair, pad, readyAt, dayPhaseSec: content.dayPhaseSec,
     ceo: { ...ceo, visit: r?.ceoVisit ?? 'none', eyeContact: r?.eyeContact ?? false },
     elevCeo: { ...elevCeo, caughtAfter: elevCeo.started && r?.outcome === 'caught' },
     acc, continued: r?.continued ?? false, tourGain, toursPlanned: content.bossTours?.[0]?.atSec.length ?? 0, ceoDay: !!(content as unknown as { ceoVisit?: unknown }).ceoVisit,
