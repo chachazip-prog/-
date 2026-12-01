@@ -562,6 +562,7 @@ export interface PadRun {
   guide: Record<string, number>; guideTimeoutSecs: number[];
   offers: { dayTime: number; missionId: string; forced: boolean; atSeat: boolean }[];
   useAssistStarts: number; useAssistPend: number;
+  commitOnsetBy: Record<string, number>; offscreenRiseTicks: number; camMaxDiff: number; freezeViolSamples: string[];
 }
 
 export interface RunOpts {
@@ -609,7 +610,8 @@ export function runDay(content0: DayContent, botP: BotParams, seed: string, opts
   const pad: PadRun = { eta: null, trips: 0, shortestSec: 0, movingSec: 0, bumps: 0, cornerAssists: 0, drv: bot.drv.st, use: bot.useStats,
     centerViol: 0, centerViolSamples: [], stillChecks: 0, commitTicks: 0, commitGazeTicks: 0, commitOnsets: 0, commitOnsetSamples: [],
     freezePressEpisodes: 0, freezeBlocked: 0, freezeMoveViol: 0, freezeStartsOk: 0, arrowOnsets: 0, playSec: 0, guide: {}, guideTimeoutSecs: [], offers: [],
-    useAssistStarts: 0, useAssistPend: 0 };
+    useAssistStarts: 0, useAssistPend: 0, commitOnsetBy: {}, offscreenRiseTicks: 0, camMaxDiff: 0, freezeViolSamples: [] };
+  let padHeldFor = 0;
   const snapMax = (f.player.manual?.releaseSnapMaxSec ?? 0.15);
   let stillFor = 0; let freezeEp: { held: number; moved: boolean } | null = null;
   const guideOnAt = new Map<string, number>();
@@ -629,15 +631,16 @@ export function runDay(content0: DayContent, botP: BotParams, seed: string, opts
     const pl = f.player;
     const movingBefore = pl.mode === 'moving';
     // 얼음 중 오출발: 멈춘 채 패드를 누른 구간(에피소드)마다 0.3초 꾹 전에 움직였는가
+    padHeldFor = sim.padInput ? padHeldFor + H : 0;
     if (sim.padFreezeGuard && sim.padInput && !movingBefore) {
-      if (!freezeEp) { freezeEp = { held: 0, moved: false }; pad.freezePressEpisodes++; }
+      if (!freezeEp) { freezeEp = { held: padHeldFor - H, moved: false }; pad.freezePressEpisodes++; }
       freezeEp.held += H;
     }
     const assistOn = pl.onPath && sim.phase === 'day' && !!(sim as unknown as { pendingMission: unknown }).pendingMission;
     sim.step();
     if (freezeEp) {
       if (f.player.mode === 'moving' && !movingBefore) {
-        if (freezeEp.held + 1e-9 < sim.controls.freezeStartHoldSec) pad.freezeMoveViol++; else pad.freezeStartsOk++;
+        if (freezeEp.held + 1e-9 < sim.controls.freezeStartHoldSec) { pad.freezeMoveViol++; if (pad.freezeViolSamples.length < 3) pad.freezeViolSamples.push(`${content.day}일 ${seed} t=${f.time.toFixed(2)} ceo=${sim.ceoState} 누름 ${freezeEp.held.toFixed(3)}초 mode=${f.player.mode}`); } else pad.freezeStartsOk++;
         freezeEp = null;
       } else if (!sim.padInput || !sim.padFreezeGuard) { pad.freezeBlocked++; freezeEp = null; }
     }
@@ -652,6 +655,7 @@ export function runDay(content0: DayContent, botP: BotParams, seed: string, opts
     if (wasFrozen && !sim.frozen) freezeEndAt = f.time;
     wasFrozen = sim.frozen;
     qcam.step(f.player.y, f.player.moveDy);
+    if (f.camera) pad.camMaxDiff = Math.max(pad.camMaxDiff, Math.abs(f.camera.top - qcam.top));
     if (assistPendAt >= 0 && !f.player.onPath && now0(f) - assistPendAt > 1) assistPendAt = -1;
     {
       const pp = f.player;
@@ -775,7 +779,7 @@ export function runDay(content0: DayContent, botP: BotParams, seed: string, opts
       const wasSeeing = snapsSeeing.get(n) === true;
       if (f.seeing[k] && !wasSeeing) {
         fair.onsets++;
-        if (f.player.firstTileCommitted) { pad.commitOnsets++; if (pad.commitOnsetSamples.length < 5) pad.commitOnsetSamples.push(`${content.day}일 ${seed} t=${now.toFixed(2)} ${key}`); }
+        if (f.player.firstTileCommitted) { pad.commitOnsetBy[cause] = (pad.commitOnsetBy[cause] ?? 0) + 1; pad.commitOnsets++; if (pad.commitOnsetSamples.length < 5) pad.commitOnsetSamples.push(`${content.day}일 ${seed} t=${now.toFixed(2)} ${key}`); }
         let cause: string;
         if (n.mode === 'look' && s.mode === 'tell') cause = 'tellLook';
         else if (angleDiff(n.facing, s.facing) > 1e-6 && !canSee(f.map, n.pos, s.facing, n.cone, f.player.pos)) cause = `turnNoTell(${s.mode}->${n.mode})`;
@@ -833,6 +837,7 @@ export function runDay(content0: DayContent, botP: BotParams, seed: string, opts
         else if (dayEv.some((e) => e.type === 'qte' && e.stage === 'result')) instant = 'qte_penalty';
       }
       if (!anySee && !instant) fair.unexplainedRiseTicks++;
+      if (anySee && !instant && f.npcs.every((n, k) => !f.seeing[k] || !f.isOnScreen(n))) pad.offscreenRiseTicks++;
       const cat = instant ? instant.split(':')[0]! : `gaze_${sim.posture}`;
       if (!instant && f.npcs.some((n, k) => f.seeing[k] && /_tour/.test(n.def.id))) tourGain += delta;
       suspGain[cat] = (suspGain[cat] ?? 0) + delta;
