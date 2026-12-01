@@ -278,6 +278,11 @@
     "arrowColorBy": "lanyard",
     "pulseOnTell": true,
     "missionMarkerArrows": true,
+    "belowApproachExtraTiles": 2,
+    "belowApproachLanyards": [
+      "boss"
+    ],
+    "_t183BelowNote": "T-183(D-151 ③안, BUG-028): 화면 아래에서 다가오는 boss 줄 인물(팀장·본부장·대표님 등 lanyard 'boss')의 'approaching' 화살표를 콘 사거리 + belowApproachExtraTiles(2)칸부터 표시. 아래로 걸을 때 데드존 2칸 + 조작대 72px로 실제로 보이는 아래쪽이 약 5.3칸뿐이라 본부장 시선이 보인 지 0.27초 만에 닿던 문제(선행 0.4초 미달 158건) 해소용. 카메라·데드존·콘은 그대로, 경고만 앞당김(맵 불변). 2칸 = 본부장 걷기 속도 약 2타일/초 기준 +1초 선행. 🧪 QA: 합격선 5 선행 미달 0건, 분당 화살표 증가 ≤ +0.5회",
     "_designNote": "억울한 실패 0 보장 장치 두 겹: ① 콘의 주인이 화면 밖에 있으면 의심이 오르지 않음 ② 화면 안으로 들어와 나를 볼 수 있기 전까지 가장자리 화살표가 최소 0.4초 먼저 떠 있어야 함. 화살표 색은 사원증 줄 색(상사=빨강, 경비=검정, 정의로운 동료=파랑, 인사팀=보라, D-037)."
   },
   "characters": {
@@ -341,7 +346,7 @@
         "blockDays": 2,
         "seedFormat": "cast-{block}-{slot}",
         "block": "floor((day - 1) / blockDays)",
-        "rule": "슬롯(역할 id·배경 동료 id·'buddy'·'restroom_side'·'locker_side')마다 블록 안 두 날 중 하루는 same, 하루는 other. 앞날이 same인지는 시드 문자열의 FNV-1a 32비트 해시(hash 블록) % 2 == 0. same이면 플레이어와 같은 성별 변형, other면 반대 성별 변형",
+        "rule": "슬롯(역할 id·배경 동료 id·'buddy'·'restroom_side'·'locker_side')마다 블록 안 두 날 중 하루는 same, 하루는 other. 앞날이 same인지는 시드 문자열의 FNV-1a 32비트 해시를 fmix32로 섞은 값(hash 블록) % 2 == 0(T-183·D-155). same이면 플레이어와 같은 성별 변형, other면 반대 성별 변형",
         "_why": "같은 일차·같은 시드에서 남녀 플레이어가 '같은 성별 상사 날/다른 성별 상사 날'을 똑같이 겪음 → 날마다 정확히 대칭. 2일 블록이라 어느 7일 창에서도 same/other 차이 ≤ 1일, 전체 등장은 50:50",
         "hash": {
           "id": "fnv1a32",
@@ -349,24 +354,26 @@
           "prime": "0x01000193",
           "input": "seed_ascii_bytes",
           "step": "h = h XOR byte; h = (h × prime) mod 2^32 (부호 없는 32비트, 정수 연산만)",
-          "firstDaySameIf": "hash % 2 == 0",
+          "firstDaySameIf": "fmix32(hash) % 2 == 0",
+          "fmix32": "murmur3 finalizer: h ^= h >>> 16; h = (h × 0x85ebca6b) mod 2^32; h ^= h >>> 13; h = (h × 0xc2b2ae35) mod 2^32; h ^= h >>> 16 (부호 없는 32비트)",
+          "_t183Note": "T-183(D-155, 개발 T-182): 판정식 hash % 2 → fmix32(hash) % 2. FNV-1a 최하위 비트는 시드의 홀수 코드 문자 개수 패리티뿐이라(prime이 홀수) 모든 회전 슬롯이 날마다 항상 같거나 항상 반대로 결합됨(BUG-022 핵심: 본부장 same 날 = 언제나 내 화장실 b). fmix32로 32비트를 섞은 뒤 패리티를 보면 슬롯끼리 독립(3~200일 일치율 약 50%). 맵 불변, 회전 관계만 바뀜 → QA 기준값(G2·G4·G8·G10·G14) 재설정. testVectors hash 값은 그대로(FNV-1a 원값), firstSame만 새 식 기준",
           "otherDaysInBlock": "alternate",
           "slotIdCharset": "[a-z0-9_]",
           "testVectors": [
             {
               "seed": "cast-0-director",
               "hash": 2212442898,
-              "firstSame": true
+              "firstSame": false
             },
             {
               "seed": "cast-8-restroom_side",
               "hash": 343882423,
-              "firstSame": false
+              "firstSame": true
             },
             {
               "seed": "cast-0-buddy",
               "hash": 1350702642,
-              "firstSame": true
+              "firstSame": false
             }
           ],
           "_note": "T-157: 개발 T-151 gender.ts fnv1a32(생성기 버전 태그와 같은 함수)를 기획 기준으로 확정. 시드는 ASCII만이라 charCodeAt(UTF-16 코드 단위) = 바이트. 블록 = floor((day−1)/blockDays), 시드 = seedFormat의 {block}·{slot} 치환. 블록 첫날 same 여부 = hash % 2 == 0, 블록 안 나머지 날은 번갈아. 슬롯 = 회전 인물 id(bosses·npcs·background·buddy) 또는 'restroom_side'·'locker_side'. testVectors는 검사기(validate_data.py)와 개발 구현이 같은 값을 내는지 확인하는 기준값"
@@ -414,9 +421,9 @@
             "bosses.team_lead#1": "f",
             "bosses.team_lead#2": "m",
             "bosses.ceo": "f",
-            "npcs.snitch": "m",
             "npcs.accomplice": "m"
           },
+          "_t183Note": "T-183(D-152): 정의로운 동료(npcs.snitch)는 회전으로 바뀌어 명부에서 뺌. 공범은 함께 회전하면 G8 0.60·전체 출연 0.5504로 상한 초과라 PM 확인 전까지 고정 m 유지",
           "newFixedMustBe": "female",
           "_note": "T-152(D-098): D-090 승인 고정 배정. 전체 여성 비율 0.46이 하한 0.45에 가까워, 명부에 없는 새 고정 인물은 여성(f)만 허용(아니면 rotate로). 명부 배정을 바꾸려면 PM 결정 후 이 표와 design/gender-design.md §2-2를 함께 고침"
         }

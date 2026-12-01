@@ -3576,6 +3576,12 @@
       ],
       "_note": "과장(28일차)~ 선택 모듈 풀(assembly.optionalPool)에 합류. 높이 4 + 이음 1 = 5행이라 belowTeamMaxRows 5에 들어감. 그날 미션·변형이 요구할 때(locker_room)만 강제 포함, 그 외는 일반 선택 모듈과 같은 추첨"
     },
+    "restroomTimeParity": {
+      "enabled": true,
+      "secPerExtraTile": 0.67,
+      "rule": "성별 시설 켠 생성 층의 화장실 피신 제한 시간 보정 기준 편도 = min(missionRefOneWayTiles.restroom(17), 그날 내 쪽 편도, 다른 쪽 편도). 보정 = max(0, secPerExtraTile × (내 쪽 편도 − 기준)), 0.1초 올림. V03_distance.restroomTimeByDistance를 대체(두 편도가 모두 17칸 이상이면 지금과 같은 값). 급해(×0.8)는 이 보정 뒤에 곱함. 편도는 T-182와 같이 다른 쪽 시설 문을 막고 잼",
+      "_t183Note": "T-183(D-155 화장실 a/b 배치 차이 해소안 '17칸 이하에도 거리 보정'): a(위쪽)가 늘 b보다 편도 약 +3칸(평균 2.7, 최대 3)인데 기존 보정은 편도 17칸 초과분만 보태서 17칸 이하 날의 a는 더 먼 길을 같은 26초에 다녀와야 했음(QA T-168 G4: 17칸 이하 a 80.0% vs b 89.3%, 짝 비교 a만 실패 25 vs b만 실패 15). 가까운 쪽 편도를 기준으로 삼으면 a 날에 약 +2초(0.67 × 3)가 붙어 a·b 왕복 여유가 같아짐. b 날과 두 쪽 모두 17칸 이상인 날은 값 불변. 맵을 바꾸지 않는 안이라 채택: 위아래 교대·V15 조정은 생성기 검증 수치(layout.validators)·배치를 바꿔 3~200일 맵이 전부 바뀜(버전 태그 해시 입력). 이 블록은 validators 밖(genderFacilities)이라 버전 태그·맵 해시 불변. 남녀 플레이어 같은 날 같은 쪽·같은 편도라 대칭(D-087). 🔧 개발: buildDay restroomBonusAt의 기준 ref를 위 식으로(genderFacilities.enabled이고 다른 쪽 편도를 잴 수 있을 때만). 🧪 QA: G4 a vs b 성공률 차 ≤ 3%p(17칸 이하 포함), G2 ≤ 8%p, 맵 해시 0일 변경"
+    },
     "mineSide": {
       "slot": "restroom_side",
       "rule": "relation_block2",

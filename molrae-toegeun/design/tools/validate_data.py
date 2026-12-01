@@ -940,21 +940,32 @@ def fnv1a32(s_):
     return h_
 
 
+def fmix32(h_):
+    # T-183(D-155): murmur3 finalizer. 개발 gender.ts fmix32와 같은 식
+    h_ &= 0xFFFFFFFF
+    h_ ^= h_ >> 16
+    h_ = (h_ * 0x85EBCA6B) & 0xFFFFFFFF
+    h_ ^= h_ >> 13
+    h_ = (h_ * 0xC2B2AE35) & 0xFFFFFFFF
+    h_ ^= h_ >> 16
+    return h_
+
+
 def cast_relation(day_, slot_):
     bd_ = max(1, int(ROT.get("blockDays", 2)))
     blk_, off_ = (day_ - 1) // bd_, (day_ - 1) % bd_
-    first_same = fnv1a32(ROT["seedFormat"].replace("{block}", str(blk_)).replace("{slot}", slot_)) % 2 == 0
+    first_same = fmix32(fnv1a32(ROT["seedFormat"].replace("{block}", str(blk_)).replace("{slot}", slot_))) % 2 == 0
     return "same" if (first_same if off_ % 2 == 0 else not first_same) else "other"
 
 
-if RH.get("id") != "fnv1a32" or RH.get("offsetBasis") != "0x811c9dc5" or RH.get("prime") != "0x01000193" or RH.get("firstDaySameIf") != "hash % 2 == 0":
-    err("rules.characters.casting.rotation.hash: FNV-1a 32비트(0x811c9dc5·0x01000193)·hash % 2 == 0 필요(T-157, 개발 gender.ts와 일치)")
+if RH.get("id") != "fnv1a32" or RH.get("offsetBasis") != "0x811c9dc5" or RH.get("prime") != "0x01000193" or RH.get("firstDaySameIf") != "fmix32(hash) % 2 == 0":
+    err("rules.characters.casting.rotation.hash: FNV-1a 32비트(0x811c9dc5·0x01000193)·fmix32(hash) % 2 == 0 필요(T-157·T-183 D-155, 개발 gender.ts와 일치)")
 elif "{block}" not in ROT.get("seedFormat", "") or "{slot}" not in ROT.get("seedFormat", ""):
     err("rules.characters.casting.rotation.seedFormat에 {block}·{slot} 필요")
 else:
     for tv in RH.get("testVectors", []):
         got = fnv1a32(tv["seed"])
-        if got != tv["hash"] or (got % 2 == 0) != tv["firstSame"]:
+        if got != tv["hash"] or (fmix32(got) % 2 == 0) != tv["firstSame"]:
             err(f"rotation.hash.testVectors '{tv['seed']}': 계산 {got} ≠ 기준 {tv['hash']}")
     if len(RH.get("testVectors", [])) < 2:
         err("rotation.hash.testVectors ≥ 2 필요")

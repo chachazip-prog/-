@@ -558,6 +558,7 @@ interface AdsTable {
 | 2 (T-177) | 2026-12-01 | T-173 초안 반영 + D-140·D-141·D-143~D-146. **필드·테이블 추가와 값 추가만, 키 이름·계층 변경 없음 → schemaVersion 2 유지**(layout·missions 3 유지). 새 테이블 `items.json`(2). `days.stages`·`rules.leaderboard`·`rules.companyName`·`rules.helper`·미션 `itemBoost`·`ads` 자리 2개·continue 무광고 필드·`keepsRewardedPlacements`(새 키, `keepsRewarded`는 유지). 값 변경 2건: `ads.iap.remove_ads.removes`에 `continue_ad` 추가, `strings.result.star3` 30% → 15%. 초안 대비 바뀐 점: `excludeContinued` true → false(D-140), `dailyUseCap` 4 → null(D-144), `adGrantPerDay` 3 → `adGrantPerTypePerDay` 3(D-141), 꾸러미 S/L → 종류별 3개 상품(D-145), `suggestKey` → `suggestKeys`, `storageKey` → `storagePath`, 동료 링크 블록(D-143). 모든 새 기능 `enabled: false`. 상세 §13 |
 | 2 (T-180) | 2026-12-01 | D-148: 컴플라이언스 문구 수정안 반영(strings 수정 9·추가 8, 효과 수치 자리표시자 5곳 + `copyRules.dataPlaceholders`·`shareText`), `items.iap.noticeKeys`, `ads` remove_ads 고지 키·item_grant `labelVars`. **필드 추가·문구 수정만 → schemaVersion 2 유지**. 상세 §13-6 |
 | 2 (T-181) | 2026-12-01 | 개발 임시 문구 키 4개 추가(`settings.title`·`settings.back`·`stage.back`·`invite.link_failed`). 검사기: 애니 키 목록을 `ANIM_NEED`로 분리(layout 필수 스폿 루프가 `need`를 덮어써 동료 스프라이트 경고가 오탐되던 문제), 동료 옷 색 시트(`{spriteKey}_{outfit}`) 검사 추가. **문구 추가만 → schemaVersion 2 유지** |
+| 2 (T-183) | 2026-12-01 | QA T-168 반영(D-151~D-155). **필드 추가·값 수정만, 키 이름·계층 변경 없음 → schemaVersion 2 유지**(layout·missions 3 유지). 상세 §14 |
 
 ### v1 → v2 상세
 - **신규 테이블**: `maps`, `patrols`, `interrupts`, `ads`.
@@ -986,3 +987,35 @@ helper: {                                // D-143·D-146 Q11 확정
 
 ### 13-7. Storage (개발 소유, 참고)
 `mt.progress.v2`·`mt.profile.v1`·`mt.inventory.v1`(하루 사용 수 없음, 광고 받기 종류별 카운터)·`mt.helpers.v1`·`mt.entitlements.v1` 구조는 features-v4 §11에 있습니다.
+
+## 14. T-183 QA T-168 반영 (schemaVersion 2 유지, 2026-12-01)
+
+모든 수치는 '맵 중립'입니다. 생성기 버전 태그 해시 입력(`layout.modules·legendAdd·wildcards·seam·assembly·repair·complexityByRank·validators·missionRefOneWayTiles·grid`)과 `budgetModel.missionExpectedSec`·`leaveBaseSec`·미션 `expectedDurationSec`은 건드리지 않았습니다. 데이터만 바꿨을 때 맵 해시는 `qa/t168-map-hashes.json`과 같습니다(3~200일 0일 변경, T-168 스냅샷 코드). 다만 ②의 판정식 교체를 현재 코드(T-182)에 적용하면 135·171일 두 날의 `on` 해시가 바뀝니다(보고서 참조).
+
+### 14-1. 값 변경
+| 위치 | 이전 → 이후 | 근거 |
+|---|---|---|
+| `days.authoredDays[2].dayPhaseSec` / `expectedDurationSec` | 44 → 50 / 67.3 → 73.3 | D-153, 2일 ★2+ 2.5 → 80%(QA C안) |
+| `missions.missionPool.new` 택배·수다·카페·창가 `timeLimitSec` | 36→40, 22→26, 26→30, 24→26 | D-153 |
+| `missions.missionPool.new` 공과금 `timeLimitSec` | 20 → 24 | 공과금 별도 조정(§14-3) |
+| `missions.modifiers` `avoid.team_lead`·`avoid.snitch` | `appliesToTags: ["away"]` 추가 | 자리 미션에서 피할 수 없는 판정 제거(§14-3) |
+| `npcs.security_guard.sim.talk` | radius 1.1→1.5, noticeRadius 2.0→1.7, catchRadius 1.6→2.0 | 무반응 성립 ≥ 75% |
+| `npcs.snitch.casting` | fixed m → rotate(relation_block2) | D-152(공범은 G8 상한 때문에 보류, 주석 `_t183Note`) |
+| `rules.characters.casting.rotation.hash.firstDaySameIf` | `hash % 2 == 0` → `fmix32(hash) % 2 == 0`, `fmix32` 식 필드 추가, testVectors `firstSame` 갱신(director false·restroom_side true·buddy false) | D-155(T-182) |
+
+### 14-2. 새 필드
+| 위치 | 타입 | 의미 |
+|---|---|---|
+| `rules.offscreenWarning.belowApproachExtraTiles` | number(칸) = 2 | D-151: 화면 아래에서 다가오는 인물의 'approaching' 화살표를 콘 사거리 + 이 칸 수부터 표시 |
+| `rules.offscreenWarning.belowApproachLanyards` | string[] = ["boss"] | 위 규칙을 적용할 사원증 줄 색(역할). boss = 팀장·선배·본부장·대표님 |
+| `layout.genderFacilities.restroomTimeParity` | `{enabled, secPerExtraTile, rule}` | 화장실 a/b 거리 보정 기준 = min(17, 내 쪽 편도, 다른 쪽 편도). `V03_distance.restroomTimeByDistance`를 대체. validators 밖이라 버전 태그 불변. 🔧 개발 연동 필요 |
+| `strings` `event.restroom.left_early` | 문구 | D-155: 휴식 전 화장실 이탈(취소) 토스트 |
+
+### 14-3. 공과금 원인 분석 요약
+- QA 16~60일 위장 봇 437회: avoid 날(121회) 성공 6.6%, 변형 없는 날(295회) 77.6%. 노이즈 없는 봇도 avoid 날 15% → η와 무관한 **판정 문제**.
+- avoid를 빼면 시간 초과가 15 → 28%로 드러남 → **시간 문제**도 있음(순수 진행 9.6초 + 자리 옆 시선 때문에 멈추는 시간).
+- 조치 뒤(같은 시드 16~60일 × 10): 위장 봇 62.2 → 81.6%, 노이즈 없는 봇 61.4 → 86.5%.
+
+### 14-4. 검사기(`validate_data.py`)
+- `cast_relation`과 testVectors 검사가 `fmix32(fnv1a32(seed)) % 2 == 0`을 씀(개발 `gender.ts` `fmix32`와 같은 식).
+

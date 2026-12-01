@@ -179,6 +179,7 @@
     "event.restroom.inside": "잠깐의 평화",
     "event.restroom.bonus": "조금만 더 쉬자… +{n}",
     "event.restroom.leave_hint": "톡 하면 나가요",
+    "event.restroom.left_early": "덜 쉬고 나왔다… 다시 들어가서 쉬어야 완료!",
     "event.nap.head_warning": "고개가… 떨어진다…",
     "event.nap.head_up": "(서류 정리하는 척)",
     "event.shopping.cart": "장바구니 {n}/{total}",
