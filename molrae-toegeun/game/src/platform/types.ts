@@ -44,6 +44,33 @@ export interface ShareAdapter {
   isSupported(): boolean;
   /** 네이티브 공유 시트로 텍스트 공유 */
   shareText(message: string): Promise<boolean>;
+  /**
+   * T-175 동료 초대(D-143): 앱으로 들어오는 공유 링크 만들기. path는 쿼리만('?inv=1.3.12'), 어댑터가 intoss://{appName}/ 앞부분을 붙인다.
+   * 실패·미지원이면 null(호출 측은 링크 없이 공유하지 않는다)
+   */
+  createLink(pathAndQuery: string): Promise<string | null>;
+}
+
+/** T-175 인앱결제(SDK 3.10 IAP). 결제 기능 플래그가 꺼져 있으면 호출하지 않는다(D-028·D-142) */
+export interface IapProduct { readonly sku: string; readonly displayName: string; readonly displayAmount: string; readonly type: 'CONSUMABLE' | 'NON_CONSUMABLE' | 'OTHER' }
+export interface IapOrderRef { readonly orderId: string; readonly sku: string }
+export type IapPurchaseResult = { status: 'success'; orderId: string } | { status: 'failed'; reason: string } | { status: 'unsupported' };
+
+export interface IapAdapter {
+  /** 토스 앱 최소 버전(5.219.0) 이상 등 결제 가능 환경인가. false면 결제 버튼을 숨긴다 */
+  isSupported(): boolean;
+  products(): Promise<IapProduct[]>;
+  /**
+   * 주문서 열기. grant는 SDK의 processProductGrant 안에서 불린다: Storage에 지급하고 30초 안에 true를 돌려줘야 한다.
+   * (어댑터가 30초 시간 제한을 건다 — 늦으면 false로 응답해 토스가 환불 안내를 하게 둔다)
+   */
+  purchase(sku: string, grant: (orderId: string) => Promise<boolean>): Promise<IapPurchaseResult>;
+  /** 결제는 됐지만 지급이 끝나지 않은 주문(앱 시작 때 재지급) */
+  pendingOrders(): Promise<IapOrderRef[]>;
+  /** 지급 완료 알림 */
+  completeGrant(orderId: string): Promise<boolean>;
+  /** 완료·환불 주문(광고 제거 복원·환불 회수). 미지원이면 null */
+  completedOrRefunded(): Promise<{ orderId: string; sku: string; status: 'COMPLETED' | 'REFUNDED' }[] | null>;
 }
 
 /** 세이프 에어리어 여백(CSS px) */
@@ -60,6 +87,9 @@ export interface Platform {
   readonly ads: AdsAdapter;
   readonly leaderboard: LeaderboardAdapter;
   readonly share: ShareAdapter;
+  readonly iap: IapAdapter;
+  /** T-175 처음 진입한 URL(딥링크 쿼리 읽기용). 토스 = SDK Environment.initialURL, 로컬 = location.href */
+  initialUrl(): string;
 }
 
 /** 광고 단위 ID 설정. 콘솔 발급 전이므로 비어 있음 — 실제 값은 데이터/환경변수로 주입 */

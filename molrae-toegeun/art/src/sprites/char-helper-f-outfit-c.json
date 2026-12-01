@@ -1,7 +1,8 @@
 {
- "name": "helper_m_c",
+ "name": "helper_f_outfit_c",
  "variantOf": "helper",
  "lean": true,
+ "headKit": "kit-head-helper-f",
  "swap": {
   "shirt": "wood_sh",
   "shirt_sh": "hair"

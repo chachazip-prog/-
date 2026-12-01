@@ -53,6 +53,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import struct
 import sys
 import zlib
@@ -62,6 +63,11 @@ PREVIEW_SCALE = 4
 POINT_ROLE = "point"
 # point(빨강) 을 쓸 수 있는 스프라이트 그룹. D-025, D-037
 POINT_GROUPS = ("boss", "warning-ui")
+# T-178(D-037·D-147): 사원증 줄 색 = 역할. 역할 계열(스프라이트 이름의 _m/_f/_outfit_* 앞부분)마다 한 색, 서로 겹치지 않음.
+# 상사 4종은 모두 point(직급은 소품). 노랑(point2)은 보상·의심 예약색이라 줄에 쓰지 않음. 흰색은 동료(helper) 전용.
+LANYARD_SHARED = {"point": ("senior", "teamlead", "exec", "ceo"), "mid": ("bg_a", "bg_b", "bg_c")}
+LANYARD_RESERVED = {"white": "helper"}
+LANYARD_BANNED = ("point2",)
 # point 와 색상(hue) 차이가 이 값보다 작은 '선명한' 색은 팔레트에 두지 않는다
 POINT_HUE_MIN_DIST = 25.0
 
@@ -468,6 +474,26 @@ def check_frames(frames, anims, legend, colors):
         if pts and f["group"] not in POINT_GROUPS:
             errs.append("%s: point 색은 상사·경고 UI 스프라이트에서만 사용 (group=%s, %dpx, %s)"
                         % (f["key"], f["group"], pts, f["file"]))
+    fam_col = {}
+    for f in frames:
+        lan = f["swap"].get("$lanyard")
+        if lan is None or f["group"] not in ("character", "boss", "npc", "background"):
+            continue  # 화면 밖 화살표(edge_*)는 대상 역할의 줄 색을 일부러 따라감
+        fam = re.sub(r"(_[mf])?(_outfit_[a-z])?$", "", f["sprite"])
+        if lan in LANYARD_BANNED:
+            errs.append("%s: 사원증 줄에 %s 금지(보상·의심 예약색, D-147)" % (f["key"], lan))
+        if lan in LANYARD_RESERVED and fam != LANYARD_RESERVED[lan]:
+            errs.append("%s: 줄 색 %s 는 %s 전용" % (f["key"], lan, LANYARD_RESERVED[lan]))
+        fam_col.setdefault(fam, set()).add(lan)
+    col_fams = {}
+    for fam, cs in sorted(fam_col.items()):
+        if len(cs) > 1:
+            errs.append("역할 %s 의 줄 색이 여러 개: %s" % (fam, sorted(cs)))
+        for c in cs:
+            col_fams.setdefault(c, set()).add(fam)
+    for c, fams in sorted(col_fams.items()):
+        if len(fams) > 1 and not fams <= set(LANYARD_SHARED.get(c, ())):
+            errs.append("줄 색 %s 를 여러 역할이 씀: %s" % (c, sorted(fams)))
     for a in anims:
         for fk in a["frames"]:
             if fk not in keys:

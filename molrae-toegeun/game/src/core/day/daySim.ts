@@ -1179,9 +1179,16 @@ export class DaySim {
   private helperStep(): void {
     const h = this.helperDef;
     if (!h || this.helperState === 'none' || this.helperState === 'done') return;
+    // 붙잡기 끝(통화 타이머와 같은 시각). 퇴근 구간에 걸쳐도 끝 알림은 냄
+    if (this.helperDistractUntil !== null && this.time >= this.helperDistractUntil) {
+      this.helperDistractUntil = null;
+      this.helperState = 'done';
+      this.push({ t: this.time, type: 'helper', stage: 'distractEnd' });
+      return;
+    }
     if (this.phase === 'leave') {
-      // 퇴근 구간에는 등장하지 않음(blockedDuring leave_phase). 붙잡기 중이었다면 그대로 끝까지(팀장 통화 타이머가 처리)
-      if (this.helperState !== 'arrived') this.helperState = 'done';
+      // 퇴근 구간에는 새로 등장·효과 시작 없음(blockedDuring leave_phase)
+      if (this.helperDistractUntil === null) this.helperState = 'done';
       return;
     }
     if (this.phase !== 'day') return;
@@ -1190,11 +1197,12 @@ export class DaySim {
       this.push({ t: this.time, type: 'helper', stage: 'tell' });
     }
     if (this.helperState === 'tell' && this.dayTime >= this.helperAt && !this.frozenAll && this.ceoState !== 'tell' && this.ceoState !== 'talk') {
+      this.helperState = 'arrived';
+      this.helperArrived = true;
+      this.push({ t: this.time, type: 'helper', stage: 'arrive' });
       if (h.effect === 'do_mission') {
         const m = this.helperPickMission();
         this.helperState = 'done';
-        this.helperArrived = true;
-        this.push({ t: this.time, type: 'helper', stage: 'arrive' });
         if (m) {
           m.state = 'done';
           if (this.pendingMission === m) this.pendingMission = null;
@@ -1203,22 +1211,16 @@ export class DaySim {
           this.push({ t: this.time, type: 'missionDone', id: m.def.id, points: pts });
           this.push({ t: this.time, type: 'helper', stage: 'missionDone', missionId: m.def.id, points: pts });
         }
-      } else {
-        // 팀장 붙잡기 = 기존 '통화 중' 기회와 같은 처리(시선·말걸기 꺼짐). 앉아서 기다리는 중일 때만 → 아니면 다음 스텝에 다시
-        const tl = this.floor.findNpc((n) => n.def.actorId === 'team_lead' && !!n.def.seated);
-        if (tl && tl.mode === 'wait' && !tl.suppressed) {
-          tl.startPhone(h.distractSec);
-          this.helperState = 'arrived';
-          this.helperArrived = true;
-          this.helperDistractUntil = this.time + h.distractSec;
-          this.push({ t: this.time, type: 'helper', stage: 'arrive' });
-        }
+        return;
       }
     }
-    if (this.helperState === 'arrived' && this.helperDistractUntil !== null && this.time >= this.helperDistractUntil) {
-      this.helperDistractUntil = null;
-      this.helperState = 'done';
-      this.push({ t: this.time, type: 'helper', stage: 'distractEnd' });
+    // 팀장 붙잡기 = 기존 '통화 중' 기회와 같은 처리(시선·말걸기 꺼짐). 팀장이 자리에서 기다리는 중일 때 시작(순회·전조 중이면 그 뒤로)
+    if (this.helperState === 'arrived' && h.effect === 'distract_lead' && this.helperDistractUntil === null && !this.frozenAll) {
+      const tl = this.floor.findNpc((n) => n.def.actorId === 'team_lead' && !!n.def.seated);
+      if (tl && tl.mode === 'wait' && !tl.suppressed) {
+        tl.startPhone(h.distractSec);
+        this.helperDistractUntil = this.time + h.distractSec;
+      }
     }
   }
 

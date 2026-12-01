@@ -3,9 +3,19 @@
  * API 시그니처 출처: npm 패키지 dist/index.d.ts (상세: game/docs/platform-integration.md)
  * 이 모듈은 platform/index.ts에서 동적 import로만 불러와 mock 환경 번들 진입 경로에서 분리한다.
  */
-import { Game, SafeArea, Share, Storage, loadFullScreenAd, showFullScreenAd } from '@apps-in-toss/web-framework';
+import { Environment, Game, IAP, SafeArea, Share, Storage, loadFullScreenAd, showFullScreenAd } from '@apps-in-toss/web-framework';
 import { cssSafeAreaInsets } from './safeArea';
-import type { SafeAreaInsets, AdKind, AdResult, AdUnitConfig, AdsAdapter, LeaderboardAdapter, LeaderboardSubmitResult, Platform, ShareAdapter, StorageAdapter } from './types';
+import { GRANT_TIMEOUT_MS, withTimeout } from './iapTimeout';
+import type {
+  SafeAreaInsets, AdKind, AdResult, AdUnitConfig, AdsAdapter, IapAdapter, IapOrderRef, IapProduct, IapPurchaseResult,
+  LeaderboardAdapter, LeaderboardSubmitResult, Platform, ShareAdapter, StorageAdapter,
+} from './types';
+
+/**
+ * 딥링크 앱 이름(apps-in-toss.config.ts appName과 같아야 함). 콘솔 등록 전 임시값 [추측]
+ * 공유 링크 경로 형식 'intoss://{appName}/?inv=…'는 SDK 문서(Share.createLink: path는 intoss://로 시작) 기준 [확인: d.ts 주석]
+ */
+const APP_NAME = 'molrae-toegeun';
 
 class TossStorage implements StorageAdapter {
   getItem(key: string) { return Storage.getItem(key); }
@@ -97,6 +107,69 @@ class TossShare implements ShareAdapter {
   async shareText(message: string) {
     try { await Share.sendMessage({ message }); return true; } catch { return false; }
   }
+  async createLink(pathAndQuery: string) {
+    try { return await Share.createLink({ path: `intoss://${APP_NAME}/${pathAndQuery.replace(/^\//, '')}` }); } catch { return null; }
+  }
+}
+
+/**
+ * SDK 3.10 IAP 어댑터(D-142). 결제 기능 플래그가 꺼져 있으면 게임 코드가 부르지 않는다.
+ * - purchase: createOneTimePurchaseOrder → processProductGrant(orderId) 안에서 지급(25초 제한) → success 이벤트
+ * - pendingOrders/completeGrant: 앱 시작 때 미지급 주문 재지급
+ * [추정] createOneTimePurchaseOrder의 success 이벤트는 processProductGrant가 true를 돌려준 뒤 온다고 가정(d.ts 주석 기준). 실기기 확인 필요
+ */
+class TossIap implements IapAdapter {
+  isSupported() {
+    try { return IAP.createOneTimePurchaseOrder.isSupported() && IAP.getProductItemList.isSupported(); } catch { return false; }
+  }
+  async products(): Promise<IapProduct[]> {
+    try {
+      const r = await IAP.getProductItemList();
+      return (r?.products ?? []).map((p) => ({
+        sku: p.sku, displayName: p.displayName, displayAmount: p.displayAmount,
+        type: p.type === 'CONSUMABLE' || p.type === 'NON_CONSUMABLE' ? p.type : 'OTHER',
+      }));
+    } catch { return []; }
+  }
+  purchase(sku: string, grant: (orderId: string) => Promise<boolean>): Promise<IapPurchaseResult> {
+    if (!this.isSupported()) return Promise.resolve({ status: 'unsupported' });
+    return new Promise((resolve) => {
+      let cleanup: (() => void) | undefined;
+      let settled = false;
+      const done = (r: IapPurchaseResult) => { if (settled) return; settled = true; try { cleanup?.(); } catch { /* noop */ } resolve(r); };
+      try {
+        cleanup = IAP.createOneTimePurchaseOrder({
+          options: { sku, processProductGrant: ({ orderId }) => withTimeout(grant(orderId), GRANT_TIMEOUT_MS) },
+          onEvent: (e) => { if (e.type === 'success') done({ status: 'success', orderId: e.data.orderId }); },
+          onError: (err) => done({ status: 'failed', reason: err instanceof Error ? err.message : String(err) }),
+        });
+      } catch (err) { done({ status: 'failed', reason: err instanceof Error ? err.message : String(err) }); }
+    });
+  }
+  async pendingOrders(): Promise<IapOrderRef[]> {
+    try {
+      if (!IAP.getPendingOrders.isSupported()) return [];
+      const r = await IAP.getPendingOrders();
+      return (r?.orders ?? []).map((o) => ({ orderId: o.orderId, sku: o.sku }));
+    } catch { return []; }
+  }
+  async completeGrant(orderId: string) {
+    try { return IAP.completeProductGrant.isSupported() ? await IAP.completeProductGrant({ params: { orderId } }) : false; } catch { return false; }
+  }
+  async completedOrRefunded() {
+    try {
+      if (!IAP.getCompletedOrRefundedOrders.isSupported()) return null;
+      const out: { orderId: string; sku: string; status: 'COMPLETED' | 'REFUNDED' }[] = [];
+      let key: string | null | undefined = null;
+      for (let page = 0; page < 20; page++) {
+        const r: Awaited<ReturnType<typeof IAP.getCompletedOrRefundedOrders>> = await IAP.getCompletedOrRefundedOrders(key ? { key } : undefined);
+        for (const o of r?.orders ?? []) out.push({ orderId: o.orderId, sku: o.sku, status: o.status });
+        if (!r?.hasNext || !r.nextKey) break;
+        key = r.nextKey;
+      }
+      return out;
+    } catch { return null; }
+  }
 }
 
 export function createTossPlatform(units: AdUnitConfig): Platform {
@@ -106,6 +179,12 @@ export function createTossPlatform(units: AdUnitConfig): Platform {
     ads: new TossAds(units),
     leaderboard: new TossLeaderboard(),
     share: new TossShare(),
+    iap: new TossIap(),
+    // 딥링크 쿼리(?inv=…) 읽기. [확인 필요] 샌드박스 intoss-private:// 스킴으로 쿼리가 웹뷰 location까지 전달되는지 실측 전 → 둘 다 본다
+    initialUrl: () => {
+      try { const u = Environment.initialURL; if (u) return u; } catch { /* 미지원 */ }
+      return typeof location !== 'undefined' ? location.href : '';
+    },
     // SDK 3.10 SafeArea.get()(getSafeAreaInsets는 deprecated). [추측] 값 단위를 CSS px로 가정 — 실기기 확인 필요. 실패하면 CSS env
     safeAreaInsets: (): SafeAreaInsets => {
       try { const v = SafeArea.get(); if (v && typeof v.bottom === 'number') return { top: v.top, bottom: v.bottom, left: v.left, right: v.right }; } catch { /* 미지원 */ }

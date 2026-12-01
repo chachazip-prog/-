@@ -28,7 +28,7 @@ export async function initPlatform(units: AdUnitConfig = {}): Promise<Platform> 
     }
   }
   const ar = params.get('adResult');
-  current = createMockPlatform({ adsSupported: params.get('ads') !== 'off', ...(ar === 'dismiss' || ar === 'fail' ? { adResult: ar } : {}) });
+  current = createMockPlatform({ adsSupported: params.get('ads') !== 'off', ...(ar === 'dismiss' || ar === 'fail' ? { adResult: ar } : {}), iapResult: params.get('iapResult') });
   return current;
 }
 

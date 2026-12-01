@@ -1,5 +1,7 @@
 import { cssSafeAreaInsets } from './safeArea';
-import type { AdKind, AdResult, AdsAdapter, LeaderboardAdapter, Platform, ShareAdapter, StorageAdapter } from './types';
+import { getDataTables } from '../data/loader';
+import type { AdKind, AdResult, AdsAdapter, IapAdapter, IapOrderRef, IapProduct, IapPurchaseResult, LeaderboardAdapter, Platform, ShareAdapter, StorageAdapter } from './types';
+import { GRANT_TIMEOUT_MS, withTimeout } from './iapTimeout';
 
 const PREFIX = 'mt-mock:';
 
@@ -58,6 +60,56 @@ class MockShare implements ShareAdapter {
     console.info(`[mock share] ${message}`);
     return true;
   }
+  async createLink(pathAndQuery: string) {
+    // 로컬: 같은 페이지 URL에 쿼리를 붙인 링크(받는 쪽 흐름을 브라우저에서 바로 시험)
+    if (typeof location === 'undefined') return `intoss://molrae-toegeun/${pathAndQuery}`;
+    return `${location.origin}${location.pathname}${pathAndQuery}`;
+  }
+}
+
+/**
+ * 가상 결제(로컬·QA). 상품은 데이터(items.json iap.products, ads.json iap.remove_ads)에서 만들고 금액 문자열은 '(가상)' 표시.
+ * URL ?iapResult=fail(주문 실패) | pending(결제 뒤 지급 전에 앱이 꺼진 상황: 미지급 주문으로 남김) | refund(완료 주문을 환불 상태로 보고)
+ */
+class MockIap implements IapAdapter {
+  private seq = Date.now() % 100000;
+  constructor(private readonly store: MockStorage, private readonly mode: string | null) {}
+  isSupported() { return true; }
+  async products(): Promise<IapProduct[]> {
+    const t = getDataTables() as Record<string, unknown>;
+    const items = (t['items'] ?? {}) as { iap?: { products?: { sku?: string; priceKrw?: number; nameKey?: string }[] } };
+    const ra = ((t['ads'] as { iap?: { remove_ads?: { sku?: string; priceKrw?: number } } } | undefined)?.iap?.remove_ads) ?? {};
+    const amt = (n?: number) => `${(n ?? 0).toLocaleString('ko-KR')}원(가상)`;
+    const out: IapProduct[] = (items.iap?.products ?? []).filter((p) => typeof p.sku === 'string')
+      .map((p) => ({ sku: p.sku!, displayName: p.sku!, displayAmount: amt(p.priceKrw), type: 'CONSUMABLE' as const }));
+    out.push({ sku: ra.sku ?? 'remove_ads', displayName: 'remove_ads', displayAmount: amt(ra.priceKrw), type: 'NON_CONSUMABLE' });
+    return out;
+  }
+  private async list(key: string): Promise<IapOrderRef[]> { try { return JSON.parse((await this.store.getItem(key)) ?? '[]') as IapOrderRef[]; } catch { return []; } }
+  private async put(key: string, v: IapOrderRef[]) { await this.store.setItem(key, JSON.stringify(v)); }
+  async purchase(sku: string, grant: (orderId: string) => Promise<boolean>): Promise<IapPurchaseResult> {
+    if (this.mode === 'fail') return { status: 'failed', reason: 'mock' };
+    const orderId = `mock-${++this.seq}`;
+    const ref = { orderId, sku };
+    await this.put('iap.pending', [...await this.list('iap.pending'), ref]);
+    if (this.mode === 'pending') return { status: 'failed', reason: 'mock_app_closed_before_grant' };
+    const ok = await withTimeout(grant(orderId), GRANT_TIMEOUT_MS);
+    if (!ok) return { status: 'failed', reason: 'grant_failed' };
+    await this.completeGrant(orderId);
+    return { status: 'success', orderId };
+  }
+  pendingOrders() { return this.list('iap.pending'); }
+  async completeGrant(orderId: string) {
+    const p = await this.list('iap.pending');
+    const hit = p.find((x) => x.orderId === orderId);
+    await this.put('iap.pending', p.filter((x) => x.orderId !== orderId));
+    if (hit) await this.put('iap.done', [...await this.list('iap.done'), hit]);
+    return true;
+  }
+  async completedOrRefunded() {
+    const done = await this.list('iap.done');
+    return done.map((o) => ({ ...o, status: this.mode === 'refund' ? 'REFUNDED' as const : 'COMPLETED' as const }));
+  }
 }
 
 export interface MockOptions {
@@ -65,12 +117,17 @@ export interface MockOptions {
   adsSupported?: boolean;
   /** 가상 광고 결과(QA): URL ?adResult=dismiss(중도 종료) | fail(노출 실패). 기본 reward */
   adResult?: 'reward' | 'dismiss' | 'fail';
+  /** 가상 결제 결과(QA): URL ?iapResult=fail | pending | refund */
+  iapResult?: string | null;
 }
 
 export function createMockPlatform(opts: MockOptions = {}): Platform {
+  const storage = new MockStorage();
   return {
     name: 'mock',
-    storage: new MockStorage(),
+    storage,
+    iap: new MockIap(storage, opts.iapResult ?? null),
+    initialUrl: () => (typeof location !== 'undefined' ? location.href : ''),
     ads: new MockAds(opts.adsSupported ?? true, opts.adResult ?? 'reward'),
     leaderboard: new MockLeaderboard(),
     share: new MockShare(),

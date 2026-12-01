@@ -163,20 +163,20 @@ def shift(rows, dx, dy):
 ICON16 = {
     # 초집중 이어폰: 줄 달린 둥근 이어폰 2개(하늘색, 흰 반사) + 가운데 노랑 번개(집중·빠르게). 무선 막대형(실존 제품 연상) 피함
     "icon_item_mission_boost": [
-        "........OO......",
-        ".......OYO......",
-        "..OOO.OYYOOOOO..",
-        ".OWCCOOYYYYOCCO.",
-        "OWCCCCOOYYOCCCCO",
-        "OCCCCcLOYOLcCCcO",
-        "OCCCccOOOOOccCcO",
-        "OCcccO.OO..OcccO",
+        "................",
+        "................",
+        ".OOOO......OOOO.",
+        "OWCCCO....OWCCCO",
+        "OCCCCOO..OOCCCCO",
+        "OCCCcOLOOLOCCCcO",
+        "OCCccOO..OOCCccO",
         ".OccO......OccO.",
-        "..OD.......DO...",
-        "..OD.......DO...",
-        "...D.......D....",
-        "....D.....D.....",
-        ".....DD.DD......",
+        "..OO........OO..",
+        "...D........D...",
+        "....D......D....",
+        ".....D....D.....",
+        "......D..D......",
+        ".......DD.......",
         ".......D........",
         ".......D........",
     ],
@@ -224,16 +224,16 @@ ICON16 = {
         "..M..M.....OYYO.",
         ".M..M......OYO..",
         "..M..M.....OYYO.",
-        "............OOO.",
-        "....OO...OO.....",
-        "...OGGO.OGGO....",
-        "...OGgGOGgGO....",
-        "....OOGGGOO.....",
-        "..OOOOOGOOOOOO..",
-        ".OGGGWGGGGWGGGO.",
-        ".OGWGGGgGGGGWgO.",
+        "....O.....O.OOO.",
+        "...OCO...OCO....",
+        "...OCCO.OCCO....",
+        "....OcCOCcO.....",
+        "...OOOOCCOOOO...",
+        ".OOCCCCCCCCCCOO.",
+        ".OCWCCCcCCCWCCO.",
+        ".OCCCWCCCWCCCcO.",
         ".OTTTTTTTTTTTTO.",
-        ".OTtTTTTTTTTtTO.",
+        ".OtTTTTTTTTTTtO.",
         ".OttttttttttttO.",
         "..OOOOOOOOOOOO..",
     ],
@@ -318,14 +318,13 @@ def snack32():
     blob(g, box(5, 18, 26, 28), "T", None, "t")
     put(g, [(x, 23) for x in range(6, 27)], "t")  # 도시락 뚜껑 선
     cloth = blob(g, poly([(4.5, 15), (27.5, 15), (28, 22.5), (24, 21), (20, 23.5), (16, 21.5), (12, 23.5), (8, 21), (4, 22.5)]),
-                 "G", None, "g")
+                 "C", None, "c")
     for (x, y) in cloth:
-        if (x + 2 * y) % 7 == 0 and g[y][x] == "G":
+        if (x + 2 * y) % 7 == 0 and g[y][x] == "C":
             g[y][x] = "W"
-    blob(g, ell(11.5, 10, 4.3, 3.3), "G", None, "g")
-    blob(g, ell(20.5, 10, 4.3, 3.3), "G", None, "g")
-    blob(g, circ(16, 14, 2.8), "G", None, "g")
-    put(g, [(11, 9), (20, 9)], "g")
+    blob(g, poly([(9.5, 7.5), (15.5, 12.5), (12.5, 15.5), (9.5, 11.5)]), "C", "W", "c")   # 매듭 귀(뾰족)
+    blob(g, poly([(22.5, 7.5), (16.5, 12.5), (19.5, 15.5), (22.5, 11.5)]), "C", "W", "c")
+    blob(g, ell(16, 14.5, 3.2, 2.4), "C", None, "c")
     return rows_of(g)
 
 
@@ -571,7 +570,7 @@ def tab_btn(direction, state):
     for i in range(5):
         for y in range(9 - i, 10 + i + 1):
             tri_pts.append((7 + i, y + dy))  # 오른쪽을 가리키는 세모(밑변 x7, 꼭지 x11)
-    if direction == "prev":
+    if direction == "next":
         tri_pts = [(19 - x, y) for (x, y) in tri_pts]
     put(g, tri_pts, tri)
     return rows_of(g)
@@ -611,6 +610,10 @@ def gauge(n, total=15, off=False):
         g[y][x] = "O"
     put(g, outer, "O")
     put(g, inner, "W")
+    if not off:  # 아이콘을 먼저 놓고 고리를 위에 그려 12시 고리가 깃에 가리지 않게
+        g = grid_of(over(rows_of(g), icon16("icon_item_cloak"), 4, 4))
+        for (x, y) in outer - inner:
+            g[y][x] = "O"
     col = "Y" if n <= 2 else "C"
     for (x, y) in outer - inner:
         a = math.degrees(math.atan2((x + 0.5) - cx, cy - (y + 0.5))) % 360.0
@@ -621,10 +624,7 @@ def gauge(n, total=15, off=False):
     for (x, y) in ring(inner, W, H):  # 고리 안쪽 경계선
         if (x, y) in outer:
             g[y][x] = "O"
-    r = rows_of(g)
-    if not off:
-        r = over(r, icon16("icon_item_cloak"), 4, 4)
-    return r
+    return rows_of(g)
 
 
 # ------------------------------------------------------------------ 7. 출근 준비 슬롯 52x56 · 상점 카드 56x76
@@ -810,7 +810,7 @@ def plaque(part):
     return rows_of(g)
 
 
-# ------------------------------------------------------------------ 9. 도우미 '입사 동기' (바디 A, 성별 회전, 노랑 사원증 줄)
+# ------------------------------------------------------------------ 9. 도우미 '입사 동기' (바디 A, 성별 회전, 흰 사원증 줄 D-147)
 
 HELPER_HEAD_M = {  # 짧은 머리 + 오른쪽으로 넘긴 앞머리(가르마 반사), 웃는 입
     "down": [
@@ -818,7 +818,7 @@ HELPER_HEAD_M = {  # 짧은 머리 + 오른쪽으로 넘긴 앞머리(가르마 
         ".....OOOOOO.....",
         "...OOHHHHHHOO...",
         "..OHHHHHHHHHHO..",
-        ".OHHDHHHHHHHHHO.",
+        ".OHHMHHHHHHHHHO.",
         ".OHHSSHHHHHHHHO.",
         ".OHSSSSSSHHHHHO.",
         ".OSSSOSSSSOSHHO.",
@@ -831,7 +831,7 @@ HELPER_HEAD_M = {  # 짧은 머리 + 오른쪽으로 넘긴 앞머리(가르마 
         ".....OOOOOO.....",
         "...OOHHHHHHOO...",
         "..OHHHHHHHHHHO..",
-        ".OHHHHHHHHHDHHO.",
+        ".OHHHHHHHHHMHHO.",
         ".OHHHHHHHHHHHHO.",
         ".OHHHHHHHHHHHHO.",
         ".OHHHHHHHHHHHHO.",
@@ -844,7 +844,7 @@ HELPER_HEAD_M = {  # 짧은 머리 + 오른쪽으로 넘긴 앞머리(가르마 
         "....OOOOOO......",
         "...OHHHHHHOO....",
         "..OHHHHHHHHHO...",
-        ".OHHHHHHHDHHHO..",
+        ".OHHHHHHHMHHHO..",
         ".OHHHHHHHHHHHO..",
         ".OHHHHHHSSHHSO..",
         ".OHHHHHSSSSOSO..",
@@ -859,7 +859,7 @@ HELPER_HEAD_F = {  # 같은 넘긴 앞머리 + 옆으로 묶어 왼쪽 어깨 �
         ".....OOOOOO.....",
         "...OOHHHHHHOO...",
         "..OHHHHHHHHHHO..",
-        ".OHHDHHHHHHHHHO.",
+        ".OHHMHHHHHHHHHO.",
         ".OHHSSHHHHHHHHO.",
         ".OHSSSSSSHHHHHO.",
         ".OHSSOSSSSOSHHO.",
@@ -872,7 +872,7 @@ HELPER_HEAD_F = {  # 같은 넘긴 앞머리 + 옆으로 묶어 왼쪽 어깨 �
         ".....OOOOOO.....",
         "...OOHHHHHHOO...",
         "..OHHHHHHHHHHO..",
-        ".OHHHHHHHHHDHHO.",
+        ".OHHHHHHHHHMHHO.",
         ".OHHHHHHHHHHHHO.",
         ".OHHHHHHHHHHHHO.",
         ".OHHHHHHHHHHHHO.",
@@ -885,7 +885,7 @@ HELPER_HEAD_F = {  # 같은 넘긴 앞머리 + 옆으로 묶어 왼쪽 어깨 �
         "....OOOOOO......",
         "...OHHHHHHOO....",
         "..OHHHHHHHHHO...",
-        ".OHHHHHHHDHHHO..",
+        ".OHHHHHHHMHHHO..",
         ".OHHHHHHHHHHHO..",
         ".OHHHHHHSSHHSO..",
         ".OHHHHHSSSSOSO..",
@@ -895,8 +895,8 @@ HELPER_HEAD_F = {  # 같은 넘긴 앞머리 + 옆으로 묶어 왼쪽 어깨 �
     ],
 }
 HELPER_F_BELOW = {  # 머리 아래(11행~) 묶은 머리 끝
-    "down": (11, 11, ["OHHO", "OHHO", ".OO."]),
-    "up": (0, 11, ["OHHO", "OHHO", ".OO."]),
+    "down": (11, 11, ["OHHO", "OHHO", "OHHO", "OHHO", ".OO."]),
+    "up": (0, 11, ["OHHO", "OHHO", "OHHO", "OHHO", ".OO."]),
     "right": (1, 11, ["OHHO", ".OO."]),
 }
 HELPER_FRAMES = [
@@ -918,18 +918,18 @@ def helper_stamps():
     st += [
         {"dir": "down", "x": 5, "y": 11, "rows": ["t....t", "t....t", ".t..t."],
          "_note": "가방 멜빵(진한 황갈) — 정면 어깨"},
-        {"dir": "up", "x": 4, "y": 12, "rows": ["OOOOOOOO", "OYYYYYYO", "OYTTTTYO", "OYYYYYTO", "OTTTTTTO", ".OOOOOO."],
-         "_note": "노랑 백팩(뒷모습). 11행 목 뒤 사원증 줄은 그대로 보임"},
-        {"dir": "right", "x": 2, "y": 11, "rows": ["OOO", "OYY", "OYT", "OYY", "OTT", ".OO"],
-         "_note": "노랑 백팩(옆모습, 등 뒤로 1~2px 튀어나온 실루엣)"},
+        {"dir": "up", "x": 4, "y": 12, "rows": ["OOOOOOOO", "OTTTTTTO", "OTttttTO", "OTTTTTtO", "OttttttO", ".OOOOOO."],
+         "_note": "황갈 캔버스 백팩(뒷모습). 11행 목 뒤 사원증 줄(흰색)은 그대로 보임"},
+        {"dir": "right", "x": 2, "y": 11, "rows": ["OOO", "OTT", "OTt", "OTT", "Ott", ".OO"],
+         "_note": "황갈 백팩(옆모습, 등 뒤로 1~2px 튀어나온 실루엣)"},
         {"dir": "right", "x": 7, "y": 11, "rows": ["t", "t"], "_note": "옆모습 멜빵"},
-        {"frames": ["wave_down_0"], "x": 12, "y": 5,
-         "rows": [".OO.", "OSSO", "OPO.", "OPO.", "OpO.", "OpO.", "Op..", "O..."],
-         "_note": "반가워 손 흔들기(오른손 번쩍)"},
-        {"frames": ["wave_down_1"], "x": 12, "y": 5,
-         "rows": ["..OO", ".OSSO", "OPO..", "OPO.", "OpO.", "OpO.", "Op..", "O..."][:8],
+        {"frames": ["wave_down_0"], "x": 0, "y": 5,
+         "rows": [".OO.", "OSSO", ".OPO", ".OPO", ".OpO", ".OpO", "..pO", "...O"],
+         "_note": "반가워 손 흔들기(화면 왼쪽 손 번쩍 — 여 변형의 묶은 머리와 반대쪽)"},
+        {"frames": ["wave_down_1"], "x": 0, "y": 5,
+         "rows": ["OO..", "OSSO", ".OPO", ".OPO", ".OpO", ".OpO", "..pO", "...O"],
          "_note": "손이 바깥으로 1px 기울어짐"},
-        {"frames": ["wave_down_0", "wave_down_1"], "x": 11, "y": 14, "rows": ["p"], "_note": "올린 손 자리 비움"},
+        {"frames": ["wave_down_0", "wave_down_1"], "x": 4, "y": 14, "rows": ["p"], "_note": "올린 손 자리 비움"},
         {"frames": ["talk_right_0", "talk_right_1"], "x": 12, "y": 9, "rows": ["O"], "_note": "수다: 입 벌림"},
         {"frames": ["talk_right_1"], "x": 10, "y": 11, "rows": [".OO", "OSSO", "OpO."],
          "_note": "수다 손짓(앞손 가슴 높이)"},
@@ -938,10 +938,6 @@ def helper_stamps():
 
 
 def fix_wave1(st):
-    for s in st:
-        if s.get("frames") == ["wave_down_1"]:
-            s["x"] = 12
-            s["rows"] = ["..OO", ".OSO", "OPO.", "OPO.", "OpO.", "OpO.", "Op..", "O..."]
     return st
 
 
@@ -972,7 +968,7 @@ OUTFITS = {  # outfit_a / _b / _c : 옷 색만 다름(남녀 같은 3벌, D-087 
 def main():
     write("t178-icon16.json", {
         "name": "t178-icon16", "flat": True, "group": "ui", "lean": True, "size": [16, 16],
-        "note": NOTE + "아이템 아이콘 16(HUD·토스트)과 야식 아이콘. 이어폰 = 줄 달린 둥근 이어폰 + 노랑 번개, 운동화 = 하늘색(옆줄·로고 없음) + 속도선, 망토 = 흰 망토 + 점선 외곽(하늘색 교대), 야식 = 초록 보자기 도시락 + 김 + 초승달(술·배달 오토바이·앱 색 없음, D-141)",
+        "note": NOTE + "아이템 아이콘 16(HUD·토스트)과 야식 아이콘. 이어폰 = 줄 달린 둥근 이어폰 + 노랑 번개, 운동화 = 하늘색(옆줄·로고 없음) + 속도선, 망토 = 흰 망토 + 점선 외곽(하늘색 교대), 야식 = 하늘색 보자기(흰 점) 도시락 + 김 + 초승달(술·배달 오토바이·앱 색 없음, D-141)",
         "frames": [{"name": n, "rows": icon16(n)} for n in ("icon_item_mission_boost", "icon_item_move_boost",
                                                              "icon_item_cloak", "icon_night_snack")]})
     ICON32.update({"icon_item_mission_boost_l": earbuds32(), "icon_item_move_boost_l": shoe32(),
@@ -1060,8 +1056,8 @@ def main():
     # 도우미
     write("char-helper.json", {
         "name": "helper", "group": "npc", "base": "body-a",
-        "note": NOTE + "도우미 '입사 동기'(features-v4 §9, D-143). 바디 A + 노랑 사원증 줄(point2, 도우미 전용) + 노랑 백팩(뒤·옆 실루엣) + 정면 멜빵. 원본 = 남(outfit_a). 변형: helper_m·helper_f(outfit_a), helper_<m|f>_b·_c(옷 색만 다름). 프레임: 걷기 4방향 + wave_down_0/1(등장 인사) + talk_<right|left>_0/1(팀장 붙잡기 수다)",
-        "swap": dict(OUTFITS["a"], **{"$lanyard": "point2"}),
+        "note": NOTE + "도우미 '입사 동기'(features-v4 §9, D-143). 바디 A + 흰 사원증 줄(white, 도우미 전용 — D-147: 노랑은 보상·의심 예약색이라 쓰지 않음, 기존 줄 8색과 겹치지 않음) + 황갈 캔버스 백팩(뒤·옆 실루엣) + 정면 멜빵 + 청바지(다리 dark → cool_sh, 남색 재킷과 붙어 보이지 않게). 원본 = 남(outfit_a). 변형: helper_m·helper_f(= outfit_a), helper_<m|f>_outfit_<a|b|c>(옷 색만 다름, outfit_a 는 helper_<m|f>와 같은 그림·같은 시트 영역). 프레임: 걷기 4방향 + wave_down_0/1(등장 인사) + talk_<right|left>_0/1(팀장 붙잡기 수다)",
+        "swap": dict(OUTFITS["a"], **{"$lanyard": "white", "dark": "cool_sh"}),
         "frames": HELPER_FRAMES,
         "stamps": fix_wave1(helper_stamps()),
         "anims": [{"key": "wave", "frames": ["wave_down_0", "wave_down_1"], "frameRate": 4, "repeat": -1},
@@ -1081,15 +1077,67 @@ def main():
         "note": NOTE + "도우미 여(머리 T): 남과 같은 넘긴 앞머리 + 옆으로 낮게 묶어 어깨 앞으로 넘긴 머리. D-111: 여성 어깨 길이·묶음, 남성 짧은 머리. 체형·옷·소품·줄 색은 남과 같음",
         "stamps": kit})
     for g in ("m", "f"):
-        for o in ("a", "b", "c"):
-            nm = "helper_%s" % g + ("" if o == "a" else "_" + o)
+        for o in ("", "a", "b", "c"):
+            nm = "helper_%s" % g + ("_outfit_" + o if o else "")
             d = {"name": nm, "variantOf": "helper", "lean": True}
             if g == "f":
                 d["headKit"] = "kit-head-helper-f"
-            if o != "a":
+            if o:
                 d["swap"] = dict(OUTFITS[o])
-            fn = "char-helper-%s%s.json" % (g, "" if o == "a" else "-" + o)
+            fn = "char-helper-%s%s.json" % (g, "-outfit-" + o if o else "")
             write(fn, d)
+    for old in ("char-helper-m-b.json", "char-helper-m-c.json", "char-helper-f-b.json", "char-helper-f-c.json"):
+        if os.path.exists(os.path.join(SPR, old)):
+            os.remove(os.path.join(SPR, old))
+    write_looks()
+
+
+ROLE_CH = {"dark": "D", "hair": "H", "green_sh": "g", "wood_sh": "t", "white": "W"}
+LOOKS = [(1, "f", "a"), (2, "m", "a"), (3, "f", "b"), (4, "m", "b"), (5, "f", "c"), (6, "m", "c")]
+
+
+def write_looks():
+    """초대 카드 모습 선택 아이콘(rules.helper.looks id 1~6): 흰 원판 안에 해당 변형 idle_down 상반신."""
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import pixelgen as pg
+    legend = pg.load_json(os.path.join(ART, "src", "legend.json"))["keys"]
+    frames, _, errs = pg.load_sprites(os.path.join(ART, "src"), legend)
+    assert not errs, errs
+    by = {f["key"]: f for f in frames}
+    out = []
+    for lid, g, o in LOOKS:
+        f = by["helper_%s_outfit_%s/idle_down" % (g, o)]
+        sw = f["swap"]
+        tab = {"P": ROLE_CH[sw["shirt"]], "p": ROLE_CH[sw["shirt_sh"]], "N": ROLE_CH[sw["$lanyard"]], "D": "c"}
+        body = recolor(f["rows"][:17], tab)
+        W = H = 24
+        gr = blank(W, H)
+        m = cells(W, H, circ(12, 12, 11.5))
+        for (x, y) in ring(m, W, H):
+            gr[y][x] = "O"
+        put(gr, m, "Q")
+        r = over(rows_of(gr), body, 4, 5)
+        gg = grid_of(r)
+        for y in range(H):  # 원 밖으로 나온 몸은 자르고 원 테두리 다시
+            for x in range(W):
+                if (x, y) not in m:
+                    gg[y][x] = "."
+        for (x, y) in ring(m, W, H):
+            gg[y][x] = "O"
+        out.append({"name": "helper_look_%d" % lid, "rows": rows_of(gg)})
+    sel = blank(24, 24)
+    m = cells(24, 24, circ(12, 12, 11.5))
+    rg = ring(m, 24, 24)
+    put(sel, rg, "p")
+    put(sel, ring(m | rg, 24, 24) - set(), ".")
+    inner = {(x, y) for (x, y) in m if any((x + dx, y + dy) not in m for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))}
+    put(sel, inner, "P")
+    out.append({"name": "helper_look_select", "rows": rows_of(sel)})
+    write("t178-look.json", {
+        "name": "t178-look", "prefix": "ui", "group": "ui", "lean": True, "size": [24, 24],
+        "note": NOTE + "초대 카드 모습 선택 아이콘(features-v4 §9-4, rules.helper.looks id 1~6 = f·m x outfit a·b·c). 벽색 원판 + 상반신. helper_look_select = 고른 모습 겹침(파랑 2px 테). 기본 선택 없음(D-088·D-095)",
+        "frames": out})
 
 
 if __name__ == "__main__":

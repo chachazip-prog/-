@@ -13,7 +13,7 @@
     ".....OOOOOO.....",
     "...OOHHHHHHOO...",
     "..OHHHHHHHHHHO..",
-    ".OHHDHHHHHHHHHO.",
+    ".OHHMHHHHHHHHHO.",
     ".OHHSSHHHHHHHHO.",
     ".OHSSSSSSHHHHHO.",
     ".OHSSOSSSSOSHHO.",
@@ -32,7 +32,7 @@
     ".....OOOOOO.....",
     "...OOHHHHHHOO...",
     "..OHHHHHHHHHHO..",
-    ".OHHHHHHHHHDHHO.",
+    ".OHHHHHHHHHMHHO.",
     ".OHHHHHHHHHHHHO.",
     ".OHHHHHHHHHHHHO.",
     ".OHHHHHHHHHHHHO.",
@@ -51,7 +51,7 @@
     "....OOOOOO......",
     "...OHHHHHHOO....",
     "..OHHHHHHHHHO...",
-    ".OHHHHHHHDHHHO..",
+    ".OHHHHHHHMHHHO..",
     ".OHHHHHHHHHHHO..",
     ".OHHHHHHSSHHSO..",
     ".OHHHHHSSSSOSO..",
@@ -73,6 +73,8 @@
    "rows": [
     "OHHO",
     "OHHO",
+    "OHHO",
+    "OHHO",
     ".OO."
    ],
    "_note": "머리 아래(11행~) 묶은 머리 끝(어깨 앞). 가방·멜빵 위에 옴"
@@ -86,6 +88,8 @@
    "x": 0,
    "y": 11,
    "rows": [
+    "OHHO",
+    "OHHO",
     "OHHO",
     "OHHO",
     ".OO."
