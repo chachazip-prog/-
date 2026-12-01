@@ -4567,6 +4567,1618 @@
    "frames": [
     {
      "duration": 0,
+     "frame": "helper/idle_down",
+     "key": "sprites"
+    }
+   ],
+   "hideOnComplete": false,
+   "key": "helper/idle_down",
+   "repeat": -1,
+   "repeatDelay": 0,
+   "showOnStart": false,
+   "skipMissedFrames": true,
+   "type": "frame",
+   "yoyo": false
+  },
+  {
+   "delay": 0,
+   "frameRate": 1,
+   "frames": [
+    {
+     "duration": 0,
+     "frame": "helper/idle_up",
+     "key": "sprites"
+    }
+   ],
+   "hideOnComplete": false,
+   "key": "helper/idle_up",
+   "repeat": -1,
+   "repeatDelay": 0,
+   "showOnStart": false,
+   "skipMissedFrames": true,
+   "type": "frame",
+   "yoyo": false
+  },
+  {
+   "delay": 0,
+   "frameRate": 1,
+   "frames": [
+    {
+     "duration": 0,
+     "frame": "helper/idle_left",
+     "key": "sprites"
+    }
+   ],
+   "hideOnComplete": false,
+   "key": "helper/idle_left",
+   "repeat": -1,
+   "repeatDelay": 0,
+   "showOnStart": false,
+   "skipMissedFrames": true,
+   "type": "frame",
+   "yoyo": false
+  },
+  {
+   "delay": 0,
+   "frameRate": 1,
+   "frames": [
+    {
+     "duration": 0,
+     "frame": "helper/idle_right",
+     "key": "sprites"
+    }
+   ],
+   "hideOnComplete": false,
+   "key": "helper/idle_right",
+   "repeat": -1,
+   "repeatDelay": 0,
+   "showOnStart": false,
+   "skipMissedFrames": true,
+   "type": "frame",
+   "yoyo": false
+  },
+  {
+   "delay": 0,
+   "frameRate": 8,
+   "frames": [
+    {
+     "duration": 0,
+     "frame": "helper/walk_down_0",
+     "key": "sprites"
+    },
+    {
+     "duration": 0,
+     "frame": "helper/idle_down",
+     "key": "sprites"
+    },
+    {
+     "duration": 0,
+     "frame": "helper/walk_down_1",
+     "key": "sprites"
+    },
+    {
+     "duration": 0,
+     "frame": "helper/idle_down",
+     "key": "sprites"
+    }
+   ],
+   "hideOnComplete": false,
+   "key": "helper/walk_down",
+   "repeat": -1,
+   "repeatDelay": 0,
+   "showOnStart": false,
+   "skipMissedFrames": true,
+   "type": "frame",
+   "yoyo": false
+  },
+  {
+   "delay": 0,
+   "frameRate": 8,
+   "frames": [
+    {
+     "duration": 0,
+     "frame": "helper/walk_up_0",
+     "key": "sprites"
+    },
+    {
+     "duration": 0,
+     "frame": "helper/idle_up",
+     "key": "sprites"
+    },
+    {
+     "duration": 0,
+     "frame": "helper/walk_up_1",
+     "key": "sprites"
+    },
+    {
+     "duration": 0,
+     "frame": "helper/idle_up",
+     "key": "sprites"
+    }
+   ],
+   "hideOnComplete": false,
+   "key": "helper/walk_up",
+   "repeat": -1,
+   "repeatDelay": 0,
+   "showOnStart": false,
+   "skipMissedFrames": true,
+   "type": "frame",
+   "yoyo": false
+  },
+  {
+   "delay": 0,
+   "frameRate": 8,
+   "frames": [
+    {
+     "duration": 0,
+     "frame": "helper/walk_left_0",
+     "key": "sprites"
+    },
+    {
+     "duration": 0,
+     "frame": "helper/idle_left",
+     "key": "sprites"
+    },
+    {
+     "duration": 0,
+     "frame": "helper/walk_left_1",
+     "key": "sprites"
+    },
+    {
+     "duration": 0,
+     "frame": "helper/idle_left",
+     "key": "sprites"
+    }
+   ],
+   "hideOnComplete": false,
+   "key": "helper/walk_left",
+   "repeat": -1,
+   "repeatDelay": 0,
+   "showOnStart": false,
+   "skipMissedFrames": true,
+   "type": "frame",
+   "yoyo": false
+  },
+  {
+   "delay": 0,
+   "frameRate": 8,
+   "frames": [
+    {
+     "duration": 0,
+     "frame": "helper/walk_right_0",
+     "key": "sprites"
+    },
+    {
+     "duration": 0,
+     "frame": "helper/idle_right",
+     "key": "sprites"
+    },
+    {
+     "duration": 0,
+     "frame": "helper/walk_right_1",
+     "key": "sprites"
+    },
+    {
+     "duration": 0,
+     "frame": "helper/idle_right",
+     "key": "sprites"
+    }
+   ],
+   "hideOnComplete": false,
+   "key": "helper/walk_right",
+   "repeat": -1,
+   "repeatDelay": 0,
+   "showOnStart": false,
+   "skipMissedFrames": true,
+   "type": "frame",
+   "yoyo": false
+  },
+  {
+   "delay": 0,
+   "frameRate": 4,
+   "frames": [
+    {
+     "duration": 0,
+     "frame": "helper/wave_down_0",
+     "key": "sprites"
+    },
+    {
+     "duration": 0,
+     "frame": "helper/wave_down_1",
+     "key": "sprites"
+    }
+   ],
+   "hideOnComplete": false,
+   "key": "helper/wave",
+   "repeat": -1,
+   "repeatDelay": 0,
+   "showOnStart": false,
+   "skipMissedFrames": true,
+   "type": "frame",
+   "yoyo": false
+  },
+  {
+   "delay": 0,
+   "frameRate": 4,
+   "frames": [
+    {
+     "duration": 0,
+     "frame": "helper/talk_right_0",
+     "key": "sprites"
+    },
+    {
+     "duration": 0,
+     "frame": "helper/talk_right_1",
+     "key": "sprites"
+    }
+   ],
+   "hideOnComplete": false,
+   "key": "helper/talk_right",
+   "repeat": -1,
+   "repeatDelay": 0,
+   "showOnStart": false,
+   "skipMissedFrames": true,
+   "type": "frame",
+   "yoyo": false
+  },
+  {
+   "delay": 0,
+   "frameRate": 4,
+   "frames": [
+    {
+     "duration": 0,
+     "frame": "helper/talk_left_0",
+     "key": "sprites"
+    },
+    {
+     "duration": 0,
+     "frame": "helper/talk_left_1",
+     "key": "sprites"
+    }
+   ],
+   "hideOnComplete": false,
+   "key": "helper/talk_left",
+   "repeat": -1,
+   "repeatDelay": 0,
+   "showOnStart": false,
+   "skipMissedFrames": true,
+   "type": "frame",
+   "yoyo": false
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "helper_f/idle_down"
+    }
+   ],
+   "key": "helper_f/idle_down",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "helper_f/idle_up"
+    }
+   ],
+   "key": "helper_f/idle_up",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "helper_f/idle_left"
+    }
+   ],
+   "key": "helper_f/idle_left",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "helper_f/idle_right"
+    }
+   ],
+   "key": "helper_f/idle_right",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "helper_f/walk_down_0"
+    },
+    {
+     "frame": "helper_f/idle_down"
+    },
+    {
+     "frame": "helper_f/walk_down_1"
+    },
+    {
+     "frame": "helper_f/idle_down"
+    }
+   ],
+   "key": "helper_f/walk_down",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "helper_f/walk_up_0"
+    },
+    {
+     "frame": "helper_f/idle_up"
+    },
+    {
+     "frame": "helper_f/walk_up_1"
+    },
+    {
+     "frame": "helper_f/idle_up"
+    }
+   ],
+   "key": "helper_f/walk_up",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "helper_f/walk_left_0"
+    },
+    {
+     "frame": "helper_f/idle_left"
+    },
+    {
+     "frame": "helper_f/walk_left_1"
+    },
+    {
+     "frame": "helper_f/idle_left"
+    }
+   ],
+   "key": "helper_f/walk_left",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "helper_f/walk_right_0"
+    },
+    {
+     "frame": "helper_f/idle_right"
+    },
+    {
+     "frame": "helper_f/walk_right_1"
+    },
+    {
+     "frame": "helper_f/idle_right"
+    }
+   ],
+   "key": "helper_f/walk_right",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 4,
+   "frames": [
+    {
+     "frame": "helper_f/wave_down_0"
+    },
+    {
+     "frame": "helper_f/wave_down_1"
+    }
+   ],
+   "key": "helper_f/wave",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 4,
+   "frames": [
+    {
+     "frame": "helper_f/talk_right_0"
+    },
+    {
+     "frame": "helper_f/talk_right_1"
+    }
+   ],
+   "key": "helper_f/talk_right",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 4,
+   "frames": [
+    {
+     "frame": "helper_f/talk_left_0"
+    },
+    {
+     "frame": "helper_f/talk_left_1"
+    }
+   ],
+   "key": "helper_f/talk_left",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "helper_f_outfit_a/idle_down"
+    }
+   ],
+   "key": "helper_f_outfit_a/idle_down",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "helper_f_outfit_a/idle_up"
+    }
+   ],
+   "key": "helper_f_outfit_a/idle_up",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "helper_f_outfit_a/idle_left"
+    }
+   ],
+   "key": "helper_f_outfit_a/idle_left",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "helper_f_outfit_a/idle_right"
+    }
+   ],
+   "key": "helper_f_outfit_a/idle_right",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "helper_f_outfit_a/walk_down_0"
+    },
+    {
+     "frame": "helper_f_outfit_a/idle_down"
+    },
+    {
+     "frame": "helper_f_outfit_a/walk_down_1"
+    },
+    {
+     "frame": "helper_f_outfit_a/idle_down"
+    }
+   ],
+   "key": "helper_f_outfit_a/walk_down",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "helper_f_outfit_a/walk_up_0"
+    },
+    {
+     "frame": "helper_f_outfit_a/idle_up"
+    },
+    {
+     "frame": "helper_f_outfit_a/walk_up_1"
+    },
+    {
+     "frame": "helper_f_outfit_a/idle_up"
+    }
+   ],
+   "key": "helper_f_outfit_a/walk_up",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "helper_f_outfit_a/walk_left_0"
+    },
+    {
+     "frame": "helper_f_outfit_a/idle_left"
+    },
+    {
+     "frame": "helper_f_outfit_a/walk_left_1"
+    },
+    {
+     "frame": "helper_f_outfit_a/idle_left"
+    }
+   ],
+   "key": "helper_f_outfit_a/walk_left",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "helper_f_outfit_a/walk_right_0"
+    },
+    {
+     "frame": "helper_f_outfit_a/idle_right"
+    },
+    {
+     "frame": "helper_f_outfit_a/walk_right_1"
+    },
+    {
+     "frame": "helper_f_outfit_a/idle_right"
+    }
+   ],
+   "key": "helper_f_outfit_a/walk_right",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 4,
+   "frames": [
+    {
+     "frame": "helper_f_outfit_a/wave_down_0"
+    },
+    {
+     "frame": "helper_f_outfit_a/wave_down_1"
+    }
+   ],
+   "key": "helper_f_outfit_a/wave",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 4,
+   "frames": [
+    {
+     "frame": "helper_f_outfit_a/talk_right_0"
+    },
+    {
+     "frame": "helper_f_outfit_a/talk_right_1"
+    }
+   ],
+   "key": "helper_f_outfit_a/talk_right",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 4,
+   "frames": [
+    {
+     "frame": "helper_f_outfit_a/talk_left_0"
+    },
+    {
+     "frame": "helper_f_outfit_a/talk_left_1"
+    }
+   ],
+   "key": "helper_f_outfit_a/talk_left",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "helper_f_outfit_b/idle_down"
+    }
+   ],
+   "key": "helper_f_outfit_b/idle_down",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "helper_f_outfit_b/idle_up"
+    }
+   ],
+   "key": "helper_f_outfit_b/idle_up",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "helper_f_outfit_b/idle_left"
+    }
+   ],
+   "key": "helper_f_outfit_b/idle_left",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "helper_f_outfit_b/idle_right"
+    }
+   ],
+   "key": "helper_f_outfit_b/idle_right",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "helper_f_outfit_b/walk_down_0"
+    },
+    {
+     "frame": "helper_f_outfit_b/idle_down"
+    },
+    {
+     "frame": "helper_f_outfit_b/walk_down_1"
+    },
+    {
+     "frame": "helper_f_outfit_b/idle_down"
+    }
+   ],
+   "key": "helper_f_outfit_b/walk_down",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "helper_f_outfit_b/walk_up_0"
+    },
+    {
+     "frame": "helper_f_outfit_b/idle_up"
+    },
+    {
+     "frame": "helper_f_outfit_b/walk_up_1"
+    },
+    {
+     "frame": "helper_f_outfit_b/idle_up"
+    }
+   ],
+   "key": "helper_f_outfit_b/walk_up",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "helper_f_outfit_b/walk_left_0"
+    },
+    {
+     "frame": "helper_f_outfit_b/idle_left"
+    },
+    {
+     "frame": "helper_f_outfit_b/walk_left_1"
+    },
+    {
+     "frame": "helper_f_outfit_b/idle_left"
+    }
+   ],
+   "key": "helper_f_outfit_b/walk_left",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "helper_f_outfit_b/walk_right_0"
+    },
+    {
+     "frame": "helper_f_outfit_b/idle_right"
+    },
+    {
+     "frame": "helper_f_outfit_b/walk_right_1"
+    },
+    {
+     "frame": "helper_f_outfit_b/idle_right"
+    }
+   ],
+   "key": "helper_f_outfit_b/walk_right",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 4,
+   "frames": [
+    {
+     "frame": "helper_f_outfit_b/wave_down_0"
+    },
+    {
+     "frame": "helper_f_outfit_b/wave_down_1"
+    }
+   ],
+   "key": "helper_f_outfit_b/wave",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 4,
+   "frames": [
+    {
+     "frame": "helper_f_outfit_b/talk_right_0"
+    },
+    {
+     "frame": "helper_f_outfit_b/talk_right_1"
+    }
+   ],
+   "key": "helper_f_outfit_b/talk_right",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 4,
+   "frames": [
+    {
+     "frame": "helper_f_outfit_b/talk_left_0"
+    },
+    {
+     "frame": "helper_f_outfit_b/talk_left_1"
+    }
+   ],
+   "key": "helper_f_outfit_b/talk_left",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "helper_f_outfit_c/idle_down"
+    }
+   ],
+   "key": "helper_f_outfit_c/idle_down",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "helper_f_outfit_c/idle_up"
+    }
+   ],
+   "key": "helper_f_outfit_c/idle_up",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "helper_f_outfit_c/idle_left"
+    }
+   ],
+   "key": "helper_f_outfit_c/idle_left",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "helper_f_outfit_c/idle_right"
+    }
+   ],
+   "key": "helper_f_outfit_c/idle_right",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "helper_f_outfit_c/walk_down_0"
+    },
+    {
+     "frame": "helper_f_outfit_c/idle_down"
+    },
+    {
+     "frame": "helper_f_outfit_c/walk_down_1"
+    },
+    {
+     "frame": "helper_f_outfit_c/idle_down"
+    }
+   ],
+   "key": "helper_f_outfit_c/walk_down",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "helper_f_outfit_c/walk_up_0"
+    },
+    {
+     "frame": "helper_f_outfit_c/idle_up"
+    },
+    {
+     "frame": "helper_f_outfit_c/walk_up_1"
+    },
+    {
+     "frame": "helper_f_outfit_c/idle_up"
+    }
+   ],
+   "key": "helper_f_outfit_c/walk_up",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "helper_f_outfit_c/walk_left_0"
+    },
+    {
+     "frame": "helper_f_outfit_c/idle_left"
+    },
+    {
+     "frame": "helper_f_outfit_c/walk_left_1"
+    },
+    {
+     "frame": "helper_f_outfit_c/idle_left"
+    }
+   ],
+   "key": "helper_f_outfit_c/walk_left",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "helper_f_outfit_c/walk_right_0"
+    },
+    {
+     "frame": "helper_f_outfit_c/idle_right"
+    },
+    {
+     "frame": "helper_f_outfit_c/walk_right_1"
+    },
+    {
+     "frame": "helper_f_outfit_c/idle_right"
+    }
+   ],
+   "key": "helper_f_outfit_c/walk_right",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 4,
+   "frames": [
+    {
+     "frame": "helper_f_outfit_c/wave_down_0"
+    },
+    {
+     "frame": "helper_f_outfit_c/wave_down_1"
+    }
+   ],
+   "key": "helper_f_outfit_c/wave",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 4,
+   "frames": [
+    {
+     "frame": "helper_f_outfit_c/talk_right_0"
+    },
+    {
+     "frame": "helper_f_outfit_c/talk_right_1"
+    }
+   ],
+   "key": "helper_f_outfit_c/talk_right",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 4,
+   "frames": [
+    {
+     "frame": "helper_f_outfit_c/talk_left_0"
+    },
+    {
+     "frame": "helper_f_outfit_c/talk_left_1"
+    }
+   ],
+   "key": "helper_f_outfit_c/talk_left",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "helper_m/idle_down"
+    }
+   ],
+   "key": "helper_m/idle_down",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "helper_m/idle_up"
+    }
+   ],
+   "key": "helper_m/idle_up",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "helper_m/idle_left"
+    }
+   ],
+   "key": "helper_m/idle_left",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "helper_m/idle_right"
+    }
+   ],
+   "key": "helper_m/idle_right",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "helper_m/walk_down_0"
+    },
+    {
+     "frame": "helper_m/idle_down"
+    },
+    {
+     "frame": "helper_m/walk_down_1"
+    },
+    {
+     "frame": "helper_m/idle_down"
+    }
+   ],
+   "key": "helper_m/walk_down",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "helper_m/walk_up_0"
+    },
+    {
+     "frame": "helper_m/idle_up"
+    },
+    {
+     "frame": "helper_m/walk_up_1"
+    },
+    {
+     "frame": "helper_m/idle_up"
+    }
+   ],
+   "key": "helper_m/walk_up",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "helper_m/walk_left_0"
+    },
+    {
+     "frame": "helper_m/idle_left"
+    },
+    {
+     "frame": "helper_m/walk_left_1"
+    },
+    {
+     "frame": "helper_m/idle_left"
+    }
+   ],
+   "key": "helper_m/walk_left",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "helper_m/walk_right_0"
+    },
+    {
+     "frame": "helper_m/idle_right"
+    },
+    {
+     "frame": "helper_m/walk_right_1"
+    },
+    {
+     "frame": "helper_m/idle_right"
+    }
+   ],
+   "key": "helper_m/walk_right",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 4,
+   "frames": [
+    {
+     "frame": "helper_m/wave_down_0"
+    },
+    {
+     "frame": "helper_m/wave_down_1"
+    }
+   ],
+   "key": "helper_m/wave",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 4,
+   "frames": [
+    {
+     "frame": "helper_m/talk_right_0"
+    },
+    {
+     "frame": "helper_m/talk_right_1"
+    }
+   ],
+   "key": "helper_m/talk_right",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 4,
+   "frames": [
+    {
+     "frame": "helper_m/talk_left_0"
+    },
+    {
+     "frame": "helper_m/talk_left_1"
+    }
+   ],
+   "key": "helper_m/talk_left",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "helper_m_outfit_a/idle_down"
+    }
+   ],
+   "key": "helper_m_outfit_a/idle_down",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "helper_m_outfit_a/idle_up"
+    }
+   ],
+   "key": "helper_m_outfit_a/idle_up",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "helper_m_outfit_a/idle_left"
+    }
+   ],
+   "key": "helper_m_outfit_a/idle_left",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "helper_m_outfit_a/idle_right"
+    }
+   ],
+   "key": "helper_m_outfit_a/idle_right",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "helper_m_outfit_a/walk_down_0"
+    },
+    {
+     "frame": "helper_m_outfit_a/idle_down"
+    },
+    {
+     "frame": "helper_m_outfit_a/walk_down_1"
+    },
+    {
+     "frame": "helper_m_outfit_a/idle_down"
+    }
+   ],
+   "key": "helper_m_outfit_a/walk_down",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "helper_m_outfit_a/walk_up_0"
+    },
+    {
+     "frame": "helper_m_outfit_a/idle_up"
+    },
+    {
+     "frame": "helper_m_outfit_a/walk_up_1"
+    },
+    {
+     "frame": "helper_m_outfit_a/idle_up"
+    }
+   ],
+   "key": "helper_m_outfit_a/walk_up",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "helper_m_outfit_a/walk_left_0"
+    },
+    {
+     "frame": "helper_m_outfit_a/idle_left"
+    },
+    {
+     "frame": "helper_m_outfit_a/walk_left_1"
+    },
+    {
+     "frame": "helper_m_outfit_a/idle_left"
+    }
+   ],
+   "key": "helper_m_outfit_a/walk_left",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "helper_m_outfit_a/walk_right_0"
+    },
+    {
+     "frame": "helper_m_outfit_a/idle_right"
+    },
+    {
+     "frame": "helper_m_outfit_a/walk_right_1"
+    },
+    {
+     "frame": "helper_m_outfit_a/idle_right"
+    }
+   ],
+   "key": "helper_m_outfit_a/walk_right",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 4,
+   "frames": [
+    {
+     "frame": "helper_m_outfit_a/wave_down_0"
+    },
+    {
+     "frame": "helper_m_outfit_a/wave_down_1"
+    }
+   ],
+   "key": "helper_m_outfit_a/wave",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 4,
+   "frames": [
+    {
+     "frame": "helper_m_outfit_a/talk_right_0"
+    },
+    {
+     "frame": "helper_m_outfit_a/talk_right_1"
+    }
+   ],
+   "key": "helper_m_outfit_a/talk_right",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 4,
+   "frames": [
+    {
+     "frame": "helper_m_outfit_a/talk_left_0"
+    },
+    {
+     "frame": "helper_m_outfit_a/talk_left_1"
+    }
+   ],
+   "key": "helper_m_outfit_a/talk_left",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "helper_m_outfit_b/idle_down"
+    }
+   ],
+   "key": "helper_m_outfit_b/idle_down",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "helper_m_outfit_b/idle_up"
+    }
+   ],
+   "key": "helper_m_outfit_b/idle_up",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "helper_m_outfit_b/idle_left"
+    }
+   ],
+   "key": "helper_m_outfit_b/idle_left",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "helper_m_outfit_b/idle_right"
+    }
+   ],
+   "key": "helper_m_outfit_b/idle_right",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "helper_m_outfit_b/walk_down_0"
+    },
+    {
+     "frame": "helper_m_outfit_b/idle_down"
+    },
+    {
+     "frame": "helper_m_outfit_b/walk_down_1"
+    },
+    {
+     "frame": "helper_m_outfit_b/idle_down"
+    }
+   ],
+   "key": "helper_m_outfit_b/walk_down",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "helper_m_outfit_b/walk_up_0"
+    },
+    {
+     "frame": "helper_m_outfit_b/idle_up"
+    },
+    {
+     "frame": "helper_m_outfit_b/walk_up_1"
+    },
+    {
+     "frame": "helper_m_outfit_b/idle_up"
+    }
+   ],
+   "key": "helper_m_outfit_b/walk_up",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "helper_m_outfit_b/walk_left_0"
+    },
+    {
+     "frame": "helper_m_outfit_b/idle_left"
+    },
+    {
+     "frame": "helper_m_outfit_b/walk_left_1"
+    },
+    {
+     "frame": "helper_m_outfit_b/idle_left"
+    }
+   ],
+   "key": "helper_m_outfit_b/walk_left",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "helper_m_outfit_b/walk_right_0"
+    },
+    {
+     "frame": "helper_m_outfit_b/idle_right"
+    },
+    {
+     "frame": "helper_m_outfit_b/walk_right_1"
+    },
+    {
+     "frame": "helper_m_outfit_b/idle_right"
+    }
+   ],
+   "key": "helper_m_outfit_b/walk_right",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 4,
+   "frames": [
+    {
+     "frame": "helper_m_outfit_b/wave_down_0"
+    },
+    {
+     "frame": "helper_m_outfit_b/wave_down_1"
+    }
+   ],
+   "key": "helper_m_outfit_b/wave",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 4,
+   "frames": [
+    {
+     "frame": "helper_m_outfit_b/talk_right_0"
+    },
+    {
+     "frame": "helper_m_outfit_b/talk_right_1"
+    }
+   ],
+   "key": "helper_m_outfit_b/talk_right",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 4,
+   "frames": [
+    {
+     "frame": "helper_m_outfit_b/talk_left_0"
+    },
+    {
+     "frame": "helper_m_outfit_b/talk_left_1"
+    }
+   ],
+   "key": "helper_m_outfit_b/talk_left",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "helper_m_outfit_c/idle_down"
+    }
+   ],
+   "key": "helper_m_outfit_c/idle_down",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "helper_m_outfit_c/idle_up"
+    }
+   ],
+   "key": "helper_m_outfit_c/idle_up",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "helper_m_outfit_c/idle_left"
+    }
+   ],
+   "key": "helper_m_outfit_c/idle_left",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "helper_m_outfit_c/idle_right"
+    }
+   ],
+   "key": "helper_m_outfit_c/idle_right",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "helper_m_outfit_c/walk_down_0"
+    },
+    {
+     "frame": "helper_m_outfit_c/idle_down"
+    },
+    {
+     "frame": "helper_m_outfit_c/walk_down_1"
+    },
+    {
+     "frame": "helper_m_outfit_c/idle_down"
+    }
+   ],
+   "key": "helper_m_outfit_c/walk_down",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "helper_m_outfit_c/walk_up_0"
+    },
+    {
+     "frame": "helper_m_outfit_c/idle_up"
+    },
+    {
+     "frame": "helper_m_outfit_c/walk_up_1"
+    },
+    {
+     "frame": "helper_m_outfit_c/idle_up"
+    }
+   ],
+   "key": "helper_m_outfit_c/walk_up",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "helper_m_outfit_c/walk_left_0"
+    },
+    {
+     "frame": "helper_m_outfit_c/idle_left"
+    },
+    {
+     "frame": "helper_m_outfit_c/walk_left_1"
+    },
+    {
+     "frame": "helper_m_outfit_c/idle_left"
+    }
+   ],
+   "key": "helper_m_outfit_c/walk_left",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "helper_m_outfit_c/walk_right_0"
+    },
+    {
+     "frame": "helper_m_outfit_c/idle_right"
+    },
+    {
+     "frame": "helper_m_outfit_c/walk_right_1"
+    },
+    {
+     "frame": "helper_m_outfit_c/idle_right"
+    }
+   ],
+   "key": "helper_m_outfit_c/walk_right",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 4,
+   "frames": [
+    {
+     "frame": "helper_m_outfit_c/wave_down_0"
+    },
+    {
+     "frame": "helper_m_outfit_c/wave_down_1"
+    }
+   ],
+   "key": "helper_m_outfit_c/wave",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 4,
+   "frames": [
+    {
+     "frame": "helper_m_outfit_c/talk_right_0"
+    },
+    {
+     "frame": "helper_m_outfit_c/talk_right_1"
+    }
+   ],
+   "key": "helper_m_outfit_c/talk_right",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 4,
+   "frames": [
+    {
+     "frame": "helper_m_outfit_c/talk_left_0"
+    },
+    {
+     "frame": "helper_m_outfit_c/talk_left_1"
+    }
+   ],
+   "key": "helper_m_outfit_c/talk_left",
+   "repeat": -1
+  },
+  {
+   "delay": 0,
+   "frameRate": 1,
+   "frames": [
+    {
+     "duration": 0,
      "frame": "hr/idle_down",
      "key": "sprites"
     }
@@ -9609,6 +11221,158 @@
    ],
    "key": "tutorial/hand_release",
    "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 2,
+   "frames": [
+    {
+     "frame": "ui/stage_cell_new_0"
+    },
+    {
+     "frame": "ui/stage_cell_new_1"
+    }
+   ],
+   "key": "ui/stage_cell_new",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "fx/cloak/idle_down"
+    }
+   ],
+   "key": "fx/cloak/idle_down",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "fx/cloak/walk_down_0"
+    },
+    {
+     "frame": "fx/cloak/idle_down"
+    },
+    {
+     "frame": "fx/cloak/walk_down_1"
+    },
+    {
+     "frame": "fx/cloak/idle_down"
+    }
+   ],
+   "key": "fx/cloak/walk_down",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "fx/cloak/idle_up"
+    }
+   ],
+   "key": "fx/cloak/idle_up",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "fx/cloak/walk_up_0"
+    },
+    {
+     "frame": "fx/cloak/idle_up"
+    },
+    {
+     "frame": "fx/cloak/walk_up_1"
+    },
+    {
+     "frame": "fx/cloak/idle_up"
+    }
+   ],
+   "key": "fx/cloak/walk_up",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "fx/cloak/idle_left"
+    }
+   ],
+   "key": "fx/cloak/idle_left",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "fx/cloak/walk_left_0"
+    },
+    {
+     "frame": "fx/cloak/idle_left"
+    },
+    {
+     "frame": "fx/cloak/walk_left_1"
+    },
+    {
+     "frame": "fx/cloak/idle_left"
+    }
+   ],
+   "key": "fx/cloak/walk_left",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "fx/cloak/idle_right"
+    }
+   ],
+   "key": "fx/cloak/idle_right",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "fx/cloak/walk_right_0"
+    },
+    {
+     "frame": "fx/cloak/idle_right"
+    },
+    {
+     "frame": "fx/cloak/walk_right_1"
+    },
+    {
+     "frame": "fx/cloak/idle_right"
+    }
+   ],
+   "key": "fx/cloak/walk_right",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "fx_speed_dust_0"
+    },
+    {
+     "frame": "fx_speed_dust_1"
+    }
+   ],
+   "key": "fx_speed_dust",
+   "repeat": 0
   },
   {
    "delay": 0,

@@ -5,4 +5,10 @@ export const SceneKey = {
   Prep: 'Prep',
   CharSelect: 'CharSelect',
   Game: 'Game',
+  // T-175 v4
+  StageSelect: 'StageSelect',
+  Company: 'Company',
+  Settings: 'Settings',
+  Invite: 'Invite',
+  Shop: 'Shop',
 } as const;
