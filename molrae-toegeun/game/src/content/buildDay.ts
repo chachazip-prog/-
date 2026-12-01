@@ -345,6 +345,17 @@ function parseModifiers(tables: Tables, raw: unknown, warn: BuildWarnings, rankI
 }
 
 /** 사원증 줄 색 역할(D-037) — 렌더링 역할 이름 */
+/** D-151: 화면 아래 접근 경고 사거리 가산(칸). 데이터 없으면 결정문 기본 2 */
+function belowApproachExtra(rules: O): number {
+  return num(obj(rules['offscreenWarning'])['belowApproachExtraTiles'], 2);
+}
+
+/** D-151: 화면 아래 접근 경고 대상 사원증 줄. 데이터 없으면 결정문 기본 ['boss'] */
+function belowApproachLanyards(rules: O): readonly string[] {
+  const v = obj(rules['offscreenWarning'])['belowApproachLanyards'];
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : ['boss'];
+}
+
 function lanyardOf(actor: O): string {
   if (actor['role'] === 'boss') return 'boss';
   const r = str(actor['renderRole'], 'background');
@@ -597,6 +608,9 @@ export function buildDayContent(tables: Tables, day: number, warn: BuildWarnings
     // BUG-010: 전조 중 '돌아볼 콘' 예측 구간(전조 남은 시간 + 이 값). 데이터가 없으면 예측하지 않음(기존 동작)
     ...(typeof obj(rules['offscreenWarning'])['minLeadSecBeforeGaze'] === 'number'
       ? { turnWarnLeadSec: obj(rules['offscreenWarning'])['minLeadSecBeforeGaze'] as number } : {}),
+    // D-151 ③안(BUG-028): 화면 아래에서 다가오는 경고 대상의 approaching을 콘 사거리 + N칸부터.
+    // [임시] 데이터 필드(offscreenWarning.belowApproachExtraTiles)가 아직 없으면 결정문 값 2칸. 0 이하 = 끔
+    ...(belowApproachExtra(rules) > 0 ? { belowApproach: { extraRangeTiles: belowApproachExtra(rules), lanyards: belowApproachLanyards(rules) } } : {}),
   };
 
   // ── 근무 구간(V12 트림 반영) ──
@@ -939,9 +953,28 @@ export function buildDayContent(tables: Tables, day: number, warn: BuildWarnings
    */
   const rtd = obj(v3?.validators['V03_distance']?.['restroomTimeByDistance']);
   const rtdMission = str(rtd['refOneWayTiles'], 'missionRefOneWayTiles.restroom').split('.').pop() ?? 'restroom';
+  /**
+   * BUG-022(T-182): 화장실 거리 보정용 편도는 플레이어가 실제로 못 지나가는 '다른 쪽 시설 문'(access.otherDoorForPlayer)을 막고 잰다.
+   * 막지 않으면 다른 쪽 화장실을 가로지르는 지름길이 잡혀 편도를 최대 4칸 적게 셈(3~200일 중 5일, 대부분 위쪽 = a 날).
+   * 성별 시설이 없는 날·수작업 맵은 기존 seatDist와 같음
+   */
+  let seatDistFac: Int32Array | null = null;
+  const oneWayFac = (t: Tile): number => {
+    if (!gd) return oneWay(t);
+    if (!seatDistFac) {
+      const blocked = occupiedSet(spots, W);
+      for (const ty of ['restroom', 'locker']) {
+        const other = ty === 'restroom' ? (gd.mine === 'a' ? 'b' : 'a') : (gd.lockerMine === 'a' ? 'b' : 'a');
+        const door = spots[`${ty}_${other}_door`]?.tile;
+        if (door) blocked.add(door.y * W + door.x);
+      }
+      seatDistFac = bfsDist(map.rows, map.legend, playerSeat, blocked);
+    }
+    return seatDistFac[t.y * W + t.x] ?? -1;
+  };
   const restroomBonusAt = (id: string, t: Tile | undefined): number => {
     if (rtd['enabled'] !== true || id !== rtdMission || !isGen || !t) return 0;
-    const ref = refOW[id], ow = oneWay(t);
+    const ref = refOW[id], ow = oneWayFac(t);
     if (ref === undefined || ow < 0) return 0;
     const per = num(rtd['secPerExtraTile'], 2 / speed);
     return Math.ceil(Math.max(0, per * (ow - ref)) * 10 - 1e-9) / 10;

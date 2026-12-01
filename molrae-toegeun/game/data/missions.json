@@ -110,7 +110,8 @@
         ],
         "difficulty": 4,
         "unlockDay": 21,
-        "timeLimitSec": 36,
+        "timeLimitSec": 40,
+        "_t183TimeLimitNote": "T-183(D-153): 제한 36 → 40초. 패드 캐주얼 봇(η 0.846) 시간 초과 49%·61~200일 성공 5.6%(편도 30~38칸). 40초에서 초과 44 → 17%(QA T-168 §3-2 B). expectedDurationSec 26.5는 생성 검증기가 읽으므로 그대로(맵 불변). 🧪 QA: 16~60일 택배 성공 70~85%",
         "expectedDurationSec": 26.5,
         "accompliceAllowed": false,
         "reward": {
@@ -238,7 +239,8 @@
         ],
         "difficulty": 2,
         "unlockDay": 19,
-        "timeLimitSec": 22,
+        "timeLimitSec": 26,
+        "_t183TimeLimitNote": "T-183(D-153): 제한 22 → 26초. 캐주얼 시간 초과 29 → 12%, 19일차(편도 18칸) 성공 0% 해소 목적. expectedDurationSec 14.5 유지(맵 불변). 🧪 QA: 16~60일 수다 성공 ≥ 80%",
         "expectedDurationSec": 14.5,
         "accompliceAllowed": false,
         "reward": {
@@ -367,7 +369,8 @@
         ],
         "difficulty": 3,
         "unlockDay": 29,
-        "timeLimitSec": 26,
+        "timeLimitSec": 30,
+        "_t183TimeLimitNote": "T-183(D-153): 제한 26 → 30초. 캐주얼 성공 44 → 81%(QA T-168 §3-2 B). expectedDurationSec 17.0 유지(맵 불변). 🧪 QA: 29~60일 카페 성공 ≥ 75%",
         "expectedDurationSec": 17.0,
         "accompliceAllowed": false,
         "reward": {
@@ -430,7 +433,8 @@
         ],
         "difficulty": 2,
         "unlockDay": 31,
-        "timeLimitSec": 24,
+        "timeLimitSec": 26,
+        "_t183TimeLimitNote": "T-183(D-153): 제한 24 → 26초. 캐주얼 성공 80 → 91%. expectedDurationSec 15.5 유지(맵 불변). 🧪 QA: 31~60일 창가 성공 ≥ 85%",
         "expectedDurationSec": 15.5,
         "accompliceAllowed": false,
         "reward": {

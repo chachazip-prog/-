@@ -46,7 +46,7 @@ export interface Activity {
 
 export type ActivityView =
   | { kind: 'pour'; level: number; band: readonly [number, number]; overflow: number; paused: boolean; cups: number; cupsRequired: number }
-  | { kind: 'restroom'; restLeft: number; bonusSec: number; bonusMax: number }
+  | { kind: 'restroom'; restLeft: number; restSec: number; bonusSec: number; bonusMax: number }
   | { kind: 'nap'; fatigue: number; head: number; headUp: boolean; threshold: number }
   | { kind: 'shop'; cart: number; items: number; itemsRequired: number; checkout: number; checkoutSec: number; shopping: boolean }
   | { kind: 'snack'; bites: number; required: number; sinceLast: number; window: readonly [number, number] }
@@ -169,7 +169,7 @@ class RestroomActivity implements Activity {
     return 'success';
   }
   get restStarted(): boolean { return true; }
-  view(): ActivityView { return { kind: 'restroom', restLeft: Math.max(0, this.rest - this.t), bonusSec: this.bonusSec, bonusMax: this.bonusMax }; }
+  view(): ActivityView { return { kind: 'restroom', restLeft: Math.max(0, this.rest - this.t), restSec: this.rest, bonusSec: this.bonusSec, bonusMax: this.bonusMax }; }
 }
 
 /** 낮잠: 자동으로 졺(졸음 회복, 고개 숙여짐). 탭 = 고개 들기 ↔ 다시 졸기. 고개 1.0 = 쿵(실패). 졸음 0 = 성공 */

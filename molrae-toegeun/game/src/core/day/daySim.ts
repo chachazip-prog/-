@@ -284,6 +284,8 @@ export class DaySim {
   private offered = new Set<string>();
   /** 공범 제안 기준으로 확정된 미션(T-136 ①) */
   private committed = new Set<string>();
+  /** BUG-027: 휴식 전에 패드로 나간 원정 미션(다시 열림, 제한 시간은 계속 흐름) */
+  private earlyExited = new Set<string>();
   private coughed = new Set<PatrolNpc>();
   // ── 위계 연쇄 H1·H2 ──
   private greetState: 'idle' | 'greeting' | 'returning' = 'idle';
@@ -372,6 +374,7 @@ export class DaySim {
         onNpcEnded: (npc) => this.onNpcEnded(npc),
         npcFrozen: (npc) => this.frozenAll && npc !== this.ceoNpc,
         extraGaze: () => this.followerGaze(),
+        lanyardOf: (npc) => { const a = npc.def.actorId; return a ? this.content.actors[a]?.lanyard : undefined; },
       },
     });
     for (const b of content.background) this.floor.addNpc(b.npc);
@@ -575,7 +578,7 @@ export class DaySim {
     if (dir !== prev) this.padHeldSec = 0;
     if (dir && dir !== prev && this.activity && this.activeMission && this.phase !== 'ended') {
       if (this.restroomPadExit()) {
-        this.activityTap(undefined);
+        this.restroomPadLeave();
       } else if (this.controls.lockedDuringActivity && this.tutorialDay() && !this.padLockedHinted) {
         this.padLockedHinted = true;
         this.push({ t: this.time, type: 'toast', key: 'hud.pad_locked_hint' });
@@ -597,6 +600,24 @@ export class DaySim {
   private tutorialDay(): boolean {
     const [a, b] = this.controls.mapTapHintDays;
     return this.content.day >= a && this.content.day <= b;
+  }
+
+  /**
+   * 화장실 칸에서 패드 = 나가기(D-131 예외). BUG-027: 휴식(insideRestSec)이 끝났으면 나가기 버튼과 같은 성공,
+   * 휴식 전이면 행동을 취소(성공 아님)하고 미션을 다시 열어 둠. 어느 쪽이든 이 순간 행동이 끝나 '안전' 자세가 풀리고 이동 자세가 됨.
+   * 다시 칸에 들어와 멈추면 휴식이 처음부터 시작되고, 제한 시간은 자리를 뜬 순간부터 계속 흐름(timeoutPenalty)
+   */
+  private restroomPadLeave(): void {
+    const a = this.activity, m = this.activeMission;
+    if (!a || !m) return;
+    const v = a.view();
+    if (v.kind !== 'restroom' || v.restLeft <= 0) { this.activityTap(undefined); return; }
+    if (this.commitRule(m) === 'first_input') this.commitMission(m);
+    this.activity = null;
+    this.activeMission = null;
+    m.state = 'open';
+    this.earlyExited.add(m.def.id);
+    this.push({ t: this.time, type: 'missionStage', id: m.def.id, stage: 'restroomEarlyExit' });
   }
 
   /** 미션 행동 입력(옛 tapWorld의 미션 분기) */
@@ -1573,7 +1594,7 @@ export class DaySim {
     }
     // 제한 시간
     for (const m of this.missions) {
-      if ((m.state === 'active' || m.state === 'carry' || (m.state === 'open' && (m === this.pendingMission || !!m.job))) && m.startedAt !== null
+      if ((m.state === 'active' || m.state === 'carry' || (m.state === 'open' && (m === this.pendingMission || !!m.job || this.earlyExited.has(m.def.id)))) && m.startedAt !== null
         && this.time - m.startedAt > m.def.timeLimitSec) this.failMission(m, 'timeout');
     }
   }

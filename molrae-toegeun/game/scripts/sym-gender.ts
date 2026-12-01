@@ -18,7 +18,7 @@ import { PatrolNpc } from '../src/core/patrol';
 import { createRng } from '../src/core/rng';
 import { buildDayContent, type Tables } from '../src/content/buildDay';
 import { createLevelProvider } from '../src/content/levelProvider';
-import { fnv1a32, sanitizeShareText, shareExcludedEventIds, type PlayerVariant } from '../src/content/gender';
+import { castRelation, firstSameOf, firstSameRuleOf, fnv1a32, sanitizeShareText, shareExcludedEventIds, type PlayerVariant } from '../src/content/gender';
 import type { DayContent } from '../src/core/day/types';
 
 function findRoot(start: string): string {
@@ -61,7 +61,7 @@ function play(c: DayContent): string[] {
 }
 
 const ABS = /"(male|female)"|player_[mf]\b|_m\/|_f\//;
-const stat = { days: 0, pair: 0, same: 0, other: 0, enter: 0, seen: 0, cleaning: 0, doorCancel: 0, locker: 0, events: 0, hashVectors: 0 };
+const stat = { days: 0, pair: 0, same: 0, other: 0, enter: 0, seen: 0, cleaning: 0, doorCancel: 0, locker: 0, events: 0, hashVectors: 0, hashRule: '' as string, directorVsRestroomSideAgree: 0 };
 for (let day = from; day <= to; day++) {
   const cm = build(day, 'm'), cf = build(day, 'f');
   stat.days++;
@@ -168,8 +168,14 @@ function num0(v: unknown): number { return typeof v === 'number' ? v : 0; }
   const hv = (((((tables['rules'] as Record<string, any>)['characters'] ?? {})['casting'] ?? {})['rotation'] ?? {})['hash'] ?? {}) as { testVectors?: { seed: string; hash: number; firstSame: boolean }[] };
   const tv = hv.testVectors ?? [];
   check('회전 해시 testVectors 있음', tv.length > 0);
-  for (const v of tv) check(`회전 해시 ${v.seed}`, fnv1a32(v.seed) === v.hash && (fnv1a32(v.seed) % 2 === 0) === v.firstSame, `${fnv1a32(v.seed)} vs ${v.hash}`);
+  const fr = firstSameRuleOf(tables as Tables);
+  for (const v of tv) check(`회전 해시 ${v.seed}`, fnv1a32(v.seed) === v.hash && firstSameOf(fr, fnv1a32(v.seed)) === v.firstSame, `${fnv1a32(v.seed)} vs ${v.hash} (firstDaySameIf ${fr})`);
   stat['hashVectors'] = tv.length;
+  // BUG-022(T-182): 본부장 관계와 내 화장실 쪽 슬롯의 날짜 일치 수(3~200일). 기존 식('hash')은 0 또는 198로 완전 결합, fmix32는 약 절반
+  let agree = 0;
+  for (let d = 3; d <= 200; d++) if (castRelation(tables as Tables, d, 'director') === castRelation(tables as Tables, d, 'restroom_side')) agree++;
+  stat['hashRule'] = fr;
+  stat['directorVsRestroomSideAgree'] = agree;
 }
 // 공유 카드 가드
 const ex = shareExcludedEventIds(tables as Tables);

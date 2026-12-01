@@ -33,15 +33,40 @@ export function fnv1a32(s: string): number {
   return h >>> 0;
 }
 
-interface RotationRule { readonly blockDays: number; readonly seedFormat: string }
-
-function rotationRule(tables: Tables): RotationRule {
-  const r = obj(obj(obj(obj(tables['rules'])['characters'])['casting'])['rotation']);
-  return { blockDays: Math.max(1, Math.floor(num(r['blockDays'], 2))), seedFormat: str(r['seedFormat'], 'cast-{block}-{slot}') };
+/** murmur3 fmix32(정수 연산만, 기기 간 동일). 32비트 전체를 섞어 마지막 비트가 모든 입력 바이트에 의존하게 함 */
+export function fmix32(h0: number): number {
+  let h = h0 >>> 0;
+  h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b) >>> 0;
+  h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35) >>> 0;
+  h ^= h >>> 16;
+  return h >>> 0;
 }
 
 /**
- * relation_block2: 블록 = floor((day − 1) / blockDays), 시드 cast-{block}-{slot}의 해시 % 2 == 0이면 블록 첫날이 same.
+ * 블록 첫날 same 판정식(rules.characters.casting.rotation.hash.firstDaySameIf).
+ *  - 'hash % 2 == 0'(T-157 기존, 데이터 없을 때 기본): FNV-1a의 최하위 비트는 '홀수 코드 문자 개수'의 패리티일 뿐이라(곱하는 prime이 홀수)
+ *    슬롯끼리 날마다 항상 같거나 항상 반대가 된다(BUG-022 원인: 본부장 same 날 = 언제나 내 쪽 b, other 날 = 언제나 a).
+ *  - 'fmix32(hash) % 2 == 0'(T-182 제안): fmix32로 섞은 뒤 패리티 → 슬롯끼리 독립(3~200일 일치율 약 50%)
+ */
+export type FirstSameRule = 'hash' | 'fmix32';
+export function firstSameRuleOf(tables: Tables): FirstSameRule {
+  const r = obj(obj(obj(obj(obj(tables['rules'])['characters'])['casting'])['rotation'])['hash']);
+  const f = str(r['firstDaySameIf'], 'hash % 2 == 0').replace(/\s+/g, '');
+  return f === 'fmix32(hash)%2==0' ? 'fmix32' : 'hash';
+}
+export function firstSameOf(rule: FirstSameRule, hash: number): boolean {
+  return (rule === 'fmix32' ? fmix32(hash) : hash >>> 0) % 2 === 0;
+}
+
+interface RotationRule { readonly blockDays: number; readonly seedFormat: string; readonly firstSame: FirstSameRule }
+
+function rotationRule(tables: Tables): RotationRule {
+  const r = obj(obj(obj(obj(tables['rules'])['characters'])['casting'])['rotation']);
+  return { blockDays: Math.max(1, Math.floor(num(r['blockDays'], 2))), seedFormat: str(r['seedFormat'], 'cast-{block}-{slot}'), firstSame: firstSameRuleOf(tables) };
+}
+
+/**
+ * relation_block2: 블록 = floor((day − 1) / blockDays), 시드 cast-{block}-{slot}의 해시로 블록 첫날 same 여부(firstDaySameIf).
  * 2일 블록 안에서 하루 same, 하루 other(blockDays가 2가 아니면 첫날만 해시, 나머지는 번갈아)
  */
 export function castRelation(tables: Tables, day: number, slot: string): Relation {
@@ -50,7 +75,7 @@ export function castRelation(tables: Tables, day: number, slot: string): Relatio
   const block = Math.floor((d - 1) / R.blockDays);
   const offset = (d - 1) % R.blockDays;
   const seed = R.seedFormat.replace('{block}', String(block)).replace('{slot}', slot);
-  const firstSame = fnv1a32(seed) % 2 === 0;
+  const firstSame = firstSameOf(R.firstSame, fnv1a32(seed));
   const same = offset % 2 === 0 ? firstSame : !firstSame;
   return same ? 'same' : 'other';
 }

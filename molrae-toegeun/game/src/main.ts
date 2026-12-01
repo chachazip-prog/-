@@ -17,6 +17,7 @@ import { InviteScene } from './scenes/InviteScene';
 import { ShopScene } from './scenes/ShopScene';
 import { intakeInviteLink, startupIap } from './state/services';
 import { refreshCompanyName } from './state/v4';
+import { patchTouchCancel } from './input/touchCancelPatch';
 
 const PARENT_ID = 'game';
 
@@ -40,6 +41,7 @@ async function start(): Promise<void> {
     const lift = Math.ceil(Math.max(0, inset - letterbox) / z);
     setDeckLiftPx(new URLSearchParams(location.search).has('deckLift') ? Number(new URLSearchParams(location.search).get('deckLift')) || 0 : lift);
   }
+  patchTouchCancel(); // BUG-030: 취소 불가 touchcancel에 preventDefault 하지 않게
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent,

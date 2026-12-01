@@ -151,6 +151,7 @@ export class GameScene extends Phaser.Scene {
   private centerText!: UIText;
   private centerBg!: Phaser.GameObjects.Rectangle;
   private follower: Phaser.GameObjects.Sprite | null = null;
+  private followerBase = 'accomplice';
   private routeDots: { img: Phaser.GameObjects.Image }[] = [];
   private routeLeft = 0;
   private demo: { actor: string; left: number } | null = null;
@@ -1108,14 +1109,20 @@ export class GameScene extends Phaser.Scene {
     audio.loop('sfx_printer_run', sim.printing && this.overlay === 'none');
     // 공범 동료(따라오기)
     const f = sim.follower;
-    if (f && !this.follower) this.follower = this.add.sprite(0, 0, ATLAS_KEY, 'accomplice/idle_down').setOrigin(0.5, 1);
+    if (f && !this.follower) {
+      // D-152: 공범도 회전 인물일 수 있음 → 자리에 앉아 있던 공범과 같은 외형(content.skins.byActor). 그림이 없으면 기존 'accomplice'
+      const want = sim.content.skins?.byActor['accomplice'];
+      this.followerBase = want && this.atlasHas(`${want}/idle_down`) ? want : 'accomplice';
+      this.follower = this.add.sprite(0, 0, ATLAS_KEY, `${this.followerBase}/idle_down`).setOrigin(0.5, 1);
+    }
     if (!f && this.follower) { this.follower.destroy(); this.follower = null; }
     if (f && this.follower) {
       const w = this.toWorld(f.x, f.y);
       const sy = Math.round(w.y) + FOOT_PX;
       this.follower.setPosition(Math.round(w.x), sy).setDepth(sy);
       const d = facing4(f.facing);
-      this.playAnim(this.follower, f.moving ? `accomplice/walk_${d}` : `accomplice/idle_${d}`, `accomplice/idle_${d}`);
+      const fb = this.followerBase;
+      this.playAnim(this.follower, f.moving ? `${fb}/walk_${d}` : `${fb}/idle_${d}`, `${fb}/idle_${d}`);
       this.shadows.fillEllipse(Math.round(w.x), sy - 1, 11, 4);
       if (this.followerSay > 0) {
         this.followerSay -= dt;

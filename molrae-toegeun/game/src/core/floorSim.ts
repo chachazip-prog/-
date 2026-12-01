@@ -80,6 +80,12 @@ export interface FloorRules {
    * 실제 콘에 닿기까지 남은 시간이 이 값 이하면 approaching(넓은 콘 각도 안). 없으면 기존 거리 기준만(이동 아이템 판에서만 켬)
    */
   readonly contactLeadSec?: number;
+  /**
+   * D-151 ③안(BUG-028): 화면 아래(visibleBottom 밑)에 있는 경고 대상 인물(hooks.lanyardOf)은
+   * (사원증 줄이 lanyards 중 하나) 실제 콘 사거리 + extraRangeTiles 안이고 넓은 콘 각도 안에 플레이어가 있으면 가림과 무관하게 'approaching'.
+   * 서로 다가가는 중(NPC가 걷는 중·등장 전조 중이거나 플레이어가 아래로 걷는 중)일 때만. 없으면 기존 동작
+   */
+  readonly belowApproach?: { readonly extraRangeTiles: number; readonly lanyards: readonly string[] };
 }
 
 /** DaySim 등 상위 규칙이 FloorSim 판정에 끼어드는 지점 (모두 선택) */
@@ -104,6 +110,8 @@ export interface FloorHooks {
   npcFrozen?(npc: PatrolNpc): boolean;
   /** 플레이어 외 '나로 계산되는 몸'(공범 동료, INT-12)에 대한 시선 배율. 0 = 없음 */
   extraGaze?(): number;
+  /** 인물의 사원증 줄(boss·guard 등, D-037). D-151 화면 아래 접근 경고 대상 판별용 */
+  lanyardOf?(npc: PatrolNpc): string | undefined;
 }
 
 export interface FloorOptions {
@@ -697,6 +705,13 @@ export class FloorSim {
       const gap = Math.max(0, Math.hypot(pp.x - npc.x, pp.y - npc.y) - npc.cone.range);
       if (closing > 0 && gap / closing <= cl && inCone(npc.pos, npc.facing, { range: npc.cone.range + closing * cl, halfAngleDeg: wide.halfAngleDeg }, pp)) return 'approaching';
     }
+    const ba = this.rules.belowApproach;
+    // 등장 전조(spawn, 정지·시선 없음) 중인 인물도 곧 걸어 나오므로 포함(BUG-028 표본: 플레이어가 이미 사거리 안일 때 등장 → 걷자마자 시선)
+    const spawning = npc.mode === 'spawn' && !npc.def.coneOff && npc.coneOnIn('walk');
+    if (ba && this.camera && npc.cone.range > 0 && (npc.coneActive || npc.coneResumesWalking || spawning) && npc.y > this.camera.visibleBottom
+      && (npc.mode === 'walk' || spawning || (this.player.mode === 'moving' && this.player.moveDy > 0))
+      && ba.lanyards.includes(this.hooks.lanyardOf?.(npc) ?? '')
+      && inCone(npc.pos, npc.facing, { range: npc.cone.range + ba.extraRangeTiles, halfAngleDeg: wide.halfAngleDeg }, pp)) return 'approaching';
     if (los && !npc.coneActive && npc.mode !== 'tell' && !npc.coneResumesWalking) return 'none';
     if (inCone(npc.pos, npc.facing, wide, pp) && (!los || hasLineOfSight(this.map, npc.pos, pp))) return 'approaching';
     if (th.approachPathTilesWithin !== undefined && npc.mode === 'walk') {

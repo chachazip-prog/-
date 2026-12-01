@@ -336,7 +336,7 @@ export class Hud {
     if (v) {
       switch (v.kind) {
         case 'pour': bar(v.level / v.overflow, color('wood_sh'), [v.band[0] / v.overflow, v.band[1] / v.overflow]); break;
-        case 'restroom': bar(v.restLeft > 0 ? 1 - v.restLeft / 3 : v.bonusSec / v.bonusMax, v.restLeft > 0 ? color('cool') : color('point2')); break;
+        case 'restroom': bar(v.restLeft > 0 ? 1 - v.restLeft / Math.max(1e-6, v.restSec) : v.bonusSec / v.bonusMax, v.restLeft > 0 ? color('cool') : color('point2')); break;
         case 'nap': bar(v.head, v.head >= v.threshold ? color('point2') : color('suit'), undefined, 1 - v.fatigue); break;
         case 'shop': bar(v.items >= v.itemsRequired ? v.checkout / v.checkoutSec : (v.items + v.cart) / v.itemsRequired, v.shopping ? color('suit') : color('green_sh')); break;
         case 'snack': bar(Math.min(1, v.sinceLast / (v.window[1] * 1.2)), v.sinceLast >= v.window[0] && v.sinceLast <= v.window[1] ? color('green') : color('mid'),
