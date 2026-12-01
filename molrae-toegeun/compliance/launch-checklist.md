@@ -5,6 +5,7 @@
 - 표기: **[확인]** 공식 문서·블로그로 확인 / **[추정]** 일반론·내부 목표 / **[확인 필요]** 미확인·출처 상충
 - 심각도: **차단** = 출시 차단 / **권장** = 수정 권장 / **참고**
 - 담당: 오너 / PM / 개발(mt-client-dev) / 기획 / 마케팅 / 컴플라이언스
+- 갱신: 2026-12-01 (T-176) 신규 기능 v4 반영. 근거 `features-v4-review.md`(F1~F27), 결정 D-140·D-141·D-142. 오너 결정 대기: 친구 초대 방식(D-137), 등급 신청서에 유료 아이템 포함 여부
 - 조사 한계: toss.im·개발자센터 원문을 직접 열지 못해 검색 결과 발췌로 확인했습니다. **공식 게임 출시 체크리스트 원문(https://developers-apps-in-toss.toss.im/landing-page/landing-page-en/checklist/app-game)의 개별 항목은 아직 대조하지 못했습니다.** 검수 제출 전에 오너 또는 PM이 원문과 한 번 대조해야 합니다(C-01).
 
 ---
@@ -18,6 +19,7 @@
 | ALERT-3 | 2026-10-22부터 노출 단계가 **출시 / 추천 / 부스팅**으로 나뉨. 추천은 UX·실사용 지표·리뷰·성능 4개 기준을 모두 통과해야 함 | [확인] https://toss.im/apps-in-toss/blog/update-26-09-23 , https://toss.im/apps-in-toss/blog/recommended-mini-app-metrics-guide | 참고(노출 전략) |
 | ALERT-5 | (2026-11-22 추가) **2026-11-02부터 모바일 게임 등급분류·내용수정신고가 GCRB로 일원화**(아케이드·사행성 우려 게임 제외). R-01~R-04의 'GRAC' 신청 경로는 GCRB 기준으로 다시 확인해야 함 | [확인](보도 복수) https://news.bizwatch.co.kr/article/mobile/2026/11/03/0019 , https://inews24.com/view/2020277 . 기관 공지 원문 [확인 필요] | **차단**(확인 전까지). `admin-procedures.md` 3단계 정정, `policy-review.md` §3-5 |
 | ALERT-6 | (2026-11-22 추가) 빌드에 포함된 Phaser(MIT)·앱인토스 SDK(Apache-2.0) 고지 파일 미동봉 | [확인](저장소 점검) | **차단**. 대장 LIB-001·002, `policy-review.md` LC-2 |
+| ALERT-7 | (2026-12-01 추가) **소모성 유료 아이템(REQ-021~023)의 기기 변경 유실 위험**. 공식 문서는 "기기가 바뀌어도 인앱결제 상품이 지급 유지되게 연동"을 요구하는데, 서버 0원 구조라 보유 수량이 기기 Storage에만 남음. 광고 제거(비소모성) 상품도 서버 없이 복원할 수 있는지 미확인 | [확인](발췌) https://developers-apps-in-toss.toss.im/documentation/common/monetization/iap/in-app-purchase / 허용 여부 [확인 필요] → **O-114** 채널톡 문의 | **차단(결제 켤 때, 확인 전까지)**. `features-v4-review.md` IAP-1·NA-3 |
 | ALERT-4 | 앱 정보 검수와 번들 검수를 **한 번에 요청·결과 수령** | [확인] https://toss.im/apps-in-toss/blog/update-26-10-07 | 참고(일정 단축) |
 
 ---
