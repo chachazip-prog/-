@@ -553,6 +553,7 @@ interface AdsTable {
 | 2 (T-163) | 2026-11-25 | 설정 화면 확인 버튼 문구 키 1개 추가. **필드 추가만 → schemaVersion 2 유지**. 아래 상세 |
 | 2 (T-165) | 2026-11-25 | QA T-141 반영(D-122·D-125, BUG-021). **값 수정·주석 키 추가만, 키 이름·계층 변경 없음 → schemaVersion 2 유지**(layout·missions 3 유지, 상세 `data-schema-v3-draft.md` §8 T-165). patrols `p_ceo_visit`: 입장 중간 웨이포인트 (5,41) 삭제(수작업 맵은 같은 직선이라 경로 동일, 생성 맵 재매핑에서 n_pantry로 튀던 문제 제거), `stop_ceo_talk.waitSec` 4.0→3.0. bosses `ceo.visit.talkWindow.durationSec` 4.0→3.0. interrupts `INT-10.effect.facilityStop.scheduleGuard.marginSec` 2.0→12.0. npcs `security_guard.rankScaling` 과장~임원 `gate.windowRatio` 각 +0.015. 주석 키 `_t165Note`·`_t165GateNote`. 검사기: scheduleGuard marginSec 상한 5→15, 팀 짧은 순회 목적지 검사(아래 §10) |
 | 2 (T-171) | 2026-11-26 | D-131(조작 사양 Q1~Q9 승인) §12 반영 + 개발 T-164 데이터 요청 + D-130 회의 검토. **필드 추가·값 수정만, 키 이름·계층 변경 없음, 폐지 필드·키는 남김(Q9 A) → schemaVersion 2 유지**(layout·missions 3 유지, 상세 `data-schema-v3-draft.md` §8 T-171). 아래 상세 |
+| 초안 (T-173) | 2026-12-01 | **미반영 초안**(QA T-168이 현재 데이터로 측정 중이라 JSON은 바꾸지 않음). 새 테이블 `items.json`(schemaVersion 2로 시작) + `days.stages`·`rules.leaderboard`·`rules.companyName`·`rules.helper`·`ads` 자리 2개·`iap` 변경·미션 `itemBoost`. 기존 키 이름·계층 변경은 `ads.iap.remove_ads.removes` 값과 `keepsRewarded` → `keepsRewardedPlacements` 교체 1건뿐(아래 §13-5, 개발 합의 필요). 규칙은 `design/features-v4.md` |
 
 ### v1 → v2 상세
 - **신규 테이블**: `maps`, `patrols`, `interrupts`, `ads`.
@@ -828,3 +829,142 @@ input: {
 ### 12-6. 검사기 추가 예정 (`validate_data.py`)
 
 `releaseSnapMaxSec` ≤ `disguiseSettleSec`, `firstTileCommit`일 때 1칸 이동 시간(1 ÷ 속도) < 전조 최소 0.4초, `freezeStartHoldSec` ≥ 0.2, `action.*` 문구 길이 ≤ 3자, `guideTrailTiles` ≥ 1, 폐지 키가 어떤 `hintKey`·`tutorialIds`에서도 참조되지 않음.
+
+---
+
+## 13. T-173 신규 기능 필드 초안 (미반영, `design/features-v4.md`)
+
+> 상태: **초안.** QA T-168 측정이 끝나고 PM이 승인하면 반영합니다. 그때까지 `game/data/*.json`은 바꾸지 않습니다. 값 옆 괄호는 근거 절입니다. Q 번호(오너·PM 결정)에 따라 값이 바뀔 수 있습니다.
+
+### 13-1. days.json `stages` (새 블록, REQ-018·019)
+
+```ts
+stages: {
+  careerTotalDays: 64;            // 검사기: max(ranks[*].dayRange[1]) 와 같아야 함 (features-v4 §1-1, Q1)
+  endlessFromDay: 65;             // 검사기: dayRange[1] == null 인 직급의 시작일과 같아야 함
+  successMinStars: 2;             // 출근부 '성공' 표시 기준 = 밸런스 성공 정의(§2-1)
+  selectUnlockAfterDay: 2;        // 이 날을 ★1 이상으로 마치면 타이틀에 출근부 버튼 (§2-2-6)
+  promotionRecheckOnReplay: true; // 승진 대기 직급의 어느 날을 재플레이해도 결과 직후 재심사 (§2-2-3)
+  endlessPageSize: 15;            // 임원 탭 페이지당 칸 수
+  hudFormat: 'n_over_total';      // HUD '12/64' (8px), 엔드리스는 숫자 + uiIcon ui_endless
+}
+```
+
+### 13-2. items.json (새 테이블, schemaVersion 2, REQ-021~023)
+
+```ts
+interface ItemsTable {
+  schemaVersion: 2;
+  limits: {
+    unlockDay: 6;                  // 1~5일차(튜토리얼)는 재플레이 포함 장착 불가
+    dailyUseCap: 4;                // 종류 무관, local_midnight (Q5)
+    perGamePerType: 1;
+    inventoryMaxPerType: 30;
+    adGrantPerDay: 3;              // ads.rewarded.placements[item_grant].maxPerDay 와 같아야 함(검사기)
+    starterGiftOnce: { day: 6; each: 1 };   // Q12
+    rememberLastLoadout: true;
+  };
+  items: {
+    id: 'mission_boost' | 'move_boost' | 'cloak';
+    nameKey: StringKey; descKey: StringKey; iconSprite: string; iconSpriteLarge: string;
+    use: 'equip_prep_consume_on_start' | 'equip_prep_activate_in_play';  // Q4
+    effect:
+      | { type: 'mission_progress_mul'; mul: 1.5 }                          // 판 전체
+      | { type: 'player_speed_mul'; mul: 1.25 }                             // 3.0 → 3.75칸/초
+      | { type: 'suppress_talk'; durationSec: 15; consumeTriggerCount: true;
+          suppressCategories: ['talk_stop', 'walker_talk']; suppressActorTalk: true;
+          cancelPendingTell: true; dodgeLineKey: 'item.cloak.dodge_line';
+          gazeMultiplier: 1.0;                                              // Q3 A: 시선·의심 그대로
+          blockedDuring: ['caught_cutin', 'ceo_freeze', 'qte', 'gate_timing', 'talk_active'];
+          endWarnSec: 2.0; endBlinkHz: 2;                                   // ≤ 3Hz
+          returnIfUnused: true };
+  }[];
+  iap: {                           // D-028: featureFlag 꺼 둠, 사업자 확정 후
+    featureFlag: 'iap_items'; enabledUntilBusinessApproved: false;
+    products: { sku: 'items_pack_s' | 'items_pack_l'; type: 'consumable';
+                grants: Record<'mission_boost'|'move_boost'|'cloak', number>;   // S: 각 2, L: 각 6 (Q9)
+                nameKey: StringKey }[];       // 가격은 SDK 상품 목록 금액 문자열 사용, 데이터에 원화 문구 없음
+  };
+}
+```
+
+### 13-3. events.json / missions.json `itemBoost` (미션별, 없으면 효과 없음)
+
+```ts
+itemBoost?: { param: string; op: 'mul' | 'div' | 'ceilDiv'; belowBandOnly?: true }[];
+```
+
+| 미션 | itemBoost |
+|---|---|
+| coffee | `[{ param: 'pourRatePerSec', op: 'mul', belowBandOnly: true }]` |
+| window | 같음 |
+| restroom | `[{ param: 'insideRestSec', op: 'div' }]` |
+| nap | `[{ param: 'fatigueRecoverPerSec', op: 'mul' }]` |
+| shopping, bank | `[{ param: 'cartFillPerSec', op: 'mul' }]` |
+| snack, chat | `[{ param: 'bitesRequired', op: 'ceilDiv' }]` |
+| parcel | `[{ param: 'pickupSec', op: 'div' }]` |
+| print | `[{ param: 'secPerPage', op: 'div' }]` |
+| cafe | `[{ param: 'orderSec', op: 'div' }]` |
+| leave | 없음(퇴근 제외) |
+
+- 배율은 `items.mission_boost.effect.mul` 하나만 씁니다.
+- 검사기는 `param`이 그 미션 `params`에 있는 숫자 필드인지 확인합니다. 또한 판정 창 필드(`targetBand`·`perfectWindowSec`·`pickupWindowSec`·`checkoutHoldSec`·`minIntervalSec`·`maxPressSec`)가 목록에 들어가면 오류로 잡습니다.
+
+### 13-4. rules.json 새 블록
+
+```ts
+leaderboard: {
+  metric: 'career_best_ranked_slack_sum';   // Q2 A
+  excludeContinued: true;                    // D-056
+  includeItemGames: true;                    // D-135
+  includeHelperGames: true;                  // Q11 초안
+  submitOnlyWhenIncreased: true;
+  retryUnsubmittedOnNextResult: true;
+};
+companyName: {
+  minLen: 1; maxLen: 8;
+  charset: 'ksx1001_hangul+ascii_alnum+space';   // 글꼴 서브셋과 동일
+  collapseSpaces: true; trim: true;
+  defaultKey: 'company.default'; suggestKey: 'company.suggest';
+  askAt: 'after_day1_result';                    // Q10 A
+  neverExport: ['share', 'leaderboard', 'eventLog'];
+  forbidInFacilityLines: true;
+  allowedParticlesAfter: ['에', '의', '도', '에서', '까지', '만', '부터'];   // 검사기: 다른 조사는 오류
+};
+helper: {                                        // REQ-025 방식 중립 초안, T-174 이후 확정
+  enabled: false; unlockDay: 6; perGameMax: 1; perRealDayMax: 2;
+  appearAtRatio: [0.35, 0.6]; rngStream: 'helper'; arriveTellSec: 1.5;
+  effects: {
+    do_mission: { pick: 'longest_expected_remaining_non_finale'; slackPointsMul: 0.5 };
+    distract_lead: { durationSec: 8; treatAs: 'team_lead_phone_opportunity' };
+  };
+  blockedDuring: ['ceo_visit', 'leave_phase']; lanyard: 'lanyard_yellow'; genderRotating: true;
+};
+```
+- `rules.input.dpad` 검사식 `1 ÷ playerSpeedTilesPerSec < 0.4`는 아이템 속도(3.75)에도 적용합니다. 화면 밖 화살표 선행 조건(`offscreenWarning.minLeadSecBeforeGaze`)은 접근 속도에 플레이어 아이템 속도를 넣어 계산합니다(🔧 features-v4 §4-4).
+
+### 13-5. ads.json 변경
+
+| 위치 | 변경 | 종류 |
+|---|---|---|
+| `rewarded.placements` | `item_grant`(screen `prep`, maxPerDay 3, effect `grant_chosen_item_1`, condition `items_unlocked_and_daily_use_left`, onNotEarned `keep_button_reenabled`) 추가 | 추가 |
+| `rewarded.placements` | `night_snack`(screen `result_overtime`, maxPerDay 1, effect `grant_chosen_item_1`, `buttonOnlyNoPopup: true`, `hidesPlacements: ['salary_double']`, onNotEarned `keep_button_reenabled`, onAdUnavailable `hide_button`) 추가 | 추가 |
+| `rewarded.placements[continue]` | `freeWhenEntitled: 'remove_ads'`, `freeLabelKey: 'continue.free'`, `freeDescKey`, `freeLeaderboardNoteKey`, 하루 한도는 기존 `maxPerDay: 1` 공유(Q6 A) | 추가 |
+| `iap.remove_ads.removes` | `['interstitial']` → `['interstitial', 'continue_ad']` (D-138) | **값 수정** |
+| `iap.remove_ads.keepsRewarded` | `true` → 새 필드 `keepsRewardedPlacements: ['ceo_pass','salary_double','item_grant','night_snack']`로 교체 | **키 교체**(개발 합의 필요) |
+| `iap.remove_ads.priceKrw` | 2900 → Q7 결정값(추천 3900) | 값 수정(오너 승인) |
+| `counters.persist` | 변경 없음(`rewardedByPlacementToday`에 새 id가 들어감) | - |
+
+- schemaVersion: `ads.json`의 키 교체 1건은 의미가 같은 필드를 구체화하는 것입니다. 개발이 동의하면 **2를 유지**하고, 로더가 옛 키를 함께 읽기 어렵다면 3으로 올립니다(개발 판단 요청).
+
+### 13-6. strings.ko.json
+새 접두사는 `stage.` `company.` `item.` `night.` `continue.` `shop.` `lb.` `helper.`입니다. 키 목록은 features-v4 §12에 있습니다. `result.star3` 문구 수정(30% → 15%)도 함께 반영합니다.
+
+검사기 추가 예정
+- `{company}` 뒤 조사 규칙
+- 시설 문구에 `{company}` 금지
+- `{price}` 외 원화 금지 유지
+- `item.cloak.button_hint` ≤ 3자
+
+### 13-7. Storage (개발 소유, 참고)
+`mt.progress.v2`·`mt.profile.v1`·`mt.inventory.v1`·`mt.entitlements.v1` 구조는 features-v4 §11에 있습니다.
