@@ -13,7 +13,8 @@ if [ "${QA_LIVE:-0}" = "1" ]; then base=$root; else
   mkdir -p $base/tests/lib $base/tests/sim
   cp tests/lib/*.ts $base/tests/lib/; cp tests/sim/t168-*.ts $base/tests/sim/ 2>/dev/null || true
 fi
-mkdir -p $root/tests/.out/t168
+outdir=${QA_OUT:-$root/tests/.out/t168}
+mkdir -p $outdir
 out=$root/tests/.out/t168/$what.mjs
 (cd $base && npx esbuild "tests/sim/t168-$what.ts" --bundle --platform=node --format=esm --log-level=warning --outfile=$out)
-cd $base && QA_OUT=$root/tests/.out/t168 QA_QA=$root/../qa node $out "$@"
+cd $base && QA_OUT=$outdir QA_QA=$root/../qa node $out "$@"

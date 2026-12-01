@@ -682,7 +682,7 @@ export function runDay(content0: DayContent, botP: BotParams, seed: string, opts
     const delta = f.suspicion.value - before;
     let instant = '';
     for (const e of dayEv) {
-      if (e.type === 'missionDone' && content.missions.find((m) => m.id === e.id)?.awayFromDesk && !sim.playerAtSeat) backFor = { id: e.id, t: now };
+      if (e.type === 'missionSuccess' && content.missions.find((m) => m.id === e.id)?.awayFromDesk && !sim.playerAtSeat) backFor = { id: e.id, t: now };
       if (e.type === 'missionStart' && leftSeatT >= 0 && !sim.playerAtSeat && !goSec.has(e.id)) goSec.set(e.id, now - leftSeatT);
       if (e.type === 'missionStart') { missionStart.set(e.id, now); if (assistPendAt >= 0) { pad.useAssistStarts++; assistPendAt = -1; } }
       if (e.type === 'guide') {
@@ -779,13 +779,13 @@ export function runDay(content0: DayContent, botP: BotParams, seed: string, opts
       const wasSeeing = snapsSeeing.get(n) === true;
       if (f.seeing[k] && !wasSeeing) {
         fair.onsets++;
-        if (f.player.firstTileCommitted) { pad.commitOnsetBy[cause] = (pad.commitOnsetBy[cause] ?? 0) + 1; pad.commitOnsets++; if (pad.commitOnsetSamples.length < 5) pad.commitOnsetSamples.push(`${content.day}일 ${seed} t=${now.toFixed(2)} ${key}`); }
         let cause: string;
         if (n.mode === 'look' && s.mode === 'tell') cause = 'tellLook';
         else if (angleDiff(n.facing, s.facing) > 1e-6 && !canSee(f.map, n.pos, s.facing, n.cone, f.player.pos)) cause = `turnNoTell(${s.mode}->${n.mode})`;
         else if (canSee(f.map, { x: s.x, y: s.y }, s.facing, n.cone, f.player.pos)) cause = 'playerEnter';
         else cause = 'npcAdvance';
         fair.onsetCauses[cause] = (fair.onsetCauses[cause] ?? 0) + 1;
+        if (f.player.firstTileCommitted) { pad.commitOnsetBy[cause] = (pad.commitOnsetBy[cause] ?? 0) + 1; pad.commitOnsets++; if (pad.commitOnsetSamples.length < 5) pad.commitOnsetSamples.push(`${content.day}일 ${seed} t=${now.toFixed(2)} ${key} ${cause}`); }
         if (freezeEndAt >= 0 && now - freezeEndAt <= 3) { ceo.resumeOnsets++; if (cause !== 'tellLook' && cause !== 'playerEnter') ceo.resumeNoTell++; }
         const window = h.slice(-LEAD);
         const ok = window.length >= LEAD && window.every(Boolean);
