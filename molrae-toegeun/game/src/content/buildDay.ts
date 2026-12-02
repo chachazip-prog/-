@@ -1274,6 +1274,34 @@ export function buildDayContent(tables: Tables, day: number, warn: BuildWarnings
   if (typeof cutin['durationSec'] !== 'number') warn.push('rules.caughtCutin.durationSec 없음');
   const h7 = obj(obj(obj(obj(tables['days'])['generator'])['dayInterrupts'])['h7']);
 
+  // ── D-165(T-194): 퇴근 INT-04 우회 검사 ──
+  // 층 생성이 끝난 뒤(생성기 입력·맵 불변) 퇴근 INT-04 수다 두 칸(stop_gossip)을 막고 자리 → 게이트 4방향 최단 경로를 다시 잼.
+  // 경로가 없거나 최단 + leaveBypassMaxExtraTiles보다 길면 그날 퇴근 INT-04만 뺌(근무 INT-04 유지). 난수는 쓰지 않음
+  {
+    const li = interrupts.findIndex((i) => i.id === 'INT-04' && i.phase === 'leave');
+    const e = li >= 0 ? interrupts[li]!.effect : undefined;
+    if (e && e['leaveSkipIfNoBypass'] === true) {
+      const stopId = str(e['leaveStartsAt'], 'stop_gossip');
+      const block = new Set<number>();
+      const W0 = map.rows[0]?.length ?? 11;
+      for (const pid of arr(e['patrolIds']).map((x) => str(x))) {
+        const wp = patrols[pid]?.waypoints.find((w) => w.stopId === stopId);
+        if (wp) block.add(wp.y * W0 + wp.x);
+      }
+      const g = buildGridMap(map.rows, map.legend);
+      const gate = leave.gate.spot;
+      const base = findPath(g, playerSeat, gate);
+      if (block.size > 0 && base) {
+        const by = findPath(g, playerSeat, gate, (x, y) => block.has(y * W0 + x));
+        const maxExtra = num(e['leaveBypassMaxExtraTiles'], Infinity);
+        if (!by || by.length - base.length > maxExtra) {
+          interrupts.splice(li, 1);
+          warn.push(`days.${day}: 퇴근 INT-04 생략(우회 ${by ? `+${by.length - base.length}칸` : '없음'}, D-165)`);
+        }
+      }
+    }
+  }
+
   // ── T-151 성별 시설·회전 관계·그림 ──
   const relations: Record<string, 'same' | 'other'> = {};
   for (const [k, e] of Object.entries(dayCasting(tables, day))) if (e.mode === 'rotate') relations[k] = e.relation;

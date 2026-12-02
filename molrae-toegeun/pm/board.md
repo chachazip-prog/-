@@ -135,5 +135,5 @@
 | T-190 | mt-client-dev | 택배 oneWayCapTiles 우선 읽기, 경비 말걸기 'disguised' 판정(퇴근 중 대기·정지) 확인 | T-188 | 완료 |
 | T-191 | mt-game-designer | D-163 ①③④⑤⑥ 데이터·문서 반영 | T-189 | 완료 |
 | T-192 | mt-client-dev | D-163 ② 접근 가산 칸 이동 배율 비례(BUG-034) | T-189 | 완료 |
-| T-193 | mt-qa-tester | T-191·T-192 반영 후 재측정(합격선 1·5·9, BUG-028·034, 아이템 I-1·I-7) | T-191, T-192, T-194 | 대기 |
-| T-194 | mt-client-dev | INT-04 leaveSkipIfNoBypass·leaveBypassMaxExtraTiles 연동(D-165) | T-191 | 진행 |
+| T-193 | mt-qa-tester | T-191·T-192 반영 후 재측정(합격선 1·5·9, BUG-028·034, 아이템 I-1·I-7) | T-191, T-192, T-194 | 진행 |
+| T-194 | mt-client-dev | INT-04 leaveSkipIfNoBypass·leaveBypassMaxExtraTiles 연동(D-165) | T-191 | 완료 |
