@@ -131,5 +131,5 @@
 | T-186 | mt-game-designer | 야근 시각 18:18→18:20 반영(D-156) | T-183 | 완료 |
 | T-187 | mt-client-dev | BUG-032 위쪽 접근 화살표(D-158), BUG-033 벽 방향 무시, G2 QA 훅, 기획 T-188이 요구하는 코드(예: INT-11 제외 규칙) | T-184 | 완료 |
 | T-188 | mt-game-designer | D-160 근소 미달 조정·아이템 효과 상향, D-159 지표 정의 반영 | T-184 | 완료 |
-| T-189 | mt-qa-tester | T-187·T-188 반영 후 재측정 | T-187, T-188, T-190 | 대기 |
-| T-190 | mt-client-dev | 택배 oneWayCapTiles 우선 읽기, 경비 말걸기 'disguised' 판정(퇴근 중 대기·정지) 확인 | T-188 | 진행 |
+| T-189 | mt-qa-tester | T-187·T-188 반영 후 재측정 | T-187, T-188, T-190 | 진행 |
+| T-190 | mt-client-dev | 택배 oneWayCapTiles 우선 읽기, 경비 말걸기 'disguised' 판정(퇴근 중 대기·정지) 확인 | T-188 | 완료 |

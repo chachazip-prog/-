@@ -909,7 +909,9 @@ export function buildDayContent(tables: Tables, day: number, warn: BuildWarnings
   // 같은 직급 후보 미션(아직 안 뽑힘·스팟이 이 층에 있음·편도 ≤ missionOneWayCap)으로 바꿈(parcelOverCap 'drop_mission', soft). 시드 day-{n}-parcel-swap
   {
     const V03 = obj(v3?.validators['V03_distance']);
-    const pcap = V03['parcelOneWayCapTiles'];
+    // D-161(T-190): missions.json 택배 oneWayCapTiles가 있으면 우선(맵 중립 키: 생성기 버전 태그·검증 입력 아님, 교체는 층을 다시 만들지 않음)
+    const pcapM = obj(missionRaw(tables, 'parcel', true))['oneWayCapTiles'];
+    const pcap = typeof pcapM === 'number' && Number.isFinite(pcapM) ? pcapM : V03['parcelOneWayCapTiles'];
     const pm = arr(plan['missions']).map(obj);
     const pi = pm.findIndex((m) => m['eventId'] === 'parcel');
     if (map.source === 'generated' && typeof pcap === 'number' && V03['parcelOverCap'] === 'drop_mission' && pi >= 0) {

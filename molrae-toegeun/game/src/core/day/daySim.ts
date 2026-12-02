@@ -1309,6 +1309,8 @@ export class DaySim {
   /** D-107: 전조 중 게이트에 도착했으면 위장 판정은 도착 전 마지막 이동 상태 */
   private offGateStill = false;
   private talkDisguisedFor(npc: PatrolNpc): boolean | undefined {
+    // T-190(D-161 ③): 위장 = 손 뗀 정지. 퇴근 중 패드를 누른 채 벽·사람에 막혀 멈춘 것(bump 정지)은 위장이 아님 → 말걸기 성립 판정에서 이동 중으로 봄
+    if (this.phase === 'leave' && this.padRaw !== null && !this.padLocked) return false;
     const z = npc.def.actorId ? this.content.actors[npc.def.actorId]?.talkZone : undefined;
     if (!z || this.phase !== 'leave') return undefined;
     // [해석] 길막 자동 대기(경로 보관 중 일시정지, 말을 걸려고 멈춘 경비 자신에게 막힌 경우 포함)는 '멈춤 = 위장'이 아니라 이동 중으로 봄
