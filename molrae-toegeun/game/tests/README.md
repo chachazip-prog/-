@@ -52,3 +52,8 @@ QA(mt-qa-tester) 소유: 자동 플레이·밸런스 시뮬레이션 테스트�
 - `g2pair [시드] [워커]` + `g2pair sum`(BuildOptions.relationOverride로 director same/other 같은 맵 짝: G2·G3) · `g4flip` · `guard`(+ `guard sum`: 취소 패드 상태 분리, D-162) · `items`(+ `items sum`: D-161 I-1 시간 이득 정의, 망토 비교 구간 20초)
 - 재현: `leadrel`(선행 미달 위/아래), `movelead`(운동화 판 미달, BUG-034)
 - 브라우저: `node tests/browser/t189-browser.cjs <url> <dev|prod> [all|rest|…]`(rest 단계에 벽 방향 입력 = 토스트 0 확인)
+
+## T-193 (T-191·T-192·T-194, D-163~D-165 반영 재측정) — game/ 에서 실행
+- 스냅샷 `tests/.out/t193-snap`(커밋 `bc2c43e`). `run-t193.sh <이름>`은 `t193-` → `t189-` → `t184-` → `t168-` 순으로 찾음(출력 `tests/.out/t193`)
+- 하니스 `lib/t193.ts`(T-189 사본 + 선행 미달 분류 키에 직전 1초 방향 전환 전조 여부 `tt1/tt0`)
+- 나머지 사용법은 T-189와 같음. 추가: `turntell`(D-164 확대 실험: 아이템 없는 판 콘텐츠 사본에 includeTurnTell을 켜 선행 미달·분당 화살표 비교, 제품 코드 불변)
