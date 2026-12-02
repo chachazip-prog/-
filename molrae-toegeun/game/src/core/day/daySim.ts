@@ -618,6 +618,9 @@ export class DaySim {
     m.state = 'open';
     this.earlyExited.add(m.def.id);
     this.push({ t: this.time, type: 'missionStage', id: m.def.id, stage: 'restroomEarlyExit' });
+    // T-185: 안내 토스트(events.restroom.params.leftEarlyToastKey가 있으면 그 키, 없으면 strings event.restroom.left_early)
+    const lk = m.def.params['leftEarlyToastKey'];
+    this.push({ t: this.time, type: 'toast', key: typeof lk === 'string' ? lk : 'event.restroom.left_early' });
   }
 
   /** 미션 행동 입력(옛 tapWorld의 미션 분기) */

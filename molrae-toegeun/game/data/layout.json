@@ -3248,7 +3248,7 @@
     ],
     "coneNote": "걷는 동안 진행 방향 콘(5타일·30°, 배율 1.0) 항상 켜짐. 모퉁이 회전은 D-044 조건부 전조. 목적지 대기(wait)는 콘 없음, 목적지에서 둘러보기(look)는 전조 0.5초 + 점선 콘 뒤에만. 전조(tell) 중 콘 없음",
     "walk": {
-      "glanceBackChancePerTile": 0.03,
+      "glanceBackChancePerTile": 0.08,
       "talkEnabled": true,
       "avoidTiles": [
         "player_seat"
