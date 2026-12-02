@@ -279,6 +279,8 @@
     "arrowColorBy": "lanyard",
     "pulseOnTell": true,
     "missionMarkerArrows": true,
+    "includeTurnTell": true,
+    "edgeApproachWhileStill": true,
     "belowApproachExtraTiles": 3,
     "_t191BelowNote": "T-191(D-163 ①, QA T-189 BUG-028 잔여 아래 접근 21건): 2 → 3칸. 아래쪽은 데드존 2칸 + 조작대 72px로 보이는 칸이 위쪽보다 적어 1칸 더 일찍 경고. 위쪽(aboveApproachExtraTiles)은 2 유지. 경고만 앞당김(맵·카메라·콘 불변). 🧪 QA: 아래 접근 선행 0.4초 미달 0건, 분당 화살표 증가 ≤ +0.5회",
     "belowApproachLanyards": [

@@ -362,6 +362,15 @@ function belowApproachLanyards(rules: O): readonly string[] {
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : ['boss'];
 }
 
+/** D-166(T-195): 화면 밖 접근 판정에서 방향 전환 전조 중 인물은 돌아볼 방향으로 판정(offscreenWarning.includeTurnTell, 기본 true) */
+function edgeWhileStillOf(rules: O): boolean {
+  // D-166 ②(b): offscreenWarning.edgeApproachWhileStill(기본 true)
+  return obj(rules['offscreenWarning'])['edgeApproachWhileStill'] !== false;
+}
+function includeTurnTellOf(rules: O): boolean {
+  return obj(rules['offscreenWarning'])['includeTurnTell'] !== false;
+}
+
 /** D-158: 화면 위쪽 접근 경고 사거리 가산(칸). 없으면 아래쪽 값 */
 function aboveApproachExtra(rules: O): number {
   return num(obj(rules['offscreenWarning'])['aboveApproachExtraTiles'], belowApproachExtra(rules));
@@ -627,9 +636,9 @@ export function buildDayContent(tables: Tables, day: number, warn: BuildWarnings
       ? { turnWarnLeadSec: obj(rules['offscreenWarning'])['minLeadSecBeforeGaze'] as number } : {}),
     // D-151 ③안(BUG-028): 화면 아래에서 다가오는 경고 대상의 approaching을 콘 사거리 + N칸부터.
     // [임시] 데이터 필드(offscreenWarning.belowApproachExtraTiles)가 아직 없으면 결정문 값 2칸. 0 이하 = 끔
-    ...(belowApproachExtra(rules) > 0 ? { belowApproach: { extraRangeTiles: belowApproachExtra(rules), lanyards: belowApproachLanyards(rules) } } : {}),
+    ...(belowApproachExtra(rules) > 0 ? { belowApproach: { extraRangeTiles: belowApproachExtra(rules), lanyards: belowApproachLanyards(rules), includeTurnTell: includeTurnTellOf(rules), whileStill: edgeWhileStillOf(rules) } } : {}),
     // D-158(BUG-032): 화면 위쪽 대칭. offscreenWarning.aboveApproachExtraTiles·aboveApproachLanyards, 없으면 below 값
-    ...(aboveApproachExtra(rules) > 0 ? { aboveApproach: { extraRangeTiles: aboveApproachExtra(rules), lanyards: aboveApproachLanyards(rules) } } : {}),
+    ...(aboveApproachExtra(rules) > 0 ? { aboveApproach: { extraRangeTiles: aboveApproachExtra(rules), lanyards: aboveApproachLanyards(rules), includeTurnTell: includeTurnTellOf(rules), whileStill: edgeWhileStillOf(rules) } } : {}),
   };
 
   // ── 근무 구간(V12 트림 반영) ──

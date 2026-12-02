@@ -2991,8 +2991,8 @@ export function contentWithItems(c: DayContent, it: DayItems | undefined): DayCo
       ...r, playerSpeedTilesPerSec: r.playerSpeedTilesPerSec * it.moveMul,
       ...(it.contactLeadSec !== undefined ? { contactLeadSec: it.contactLeadSec } : {}),
       // BUG-034(D-163 ②): 화면 밖 위·아래 접근 가산 칸도 이동 배율만큼 늘리고, 방향 전환 전조 중인 인물도 새 방향으로 판정(더 빨리 다가가도 선행 시간이 줄지 않게). 배율 1(아이템 없음)은 불변
-      ...(r.belowApproach ? { belowApproach: { ...r.belowApproach, extraRangeTiles: r.belowApproach.extraRangeTiles * it.moveMul, includeTurnTell: it.moveMul > 1 } } : {}),
-      ...(r.aboveApproach ? { aboveApproach: { ...r.aboveApproach, extraRangeTiles: r.aboveApproach.extraRangeTiles * it.moveMul, includeTurnTell: it.moveMul > 1 } } : {}),
+      ...(r.belowApproach ? { belowApproach: { ...r.belowApproach, extraRangeTiles: r.belowApproach.extraRangeTiles * it.moveMul, includeTurnTell: it.moveMul > 1 || !!r.belowApproach.includeTurnTell } } : {}),
+      ...(r.aboveApproach ? { aboveApproach: { ...r.aboveApproach, extraRangeTiles: r.aboveApproach.extraRangeTiles * it.moveMul, includeTurnTell: it.moveMul > 1 || !!r.aboveApproach.includeTurnTell } } : {}),
     } } };
   }
   if (it.missionMul && it.missionMul !== 1) {
