@@ -300,6 +300,12 @@ export interface BuildOptions {
   readonly genderFacilities?: boolean;
   /** T-151: 플레이어 외형(그림 전용 content.skins에만 반영, 판정 무관). 없으면 기본 그림 */
   readonly playerVariant?: PlayerVariant | null;
+  /**
+   * D-158 QA 전용(헤드리스): 회전 인물 관계 강제. 키 = 캐스팅 슬롯(예: 'director'), 값 = same/other.
+   * 판정 재료(content.relations → 본부장 화장실 들름 C2·C3 대상·튜토리얼)에만 반영. 맵 생성·내 쪽(restroom_side)·그림(skins)은 바꾸지 않으므로
+   * 같은 일차·같은 맵에서 same/other 짝 비교가 됨. 게임 빌드는 쓰지 않음(없으면 기존 동작)
+   */
+  readonly relationOverride?: Readonly<Record<string, 'same' | 'other'>>;
 }
 
 export interface PlanOptions { readonly missionsV3?: boolean }
@@ -354,6 +360,17 @@ function belowApproachExtra(rules: O): number {
 function belowApproachLanyards(rules: O): readonly string[] {
   const v = obj(rules['offscreenWarning'])['belowApproachLanyards'];
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : ['boss'];
+}
+
+/** D-158: 화면 위쪽 접근 경고 사거리 가산(칸). 없으면 아래쪽 값 */
+function aboveApproachExtra(rules: O): number {
+  return num(obj(rules['offscreenWarning'])['aboveApproachExtraTiles'], belowApproachExtra(rules));
+}
+
+/** D-158: 화면 위쪽 접근 경고 대상 사원증 줄. 없으면 아래쪽 값 */
+function aboveApproachLanyards(rules: O): readonly string[] {
+  const v = obj(rules['offscreenWarning'])['aboveApproachLanyards'];
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : belowApproachLanyards(rules);
 }
 
 function lanyardOf(actor: O): string {
@@ -611,6 +628,8 @@ export function buildDayContent(tables: Tables, day: number, warn: BuildWarnings
     // D-151 ③안(BUG-028): 화면 아래에서 다가오는 경고 대상의 approaching을 콘 사거리 + N칸부터.
     // [임시] 데이터 필드(offscreenWarning.belowApproachExtraTiles)가 아직 없으면 결정문 값 2칸. 0 이하 = 끔
     ...(belowApproachExtra(rules) > 0 ? { belowApproach: { extraRangeTiles: belowApproachExtra(rules), lanyards: belowApproachLanyards(rules) } } : {}),
+    // D-158(BUG-032): 화면 위쪽 대칭. offscreenWarning.aboveApproachExtraTiles·aboveApproachLanyards, 없으면 below 값
+    ...(aboveApproachExtra(rules) > 0 ? { aboveApproach: { extraRangeTiles: aboveApproachExtra(rules), lanyards: aboveApproachLanyards(rules) } } : {}),
   };
 
   // ── 근무 구간(V12 트림 반영) ──
@@ -1176,6 +1195,12 @@ export function buildDayContent(tables: Tables, day: number, warn: BuildWarnings
         qte: qteOf(obj(ceoA['greetingQte'])), successPoints: num(eff['successPoints'], 0), failSuspicion: num(eff['failSuspicion'], 0),
         ...(typeof eff['successLineKey'] === 'string' ? { successLineKey: eff['successLineKey'] as string } : {}),
         ...(typeof eff['failLineKey'] === 'string' ? { failLineKey: eff['failLineKey'] as string } : {}),
+        // D-160 준비: 늦게 게이트를 통과한 판은 INT-11 생략(trigger.skipIfGatePassedAtOrAfter, "HH:MM" 또는 분). 없으면 기존 동작
+        ...((): { skipIfGatePassedAtOrAfterMin?: number } => {
+          const v = trig['skipIfGatePassedAtOrAfter'];
+          const m = typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && /^\d{1,2}:\d{2}$/.test(v) ? hhmm(v) : undefined;
+          return m !== undefined ? { skipIfGatePassedAtOrAfterMin: m } : {};
+        })(),
       };
     }
   }
@@ -1250,6 +1275,7 @@ export function buildDayContent(tables: Tables, day: number, warn: BuildWarnings
   // ── T-151 성별 시설·회전 관계·그림 ──
   const relations: Record<string, 'same' | 'other'> = {};
   for (const [k, e] of Object.entries(dayCasting(tables, day))) if (e.mode === 'rotate') relations[k] = e.relation;
+  if (opts.relationOverride) for (const [k, v] of Object.entries(opts.relationOverride)) if (v === 'same' || v === 'other') relations[k] = v;
   const ceoDayAt = str(plan['ceo'], 'none') !== 'none' ? num(plan['ceoAtSec'], dayPhaseSecFinal * DEFAULTS.ceoAtFrac) : undefined;
   const facility = gcfg.enabled ? buildFacility(tables, gcfg, gd, map, spots, missions, interrupts, day, relations) : undefined;
   if (facility?.stop) scheduleGuardDirector(facility.stop, interrupts, patrols, map, dayPhaseSecFinal, ceoDayAt);

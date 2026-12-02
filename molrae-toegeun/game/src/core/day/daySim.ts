@@ -275,6 +275,8 @@ export class DaySim {
   private ceoStarted = false;
   // ── 엘리베이터 대표님(INT-11) ──
   elevatorCeo: ElevatorCeoState = 'none';
+  /** 게이트를 통과한 게임 시계(분). 통과 전 null(D-160 INT-11 생략 판정) */
+  gatePassedClockMin: number | null = null;
   private elevNpc: PatrolNpc | null = null;
   // ── 공범(INT-12) ──
   /** 지금 떠 있는 공범 제안(말풍선 탭 = acceptOffer) */
@@ -578,7 +580,9 @@ export class DaySim {
     if (dir !== prev) this.padHeldSec = 0;
     if (dir && dir !== prev && this.activity && this.activeMission && this.phase !== 'ended') {
       if (this.restroomPadExit()) {
-        this.restroomPadLeave();
+        // BUG-033(D-158): 칸에서 그 방향으로 실제로 나갈 수 있을 때만 이탈. 벽·막힌 방향은 무시(토스트·휴식 재시작 없음)
+        const t = this.floor.player.tile, [vx, vy] = DIR_VEC[dir];
+        if (this.floor.playerCanEnter(t.x + vx, t.y + vy)) this.restroomPadLeave();
       } else if (this.controls.lockedDuringActivity && this.tutorialDay() && !this.padLockedHinted) {
         this.padLockedHinted = true;
         this.push({ t: this.time, type: 'toast', key: 'hud.pad_locked_hint' });
@@ -1534,6 +1538,8 @@ export class DaySim {
     }
     const p = this.floor.player;
     // 미션 행동 진행
+    // BUG-033: 막힌 방향으로 누른 채 있다가 길이 열려 실제로 움직이기 시작하면 그때 이탈(안전 자세로 걷는 경우 0)
+    if (this.activity && this.activeMission && p.mode === 'moving' && this.restroomPadExit()) this.restroomPadLeave();
     if (this.activity && this.activeMission) {
       if (p.mode !== 'talked') {
         const fx = emptyEffects();
@@ -1784,7 +1790,12 @@ export class DaySim {
         break;
       }
       case 'elevator':
-        if (this.content.ceoElevator && this.elevatorCeo === 'none') this.startElevatorCeo();
+        if (this.content.ceoElevator && this.elevatorCeo === 'none') {
+          // D-160 준비: 늦게 통과한 판은 INT-11 생략(데이터 키 없으면 기존 동작)
+          const lim = this.content.ceoElevator.skipIfGatePassedAtOrAfterMin;
+          if (lim !== undefined && this.gatePassedClockMin !== null && this.gatePassedClockMin >= lim) this.elevatorCeo = 'done';
+          else this.startElevatorCeo();
+        }
         if (this.elevatorCeo === 'tell' || this.elevatorCeo === 'qte') break; // 대표님 인사가 끝날 때까지 엘리베이터 대기
         this.elevatorLeft -= dt;
         if (this.elevatorLeft <= 0) {
@@ -1816,6 +1827,7 @@ export class DaySim {
     this.gateAttempts++;
     if (hit) {
       this.gateOpen = true;
+      this.gatePassedClockMin = this.clockMin;
       this.push({ t: this.time, type: 'gate', result: 'pass' });
       this.setLeaveStage('lobby');
       this.floor.moveTo(this.content.leave.exitSpot);

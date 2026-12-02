@@ -129,6 +129,6 @@
 | T-184 | mt-qa-tester | T-182·T-183 반영 후 재측정(balance 전체·합격선 9개·G2~G4·G8) 및 아이템 I-1~I-9 | T-182, T-183 | 완료 |
 | T-185 | mt-client-dev | T-183 연동: restroomTimeParity, left_early 토스트, belowApproach* 읽기 확인, glanceBackChancePerTile 연동, fmix32로 135·171일 맵 변경 원인 확인 | T-183 | 완료 |
 | T-186 | mt-game-designer | 야근 시각 18:18→18:20 반영(D-156) | T-183 | 완료 |
-| T-187 | mt-client-dev | BUG-032 위쪽 접근 화살표(D-158), BUG-033 벽 방향 무시, G2 QA 훅, 기획 T-188이 요구하는 코드(예: INT-11 제외 규칙) | T-184 | 진행 |
+| T-187 | mt-client-dev | BUG-032 위쪽 접근 화살표(D-158), BUG-033 벽 방향 무시, G2 QA 훅, 기획 T-188이 요구하는 코드(예: INT-11 제외 규칙) | T-184 | 완료 |
 | T-188 | mt-game-designer | D-160 근소 미달 조정·아이템 효과 상향, D-159 지표 정의 반영 | T-184 | 진행 |
 | T-189 | mt-qa-tester | T-187·T-188 반영 후 재측정 | T-187, T-188 | 대기 |

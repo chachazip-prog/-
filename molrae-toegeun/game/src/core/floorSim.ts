@@ -86,6 +86,11 @@ export interface FloorRules {
    * 서로 다가가는 중(NPC가 걷는 중·등장 전조 중이거나 플레이어가 아래로 걷는 중)일 때만. 없으면 기존 동작
    */
   readonly belowApproach?: { readonly extraRangeTiles: number; readonly lanyards: readonly string[] };
+  /**
+   * D-158(BUG-032): belowApproach의 화면 위쪽 대칭. 화면 위(visibleTop 위)에서 다가오는 인물(NPC가 걷는 중·등장 전조 중이거나
+   * 플레이어가 위로 걷는 중)이 콘 사거리 + extraRangeTiles 안·넓은 콘 각도 안이면 'approaching'. 없으면 위쪽은 기존 동작
+   */
+  readonly aboveApproach?: { readonly extraRangeTiles: number; readonly lanyards: readonly string[] };
 }
 
 /** DaySim 등 상위 규칙이 FloorSim 판정에 끼어드는 지점 (모두 선택) */
@@ -705,13 +710,18 @@ export class FloorSim {
       const gap = Math.max(0, Math.hypot(pp.x - npc.x, pp.y - npc.y) - npc.cone.range);
       if (closing > 0 && gap / closing <= cl && inCone(npc.pos, npc.facing, { range: npc.cone.range + closing * cl, halfAngleDeg: wide.halfAngleDeg }, pp)) return 'approaching';
     }
-    const ba = this.rules.belowApproach;
+    // D-151(아래)·D-158(위): 화면 밖 가장자리에서 다가오는 경고 대상은 콘 사거리 + N칸부터 approaching(가림 무시)
     // 등장 전조(spawn, 정지·시선 없음) 중인 인물도 곧 걸어 나오므로 포함(BUG-028 표본: 플레이어가 이미 사거리 안일 때 등장 → 걷자마자 시선)
-    const spawning = npc.mode === 'spawn' && !npc.def.coneOff && npc.coneOnIn('walk');
-    if (ba && this.camera && npc.cone.range > 0 && (npc.coneActive || npc.coneResumesWalking || spawning) && npc.y > this.camera.visibleBottom
-      && (npc.mode === 'walk' || spawning || (this.player.mode === 'moving' && this.player.moveDy > 0))
-      && ba.lanyards.includes(this.hooks.lanyardOf?.(npc) ?? '')
-      && inCone(npc.pos, npc.facing, { range: npc.cone.range + ba.extraRangeTiles, halfAngleDeg: wide.halfAngleDeg }, pp)) return 'approaching';
+    if (this.camera && npc.cone.range > 0) {
+      const spawning = npc.mode === 'spawn' && !npc.def.coneOff && npc.coneOnIn('walk');
+      const below = npc.y > this.camera.visibleBottom, above = npc.y < this.camera.visibleTop;
+      const ea = below ? this.rules.belowApproach : above ? this.rules.aboveApproach : undefined;
+      const playerToward = this.player.mode === 'moving' && (below ? this.player.moveDy > 0 : this.player.moveDy < 0);
+      if (ea && (npc.coneActive || npc.coneResumesWalking || spawning)
+        && (npc.mode === 'walk' || spawning || playerToward)
+        && ea.lanyards.includes(this.hooks.lanyardOf?.(npc) ?? '')
+        && inCone(npc.pos, npc.facing, { range: npc.cone.range + ea.extraRangeTiles, halfAngleDeg: wide.halfAngleDeg }, pp)) return 'approaching';
+    }
     if (los && !npc.coneActive && npc.mode !== 'tell' && !npc.coneResumesWalking) return 'none';
     if (inCone(npc.pos, npc.facing, wide, pp) && (!los || hasLineOfSight(this.map, npc.pos, pp))) return 'approaching';
     if (th.approachPathTilesWithin !== undefined && npc.mode === 'walk') {

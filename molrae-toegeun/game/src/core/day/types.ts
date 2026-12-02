@@ -330,6 +330,11 @@ export interface CeoElevatorDef {
   readonly failSuspicion: number;
   readonly successLineKey?: string;
   readonly failLineKey?: string;
+  /**
+   * D-160(T-187 준비): 게이트를 이 시각(분, 0시 기준) 이후에 통과한 판은 INT-11 미발동(판 길이 초과 대책).
+   * 데이터 interrupts INT-11 trigger.skipIfGatePassedAtOrAfter("HH:MM" 또는 분). 없으면 기존 동작
+   */
+  readonly skipIfGatePassedAtOrAfterMin?: number;
 }
 
 /** 공범 동료 제안·합류(INT-12, npcs.accomplice.offer/effects) */
