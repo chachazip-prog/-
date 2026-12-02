@@ -958,25 +958,39 @@ export function buildDayContent(tables: Tables, day: number, warn: BuildWarnings
    * 막지 않으면 다른 쪽 화장실을 가로지르는 지름길이 잡혀 편도를 최대 4칸 적게 셈(3~200일 중 5일, 대부분 위쪽 = a 날).
    * 성별 시설이 없는 날·수작업 맵은 기존 seatDist와 같음
    */
-  let seatDistFac: Int32Array | null = null;
-  const oneWayFac = (t: Tile): number => {
+  const seatDistBySide: Partial<Record<'a' | 'b', Int32Array>> = {};
+  /** 내 화장실이 side일 때의 편도(반대쪽 화장실 문·다른 쪽 탈의실 문을 막고 BFS) */
+  const oneWayIfMine = (side: 'a' | 'b', t: Tile): number => {
     if (!gd) return oneWay(t);
-    if (!seatDistFac) {
+    let d = seatDistBySide[side];
+    if (!d) {
       const blocked = occupiedSet(spots, W);
-      for (const ty of ['restroom', 'locker']) {
-        const other = ty === 'restroom' ? (gd.mine === 'a' ? 'b' : 'a') : (gd.lockerMine === 'a' ? 'b' : 'a');
-        const door = spots[`${ty}_${other}_door`]?.tile;
-        if (door) blocked.add(door.y * W + door.x);
-      }
-      seatDistFac = bfsDist(map.rows, map.legend, playerSeat, blocked);
+      const rDoor = spots[`restroom_${side === 'a' ? 'b' : 'a'}_door`]?.tile;
+      const lDoor = spots[`locker_${gd.lockerMine === 'a' ? 'b' : 'a'}_door`]?.tile;
+      for (const door of [rDoor, lDoor]) if (door) blocked.add(door.y * W + door.x);
+      d = seatDistBySide[side] = bfsDist(map.rows, map.legend, playerSeat, blocked);
     }
-    return seatDistFac[t.y * W + t.x] ?? -1;
+    return d[t.y * W + t.x] ?? -1;
   };
+  const oneWayFac = (t: Tile): number => (gd ? oneWayIfMine(gd.mine, t) : oneWay(t));
+  /**
+   * D-155·D-156(T-185, layout.genderFacilities.restroomTimeParity): 성별 시설 켠 생성 층은 기준 편도 = min(기준 17, 내 쪽 편도, 다른 쪽 편도).
+   * 17칸 이하 날에도 위쪽(a)·아래쪽(b) 편도 차만큼 보정(남녀·a/b 같은 식). 다른 쪽 편도를 잴 수 없으면 기존 식(기준 그대로)
+   */
+  const parity = obj(gcfg.raw['restroomTimeParity']);
+  const parityOn = parity['enabled'] === true && !!gd;
   const restroomBonusAt = (id: string, t: Tile | undefined): number => {
-    if (rtd['enabled'] !== true || id !== rtdMission || !isGen || !t) return 0;
-    const ref = refOW[id], ow = oneWayFac(t);
+    if (!(rtd['enabled'] === true || parityOn) || id !== rtdMission || !isGen || !t) return 0;
+    let ref = refOW[id];
+    const ow = oneWayFac(t);
     if (ref === undefined || ow < 0) return 0;
-    const per = num(rtd['secPerExtraTile'], 2 / speed);
+    let per = num(rtd['secPerExtraTile'], 2 / speed);
+    if (parityOn && gd) {
+      const otherSide = gd.mine === 'a' ? 'b' : 'a';
+      const os = spots[`restroom_${otherSide}_stall`]?.tile;
+      const owOther = os ? oneWayIfMine(otherSide, os) : -1;
+      if (owOther >= 0) { ref = Math.min(ref, ow, owOther); per = num(parity['secPerExtraTile'], per); }
+    }
     return Math.ceil(Math.max(0, per * (ow - ref)) * 10 - 1e-9) / 10;
   };
   const baseSpotOf = (id: string): Tile | undefined => {
