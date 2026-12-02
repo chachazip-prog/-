@@ -44,3 +44,11 @@ QA(mt-qa-tester) 소유: 자동 플레이·밸런스 시뮬레이션 테스트�
 - `g4flip [시드] [워커]` + `g4flip sum`(같은 맵에서 내 화장실 쪽만 뒤집은 짝, mineSide.slot 이름 교체) · `g24 40 4`(G2·G3 확대) · `gender 4 6` · `g8 60 2` · `tour 6 200 5` · `tourglance`(뒤돌아보기 확률별)
 - 재현: `leadrel`(선행 미달 판 위/아래 분류; T-168 비교는 `QA_OUT=$PWD/tests/.out/t168 bash tests/run-t168.sh leadrel184`), `lead <일> <시드> <시작> <끝> [인물] [봇]`(BUG-032), `commit <일> <시드> <시작> <끝> [봇] [인물]`(D-154 첫 칸 보장)
 - 브라우저: 스냅샷 폴더에서 `npx vite build --outDir ../t184/dist --emptyOutDir && npx vite preview --outDir ../t184/dist --port 5180`, 개발 `npx vite --port 5179`. 광고 장면 입력은 `bash tests/run-t184.sh caughtplan 8,6,9 > tests/.out/t184/caughtplan.json`. `node tests/browser/t184-browser.cjs <url> <dev|prod> [all|…|rest]`(dev를 먼저: rec-tut·rec-rest 기록)
+
+## T-189 (T-187·T-188·T-190, D-158~D-162 반영 재측정) — game/ 에서 실행
+- 스냅샷 `tests/.out/t189-snap`(커밋 `dbf2e66`). `run-t189.sh <이름>`은 `sim/t189-<이름>` → `t184-` → `t168-` 순으로 찾음(출력 `tests/.out/t189`)
+- 하니스 `lib/t189.ts`(T-184 사본 + 말걸기 취소 때 패드 누름/뗌·단계(`talk[a].cancelPad`), 퇴근 말걸기 수(`leaveTalks`), 들름 마주침(`facilitySeen`))
+- `balance 100 30 60 5 4 10` → `python3 -I tests/sim/t189-tables.py tests/.out/t189` · `maps`(T-184 스냅샷 대비) · `rules`(BUG-033 기대값: 막힌 방향 = 토스트 0·active, 막혔다 열리면 이탈)
+- `g2pair [시드] [워커]` + `g2pair sum`(BuildOptions.relationOverride로 director same/other 같은 맵 짝: G2·G3) · `g4flip` · `guard`(+ `guard sum`: 취소 패드 상태 분리, D-162) · `items`(+ `items sum`: D-161 I-1 시간 이득 정의, 망토 비교 구간 20초)
+- 재현: `leadrel`(선행 미달 위/아래), `movelead`(운동화 판 미달, BUG-034)
+- 브라우저: `node tests/browser/t189-browser.cjs <url> <dev|prod> [all|rest|…]`(rest 단계에 벽 방향 입력 = 토스트 0 확인)
