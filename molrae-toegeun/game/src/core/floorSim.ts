@@ -85,12 +85,12 @@ export interface FloorRules {
    * (사원증 줄이 lanyards 중 하나) 실제 콘 사거리 + extraRangeTiles 안이고 넓은 콘 각도 안에 플레이어가 있으면 가림과 무관하게 'approaching'.
    * 서로 다가가는 중(NPC가 걷는 중·등장 전조 중이거나 플레이어가 아래로 걷는 중)일 때만. 없으면 기존 동작
    */
-  readonly belowApproach?: { readonly extraRangeTiles: number; readonly lanyards: readonly string[] };
+  readonly belowApproach?: { readonly extraRangeTiles: number; readonly lanyards: readonly string[]; /** BUG-034: 방향 전환 전조(tell) 중이면 돌아볼 방향으로 판정(이동 아이템 판에서만 켬) */ readonly includeTurnTell?: boolean };
   /**
    * D-158(BUG-032): belowApproach의 화면 위쪽 대칭. 화면 위(visibleTop 위)에서 다가오는 인물(NPC가 걷는 중·등장 전조 중이거나
    * 플레이어가 위로 걷는 중)이 콘 사거리 + extraRangeTiles 안·넓은 콘 각도 안이면 'approaching'. 없으면 위쪽은 기존 동작
    */
-  readonly aboveApproach?: { readonly extraRangeTiles: number; readonly lanyards: readonly string[] };
+  readonly aboveApproach?: { readonly extraRangeTiles: number; readonly lanyards: readonly string[]; /** BUG-034: 방향 전환 전조(tell) 중이면 돌아볼 방향으로 판정(이동 아이템 판에서만 켬) */ readonly includeTurnTell?: boolean };
 }
 
 /** DaySim 등 상위 규칙이 FloorSim 판정에 끼어드는 지점 (모두 선택) */
@@ -717,10 +717,12 @@ export class FloorSim {
       const below = npc.y > this.camera.visibleBottom, above = npc.y < this.camera.visibleTop;
       const ea = below ? this.rules.belowApproach : above ? this.rules.aboveApproach : undefined;
       const playerToward = this.player.mode === 'moving' && (below ? this.player.moveDy > 0 : this.player.moveDy < 0);
-      if (ea && (npc.coneActive || npc.coneResumesWalking || spawning)
-        && (npc.mode === 'walk' || spawning || playerToward)
+      // BUG-034: 모퉁이·돌아보기 전조 중이면 새 방향(pendingFacing)으로 판정(가림 무시). includeTurnTell(이동 아이템 판)일 때만
+      const turnTell = !!ea?.includeTurnTell && npc.mode === 'tell' && npc.pendingFacing !== null && !npc.def.coneOff && (npc.coneOnIn('walk') || npc.coneOnIn('look'));
+      if (ea && (npc.coneActive || npc.coneResumesWalking || spawning || turnTell)
+        && (npc.mode === 'walk' || spawning || turnTell || playerToward)
         && ea.lanyards.includes(this.hooks.lanyardOf?.(npc) ?? '')
-        && inCone(npc.pos, npc.facing, { range: npc.cone.range + ea.extraRangeTiles, halfAngleDeg: wide.halfAngleDeg }, pp)) return 'approaching';
+        && inCone(npc.pos, turnTell ? npc.pendingFacing! : npc.facing, { range: npc.cone.range + ea.extraRangeTiles, halfAngleDeg: wide.halfAngleDeg }, pp)) return 'approaching';
     }
     if (los && !npc.coneActive && npc.mode !== 'tell' && !npc.coneResumesWalking) return 'none';
     if (inCone(npc.pos, npc.facing, wide, pp) && (!los || hasLineOfSight(this.map, npc.pos, pp))) return 'approaching';
