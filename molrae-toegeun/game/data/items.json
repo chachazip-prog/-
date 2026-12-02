@@ -62,7 +62,8 @@
       "buttonHintKey": "item.cloak.button_hint",
       "effect": {
         "type": "suppress_talk",
-        "durationSec": 15,
+        "durationSec": 20,
+        "_t188DurationNote": "T-188(D-160, QA T-184 I-1 망토 +0.8%p): 15 → 20초(검사기·기획 상한 8~20초의 끝, QA 제안값). 퇴근 구간 평균 23초의 대부분을 덮음(봇은 퇴근 시작 때 켬). 실험(1~10일 × 100시드, 같은 시드 짝): 퇴근 중 말걸기 시간 0.32 → 0.08초(15초) → 0.00초(25초 참고 측정, 20초는 그 사이). 다만 1~10일 ★2+ 차는 15초 −1.1±1.1, 25초 −1.8±1.2%p로 잡음 안 — 1~10일은 퇴근 말걸기 손실 자체가 판당 0.3초뿐이라 망토가 바꿀 여지가 구조적으로 작음(I-1 지표 재정의 필요, 보고서). 시선·의심은 그대로라 공정성 영향 없음(I-6). 문구는 {sec} 자리표시자",
         "consumeTriggerCount": true,
         "suppressCategories": [
           "talk_stop",

@@ -559,6 +559,7 @@ interface AdsTable {
 | 2 (T-180) | 2026-12-01 | D-148: 컴플라이언스 문구 수정안 반영(strings 수정 9·추가 8, 효과 수치 자리표시자 5곳 + `copyRules.dataPlaceholders`·`shareText`), `items.iap.noticeKeys`, `ads` remove_ads 고지 키·item_grant `labelVars`. **필드 추가·문구 수정만 → schemaVersion 2 유지**. 상세 §13-6 |
 | 2 (T-181) | 2026-12-01 | 개발 임시 문구 키 4개 추가(`settings.title`·`settings.back`·`stage.back`·`invite.link_failed`). 검사기: 애니 키 목록을 `ANIM_NEED`로 분리(layout 필수 스폿 루프가 `need`를 덮어써 동료 스프라이트 경고가 오탐되던 문제), 동료 옷 색 시트(`{spriteKey}_{outfit}`) 검사 추가. **문구 추가만 → schemaVersion 2 유지** |
 | 2 (T-183) | 2026-12-01 | QA T-168 반영(D-151~D-155). **필드 추가·값 수정만, 키 이름·계층 변경 없음 → schemaVersion 2 유지**(layout·missions 3 유지). 상세 §14 |
+| 2 (T-188) | 2026-12-02 | QA T-184 반영(D-158~D-160). 필드 추가·값 수정만 → schemaVersion 2 유지. 상세 §15 |
 
 ### v1 → v2 상세
 - **신규 테이블**: `maps`, `patrols`, `interrupts`, `ads`.
@@ -1019,4 +1020,30 @@ helper: {                                // D-143·D-146 Q11 확정
 
 ### 14-4. 검사기(`validate_data.py`)
 - `cast_relation`과 testVectors 검사가 `fmix32(fnv1a32(seed)) % 2 == 0`을 씀(개발 `gender.ts` `fmix32`와 같은 식).
+
+## 15. T-188 QA T-184 반영 (schemaVersion 2 유지, 2026-12-02)
+
+모두 맵 중립입니다. 최종 데이터로 3~200일 맵 해시를 `qa/t184-map-hashes.json`과 대조했고 변경 0일입니다(T-184 스냅샷 코드와 현재 코드 340d501 모두).
+
+### 15-1. 새 키
+| 위치 | 값 | 읽는 쪽 | 의미 |
+|---|---|---|---|
+| `interrupts[INT-11].trigger.skipIfGatePassedAtOrAfter` | "18:18" | 개발 T-187(준비됨) | 게이트를 이 시각 이후에 통과한 판에는 엘리베이터 대표님 생략(합격선 1). 확률 판정은 그대로 하고 결과만 무시 권장 |
+| `rules.offscreenWarning.aboveApproachExtraTiles` / `aboveApproachLanyards` | 2 / ["boss"] | 개발 T-187 | D-158 위쪽 접근 화살표(없으면 below 값). 대칭 의도 명시 |
+| `missions.missionPool.new[parcel].oneWayCapTiles` | 33 | 🔧 개발 연동 필요 | 택배 교체 상한. `V03_distance.parcelOneWayCapTiles`(38)보다 우선. validators 밖이라 버전 태그 불변 |
+
+### 15-2. 값 변경
+| 위치 | 이전 → 이후 | 근거 |
+|---|---|---|
+| `rules.suspicion.star3PeakBelow` · `strings.result.star3` | 0.15 → 0.20 · "의심 20% 미만 유지" | 사원 ★3 17.1 → 22.5%(T-184 원자료 재판정) |
+| `interrupts[INT-04].effect.leaveBlockSec` | 7.0 → 6.8 | 합격선 9(지연형 1건당 ≤ 2.5초) |
+| `missions.missionPool.new[bank].timeLimitSec` | 24 → 25 | 공과금 80~90% |
+| `missions.missionPool.new[parcel].timeLimitSec` | 40 → 44 | 시간 초과 감소(16~60일 63.9 → 67.2%) |
+| `missions.modifiers[avoid.team_lead·avoid.snitch].missions` | 새 목록(커피·화장실 피신·낮잠·택배·출력·창가) | 수다·카페 제외(판정 실패 50~73% → 0) |
+| `items[cloak].effect.durationSec` | 15 → 20 | 망토 효과(검사기 상한 20) |
+
+### 15-3. 바꾸지 않은 것
+- 경비 말걸기 반경: 14~60일 무반응 실패의 76%가 'disguised'(봇이 서 있는 상태)라 반경을 키워도 같음(catch 2.4, radius 1.7/catch 2.4/notice 1.9 실험 모두 66~69%).
+- INT-06 `leaveTalkDurationSec` 2.0 → 1.8: 실험에서 지연 변화 0.
+- 이어폰·운동화 배율: ★2+ 순효과가 잡음 안(features-v4 §4-8 T-188 항목).
 

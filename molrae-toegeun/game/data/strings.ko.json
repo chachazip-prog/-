@@ -82,7 +82,7 @@
     "result.stars": "★ {n}",
     "result.star1": "살아남기",
     "result.star2": "할당량 + 몰래 할 일 {n}개 + 칼퇴",
-    "result.star3": "의심 15% 미만 유지",
+    "result.star3": "의심 20% 미만 유지",
     "result.salary": "오늘 월급 {n}닢",
     "result.play_time": "{n}초 만에",
     "result.leaderboard_skipped_continue": "이어하기로 마친 판이라 랭킹에는 올라가지 않아요.",
