@@ -126,6 +126,9 @@
 | T-181 | mt-game-designer | 검사기 경고 오탐 확인 + 문구 키 추가(settings.title·settings.back·stage.back·invite 링크 생성 실패): rules.helper.looks spriteKey helper_f/m가 anims.json에 idle·walk 4방향이 있는데도 경고(need 변수 재정의 등 의심) | T-178 | 완료 |
 | T-182 | mt-client-dev | T-168 버그: BUG-027(P1 화장실 휴식 중 패드 이탈), BUG-028(D-151 ③ 다가오는 화살표 선행), BUG-030(touchcancel 콘솔 오류), BUG-022 G2·G4 코드 원인, 성별 회전 코드 경로(D-152) | T-168 | 완료 |
 | T-183 | mt-game-designer | T-168 기획: D-153 맵 중립 보정, 공과금 조정, 차장 퇴근 초과, 순회 콘 의심 14%→15~35%, 경비 무반응 성립 56.7%→≥75%, 급해 화장실 0일 의도 확인, D-152 회전 데이터, D-154 사양 정의 반영 | T-168 | 완료 |
-| T-184 | mt-qa-tester | T-182·T-183 반영 후 재측정(balance 전체·합격선 9개·G2~G4·G8) 및 아이템 I-1~I-9 | T-182, T-183 | 진행 |
+| T-184 | mt-qa-tester | T-182·T-183 반영 후 재측정(balance 전체·합격선 9개·G2~G4·G8) 및 아이템 I-1~I-9 | T-182, T-183 | 완료 |
 | T-185 | mt-client-dev | T-183 연동: restroomTimeParity, left_early 토스트, belowApproach* 읽기 확인, glanceBackChancePerTile 연동, fmix32로 135·171일 맵 변경 원인 확인 | T-183 | 완료 |
 | T-186 | mt-game-designer | 야근 시각 18:18→18:20 반영(D-156) | T-183 | 완료 |
+| T-187 | mt-client-dev | BUG-032 위쪽 접근 화살표(D-158), BUG-033 벽 방향 무시, G2 QA 훅, 기획 T-188이 요구하는 코드(예: INT-11 제외 규칙) | T-184 | 진행 |
+| T-188 | mt-game-designer | D-160 근소 미달 조정·아이템 효과 상향, D-159 지표 정의 반영 | T-184 | 진행 |
+| T-189 | mt-qa-tester | T-187·T-188 반영 후 재측정 | T-187, T-188 | 대기 |

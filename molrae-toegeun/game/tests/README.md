@@ -34,3 +34,13 @@ QA(mt-qa-tester) 소유: 자동 플레이·밸런스 시뮬레이션 테스트�
 - `tour 6 200 5`(순회 도착률·인사 hold·during_tour·반복) · `maps [--write] [--to=400]`(`qa/t168-map-hashes.json`) · `rules`(패드 규칙 시나리오 + 미션 메타) · `gender [시드] [G9 시드]`(G7·G8·G9·G11·G12·G14·G16) · `g8`·`g11`(분해·보조)
 - `whatif <이름>`(QA_DATA_DIR로 보정안 데이터 사본 비교, 사본 `tests/.out/t168/data-eta`) · 재현: `dbgrest`(BUG-027), `lead <일> <시드> <시작초> <끝초> [인물] [봇]`(BUG-028), `dbgbump`·`dbggate`
 - 브라우저: 스냅샷 폴더에서 `npx vite build --outDir ../t168/dist --emptyOutDir && npx vite preview --outDir ../t168/dist --port 5180`, 개발 서버 `npx vite --port 5179`. `node tests/browser/t168-browser.cjs <url> <prod|dev> [all|load|hand|tut|touch|ad|inter|layout|bubble|char]`. 개발 모드가 1일차 입력을 `tests/.out/t168/rec-tut.json`에 기록하고 프로덕션 모드가 같은 프레임에 재생. 광고 장면 입력은 `caughtplan`(헤드리스 탐색)
+
+## T-184 (T-182·T-183·T-185·T-186, D-151~D-157 반영 재측정) — game/ 에서 실행
+- 측정 대상은 고정 스냅샷 `tests/.out/t184-snap`(커밋 `c531257`, `COMMIT` 파일). `run-t184.sh <이름>`은 `sim/t184-<이름>.ts`가 있으면 그것, 없으면 `sim/t168-<이름>.ts`를 번들(출력 `tests/.out/t184`, `QA_OUT`으로 변경, `QA_LIVE=1`이면 작업 트리)
+- 하니스 `lib/t184.ts`(T-168 사본 + 아이템 훅 `RunOpts.items`·`cloakShadowSec`, 선행 길이 분포·위/아래 분류, D-154 `pressedAt`·`tellStartedAt`, 망토 계측)
+- `balance 100 30 60 5 4 10`(T-168과 같은 시드) → 집계 `python3 -I tests/sim/t184-tables.py tests/.out/t184`
+- `maps [--write] [--to=400]` → `qa/t184-map-hashes.json`(T-168 스냅샷 대비 변경일, 정의로운 동료 7일 창) · `rules`(BUG-027 재검증·화장실 parity 식·미션 메타)
+- `guard [끝 일] [시드] [워커]` + `guard sum`(INT-07 무반응 성립·0.3초 반응 취소) · `items [1~10일 시드] [11~60일 시드] [워커]` + `items sum`(I-1~I-9)
+- `g4flip [시드] [워커]` + `g4flip sum`(같은 맵에서 내 화장실 쪽만 뒤집은 짝, mineSide.slot 이름 교체) · `g24 40 4`(G2·G3 확대) · `gender 4 6` · `g8 60 2` · `tour 6 200 5` · `tourglance`(뒤돌아보기 확률별)
+- 재현: `leadrel`(선행 미달 판 위/아래 분류; T-168 비교는 `QA_OUT=$PWD/tests/.out/t168 bash tests/run-t168.sh leadrel184`), `lead <일> <시드> <시작> <끝> [인물] [봇]`(BUG-032), `commit <일> <시드> <시작> <끝> [봇] [인물]`(D-154 첫 칸 보장)
+- 브라우저: 스냅샷 폴더에서 `npx vite build --outDir ../t184/dist --emptyOutDir && npx vite preview --outDir ../t184/dist --port 5180`, 개발 `npx vite --port 5179`. 광고 장면 입력은 `bash tests/run-t184.sh caughtplan 8,6,9 > tests/.out/t184/caughtplan.json`. `node tests/browser/t184-browser.cjs <url> <dev|prod> [all|…|rest]`(dev를 먼저: rec-tut·rec-rest 기록)
