@@ -560,6 +560,7 @@ interface AdsTable {
 | 2 (T-181) | 2026-12-01 | 개발 임시 문구 키 4개 추가(`settings.title`·`settings.back`·`stage.back`·`invite.link_failed`). 검사기: 애니 키 목록을 `ANIM_NEED`로 분리(layout 필수 스폿 루프가 `need`를 덮어써 동료 스프라이트 경고가 오탐되던 문제), 동료 옷 색 시트(`{spriteKey}_{outfit}`) 검사 추가. **문구 추가만 → schemaVersion 2 유지** |
 | 2 (T-183) | 2026-12-01 | QA T-168 반영(D-151~D-155). **필드 추가·값 수정만, 키 이름·계층 변경 없음 → schemaVersion 2 유지**(layout·missions 3 유지). 상세 §14 |
 | 2 (T-188) | 2026-12-02 | QA T-184 반영(D-158~D-160). 필드 추가·값 수정만 → schemaVersion 2 유지. 상세 §15 |
+| 2 (T-191) | 2026-12-02 | QA T-189 반영(D-163). 필드 추가·값 수정만 → schemaVersion 2 유지. 상세 §16 |
 
 ### v1 → v2 상세
 - **신규 테이블**: `maps`, `patrols`, `interrupts`, `ads`.
@@ -1046,4 +1047,17 @@ helper: {                                // D-143·D-146 Q11 확정
 - 경비 말걸기 반경: 14~60일 무반응 실패의 76%가 'disguised'(봇이 서 있는 상태)라 반경을 키워도 같음(catch 2.4, radius 1.7/catch 2.4/notice 1.9 실험 모두 66~69%).
 - INT-06 `leaveTalkDurationSec` 2.0 → 1.8: 실험에서 지연 변화 0.
 - 이어폰·운동화 배율: ★2+ 순효과가 잡음 안(features-v4 §4-8 T-188 항목).
+
+## 16. T-191 QA T-189 반영 (schemaVersion 2 유지, 2026-12-02)
+
+맵 해시: 3~200일 `qa/t184-map-hashes.json` 대비 변경 0일(현재 코드 e5d8268·T-184 스냅샷 코드).
+
+| 위치 | 변경 | 근거 |
+|---|---|---|
+| `rules.offscreenWarning.belowApproachExtraTiles` | 2 → 3(위쪽 `aboveApproachExtraTiles` 2 유지) | D-163 ①, 아래 접근 선행 미달 21건 |
+| `interrupts[INT-04].effect.leaveSkipIfNoBypass` | 새 키 `true` | 🔧 개발: 층 생성 뒤 콘텐츠 조립에서 stop_gossip 2칸을 막고 자리→게이트 경로를 재서 없으면 그날 퇴근 INT-04 생략. 일 계획에서 빼면 맵이 바뀌므로 금지 |
+| `interrupts[INT-04].effect.leaveBypassMaxExtraTiles` | 새 키 `6` | 우회가 최단 + 6칸보다 길면 '우회 없음'으로 봄. 현재 우회 날 최대 +6이라 기존 날은 안 빠짐 |
+| `missions.missionPool.new[parcel].timeLimitSec` | 44 → 40 | D-163 ④, 교체 상한 33 뒤 96.9% |
+| 문서: `gender-design.md` G2 | same 70% 절대 기준 폐지, 차이 ≤ 8%p만 | D-163 ⑤ |
+| 문서: `features-v4.md` I-1 | 시간 이득 기준(이어폰 −15%, 운동화 −7%, 망토 −75%) | D-161·D-163 ⑥ |
 
