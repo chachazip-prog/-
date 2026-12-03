@@ -1,0 +1,10 @@
+{
+ "name": "helper_f_outfit_a",
+ "variantOf": "helper",
+ "lean": true,
+ "headKit": "kit-head-helper-f",
+ "swap": {
+  "shirt": "dark",
+  "shirt_sh": "hair"
+ }
+}
