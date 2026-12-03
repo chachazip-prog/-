@@ -11375,6 +11375,60 @@
    "repeat": 0
   },
   {
+   "defaultTextureKey": "sprites",
+   "frameRate": 12,
+   "frames": [
+    {
+     "frame": "fx/safe_burst_0"
+    },
+    {
+     "frame": "fx/safe_burst_1"
+    },
+    {
+     "frame": "fx/safe_burst_2"
+    }
+   ],
+   "key": "fx/safe_burst",
+   "repeat": 0
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 4,
+   "frames": [
+    {
+     "frame": "fx/huh_1"
+    },
+    {
+     "frame": "fx/huh_0"
+    },
+    {
+     "frame": "fx/huh_1"
+    },
+    {
+     "frame": "fx/huh_2"
+    }
+   ],
+   "key": "fx/huh",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 6,
+   "frames": [
+    {
+     "frame": "fx/sweat/drop_0"
+    },
+    {
+     "frame": "fx/sweat/drop_1"
+    },
+    {
+     "frame": "fx/sweat/drop_2"
+    }
+   ],
+   "key": "fx/sweat/drop",
+   "repeat": 0
+  },
+  {
    "delay": 0,
    "frameRate": 1,
    "frames": [
