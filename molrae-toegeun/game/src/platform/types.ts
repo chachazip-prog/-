@@ -90,6 +90,11 @@ export interface Platform {
   readonly iap: IapAdapter;
   /** T-175 처음 진입한 URL(딥링크 쿼리 읽기용). 토스 = SDK Environment.initialURL, 로컬 = location.href */
   initialUrl(): string;
+  /**
+   * T-199 F2: 짧은 진동(햅틱). 토스 = SDK Device.triggerHaptic, 로컬 = 아무것도 안 함. 실패·미지원은 조용히 무시.
+   * 선택 필드: 없는 어댑터(테스트용 등)는 진동 없음
+   */
+  haptic?(type: 'tickWeak' | 'tap' | 'tickMedium' | 'softMedium' | 'basicWeak' | 'basicMedium' | 'success'): void;
 }
 
 /** 광고 단위 ID 설정. 콘솔 발급 전이므로 비어 있음 — 실제 값은 데이터/환경변수로 주입 */

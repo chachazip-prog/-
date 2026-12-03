@@ -150,3 +150,26 @@ export async function loadHelpers(s: StorageAdapter, key: string): Promise<Helpe
 export async function saveHelpers(s: StorageAdapter, key: string, h: HelpersStore): Promise<void> {
   try { await s.setItem(key, JSON.stringify(h)); } catch { console.warn('[helpers] 저장 실패'); }
 }
+
+// ── T-199 칭호 모음(F5, 기기 Storage). 진행 기록과 키를 나눠 서로 깨지지 않게 함 ──
+
+const TITLES_KEY = 'mt.titles.v1';
+
+/** 지금까지 받은 칭호 id(받은 순서) */
+export async function loadTitles(s: StorageAdapter): Promise<string[]> {
+  try {
+    const v = await readJson(s, TITLES_KEY) as { ids?: unknown } | null;
+    if (v && Array.isArray(v.ids)) return v.ids.filter((x): x is string => typeof x === 'string');
+  } catch (e) { console.warn('[titles] 읽기 실패', e); }
+  return [];
+}
+
+/** 오늘 받은 칭호를 더해 저장. 반환: 이번에 처음 받은 id */
+export async function addTitles(s: StorageAdapter, ids: readonly string[]): Promise<string[]> {
+  const have = await loadTitles(s);
+  const fresh = ids.filter((id) => !have.includes(id));
+  if (fresh.length > 0) {
+    try { await s.setItem(TITLES_KEY, JSON.stringify({ v: 1, ids: [...have, ...fresh] })); } catch (e) { console.warn('[titles] 저장 실패', e); }
+  }
+  return fresh;
+}

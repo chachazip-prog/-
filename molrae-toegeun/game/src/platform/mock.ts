@@ -132,5 +132,6 @@ export function createMockPlatform(opts: MockOptions = {}): Platform {
     leaderboard: new MockLeaderboard(),
     share: new MockShare(),
     safeAreaInsets: cssSafeAreaInsets,
+    haptic: () => { /* 로컬: 진동 없음 */ },
   };
 }

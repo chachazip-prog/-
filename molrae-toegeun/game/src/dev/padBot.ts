@@ -10,6 +10,8 @@ export interface PadBotOpts {
   readonly workBeforeMission: number;
   /** 시설 미션(화장실 피신)을 먼저 고름 */
   readonly preferFacility?: boolean;
+  /** T-199 F3: 조건이 되면 바로 슬쩍 퇴근(sim.sneakLeave). 데이터에 fun.sneakLeave가 없으면 아무 일 없음 */
+  readonly sneakLeave?: boolean;
 }
 
 export class PadBot {
@@ -42,6 +44,7 @@ export class PadBot {
     }
     if (pilot.busy || pilot.paused || p.mode === 'talked' || p.onPath || threatened) return;
     if (sim.phase === 'day') {
+      if (this.opts.sneakLeave && sim.canSneakLeave()) { pilot.stop(); sim.sneakLeave(); return; }
       const carry = sim.missions.find((m) => m.state === 'carry');
       const opens = sim.missions.filter((m) => m.state === 'open' && !m.blocked);
       if (this.opts.preferFacility) opens.sort((a, b) => Number(!!b.def.facilityMission) - Number(!!a.def.facilityMission));

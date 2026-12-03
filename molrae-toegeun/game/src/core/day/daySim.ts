@@ -458,7 +458,8 @@ export class DaySim {
     if (!d || this.phase !== 'day' || this.floor.outcome !== 'playing') return false;
     if (this.activity || this.qteActive || this.frozenAll || this.clockPaused || this.offer || this.reportActive) return false;
     if (this.floor.player.mode === 'talked') return false;
-    if (this.clockMin < d.minClockMin) return false;
+    // 정시 퇴근 시각(leaveClockStart)이 됐으면 의미 없음(곧 정시 퇴근 시작)
+    if (this.clockMin < d.minClockMin || this.clockMin >= this.content.clock.leaveStartMin - 1e-9) return false;
     if (this.work < this.content.work.quota * d.workQuotaRatio) return false;
     if (d.requireRequiredMissions && this.missionsDone() < this.content.missionsRequired) return false;
     if (this.missions.some((m) => m.state === 'carry' || m.state === 'active')) return false;

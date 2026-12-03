@@ -26,6 +26,8 @@ import type { ItemId } from '../core/day/items';
 import type { HelperCode } from '../meta/invite';
 import type { HelperEffect } from '../meta/config';
 import { gameV4Init, GameV4 } from './gameV4';
+import { FunFx } from './funFx';
+import { addTitles } from '../state/progress';
 import { v4, companyNameNow } from '../state/v4';
 import { removeAdsEntitled } from '../state/services';
 import { supersededKeys } from '../content/strings';
@@ -180,6 +182,10 @@ export class GameScene extends Phaser.Scene {
 
   private salaryText: UIText | null = null;
   private centerLeft = 0;
+  /** T-199 재미 1차 연출(갸웃·세이프·슬쩍 퇴근 소리·칭호 리본) */
+  private fun!: FunFx;
+  /** 마지막 panel() 배경(칭호 리본 위치) */
+  private lastPanel: Phaser.GameObjects.Rectangle | null = null;
 
   constructor() { super(SceneKey.Game); }
 
@@ -193,6 +199,12 @@ export class GameScene extends Phaser.Scene {
   }
 
   private qaEnd: { outcome: 'overtime' | 'caught' | 'leave'; sec: number } | null = null;
+  /**
+   * QA 훅(T-199, 로컬 mock 전용): ?qaBot=1|sneak → 개발용 봇(src/dev/padBot, 동적 import라 초기 번들 밖)이 판을 진행.
+   * 표시 시간 배율(슬로모)을 지키며 1프레임 = 고정 스텝 1개 기준으로 돌림. 재미 이벤트는 콘솔 '[qa] …'로 알림(스크린샷 타이밍용)
+   */
+  private qaBot: { step: () => void; acc: number } | null = null;
+  private qaSneakReady = false;
   /** T-175 v4 확장(아이템·망토·동료·결과 화면). 판 데이터 그대로 보관 */
   private v4data: GameSceneData = {};
   private v4x!: GameV4;
@@ -212,6 +224,17 @@ export class GameScene extends Phaser.Scene {
     const qe = urlParam('qaEnd');
     this.qaEnd = getPlatform().name === 'mock' && (qe === 'overtime' || qe === 'caught' || qe === 'leave') ? { outcome: qe, sec: Number(urlParam('qaEndSec')) || 2 } : null;
     this.sim = new DaySim(content, { view: cameraViewNow(), skipCeoVisit: this.skipCeo, seenHints: this.seenHints, ...v4opts }, urlParam('seed') ?? content.seed);
+    this.qaBot = null;
+    this.qaSneakReady = false;
+    const qb = urlParam('qaBot');
+    if (getPlatform().name === 'mock' && qb) {
+      const sim = this.sim;
+      void import('../dev/padBot').then(({ PadBot }) => {
+        const bot = new PadBot(sim, { workBeforeMission: Number(urlParam('qaBotWork') ?? '0.5'), sneakLeave: qb === 'sneak' });
+        let i = 0;
+        if (this.sim === sim) this.qaBot = { acc: 0, step: () => { bot.beforeStep(); sim.step(); bot.afterStep(i++); } };
+      });
+    }
     this.cues = buildSoundCues(getDataTables());
     // 위험 단계 임계(rules.visualCues: suspicionHigh.threshold·dangerBorder.alertSuspicionMin, T-136). 없으면 경고 후 단계 상승 없음(적발 1.0만)
     const th = stageThresholdsFromCues(content.visualCues);
@@ -276,6 +299,7 @@ export class GameScene extends Phaser.Scene {
     this.playerKey = sk && this.atlasHas(`${sk.player}/idle_down`) ? sk.player : (sk?.playerFallback ?? content.playerSpriteKey ?? 'player');
     this.player = this.add.sprite(0, 0, ATLAS_KEY, `${this.playerKey}/idle_up`).setOrigin(0.5, 1);
     this.events.once('v4-ready', () => this.v4x.attachPlayer(this.player));
+    this.fun = new FunFx(this, this.sim);
     for (let i = 0; i < 96; i++) this.routeDots.push({ img: this.img(0, 0, 'dot/hint').setDepth(D.path).setVisible(false) });
     for (let i = 0; i < 4; i++) this.missionArrows.push(this.img(0, 0, 'ui/edge_down').setScrollFactor(0).setDepth(9000).setVisible(false));
     this.playerLabelBg = this.add.rectangle(0, 0, 1, 1, 0xffffff, 0.85).setDepth(D.overhead);
@@ -486,7 +510,12 @@ export class GameScene extends Phaser.Scene {
     const dt = Math.min(delta / 1000, 0.1);
     this.t += dt;
     // 튜토리얼 슬로모(표시 시간만 늦춤, 판정은 같은 고정 스텝)
-    if (this.overlay === 'none') this.sim.advance(dt * this.sim.timeScale);
+    // T-199 F2 세이프 슬로모도 같은 방식(표시 시간 배율, 작은 쪽). 소리는 원래 속도
+    const scale = Math.min(this.sim.timeScale, this.fun.timeScale);
+    if (this.overlay === 'none' && this.qaBot) {
+      this.qaBot.acc += scale;
+      while (this.qaBot.acc >= 1 - 1e-9 && this.sim.phase !== 'ended') { this.qaBot.acc -= 1; this.qaBot.step(); }
+    } else if (this.overlay === 'none') this.sim.advance(dt * scale);
     // QA 훅(로컬 mock 전용): ?qaEnd=overtime|leave|caught&qaEndSec=3 → 근무 시작 뒤 n초에 판을 끝냄(결과 화면 확인용)
     if (this.qaEnd && this.sim.phase === 'day' && this.sim.dayTime >= this.qaEnd.sec) { this.sim.forceEnd(this.qaEnd.outcome); this.qaEnd = null; }
     for (const e of this.sim.drainEvents()) this.onDayEvent(e);
@@ -499,6 +528,7 @@ export class GameScene extends Phaser.Scene {
 
   private onDayEvent(e: DayEvent): void {
     const str = getStrings();
+    if (this.qaBot && (e.type === 'shrug' || e.type === 'safe' || e.type === 'sneak' || e.type === 'result')) console.info(`[qa] ${e.type} ${e.type === 'result' ? e.result.outcome : ''}`);
     switch (e.type) {
       case 'hint':
         // 튜토리얼 문구 키가 'tutorial.<id>'에 없고 '<id>'(missions.stringsKo)에 있으면 그것(T-145)
@@ -507,7 +537,11 @@ export class GameScene extends Phaser.Scene {
         if (e.key.startsWith('tutorial.') && !this.seenHints.has(e.key)) { this.seenHints.add(e.key); this.saveSeenHints(); }
         break;
       case 'toast': this.showToast(str.t(e.key)); break;
-      case 'closeCall': this.showToast(str.t('hud.close_call')); break;
+      // T-199 F2: 세이프 연출이 켜진 날은 도장이 토스트를 대신함
+      case 'closeCall': if (!this.sim.content.fun?.safe) this.showToast(str.t('hud.close_call')); break;
+      case 'safe': this.fun.onSafe(e, { x: this.player.x, y: this.player.y - 6 }); break;
+      case 'sneak': if (e.stage === 'start' && audio.knows('sfx_chair_push')) audio.sfx('sfx_chair_push'); break;
+      case 'shrug': this.fun.onShrug(e, (npc, text, sec) => this.npcSay(npc, text, sec)); break;
       case 'missionDone': this.showToast(str.t('hud.mission_done')); audio.sfx('sfx_mission_complete'); break;
       case 'ceo':
         if (e.stage === 'tell') this.showCenter(str.t('hud.ceo_freeze'), 2.2);
@@ -891,6 +925,8 @@ export class GameScene extends Phaser.Scene {
       } else if (npc.mode === 'talk' || npc.mode === 'phone') {
         v.mark.anims.stop(); v.mark.setFrame(npc.mode === 'phone' ? 'hud/hey' : 'hud/talk_2').setVisible(npc.mode === 'talk').setPosition(sx, headY);
       } else v.mark.setVisible(false);
+      // T-199 F1: 갸웃 '?'(fx/huh)가 떠 있는 동안은 같은 자리의 기존 표식을 숨김
+      if (this.fun.huhOn(npc) && !seeing && !talkWarn && !qteHere) v.mark.setVisible(false);
       // T-151 본부장 화장실 들름: 판정에 걸리는 순간 머리 위 '!'(insideCue ≥ 0.4초, 콘 대신), 들름 동안 같은/다른 성별 표식(D-093)
       const fsv = sim.facilityStopView();
       if (fsv && fsv.npc === npc && !isFrozen) {
@@ -966,6 +1002,7 @@ export class GameScene extends Phaser.Scene {
       if (gf.left <= 0) this.gateFlash = null;
     }
 
+    this.fun.sync(dt, this.player, (n) => this.views.get(n)?.sprite);
     this.hud.update(dt, t, stage);
     this.v4x.sync(dt, pw);
   }
@@ -976,8 +1013,10 @@ export class GameScene extends Phaser.Scene {
     const sim = this.sim, str = getStrings();
     const playing = sim.phase !== 'ended' && this.overlay === 'none';
     const act = sim.actionState();
+    if (this.qaBot && act.kind === 'sneak' && !this.qaSneakReady) { this.qaSneakReady = true; console.info('[qa] sneakReady'); }
     const hk = this.hud.hintKey;
-    const label = act.labelKey && str.has(act.labelKey) ? str.t(act.labelKey) : '';
+    // T-199 F3: 슬쩍 퇴근 문구가 아직 데이터에 없으면 임시 라벨
+    const label = act.labelKey && str.has(act.labelKey) ? str.t(act.labelKey) : act.kind === 'sneak' ? '슬쩍 퇴근' : '';
     const fz = sim.padFreezeProgress;
     this.deck.update(this.t, {
       padInput: playing ? sim.padInput : null,
@@ -1274,7 +1313,7 @@ export class GameScene extends Phaser.Scene {
       this.panel([str.t('result.title_caught'), react].filter((x) => x).join('\n\n'), LOGICAL_HEIGHT * 0.4);
       return;
     }
-    audio.sfx('sfx_clockout_fanfare');
+    this.fun.playClockout();
     this.showResult();
   }
 
@@ -1308,6 +1347,7 @@ export class GameScene extends Phaser.Scene {
     fitPanel(bg, t, 10, 8);
     bg.setSize(bg.width, bg.height + extraBottom);
     this.ovObjects.push(bg, t);
+    this.lastPanel = bg;
     const b = t.getBounds();
     return Math.round(b.bottom);
   }
@@ -1384,8 +1424,11 @@ export class GameScene extends Phaser.Scene {
     this.result = this.result ?? addPixelText(this, -100, -100, '', { role: 'label' }).setVisible(false);
     this.resultAge = 0;
     const reaction = r.outcome !== 'caught' && r.reactionKey ? str.t(r.reactionKey, { name: str.t('ui.player_default_name') }, Math.floor(r.timeSec)) : '';
+    const titleName = this.todayTitleName();
     const lines = [
+      titleName ? ' ' : '',
       str.t(r.titleKey),
+      this.highlightLine(),
       str.t('result.stars', { n: r.stars }),
       reaction,
       r.eyeContact ? str.t('boss.ceo.eye_contact') : '',
@@ -1399,6 +1442,7 @@ export class GameScene extends Phaser.Scene {
       this.handSettingLine(),
     ].filter((l) => l !== '');
     const bottom = this.panel(lines.join('\n'), LOGICAL_HEIGHT * 0.36, 86);
+    this.placeTitleRibbon(titleName);
     // 월급(닢, D-061)은 따로 크게
     const sal = addPixelText(this, 0, 0, str.t('result.salary', { n: this.salaryNow() }), { role: 'body', color: color('outline') }).setScrollFactor(0).setDepth(OV + 1);
     placeText(sal, LOGICAL_WIDTH / 2, bottom + 12, 0.5, 0.5);
@@ -1456,9 +1500,12 @@ export class GameScene extends Phaser.Scene {
         extra.push(head + (V.flags.company ? str.t('promo.title_company', { company: companyNameNow(), rank: str.t(res.promotedTo.nameKey) }) : str.t(prev ? `rank.${prev.id}.promotion` : 'result.promotion_ready')));
       } else if (res.promoWaitStars !== undefined && res.promoWaitStars > 0) extra.push(str.t('result.promotion_short', { n: res.promoWaitStars }));
       if (r.cloakUnused) extra.push(str.t('item.cloak.unused_return'));
+      const titleName = this.todayTitleName();
       const lines = [
+        titleName ? ' ' : '',
         V.flags.company ? str.t('result.subtitle_company', { company: companyNameNow(), n: this.day }) : '',
         str.t(r.titleKey),
+        this.highlightLine(),
         str.t('result.stars', { n: r.stars }),
         reaction,
         r.eyeContact ? str.t('boss.ceo.eye_contact') : '',
@@ -1470,6 +1517,7 @@ export class GameScene extends Phaser.Scene {
         this.handSettingLine(),
       ].filter((l) => l !== '');
       const bottom = this.panel(lines.join('\n'), LOGICAL_HEIGHT * 0.32, 96);
+      this.placeTitleRibbon(titleName);
       const sal = addPixelText(this, 0, 0, str.t('result.salary', { n: this.salaryNow() }), { role: 'body', color: color('outline') }).setScrollFactor(0).setDepth(OV + 1);
       placeText(sal, LOGICAL_WIDTH / 2, bottom + 10, 0.5, 0.5);
       this.ovObjects.push(sal);
@@ -1545,6 +1593,34 @@ export class GameScene extends Phaser.Scene {
       })();
     }, { depth: OV + 20 });
     void this.notifyDailyCap();
+  }
+
+  // ── T-199 F5 하이라이트·칭호 ──
+
+  /** 결과 화면 '오늘의 하이라이트' 한 줄(문구가 데이터에 있을 때만) */
+  private highlightLine(): string {
+    const h = this.sim.result?.highlight;
+    const str = getStrings();
+    if (!h || !str.has(h.textKey)) return '';
+    return `“${str.t(h.textKey, { n: h.n, name: str.t('ui.player_default_name') }, this.day)}”`;
+  }
+
+  /** 오늘 보여 줄 칭호 이름(우선순위 1위, 문구가 있을 때만). 받은 칭호는 기기에 모아 둠 */
+  private todayTitleName(): string {
+    const r = this.sim.result, def = this.sim.content.fun?.titles;
+    const str = getStrings();
+    if (!r?.titles?.length || !def) return '';
+    void addTitles(getPlatform().storage, r.titles);
+    const t = def.list.find((x) => x.id === r.titles![0]);
+    return t && str.has(t.nameKey) ? str.t(t.nameKey) : '';
+  }
+
+  /** 칭호 리본을 결과 패널 위 테두리 가운데에(ui/title_ribbon, 없으면 도형) */
+  private placeTitleRibbon(name: string): void {
+    const bg = this.lastPanel;
+    if (!name || !bg) return;
+    const top = Math.round(bg.getBounds().top);
+    this.ovObjects.push(...this.fun.titleRibbon(LOGICAL_WIDTH / 2, top + 4, name, OV + 3));
   }
 
   private handSettingLine(): string {

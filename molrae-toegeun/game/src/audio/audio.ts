@@ -124,6 +124,14 @@ class AudioController {
     this.stopLoops();
   }
 
+  /** T-199 F3: BGM을 sec초 동안 줄여 정지(슬쩍 퇴근 성공음 앞). 이후 setStage('stopped')는 같은 단계라 무시됨 */
+  fadeOutBgm(sec: number): void {
+    if (!this.main || !this.tension) return;
+    this.stage = 'stopped';
+    this.from = { ...this.cur }; this.to = { rate: this.cur.rate, main: 0, tension: 0 };
+    this.rampT = 0; this.rampDur = Math.max(0.001, sec);
+  }
+
   private params(st: string): StageParams {
     const p = manifest.bgm[BGM_ID]?.stages[st];
     return typeof p === 'object' && p ? p : {};
