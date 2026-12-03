@@ -11,7 +11,10 @@ import { cellState, rankPromoView, stageTabs, tabIndexOfDay, totalStars, type Ce
 import { getPlatform } from '../platform';
 import { color } from '../render/palette';
 import { ATLAS_KEY } from '../render/sprites';
-import { loadProgress } from '../state/progress';
+import { loadProgress, loadTitles } from '../state/progress';
+import { buildFun } from '../content/funRules';
+import { getDataTables } from '../data/loader';
+import { openTitleCodex } from '../ui/titleCodex';
 import { v4 } from '../state/v4';
 import { UiButton } from '../ui/button';
 import { addPixelText, placeText, setPixelText, setWrap, type UIText } from '../ui/pixelText';
@@ -44,6 +47,9 @@ export class StageSelectScene extends Phaser.Scene {
   private downX: number | null = null;
   private shake: { day: number; left: number } | null = null;
   private wantDay = 0;
+  /** T-204 도감 칭호 칸(데이터 fun.titles가 있을 때만 버튼) */
+  private codexBtn: UiButton | null = null;
+  private modal: { hit: (x: number, y: number) => boolean; destroy: () => void } | null = null;
 
   constructor() { super(SceneKey.StageSelect); }
 
@@ -89,12 +95,20 @@ export class StageSelectScene extends Phaser.Scene {
       this.drawPage();
       this.ready = true;
     });
+    this.codexBtn = null;
+    this.modal = null;
+    const titles = buildFun(getDataTables(), 1)?.titles;
+    if (titles && titles.list.length > 0) {
+      this.codexBtn = new UiButton(this, Math.round(LOGICAL_WIDTH / 2 - 30), 303, 60, 15, tk(str, 'codex.titles'), { depth: 10, style: 'normal', role: 'label' });
+    }
     this.input.on(Phaser.Input.Events.POINTER_DOWN, (ptr: Phaser.Input.Pointer) => { this.downX = ptr.x; });
     this.input.on(Phaser.Input.Events.POINTER_UP, (ptr: Phaser.Input.Pointer) => this.onUp(ptr));
   }
 
   private onUp(ptr: Phaser.Input.Pointer): void {
     if (!this.ready) return;
+    if (this.modal) { this.modal.hit(ptr.x, ptr.y); return; }
+    if (this.codexBtn?.contains(ptr.x, ptr.y)) { void this.openCodex(); return; }
     const dx = this.downX !== null ? ptr.x - this.downX : 0;
     this.downX = null;
     // 직급 탭 스와이프
@@ -116,6 +130,14 @@ export class StageSelectScene extends Phaser.Scene {
     }
     this.selected = c.day;
     this.drawPage();
+  }
+
+  private async openCodex(): Promise<void> {
+    const titles = buildFun(getDataTables(), 1)?.titles;
+    if (!titles || this.modal) return;
+    const owned = await loadTitles(getPlatform().storage);
+    if (!this.scene.isActive() || this.modal) return;
+    this.modal = openTitleCodex(this, titles, owned, getStrings(), { depth: 20000, onClose: () => { this.modal = null; } });
   }
 
   private turn(d: number): void {

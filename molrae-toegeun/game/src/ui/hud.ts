@@ -12,7 +12,7 @@ import type { DaySim } from '../core/day/daySim';
 import type { MissionDef } from '../core/day/types';
 import { color, overlay, pulseAlpha } from '../render/palette';
 import { ATLAS_KEY, iconFallback } from '../render/sprites';
-import { addPixelText, fitPanel, placeText, setPixelText, setWrap, type UIText } from './pixelText';
+import { addPixelText, fitPanel, placeText, setPixelText, setWrap, textBox, type UIText } from './pixelText';
 
 const DEPTH = 10000;
 /** 칩 그림 20×20(판정은 deckLayout 22×22) */
@@ -47,6 +47,8 @@ export class Hud {
   /** 변형 배지 대체 점(아트 mod/* 전) */
   private readonly modDots: { x: number; y: number }[] = [];
   private readonly stageText: UIText;
+  /** 글자 폭 재기 전용(보이지 않음) */
+  private readonly measure: UIText;
   private readonly leaveIcon: Phaser.GameObjects.Image | null;
   private readonly panelText: UIText;
   private readonly hintText: UIText;
@@ -109,6 +111,7 @@ export class Hud {
     this.leaveBg = this.chipFrames ? fixedAt(scene.add.image(c0.cx, c0.cy, ATLAS_KEY, 'ui/chip_small_guide'), DEPTH - 1).setVisible(false) : null;
     this.leaveIcon = this.hasAtlas ? fixed(scene.add.image(c0.cx, c0.cy, ATLAS_KEY, 'icon_leave')).setVisible(false) : null;
     this.stageText = fixed(addPixelText(scene, 0, 0, '', { role: 'label', color: ink }));
+    this.measure = addPixelText(scene, -1000, -1000, '', { role: 'label', color: ink }).setVisible(false);
     this.panelText = fixed(addPixelText(scene, 0, 0, '', { role: 'label', color: ink }));
     this.hintBg = fixed(scene.add.rectangle(0, 0, 1, 1, 0xffffff, 0.94)).setStrokeStyle(1, color('dark'));
     this.hintText = fixed(addPixelText(scene, 0, 0, '', { role: 'label', color: ink, lineSpacing: 2 }));
@@ -284,10 +287,23 @@ export class Hud {
     else if (sim.ceoState === 'tell' || sim.ceoState === 'freeze') stageKey = 'hud.ceo_freeze';
     else if (sim.guide && this.str.has('hud.guide_on')) stageKey = 'hud.guide_on';
     const stageStr = stageKey ? this.str.t(stageKey, { n: Math.ceil(sim.hrCountdown ?? 0) }) : '';
+    setWrap(this.stageText, 0);
     setPixelText(this.stageText, stageStr);
-    const stw = this.stageText.width;
-    const sx = stw > this.deck.status.w ? (this.deck.hand === 'right' ? 2 : LOGICAL_WIDTH - 2 - stw) : this.deck.status.cx - stw / 2;
-    placeText(this.stageText, Math.round(sx), this.deck.status.y + 8, 0, 0.5);
+    let stw = this.stageText.width;
+    // T-204: 상태줄이 칸(46px)보다 길면 행동 버튼 라벨(같은 줄) 앞까지만 쓰고, 그래도 길면 두 줄로 접음('가방 챙기는 중'·'멈춤' 겹침)
+    const right = this.deck.hand === 'right';
+    if (stw > this.deck.status.w) {
+      const act = sim.actionState();
+      const al = act.labelKey && this.str.has(act.labelKey) ? this.str.t(act.labelKey) : '';
+      setPixelText(this.measure, al);
+      const half = al ? this.measure.width / 2 + 3 : -12;
+      const avail = Math.max(this.deck.status.w, Math.floor(right ? this.deck.action.cx - half - 2 : LOGICAL_WIDTH - 2 - (this.deck.action.cx + half)));
+      // 가방 챙기기는 바로 위 진행 패널에 같은 문구가 있으므로 넘치면 상태줄을 비움. 그 밖은 두 줄로 접음
+      if (stw > avail && stageKey === 'event.leave.pack') { setPixelText(this.stageText, ''); stw = 0; }
+      else if (stw > avail) { setWrap(this.stageText, avail); stw = this.stageText.width; }
+    }
+    const sx = stw > this.deck.status.w ? (right ? 2 : LOGICAL_WIDTH - 2 - stw) : this.deck.status.cx - stw / 2;
+    placeText(this.stageText, Math.round(sx), Math.min(this.deck.status.y + 8, LOGICAL_HEIGHT - 1 - textBox(this.stageText).h / 2), 0, 0.5);
 
     if (sim.phase !== 'ended') this.drawPanel(t); else setPixelText(this.panelText, '');
     this.drawOffer();

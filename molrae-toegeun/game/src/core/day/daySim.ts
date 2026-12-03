@@ -368,6 +368,7 @@ export class DaySim {
   /** 슬쩍 퇴근(F3): 시작한 게임 시계(분). null = 정시 퇴근 */
   sneakStartClock: number | null = null;
   private sneakBonusGot = 0;
+  private sneakHinted = false;
   private readonly seedStr: string;
   /** 상사별 시선 구간(F1 버팀 판정): 시작 시각, 구간 내내 위장, 의심 상승 있었음, 직전 의심 */
   private gazeRuns = new Map<PatrolNpc, { at: number; still: boolean; gained: boolean; last: number }>();
@@ -1115,6 +1116,8 @@ export class DaySim {
     this.scriptWatchers();
     this.guideStep(dt);
     if ((this.phase as DayPhase) !== 'ended' && this.actionState().kind === 'use') this.tutorial('useAvailable');
+    // T-204 F3: 처음 슬쩍 퇴근이 가능해지면 1회 안내(hint.sneak_ready, 본 안내는 seenHints로 다시 안 나옴)
+    if (!this.sneakHinted && this.phase === 'day' && this.content.fun?.sneakLeave && this.canSneakLeave()) { this.sneakHinted = true; this.hint('hint.sneak_ready'); }
     if (this.ceoState !== 'none' && this.ceoState !== 'pending' && this.ceoState !== 'skipped' && this.ceoState !== 'done' && this.ceoState !== 'cancelled') {
       this.ceoGain += Math.max(0, this.floor.suspicion.value - s0);
     }

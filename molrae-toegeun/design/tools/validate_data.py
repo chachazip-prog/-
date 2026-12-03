@@ -1682,7 +1682,9 @@ if T.get("rules", {}).get("fun") is not None:
 _ACTORS_ALL = {b["id"] for b in T["bosses"]["bosses"]} | {n["id"] for n in T["npcs"]["npcs"]}
 # 톤 금칙어(공감 코미디: 비하·나이·성별 고정관념·음주 연상·결과 보상 약속·'실력' 랭킹 표현 금지)
 _FUN_BANNED = ["바보", "멍청", "한심", "늙", "노안", "꼰대", "아줌마", "아저씨", "할머니", "할아버지", "여자", "남자", "언니", "오빠",
-               "술", "소주", "맥주", "회식", "한잔", "건배", "실력", "랭킹", "포인트", "경품", "현금"]
+               "소주", "맥주", "회식", "한잔", "건배", "취했", "숙취", "2차", "노래방", "실력", "랭킹", "포인트", "경품", "현금"]
+# T-203(D-171): '술'은 단어로만 잡음(기술·수술·마술·술술 등 앞뒤에 한글이 붙은 경우는 제외, 조사가 붙은 '술이·술을·술집'은 잡음)
+_FUN_SUL = re.compile(r"(?<![가-힣])술(?![술])")
 def _fun_text_ok(key_):
     v_ = S.get(key_)
     if v_ is None:
@@ -1692,6 +1694,8 @@ def _fun_text_ok(key_):
         for w_ in _FUN_BANNED:
             if w_ in t_:
                 err(f"strings.{key_}: 금칙어 '{w_}'(T-198 톤 원칙)")
+        if _FUN_SUL.search(t_):
+            err(f"strings.{key_}: 금칙어 '술'(음주 연상, T-203)")
 def _fun_on(b_):
     return isinstance(b_, dict) and b_.get("enabled") is not False
 # F1 갸웃
@@ -1837,6 +1841,14 @@ if _fun_on(ti_):
         _fun_text_ok(t_.get("nameKey", ""))
         if t_.get("descKey"):
             _fun_text_ok(t_["descKey"])
+        # T-203(D-171): 칭호 설명의 숫자는 조건 값과 같아야 함(조건을 바꾸면 설명도 같이)
+        dsc_ = S.get(t_.get("descKey", ""), "")
+        vals_ = {fmt_num(c_[k_]) for c_ in t_.get("when", []) for k_ in ("gte", "lte", "eq") if isinstance(c_.get(k_), (int, float)) and not isinstance(c_.get(k_), bool)}
+        for num_ in re.findall(r"\d+(?:\.\d+)?", dsc_):
+            if num_ not in vals_:
+                err(f"strings.{t_.get('descKey')}: 숫자 {num_}이 칭호 조건 값({sorted(vals_)})에 없음")
+        if t_.get("when") and any(c_.get("stat") == "stars" for c_ in t_["when"]) and t_.get("descKey") and not any(w_ in dsc_ for w_ in ("칼퇴", "별 3개")):
+            err(f"strings.{t_.get('descKey')}: 별 조건이 있는 칭호는 설명에 '칼퇴' 또는 '별 3개' 명시(T-203)")
         if len(S.get(t_.get("nameKey", ""), "")) > 6:
             err(f"strings.{t_.get('nameKey')}: 칭호 이름 6자 초과(리본 88px)")
     FUN_REPORT.append(f"칭호 {len(lst_)}종")

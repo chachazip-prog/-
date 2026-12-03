@@ -27,7 +27,7 @@ import type { HelperCode } from '../meta/invite';
 import type { HelperEffect } from '../meta/config';
 import { gameV4Init, GameV4 } from './gameV4';
 import { FunFx } from './funFx';
-import { addTitles } from '../state/progress';
+import { addTitles, loadTitles } from '../state/progress';
 import { v4, companyNameNow } from '../state/v4';
 import { removeAdsEntitled } from '../state/services';
 import { supersededKeys } from '../content/strings';
@@ -226,6 +226,7 @@ export class GameScene extends Phaser.Scene {
     this.sim = new DaySim(content, { view: cameraViewNow(), skipCeoVisit: this.skipCeo, seenHints: this.seenHints, ...v4opts }, urlParam('seed') ?? content.seed);
     this.qaBot = null;
     this.qaSneakReady = false;
+    this.titleShown = null;
     const qb = urlParam('qaBot');
     if (getPlatform().name === 'mock' && qb) {
       const sim = this.sim;
@@ -300,6 +301,8 @@ export class GameScene extends Phaser.Scene {
     this.player = this.add.sprite(0, 0, ATLAS_KEY, `${this.playerKey}/idle_up`).setOrigin(0.5, 1);
     this.events.once('v4-ready', () => this.v4x.attachPlayer(this.player));
     this.fun = new FunFx(this, this.sim);
+    this.ownedTitles = null;
+    if (content.fun?.titles) void loadTitles(getPlatform().storage).then((v) => { this.ownedTitles = v; });
     for (let i = 0; i < 96; i++) this.routeDots.push({ img: this.img(0, 0, 'dot/hint').setDepth(D.path).setVisible(false) });
     for (let i = 0; i < 4; i++) this.missionArrows.push(this.img(0, 0, 'ui/edge_down').setScrollFactor(0).setDepth(9000).setVisible(false));
     this.playerLabelBg = this.add.rectangle(0, 0, 1, 1, 0xffffff, 0.85).setDepth(D.overhead);
@@ -534,7 +537,7 @@ export class GameScene extends Phaser.Scene {
         // 튜토리얼 문구 키가 'tutorial.<id>'에 없고 '<id>'(missions.stringsKo)에 있으면 그것(T-145)
         if (e.key.startsWith('tutorial.') && !str.has(e.key) && !str.has(e.key.slice(9))) break; // 문구 없는 튜토리얼(기획 추가 대기)은 생략
         this.hud.hint(!str.has(e.key) && e.key.startsWith('tutorial.') && str.has(e.key.slice(9)) ? e.key.slice(9) : e.key);
-        if (e.key.startsWith('tutorial.') && !this.seenHints.has(e.key)) { this.seenHints.add(e.key); this.saveSeenHints(); }
+        if ((e.key.startsWith('tutorial.') || e.key === 'hint.sneak_ready') && !this.seenHints.has(e.key)) { this.seenHints.add(e.key); this.saveSeenHints(); }
         break;
       case 'toast': this.showToast(str.t(e.key)); break;
       // T-199 F2: 세이프 연출이 켜진 날은 도장이 토스트를 대신함
@@ -1426,9 +1429,10 @@ export class GameScene extends Phaser.Scene {
     const reaction = r.outcome !== 'caught' && r.reactionKey ? str.t(r.reactionKey, { name: str.t('ui.player_default_name') }, Math.floor(r.timeSec)) : '';
     const titleName = this.todayTitleName();
     const lines = [
-      titleName ? ' ' : '',
+      titleName ? ' ' : '', titleName ? str.t('result.new_title') : '',
       str.t(r.titleKey),
       this.highlightLine(),
+      this.sneakBonusLine(),
       str.t('result.stars', { n: r.stars }),
       reaction,
       r.eyeContact ? str.t('boss.ceo.eye_contact') : '',
@@ -1502,10 +1506,11 @@ export class GameScene extends Phaser.Scene {
       if (r.cloakUnused) extra.push(str.t('item.cloak.unused_return'));
       const titleName = this.todayTitleName();
       const lines = [
-        titleName ? ' ' : '',
+        titleName ? ' ' : '', titleName ? str.t('result.new_title') : '',
         V.flags.company ? str.t('result.subtitle_company', { company: companyNameNow(), n: this.day }) : '',
         str.t(r.titleKey),
         this.highlightLine(),
+        this.sneakBonusLine(),
         str.t('result.stars', { n: r.stars }),
         reaction,
         r.eyeContact ? str.t('boss.ceo.eye_contact') : '',
@@ -1605,15 +1610,32 @@ export class GameScene extends Phaser.Scene {
     return `“${str.t(h.textKey, { n: h.n, name: str.t('ui.player_default_name') }, this.day)}”`;
   }
 
-  /** 오늘 보여 줄 칭호 이름(우선순위 1위, 문구가 있을 때만). 받은 칭호는 기기에 모아 둠 */
+  /**
+   * 오늘 보여 줄 칭호 이름: 오늘 조건을 만족한 칭호 중 '처음 얻은 것'(mt.titles.v1 대조, 우선순위 1위)만. 없으면 ''.
+   * 받은 칭호는 기기에 모아 둠(같은 결과 화면을 다시 그려도 한 번 정한 이름 유지)
+   */
   private todayTitleName(): string {
+    if (this.titleShown !== null) return this.titleShown;
     const r = this.sim.result, def = this.sim.content.fun?.titles;
     const str = getStrings();
-    if (!r?.titles?.length || !def) return '';
+    if (!r?.titles?.length || !def) return (this.titleShown = '');
+    const owned = this.ownedTitles ?? [];
+    const fresh = r.titles.filter((id) => !owned.includes(id));
     void addTitles(getPlatform().storage, r.titles);
-    const t = def.list.find((x) => x.id === r.titles![0]);
-    return t && str.has(t.nameKey) ? str.t(t.nameKey) : '';
+    this.ownedTitles = [...owned, ...fresh];
+    const t = fresh.length ? def.list.find((x) => x.id === fresh[0]) : undefined;
+    return (this.titleShown = t && str.has(t.nameKey) ? str.t(t.nameKey) : '');
   }
+
+  /** 슬쩍 퇴근 보너스 줄(result.sneak_bonus) */
+  private sneakBonusLine(): string {
+    const b = this.sim.result?.sneakLeave?.bonus ?? 0;
+    const str = getStrings();
+    return b > 0 && str.has('result.sneak_bonus') ? str.t('result.sneak_bonus', { n: b }) : '';
+  }
+
+  private ownedTitles: string[] | null = null;
+  private titleShown: string | null = null;
 
   /** 칭호 리본을 결과 패널 위 테두리 가운데에(ui/title_ribbon, 없으면 도형) */
   private placeTitleRibbon(name: string): void {
