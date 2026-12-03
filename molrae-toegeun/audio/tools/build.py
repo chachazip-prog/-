@@ -495,6 +495,22 @@ def write_doc(rows, bgm_rows, bgm_spec, loop_sec, all_tot, aliases):
         c2, i2 = by[k]
         d = distance(feature_vec(cp[1]["analysis"], cp[1]["dur"]), feature_vec(i2["analysis"], i2["dur"]))
         lines.append("| `%s` | %.2f | %.1f | %.2f | %.2f |" % (k, d, roughness(phone_sim(i2["samples"])), i2["analysis"]["tonality"], i2["dur"]))
+    # T-201: 재미 1차 피드백음(갸웃·세이프)이 전조와 헷갈리지 않는지. 원본 파일 기준(별칭은 rate만 다름)
+    allx = {c["key"]: (c, item) for c, item, _ in rows}
+    lines.append("")
+    lines.append("T-201 재미 1차 피드백음과 가장 가까운 소리 3개(전조 전체 + 피드백 일부, 특징 거리·음정성·거칠기):")
+    lines.append("")
+    lines.append("| 새 소리 | 가까운 소리 (거리 / 음정성 / 거칠기 dB) | 자기 음정성 / 거칠기 |")
+    lines.append("|---|---|---|")
+    pool = [k for k, (c, _) in allx.items() if c["category"] == "tell"] + ["sfx_mission_complete", "sfx_gate_ok", "sfx_caught", "sfx_clockout_fanfare"]
+    for nk in ["sfx_puzzled", "sfx_safe"]:
+        if nk not in allx:
+            continue
+        ni = allx[nk][1]
+        nv = feature_vec(ni["analysis"], ni["dur"])
+        ds = sorted((distance(nv, feature_vec(allx[k][1]["analysis"], allx[k][1]["dur"])), k) for k in pool)
+        near = ", ".join("`%s` %.2f / %.2f / %.1f" % (k, d, allx[k][1]["analysis"]["tonality"], roughness(phone_sim(allx[k][1]["samples"]))) for d, k in ds[:3])
+        lines.append("| `%s` | %s | %.2f / %.1f |" % (nk, near, ni["analysis"]["tonality"], roughness(phone_sim(ni["samples"]))))
     analysis = "\n".join(lines)
 
     with open(os.path.join(SRC, "sound-list.template.md"), encoding="utf-8") as f:

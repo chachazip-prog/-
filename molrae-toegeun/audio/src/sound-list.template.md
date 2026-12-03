@@ -2,7 +2,7 @@
 
 > 이 파일은 `audio/tools/build.py`가 자동 생성합니다. 직접 고치지 말고 `audio/src/sound-list.template.md` 또는 `audio/src/*.json`을 고친 뒤 다시 빌드하세요.
 
-- 작성: mt-sound-designer / 2026-11-22, 갱신 2026-11-24(T-147: v3 효과음 4종 + 별칭 5종, 상한 220KB)
+- 작성: mt-sound-designer / 2026-11-22, 갱신 2026-11-24(T-147: v3 효과음 4종 + 별칭 5종, 상한 220KB), 2026-12-03(T-201: 재미 1차 D-168 효과음 2종 + 별칭 7종)
 - 방식: 전부 코드로 합성한 오리지널 사운드입니다(오실레이터, 노이즈, 엔벨로프, 포먼트 가산 합성). **외부 에셋은 0건**이라 `compliance/asset-license-ledger.md`에 추가할 항목이 없습니다.
 - 재생성: `python3 -I molrae-toegeun/audio/tools/build.py` (약 6초). 시드를 고정하고 ffmpeg `-bitexact`로 인코딩하므로 WAV, MP3, 이 문서까지 바이트 단위로 같게 나옵니다(2회 빌드 해시 비교로 확인).
 - 의존성: Python 3 표준 라이브러리, ffmpeg(libmp3lame). ffmpeg가 없으면 WAV만 만들고 경고를 냅니다(`audio/build/wav/`).
@@ -21,6 +21,13 @@
 - `sfx_printer_run`: GDD는 '2.8초 1회'지만 **0.7초(1장) 루프**로 만들었습니다. `secPerPage 0.7` × `pagesRequired 4` = 2.8초와 같고, `tapEarly: pause`(일시정지)와 복사기(장수 다름)에도 그대로 맞습니다. 2.8초 단일 파일보다 용량이 약 1/3입니다. 이음새 점프 0.002(평균 샘플 변화 0.033), MP3 디코딩 길이 = 원본(15,435샘플).
 - `sfx_laugh_burst`: '하하하!' 4음절, 숨 섞인 중간 음역(약 205~270Hz, 특정 성별로 들리지 않게 D-087·D-088).
 - `sfx_sneeze`: 올라가는 '에' + 터지는 '취'.
+
+### 재미 1차 효과음(T-201, D-168, design/fun-review.md §4 F1·F2·F3)
+- `sfx_puzzled`: 상사 '흐음~?' 갸웃. 목소리가 아닌 칩튠(12.5% 펄스 + 한 옥타브 아래 삼각파)으로, 흔들리며 내려가는 '흐음' 1음(고개 갸웃) 뒤에 높은 '?' 블립 1음입니다. 상사별로 별칭 `sfx_puzzled_*`(rate만 다름)를 씁니다.
+  - 기존 `sfx_senior_hmm` 별칭을 쓰지 않은 이유: ① 포먼트 합성 '목소리'라 '음성이 아닌 칩튠'이라는 요구와 맞지 않습니다. ② 선배 tell(INT-02 포함) 소리라서, 시선이 끝난 직후 같은 소리가 다시 나면 '선배가 또 본다'는 전조로 오해할 수 있습니다. 대신 새 파일은 1개만 만들고 6명은 모두 별칭으로 처리했습니다.
+  - 말걸기 전조 `sfx_hey`('어, 저기?')는 올라가는 윤곽이라, 갸웃은 일부러 **내려가는** 윤곽 + 끝 블립으로 만들었습니다.
+- `sfx_safe`: '세이프!'. 내려가는 '휴~' 휘파람 + 숨, 이어서 '따따 딴!'(C6-C6-G6)입니다. 미션 완료 '띠링'(2음 상승)과 리듬이 다릅니다(같은 음 2번 반복 뒤 도약).
+- `sfx_clockout_slip`(별칭): 슬쩍 퇴근 성공. 퇴근 팡파르 +2반음입니다. '퇴근 성공'이라는 의미는 그대로 두고 더 밝고 빠르게 들립니다. 팡파르와 **둘 중 하나만** 재생합니다.
 
 ### 별칭(같은 파일 + rate, 용량 0)
 GDD v3 §6의 B·C급 요청은 새 파일 없이 기존 효과음을 피치만 바꿔 재생합니다(rate = 2^(반음/12), 길이 = 원본 / rate). 매니페스트 `aliases`에 들어 있습니다.
@@ -108,7 +115,10 @@ GDD v3 §6의 B·C급 요청은 새 파일 없이 기존 효과음을 피치만 
 | `sfx_printer_run` | 쟁반 종이 장수 | v3 §6, missions.print | 있음 |
 | `sfx_laugh_burst` | 말풍선 '하하!' + 화면 흔들림 1px | v3 §6, missions.chat | 있음 |
 | `sfx_sneeze` | '에취!' 글자 | v3 §6, missions.window | 있음 |
-| 별칭 5종 | 말풍선 / `fx/cup_ready` / 보관함 문 열림 / 도장 애니메이션 / 배지 뒤집힘 | v3 §6 | 있음(GDD 표 기준) |
+| `sfx_puzzled` + 별칭 6종 | 상사 머리 위 '?' + 플레이어 땀방울 + 대사 말풍선 | fun-review F1 | 있음(F1 범위에 포함) |
+| `sfx_safe` | '세이프!' 도장 + 0.4배속 슬로모 0.25초 | fun-review F2 | 있음(F2 범위에 포함) |
+| `sfx_clockout_slip` | 결과 화면 + '칼같은 퇴근' 보너스 표시 | fun-review F3 | 있음(보너스 표시는 기획·개발 확인) |
+| T-147 별칭 5종 | 말풍선 / `fx/cup_ready` / 보관함 문 열림 / 도장 애니메이션 / 배지 뒤집힘 | v3 §6 | 있음(GDD 표 기준) |
 | `sfx_tap` | **탭 목적지 마커가 정의되지 않음** | §4 | **누락** |
 | `sfx_pop` | 위장 포즈 전환 | §4-1 | 있음(전환 순간의 짧은 이펙트 권장) |
 | `sfx_suspicion_loop` | 의심 게이지 흔들림 + 콘 진하게(`seeing`) | rules.threat | 부분. **의심이 높을 때(0.7 이상)의 게이지 경고 표시(빨강 맥동 등) 정의 없음** |
@@ -148,7 +158,10 @@ GDD v3 §6의 B·C급 요청은 새 파일 없이 기존 효과음을 피치만 
 | `sfx_printer_run` | 프린트 미션 출력 중 | O (0.7초 = 1장) | 출력 시작에 loop on, 마지막 장 완료 또는 `tapEarly` 일시정지에 off. 재개 시 다시 on |
 | `sfx_laugh_burst` | 수다 미션 맞장구 실패('빵 터짐', `noiseLabel: laugh`) | X | |
 | `sfx_sneeze` | 창가 미션 넘침 실패(`overflowLabel: sneeze`) | X | |
-| 별칭 5종(`aliases`) | 1장 별칭 표 참고 | X | `sound.play(of, {rate, volume})`로 재생. 아래 로더 요구사항 참고 |
+| `sfx_puzzled_<상사>` (별칭 6종) | F1 '버팀' 판정 순간(spotted 중 위장 유지, look→return까지 의심 상승 0), 리액션 대사·'?'와 같은 프레임 | X | 상사별 키: senior / team_lead / director / ceo / hr / security. 하루 상사별 최대 3회는 기획 규칙. 원본 `sfx_puzzled`는 로드용(팀장과 같은 소리) |
+| `sfx_safe` | F2 closeCall 판정 순간, 도장과 같은 프레임 | X | 슬로모(`timeScale`)를 사운드에 적용하지 말 것(원속도 재생). 매번 재생 |
+| `sfx_clockout_slip` (별칭) | F3 슬쩍 퇴근으로 퇴근 성공 확정 | X | `sfx_clockout_fanfare` **대신** 재생(둘 다 재생 금지). BGM 0.2초 페이드아웃 뒤 |
+| T-147 별칭 5종(`aliases`) | 1장 별칭 표 참고 | X | `sound.play(of, {rate, volume})`로 재생. 아래 로더 요구사항 참고 |
 | `bgm_office_main` + `bgm_office_tension` | 근무 시작부터 동시 루프 | O ({{LOOP_SEC}}초) | 단계 표는 2장 참고. CEO `freeze`는 일시정지 후 같은 위치에서 0.6초 페이드인으로 재개 |
 
 - 로드: `this.load.audio(key, ['audio/sfx/<key>.mp3'])`(MP3 단일 포맷). 경로와 루프 정보는 `audio-manifest.json`에서 읽으면 키를 하드코딩하지 않아도 됩니다.

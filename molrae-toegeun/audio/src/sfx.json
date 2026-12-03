@@ -1619,6 +1619,157 @@
         "missions.window.params.overflowLabel"
       ],
       "visual": "'에취!' 글자"
+    },
+    {
+      "key": "sfx_puzzled",
+      "category": "feedback",
+      "seed": 301,
+      "desc": "상사 '흐음~?' 갸웃(칩튠, 음성 아님): 흔들리며 내려가는 '흐음' 1음(고개 갸웃) + 높은 '?' 블립 1음. 팀장 기준 음높이(A4)",
+      "recipe": "chip_seq",
+      "params": {
+        "notes": [
+          [
+            0.0,
+            0.3,
+            [
+              [
+                0,
+                440.0
+              ],
+              [
+                0.08,
+                466.16
+              ],
+              [
+                0.16,
+                415.3
+              ],
+              [
+                0.3,
+                349.23
+              ]
+            ],
+            "pulse",
+            0.5,
+            0.125
+          ],
+          [
+            0.0,
+            0.3,
+            [
+              [
+                0,
+                220.0
+              ],
+              [
+                0.08,
+                233.08
+              ],
+              [
+                0.16,
+                207.65
+              ],
+              [
+                0.3,
+                174.61
+              ]
+            ],
+            "triangle",
+            0.35
+          ],
+          [
+            0.37,
+            0.08,
+            "D6",
+            "pulse",
+            0.45,
+            0.25
+          ]
+        ]
+      },
+      "play": "F1 '버팀' 판정(spotted 중 위장 유지로 look→return까지 의심 상승 0) 순간 1회. 상사별로 별칭 sfx_puzzled_* 사용(이 키 = 팀장과 같은 음높이)",
+      "dataRefs": [
+        "(design/fun-review.md §4 F1, 데이터 키 없음)"
+      ],
+      "visual": "상사 머리 위 '?' 아이콘 + 플레이어 땀방울 + 대사 말풍선"
+    },
+    {
+      "key": "sfx_safe",
+      "category": "feedback",
+      "seed": 302,
+      "desc": "'세이프!' 성공음: 내려가는 '휴~' 휘파람 + 숨 + '따따 딴!'(같은 음 2번 → 5도 위, C6-C6-G6)",
+      "recipe": "chip_seq",
+      "params": {
+        "notes": [
+          [
+            0.0,
+            0.16,
+            [
+              [
+                0,
+                1600
+              ],
+              [
+                0.16,
+                800
+              ]
+            ],
+            "triangle",
+            0.45
+          ],
+          [
+            0.17,
+            0.06,
+            "C6",
+            "pulse",
+            0.55,
+            0.5
+          ],
+          [
+            0.24,
+            0.06,
+            "C6",
+            "pulse",
+            0.55,
+            0.5
+          ],
+          [
+            0.31,
+            0.18,
+            "G6",
+            "pulse",
+            0.5,
+            0.25
+          ],
+          [
+            0.31,
+            0.18,
+            "C4",
+            "triangle",
+            0.5
+          ],
+          [
+            0.33,
+            0.14,
+            "G7",
+            "sine",
+            0.12
+          ]
+        ],
+        "noiseHits": [
+          [
+            0.0,
+            0.14,
+            1800,
+            0.18
+          ]
+        ]
+      },
+      "play": "F2 closeCall(세이프) 판정 순간 1회, 도장 표시와 같은 프레임. 하루 상한 없이 매번",
+      "dataRefs": [
+        "(design/fun-review.md §4 F2, 데이터 키 없음)"
+      ],
+      "visual": "'세이프!' 도장 + 0.4배속 슬로모 0.25초 (+ 설정 시 짧은 진동)"
     }
   ],
   "aliases": [
@@ -1686,6 +1837,97 @@
       ],
       "visual": "배지 뒤집힘",
       "note": "GDD는 '짧게'. 2반음 올려 0.34초로 짧아짐(구간 자르기 없이 rate만)"
+    },
+    {
+      "key": "sfx_puzzled_senior",
+      "of": "sfx_puzzled",
+      "semitones": 3,
+      "volume": 0.9,
+      "category": "feedback",
+      "play": "F1 '버팀' 리액션 대사와 같은 프레임 1회(상사별 하루 최대 3회) - 선배",
+      "dataRefs": [
+        "(design/fun-review.md §4 F1, 데이터 키 없음)"
+      ],
+      "visual": "'?' 아이콘 + 땀방울 + 대사 말풍선",
+      "note": "가볍게 +3반음. 선배 tell(sfx_senior_hmm, 목소리)과 일부러 다른 칩튠"
+    },
+    {
+      "key": "sfx_puzzled_team_lead",
+      "of": "sfx_puzzled",
+      "semitones": 0,
+      "volume": 1.0,
+      "category": "feedback",
+      "play": "F1 '버팀' 리액션 대사와 같은 프레임 1회(상사별 하루 최대 3회) - 팀장",
+      "dataRefs": [
+        "(design/fun-review.md §4 F1, 데이터 키 없음)"
+      ],
+      "visual": "'?' 아이콘 + 땀방울 + 대사 말풍선",
+      "note": "원음 그대로"
+    },
+    {
+      "key": "sfx_puzzled_director",
+      "of": "sfx_puzzled",
+      "semitones": -4,
+      "volume": 1.0,
+      "category": "feedback",
+      "play": "F1 '버팀' 리액션 대사와 같은 프레임 1회(상사별 하루 최대 3회) - 본부장(임원)",
+      "dataRefs": [
+        "(design/fun-review.md §4 F1, 데이터 키 없음)"
+      ],
+      "visual": "'?' 아이콘 + 땀방울 + 대사 말풍선",
+      "note": "-4반음, 안경 고쳐 쓰는 '음.'의 무게"
+    },
+    {
+      "key": "sfx_puzzled_ceo",
+      "of": "sfx_puzzled",
+      "semitones": -7,
+      "volume": 1.0,
+      "category": "feedback",
+      "play": "F1 '버팀' 리액션 대사와 같은 프레임 1회(상사별 하루 최대 3회) - 대표님",
+      "dataRefs": [
+        "(design/fun-review.md §4 F1, 데이터 키 없음)"
+      ],
+      "visual": "'?' 아이콘 + 땀방울 + 대사 말풍선",
+      "note": "-7반음(rate 0.667), 가장 낮고 느림"
+    },
+    {
+      "key": "sfx_puzzled_hr",
+      "of": "sfx_puzzled",
+      "semitones": 5,
+      "volume": 0.85,
+      "category": "feedback",
+      "play": "F1 '버팀' 리액션 대사와 같은 프레임 1회(상사별 하루 최대 3회) - 인사팀(hr_inspector)",
+      "dataRefs": [
+        "(design/fun-review.md §4 F1, 데이터 키 없음)"
+      ],
+      "visual": "'?' 아이콘 + 땀방울 + 대사 말풍선",
+      "note": "+5반음, 클립보드 '체크… 아 아니다'의 가벼움"
+    },
+    {
+      "key": "sfx_puzzled_security",
+      "of": "sfx_puzzled",
+      "semitones": -2,
+      "volume": 0.9,
+      "category": "feedback",
+      "play": "F1 '버팀' 리액션 대사와 같은 프레임 1회(상사별 하루 최대 3회) - 경비(security_guard)",
+      "dataRefs": [
+        "(design/fun-review.md §4 F1, 데이터 키 없음)"
+      ],
+      "visual": "'?' 아이콘 + 땀방울 + 대사 말풍선",
+      "note": "-2반음"
+    },
+    {
+      "key": "sfx_clockout_slip",
+      "of": "sfx_clockout_fanfare",
+      "semitones": 2,
+      "volume": 1.0,
+      "category": "feedback",
+      "play": "F3 슬쩍 퇴근(18시 이전 조기 퇴근) 성공 확정 시 sfx_clockout_fanfare 대신 1회(둘 다 재생하지 않음)",
+      "dataRefs": [
+        "(design/fun-review.md §4 F3, 데이터 키 없음)"
+      ],
+      "visual": "결과 화면 + '칼같은 퇴근' 보너스 표시",
+      "note": "퇴근 팡파르 +2반음(rate 1.1225, 1.21초). 같은 '퇴근 성공' 의미를 유지하면서 더 밝고 빠르게"
     }
   ]
 }
