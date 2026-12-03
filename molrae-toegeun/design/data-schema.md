@@ -561,6 +561,7 @@ interface AdsTable {
 | 2 (T-183) | 2026-12-01 | QA T-168 반영(D-151~D-155). **필드 추가·값 수정만, 키 이름·계층 변경 없음 → schemaVersion 2 유지**(layout·missions 3 유지). 상세 §14 |
 | 2 (T-188) | 2026-12-02 | QA T-184 반영(D-158~D-160). 필드 추가·값 수정만 → schemaVersion 2 유지. 상세 §15 |
 | 2 (T-191) | 2026-12-02 | QA T-189 반영(D-163). 필드 추가·값 수정만 → schemaVersion 2 유지. 상세 §16 |
+| 2 (T-198) | 2026-12-03 | 재미 1차(D-168). **새 테이블 `fun.json`(schemaVersion 2)**, 키 이름은 개발 T-199 제안 스키마(`src/content/funRules.ts`) 그대로. `bosses.team_lead.rankScaling.staff`에 `sim.gazeMultiplier` 1.15 추가(F4). 문구 101키 추가. 기존 키 이름·계층·값 변경 없음 → schemaVersion 2 유지. 상세 §17 |
 
 ### v1 → v2 상세
 - **신규 테이블**: `maps`, `patrols`, `interrupts`, `ads`.
@@ -1060,4 +1061,71 @@ helper: {                                // D-143·D-146 Q11 확정
 | `missions.missionPool.new[parcel].timeLimitSec` | 44 → 40 | D-163 ④, 교체 상한 33 뒤 96.9% |
 | 문서: `gender-design.md` G2 | same 70% 절대 기준 폐지, 차이 ≤ 8%p만 | D-163 ⑤ |
 | 문서: `features-v4.md` I-1 | 시간 이득 기준(이어폰 −15%, 운동화 −7%, 망토 −75%) | D-161·D-163 ⑥ |
+
+## 17. T-198 재미 1차 (schemaVersion 2 유지, 2026-12-03)
+
+규칙·근거: `design/fun-1st.md`. 로더: `src/content/funRules.ts`(`fun.json`을 먼저, 없으면 `rules.fun`; 검사기는 둘이 함께 있으면 오류). 블록이 없거나 `enabled: false`면 그 기능은 꺼지고 지금까지와 같은 판입니다. 모든 블록에 `enabled`(기본 true)·`fromDay`(기본 1)가 있습니다. 판 RNG를 쓰지 않습니다.
+
+### 17-1. `fun.shrug` (F1 갸웃, 연출만)
+
+| 키 | 타입 | 값 | 설명 |
+|---|---|---|---|
+| `maxPerActorPerDay` | int | 4 | **필수**. 상사별 하루 상한 (검사 1~6) |
+| `maxPerDay` | int | 6 | 하루 전체 상한 (검사 ≤ 8) |
+| `minSeenSec` | Sec | 0.3 | 버팀으로 칠 최소 시선 구간 (검사 0.2~1.0) |
+| `cooldownSec` | Sec | 3.0 | 리액션 사이 간격 |
+| `actors` | ActorId[] | 6종 | 대상. 없으면 시선 있는 모든 액터 |
+| `bubbleSec` / `markSec` | Sec | 1.6 / 1.2 | 말풍선 / '?'·땀 표시 |
+| `lineKeys` | {액터\|default: StringKey[]} | 액터별 4~5, default 2 | 시드 순환(같은 대사 연속 없음). 키마다 문자열 하나 |
+| `sfx` | {액터\|default: 오디오 키} | `sfx_puzzled_*` | 없으면 별칭 규칙(fun.ts `shrugSfxCandidates`) |
+| `iconFrame` / `sweatFrame` | 아트 키 | `fx/huh` / `fx/sweat/drop` | |
+
+### 17-2. `fun.safe` (F2 세이프, 연출만)
+
+| 키 | 값 | 설명 |
+|---|---|---|
+| `slowMoScale` / `slowMoSec` | 0.4 / 0.25 | **필수**. 표시 시간 배율·길이(실제 초). 판정 고정 스텝 불변 |
+| `stampSec` / `stampFrame` | 0.9 / `ui/safe_stamp` | |
+| `textKey` / `countTextKey` | `hud.safe` / `hud.safe_count`({n}) | |
+| `sfx` / `vibrate` | `sfx_safe` / true | 진동은 설정을 따름 |
+
+판정은 `rules.disguise.closeCallWindowSec`·`closeCallMaxPerDay`(점수 상한) 그대로. 검사기가 두 값 변경을 막음.
+
+### 17-3. `fun.sneakLeave` (F3 슬쩍 퇴근, 규칙)
+
+| 키 | 타입 | 값 | 설명 |
+|---|---|---|---|
+| `fromDay` | int | 3 | 검사 ≥ 3 |
+| `minClock` | "HH:MM" | "16:30" | **필수**. 이 시각 이후 ~ `rules.day.leaveClockStart` 전 |
+| `workQuotaRatio` | 0~ | 1.0 | 업무 ≥ 할당량 × 값 |
+| `requireRequiredMissions` / `requireAtSeat` | bool | true / true | |
+| `suspicionMulBeforeLeaveClock` | 배율 | 1.5 | 시계가 17:48 전인 퇴근 단계에서 이동·행동 상승률 배율(검사 1 초과 2 이하) |
+| `clockMinPerSecBeforeLeaveClock` | 분/초 \| null | null | null = 퇴근 시계 속도 |
+| `bonusPerMin` / `bonusBeforeClock` / `bonusMax` | 점 / "HH:MM" / 점 | 1 / "18:05" / 90 | **필수**(분당·상한). 엘리베이터 시각 기준. 기준 시각은 `rules.day.earlyLeaveBefore`와 같아야 함 |
+| `labelKey` / `icon` | 키 | `action.sneak_leave` / `sneak_out` | 라벨 3자 이하 |
+| `startToastKey` / `bonusToastKey` | 키 | `toast.sneak_start` / `toast.sneak_bonus` | |
+| `caughtReactionKey` / `caughtTitleKey` | 키 | `react.sneak.caught` / `result.title_sneak_caught` | |
+| `successSfx` | 오디오 키 | `sfx_clockout_slip` | 매니페스트 별칭 |
+
+### 17-4. `fun.highlights` / `fun.titles` (F5)
+
+```ts
+type StatCond = { stat: string; gte?: number; lte?: number; eq?: number | string | boolean; in?: (number | string)[] };
+highlights: { rules: { id: string; textKey: StringKey; priority: number; when: StatCond[]; nStat?: string }[]; fallbackKey: StringKey | null };
+titles: { list: { id: string; nameKey: StringKey; descKey?: StringKey; priority: number; when: StatCond[] }[]; maxShown: number; badgeFrame: string };
+```
+
+- `stat` 이름은 `src/core/day/fun.ts` `statValue`와 같음: `spotted`·`endured`·`shrugs`·`closeCalls`·`talkDodged`·`talked`·`gateFails`·`missionsDone`·`missionsFailed`·`sneak`·`sneakBonus`·`enduredMax`·`spottedBy.<액터>`·`enduredBy.<액터>`·`missionDoneBy.<미션>`·`outcome`(leave·leave_short·overtime·caught)·`stars`·`peakSuspicionPct`·`clockMin`·`slackPoints`·`timeSec`·`eyeContact`·`day`.
+- 검사기: 지원 stat만, 성공 규칙은 `stars ≥ 2`·실패 규칙은 `outcome` 조건 필수, 화장실 미션·아이템·광고·이어하기 조건 금지, 칭호 20종·이름 6자 이하, 하이라이트 26자 이하, 금칙어(비하·나이·성별·음주·'실력'·'랭킹'·포인트).
+
+### 17-5. F4 (`bosses.json`)
+
+| 위치 | 변경 | 근거 |
+|---|---|---|
+| `team_lead.rankScaling.staff.start/end."sim.gazeMultiplier"` | 새 키 1.15(기본 1.0) | 사원만 팀장 시선 배율 상승. 위장 0/초는 그대로 0. 맵 생성 입력 아님(1~30일 해시 불변). 검사기: staff만 허용, 1.0~1.25 |
+| `team_lead.rankScaling._t198TensionNote` | 주석 | 런타임 무시(보간은 start/end만 읽음) |
+
+### 17-6. 문구 (`strings.ko.json`, 101키 추가)
+
+`shrug.<액터>.n`(28) · `hud.safe`·`hud.safe_count` · `action.sneak_leave`·`toast.sneak_start`·`toast.sneak_bonus`·`hint.sneak_ready`·`react.sneak.caught`·`result.title_sneak_caught`·`result.sneak_bonus` · `hl.*`(22) · `result.new_title`·`codex.titles` · `title.<id>.name/desc`(40)
 

@@ -272,7 +272,8 @@
             ],
             "sim.fake.chance": 0.1,
             "sim.doubleLook.chance": 0.0,
-            "opportunities.phone_call.probPerCycle": 0.2
+            "opportunities.phone_call.probPerCycle": 0.2,
+            "sim.gazeMultiplier": 1.15
           },
           "end": {
             "sim.tellSecRange": [
@@ -289,8 +290,10 @@
             ],
             "sim.fake.chance": 0.15,
             "sim.doubleLook.chance": 0.1,
-            "opportunities.phone_call.probPerCycle": 0.18
-          }
+            "opportunities.phone_call.probPerCycle": 0.18,
+            "sim.gazeMultiplier": 1.15
+          },
+          "_t198TensionNote": "T-198 F4 긴장 재조정(D-168): 사원(6~15일)만 팀장 시선 배율 1.0 → 1.15. 의심 상승 = 상태별 값 × 배율이라 위장·멈춤(0/초)은 그대로 0, 전조·입력 유예·화면 밖 무판정·페이크 상한 불변. 맵 생성 입력 아님(실험 6~15일 맵 해시 10/10 동일). 📐 T-198 실험(QA 하니스 lib/t193, 6~15일 × 시드 40): 대충 봇(위장 봇 + 위협 50% 무시) 적발 12.5 → 18.5%, 직진 봇 30.8 → 38.2%, 위장 봇 적발 1.2 → 3.0%·칼퇴 51.8 → 50.8%, 초보 봇 적발 7.2 → 11.2%. 대리 이후는 이미 대충 봇 적발 22~27%라 적용 안 함(적용 시 위장 봇 적발 9%). 인턴은 팀장 미등장이라 영향 없음. 더 올려야 하면 1.22(대충 20.8%, 위장 4.8%)까지가 한도. 🧪 QA: 6~15일 대충 봇 적발 15~30%, 위장 봇 적발 ≤ 5%·칼퇴 변화 ≥ −3%p"
         },
         "assistant_manager": {
           "start": {
