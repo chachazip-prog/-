@@ -139,4 +139,4 @@
 | T-194 | mt-client-dev | INT-04 leaveSkipIfNoBypass·leaveBypassMaxExtraTiles 연동(D-165) | T-191 | 완료 |
 | T-195 | mt-client-dev | D-166: includeTurnTell 전 판 확대 + 잔여 6건(전조 각도, 정지 중 아래 접근) 보완 | T-193 | 완료 |
 | T-196 | mt-qa-tester | T-195 반영 후 출시 판정 재측정 | T-195 | 보류(D-167) |
-| T-197 | mt-game-designer | 재미 진단·개선안(REQ-028): 현재 빌드 직접 플레이·자료 분석, 원인, 개선안 후보와 비용·위험 | - | 진행 |
+| T-197 | mt-game-designer | 재미 진단·개선안(REQ-028): 현재 빌드 직접 플레이·자료 분석, 원인, 개선안 후보와 비용·위험 | - | 완료 |
