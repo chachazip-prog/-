@@ -26,6 +26,7 @@ import { evaluateMissionConditions } from './modifiers';
 import type { CameraView } from '../camera';
 import { applyItemBoost, type CloakView, type DayItems } from './items';
 import { createRng } from '../rng';
+import { bump, earnedTitles, freshStats, pickHighlight, shrugLine, shrugSfxCandidates, sneakBonus, type DayStats, type ResultFacts } from './fun';
 import type {
   BossTourDef, DayContent, DayInterruptDef, DayOutcome, DayPhase, DayResult, LeaveStage, MissionDef, MissionState, TalkZoneDef,
 } from './types';
@@ -80,10 +81,20 @@ export type DayEvent =
   /** 망토: on = 켬, warn = 끝나기 endWarnSec 전, off = 끝, dodge = 말걸기를 막음(혼잣말 표시용 npc) */
   | { t: number; type: 'cloak'; stage: 'on' | 'warn' | 'off' | 'dodge'; npc?: string }
   /** 동료: tell = 등장 예고(arriveTellSec 전), arrive, missionDone(대신 끝낸 미션), distractEnd */
-  | { t: number; type: 'helper'; stage: 'tell' | 'arrive' | 'missionDone' | 'distractEnd'; missionId?: string; points?: number };
+  | { t: number; type: 'helper'; stage: 'tell' | 'arrive' | 'missionDone' | 'distractEnd'; missionId?: string; points?: number }
+  // ── T-199 재미 1차(판정과 무관한 연출 신호) ──
+  /**
+   * F1 갸웃: 상사가 봤지만 위장으로 버팀(시선 구간 내내 위장 + 의심 상승 0). 상한(fun.shrug) 안에서만.
+   * lineKey = 대사 키(없으면 '?'·땀방울만), sfx = 효과음 후보(앞에서부터 아는 것)
+   */
+  | { t: number; type: 'shrug'; npc: string; actor: string; lineKey: string | null; sfx: readonly string[]; nth: number }
+  /** F2 세이프: 아슬아슬 판정 순간(점수 상한과 무관하게 매번). nth = 오늘 몇 번째, scored = 점수 받음(상한 안) */
+  | { t: number; type: 'safe'; nth: number; scored: boolean }
+  /** F3 슬쩍 퇴근: start = 시작, bonus = 칼같은 퇴근 보너스 확정 */
+  | { t: number; type: 'sneak'; stage: 'start' | 'bonus'; points?: number };
 
 /** 행동 버튼 상태(control-dpad §4-2, 위가 먼저) */
-export type ActionKind = 'greet' | 'nod' | 'activity' | 'gate' | 'pack' | 'accept' | 'use' | 'start' | 'none';
+export type ActionKind = 'greet' | 'nod' | 'activity' | 'gate' | 'pack' | 'accept' | 'use' | 'start' | 'sneak' | 'none';
 
 export interface ActionState {
   readonly kind: ActionKind;
@@ -351,6 +362,19 @@ export class DaySim {
   private helperDistractUntil: number | null = null;
   private helperArrived = false;
 
+  // ── T-199 재미 1차 ──
+  /** 하루 통계(F5). 판정과 무관한 집계 */
+  readonly stats: DayStats = freshStats();
+  /** 슬쩍 퇴근(F3): 시작한 게임 시계(분). null = 정시 퇴근 */
+  sneakStartClock: number | null = null;
+  private sneakBonusGot = 0;
+  private readonly seedStr: string;
+  /** 상사별 시선 구간(F1 버팀 판정): 시작 시각, 구간 내내 위장, 의심 상승 있었음, 직전 의심 */
+  private gazeRuns = new Map<PatrolNpc, { at: number; still: boolean; gained: boolean; last: number }>();
+  private shrugBy = new Map<string, number>();
+  private shrugTotal = 0;
+  private lastShrugAt = -Infinity;
+
   // ── 이어하기(D-050) ──
   continued = false;
   private endedFrom: { phase: DayPhase; leaveStage: LeaveStage } | null = null;
@@ -359,6 +383,7 @@ export class DaySim {
     // T-175: 아이템은 판 시작 때 한 번 적용(이동 속도·미션 진행 수치). 아이템 없는 판은 원본 그대로
     const content = contentWithItems(content0, opts.items);
     this.content = content;
+    this.seedStr = seed;
     if (opts.items?.cloak) { this.cloakRules = opts.items.cloak; this.cloakAutoAt = opts.items.cloakAutoAtSec ?? null; }
     this.itemsOn = opts.items ?? null;
     if (opts.helper) this.setupHelper(opts.helper);
@@ -405,7 +430,50 @@ export class DaySim {
     const c = this.content.clock;
     if (this.phase === 'intro') return c.startMin;
     if (this.phase === 'day') return c.startMin + (Math.min(this.dayTime, this.content.dayPhaseSec) / this.content.dayPhaseSec) * (c.dayEndMin - c.startMin);
+    if (this.sneakStartClock !== null) return this.sneakClock();
     return c.leaveStartMin + this.leaveTime * c.leaveMinPerSec;
+  }
+
+  /** F3: 슬쩍 퇴근 시계 = 시작 시각부터. 퇴근 시계 시작(leaveClockStart) 전에는 데이터 속도(없으면 퇴근 시계 속도) */
+  private sneakClock(): number {
+    const c = this.content.clock, base = this.sneakStartClock!;
+    const r0 = this.content.fun?.sneakLeave?.clockMinPerSecBeforeLeaveClock ?? c.leaveMinPerSec;
+    if (base >= c.leaveStartMin) return base + this.leaveTime * c.leaveMinPerSec;
+    const toLeave = (c.leaveStartMin - base) / r0;
+    if (this.leaveTime <= toLeave) return base + this.leaveTime * r0;
+    return c.leaveStartMin + (this.leaveTime - toLeave) * c.leaveMinPerSec;
+  }
+
+  /** F3: 지금 '근무 시간 중 가방 든 채'인가(슬쩍 퇴근 + 퇴근 시계 시작 전) */
+  get sneakingInWorkHours(): boolean {
+    return this.sneakStartClock !== null && this.phase === 'leave' && this.clockMin < this.content.clock.leaveStartMin;
+  }
+
+  /**
+   * F3 슬쩍 퇴근을 지금 시작할 수 있는가(행동 버튼·QA 봇 공용). 조건(fun.sneakLeave): 근무 구간, 최소 시각 이후,
+   * 업무 ≥ 할당량 × workQuotaRatio, 필수 미션 수 완료, (requireAtSeat) 자리에서 멈춤, 행동·말걸기·얼음·QTE·제안 없음
+   */
+  canSneakLeave(): boolean {
+    const d = this.content.fun?.sneakLeave;
+    if (!d || this.phase !== 'day' || this.floor.outcome !== 'playing') return false;
+    if (this.activity || this.qteActive || this.frozenAll || this.clockPaused || this.offer || this.reportActive) return false;
+    if (this.floor.player.mode === 'talked') return false;
+    if (this.clockMin < d.minClockMin) return false;
+    if (this.work < this.content.work.quota * d.workQuotaRatio) return false;
+    if (d.requireRequiredMissions && this.missionsDone() < this.content.missionsRequired) return false;
+    if (this.missions.some((m) => m.state === 'carry' || m.state === 'active')) return false;
+    if (d.requireAtSeat && !(this.playerAtSeat && this.floor.player.stoppedAtCenter)) return false;
+    return true;
+  }
+
+  /** F3 슬쩍 퇴근 시작(QA 봇 훅 겸 행동 버튼). 반환: 시작했는가 */
+  sneakLeave(): boolean {
+    if (!this.canSneakLeave()) return false;
+    this.sneakStartClock = this.clockMin;
+    this.stats.sneak = 1;
+    this.push({ t: this.time, type: 'sneak', stage: 'start' });
+    this.startLeave();
+    return true;
   }
 
   get playerAtSeat(): boolean {
@@ -752,6 +820,9 @@ export class DaySim {
     }
     const sm = this.seatStartMission();
     if (sm) return { kind: 'start', rank: 8, icon: 'start', labelKey: 'action.start', missionIcon: sm.def.iconSprite, missionId: sm.def.id, focus: false, enabled: true };
+    // T-199 F3: 할 일을 다 끝낸 뒤 자리에서 '슬쩍 퇴근'(아이콘이 없으면 가방 아이콘)
+    const sd = this.content.fun?.sneakLeave;
+    if (sd && this.canSneakLeave()) return { kind: 'sneak', rank: 8, icon: sd.icon, labelKey: sd.labelKey, missionIcon: 'ui/action_icon/pack', focus: false, enabled: true };
     return none;
   }
 
@@ -776,6 +847,7 @@ export class DaySim {
         break;
       }
       case 'start': { const m = this.seatStartMission(); if (!m) return 'none'; this.startActivity(m); break; }
+      case 'sneak': if (!this.sneakLeave()) return 'none'; break;
       case 'none': return 'none';
     }
     this.push({ t: this.time, type: 'action', kind: st.kind, source });
@@ -1022,6 +1094,7 @@ export class DaySim {
     if (!this.playerOnGate()) this.offGateStill = this.floor.playerStill && !this.floor.player.paused;
     this.floor.step();
     this.collectFloorEvents();
+    this.gazeRunStep(s0);
     if (this.floor.outcome === 'caught') { this.end('caught'); return; }
 
     this.tripStep(dt);
@@ -1056,7 +1129,9 @@ export class DaySim {
   private playerRate(base: number): number {
     // 공범 합류 중: 둘이라 더 눈에 띔(npcs.accomplice.effects.suspicionGainMultiplier)
     const k = this.follower ? (this.content.accomplice?.suspicionGainMultiplier ?? 1) : 1;
-    return this.postureRate(base) * k * this.carryMul();
+    // T-199 F3: 슬쩍 퇴근 중 근무 시간(가방 든 채) 배율
+    const sn = this.sneakingInWorkHours ? (this.content.fun?.sneakLeave?.suspicionMulBeforeLeaveClock ?? 1) : 1;
+    return this.postureRate(base) * k * this.carryMul() * sn;
   }
 
   /** 들고 돌아오는 중(택배 상자·출력물·컵, carry 변형) 이동 의심 배율(params.carryMovingMul, 여럿이면 최댓값) */
@@ -1400,7 +1475,8 @@ export class DaySim {
     this.setPhase('leave');
     this.leaveStage = 'pack';
     this.push({ t: this.time, type: 'leaveStage', stage: 'pack' });
-    this.push({ t: this.time, type: 'toast', key: 'hud.leave_start' });
+    const sk = this.sneakStartClock !== null ? this.content.fun?.sneakLeave?.startToastKey : null;
+    this.push({ t: this.time, type: 'toast', key: sk ?? 'hud.leave_start' });
     this.tutorial('leaveStart');
     // T-170: 자리로 자동 이동(ifAwayWalkToSeatFirst)은 폐지 — 1~5일차는 자리 → 게이트 길 안내를 자동으로 켬(control-dpad §4-5)
     this.pendingMission = null;
@@ -1461,6 +1537,12 @@ export class DaySim {
     let reaction = outcome === 'caught' && by ? (c.actors[by]?.reactionKeys[0] ?? null)
       : outcome === 'overtime' ? 'react.leave.overtime' : null;
     if (outcome === 'caught' && this.follower && c.accomplice?.reactionKey) reaction = c.accomplice.reactionKey;
+    // T-199 F3: 슬쩍 퇴근 중 근무 시간에 적발 = 전용 리액션·제목(데이터에 있을 때만)
+    const sd = c.fun?.sneakLeave;
+    if (outcome === 'caught' && sd && this.sneakStartClock !== null) {
+      if (sd.caughtReactionKey) reaction = sd.caughtReactionKey;
+      if (sd.caughtTitleKey) titleKey = sd.caughtTitleKey;
+    }
     const ceoVisit: DayResult['ceoVisit'] = this.ceoState === 'none' ? 'none' : this.ceoState === 'skipped' ? 'skipped'
       : this.ceoState === 'cancelled' || this.ceoState === 'pending' ? 'cancelled' : 'done';
     this.result = {
@@ -1470,10 +1552,72 @@ export class DaySim {
       continued: this.continued, eyeContact: this.eyeContact, ceoVisit,
       ...(this.couponStamps > 0 ? { couponStamps: this.couponStamps } : {}),
       ...this.itemResultFields(),
+      ...this.funResultFields({ outcome: outc, stars, peakSuspicion: peak, clockMin: this.clockMin, slackPoints: points, timeSec: this.content.introSec + this.time, eyeContact: this.eyeContact, day: c.day }),
     };
     this.phase = 'ended';
     this.push({ t: this.time, type: 'phase', phase: 'ended' });
     this.push({ t: this.time, type: 'result', result: this.result });
+  }
+
+  /** T-199: 결과에 붙일 재미 필드(content.fun이 없으면 아무것도 붙이지 않음 = 기존 결과와 같음) */
+  private funResultFields(facts: ResultFacts): Partial<Pick<DayResult, 'stats' | 'highlight' | 'titles' | 'sneakLeave'>> {
+    const f = this.content.fun;
+    if (!f) return {};
+    const stats: DayStats = JSON.parse(JSON.stringify(this.stats)) as DayStats;
+    const out: { stats: DayStats; highlight?: NonNullable<DayResult['highlight']>; titles?: string[]; sneakLeave?: NonNullable<DayResult['sneakLeave']> } = { stats };
+    if (f.highlights) { const h = pickHighlight(f.highlights, stats, facts); if (h) out.highlight = h; }
+    if (f.titles) out.titles = earnedTitles(f.titles, stats, facts);
+    if (this.sneakStartClock !== null) out.sneakLeave = { startClockMin: this.sneakStartClock, bonus: this.sneakBonusGot };
+    return out;
+  }
+
+  // ── F1 버팀 판정(연출·통계 전용, 판정 무관) ──────────────
+
+  /**
+   * 상사 시선 구간(seeing false→true→false)마다: 구간 내내 위장(멈춤) + 의심 상승 0이면 '버팀'.
+   * 판 RNG·판정 상태를 읽기만 한다(결과 불변). 리액션은 fun.shrug 상한 안에서만 이벤트로 낸다
+   */
+  private gazeRunStep(s0: number): void {
+    const f = this.floor, sus = f.suspicion.value;
+    const still = f.playerStill && f.player.mode !== 'talked';
+    for (let i = 0; i < f.npcs.length; i++) {
+      const npc = f.npcs[i]!;
+      const sees = f.seeing[i] === true && npc.gazeMultiplier > 0 && !!npc.def.actorId;
+      let r = this.gazeRuns.get(npc);
+      if (sees) {
+        if (!r) {
+          r = { at: this.time, still, gained: sus > s0 + 1e-9, last: sus };
+          this.gazeRuns.set(npc, r);
+          this.stats.spotted++;
+          bump(this.stats.spottedBy, npc.def.actorId!);
+        } else {
+          if (!still) r.still = false;
+          if (sus > r.last + 1e-9) r.gained = true;
+          r.last = sus;
+        }
+      } else if (r) {
+        this.gazeRuns.delete(npc);
+        this.gazeRunEnd(npc, r);
+      }
+    }
+    if (this.gazeRuns.size > f.npcs.length) for (const n of [...this.gazeRuns.keys()]) if (!f.npcs.includes(n)) this.gazeRuns.delete(n);
+  }
+
+  private gazeRunEnd(npc: PatrolNpc, r: { at: number; still: boolean; gained: boolean }): void {
+    if (!r.still || r.gained || this.phase === 'ended') return;
+    const actor = npc.def.actorId!;
+    const d = this.content.fun?.shrug;
+    if (this.time - r.at + 1e-9 < (d?.minSeenSec ?? 0)) return;
+    this.stats.endured++;
+    bump(this.stats.enduredBy, actor);
+    if (!d || (d.actors && !d.actors.includes(actor))) return;
+    const n = this.shrugBy.get(actor) ?? 0;
+    if (n >= d.maxPerActorPerDay || this.shrugTotal >= d.maxPerDay || this.time - this.lastShrugAt < d.cooldownSec) return;
+    this.shrugBy.set(actor, n + 1);
+    this.shrugTotal++;
+    this.lastShrugAt = this.time;
+    this.stats.shrugs++;
+    this.push({ t: this.time, type: 'shrug', npc: npc.def.id, actor, lineKey: shrugLine(d, actor, this.seedStr, n), sfx: shrugSfxCandidates(d, actor), nth: n + 1 });
   }
 
   // ── 근무 구간 ─────────────────────────────────────────
@@ -1731,6 +1875,8 @@ export class DaySim {
       bonus = r.met;
     }
     m.state = 'done';
+    this.stats.missionsDone++;
+    bump(this.stats.missionDoneBy, m.def.id);
     const mul = (m === this.joinedMission ? (this.content.accomplice?.rewardMultiplier ?? 1) : 1) * modMul;
     this.addPoints(m.def.reward.slackPoints * mul);
     if (m.def.reward.snackStock) this.snackStock = Math.min(this.content.scoring.snackStockMax, this.snackStock + m.def.reward.snackStock);
@@ -1747,6 +1893,7 @@ export class DaySim {
     if (this.activeMission === m) { this.activity = null; this.activeMission = null; }
     if (this.pendingMission === m) this.pendingMission = null;
     m.state = 'failed';
+    this.stats.missionsFailed++;
     if (m === this.joinedMission) this.dismissAccomplice();
     if (this.offer?.missionId === m.def.id) this.offer = null;
     const pen = reason === 'fail' ? m.def.failPenalty : m.def.timeoutPenalty;
@@ -1803,6 +1950,18 @@ export class DaySim {
         if (this.elevatorLeft <= 0) {
           this.addPoints(L.reward);
           if (this.clockMin < c.clock.earlyLeaveBeforeMin) { this.addPoints(L.earlyLeaveBonusPoints); this.push({ t: this.time, type: 'toast', key: 'event.leave.early_bonus' }); }
+          // T-199 F3: 슬쩍 퇴근 성공 = '칼같은 퇴근' 보너스(기준 시각 이전 1분당, 상한)
+          const sd = c.fun?.sneakLeave;
+          if (sd && this.sneakStartClock !== null) {
+            const pts = sneakBonus(sd, this.clockMin);
+            if (pts > 0) {
+              this.addPoints(pts);
+              this.sneakBonusGot = pts;
+              this.stats.sneakBonus = pts;
+              this.push({ t: this.time, type: 'sneak', stage: 'bonus', points: pts });
+              if (sd.bonusToastKey) this.push({ t: this.time, type: 'toast', key: sd.bonusToastKey });
+            }
+          }
           this.setLeaveStage('done');
           this.end('leave');
         }
@@ -1836,6 +1995,7 @@ export class DaySim {
       return;
     }
     this.push({ t: this.time, type: 'gate', result: 'fail' });
+    this.stats.gateFails++;
     addSuspicion(this.floor.suspicion, this.content.floor.rules.suspicion, g.beepSuspicion);
     if (g.beepAttractsGuardLook) {
       const guard = this.floor.findNpc((n) => n.def.actorId === g.guardActorId);
@@ -2890,11 +3050,20 @@ export class DaySim {
         for (const m of this.missions) if (m.run && m.startedAt !== null && (m.state === 'active' || m.state === 'carry' || m.state === 'open')) m.run.closeCalls++;
         this.addPoints(this.content.scoring.closeCallBonusPoints);
         this.push({ t: this.time, type: 'closeCall', points: this.content.scoring.closeCallBonusPoints });
+        this.stats.closeCalls++;
+        this.push({ t: this.time, type: 'safe', nth: this.stats.closeCalls, scored: true });
+      } else if (e.type === 'closeCallOver') {
+        // T-199 F2: 점수 상한을 넘은 아슬아슬도 연출·통계는 매번(점수·미션 변형 조건 불변)
+        this.stats.closeCalls++;
+        this.push({ t: this.time, type: 'safe', nth: this.stats.closeCalls, scored: false });
+      } else if (e.type === 'talkCancel') {
+        this.stats.talkDodged++;
       } else if (e.type === 'talkWarn') {
         const npc = this.floor.findNpc((n) => n.def.id === e.npc);
         const intId = npc?.def.actorId ? this.content.actors[npc.def.actorId]?.talkEnabledBy : undefined;
         if (intId) this.scriptHint('talk_hint', intId);
       } else if (e.type === 'talk') {
+        this.stats.talked++;
         const npc = this.floor.findNpc((n) => n.def.id === e.npc);
         const intId = npc?.def.actorId ? this.content.actors[npc.def.actorId]?.talkEnabledBy : undefined;
         if (intId) {

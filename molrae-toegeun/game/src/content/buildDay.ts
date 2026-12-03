@@ -105,6 +105,7 @@ function accompliceEffectOf(e: O): NonNullable<MissionDef['accompliceEffect']> {
 }
 
 import { hhmm } from './time';
+import { buildFun } from './funRules';
 export { hhmm };
 
 /**
@@ -560,6 +561,8 @@ export function ceoForDay(tables: Tables, day: number, rank: O, t: number): { ki
 /** 하루 콘텐츠 조립 */
 export function buildDayContent(tables: Tables, day: number, warn: BuildWarnings = { push: () => {} }, opts: BuildOptions = {}): DayContent {
   const rules = obj(tables['rules']);
+  // T-199 재미 1차(F1·F2·F3·F5). 데이터 없으면 undefined = 기능 꺼짐
+  const fun = buildFun(tables, day, warn);
   const mv3 = opts.missionsV3 ?? missionsEnabledInData(tables);
   const planOpts: PlanOptions = { missionsV3: mv3 };
   let plan = dayPlan(tables, day, planOpts);
@@ -1358,6 +1361,7 @@ export function buildDayContent(tables: Tables, day: number, warn: BuildWarnings
     missions,
     missionsRequired: budget ? budget.required : num(plan['missionsRequired'], missions.length),
     ...(budget ? { budget } : {}),
+    ...(fun ? { fun } : {}),
     leave,
     interrupts,
     patrols,

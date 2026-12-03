@@ -581,6 +581,8 @@ export interface DayContent {
   };
   /** 시간 예산(T-139 budgetCheck) 결과: 데이터 필수 수 → 조정 뒤 필수 수, 필요 시간 */
   readonly budget?: { readonly requiredBefore: number; readonly required: number; readonly needSec: number };
+  /** T-199 재미 1차(F1 갸웃·F2 세이프·F3 슬쩍 퇴근·F5 하이라이트·칭호). 없으면 기능 꺼짐 */
+  readonly fun?: import('./fun').FunDef;
 }
 
 export type DayPhase = 'intro' | 'day' | 'leave' | 'ended';
@@ -621,4 +623,13 @@ export interface DayResult {
   readonly cloakUnused?: boolean;
   /** 동료가 등장한 판 */
   readonly helperUsed?: boolean;
+  // ── T-199 재미 1차(content.fun이 있을 때만) ──
+  /** 하루 통계(F5) */
+  readonly stats?: import('./fun').DayStats;
+  /** 오늘의 하이라이트 한 줄(문구 키, {n}) */
+  readonly highlight?: { readonly id: string; readonly textKey: string; readonly n: number };
+  /** 오늘 조건을 만족한 칭호 id(우선순위 순) */
+  readonly titles?: readonly string[];
+  /** 슬쩍 퇴근으로 시작한 판(F3): 시작 시각(분), 받은 보너스 */
+  readonly sneakLeave?: { readonly startClockMin: number; readonly bonus: number };
 }

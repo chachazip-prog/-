@@ -152,6 +152,8 @@ export type SimEvent =
   | { t: number; type: 'talkCancel'; npc: string; reason: 'disguised' | 'escaped' | 'missed' | 'door' }
   | { t: number; type: 'talkEnd'; npc: string }
   | { t: number; type: 'closeCall' }
+  /** T-199 F2: 하루 점수 상한(closeCallMaxPerDay)을 넘은 아슬아슬. 점수·카운터 변화 없음(연출·통계 전용) */
+  | { t: number; type: 'closeCallOver' }
   | { t: number; type: 'blocked' }
   /** T-170 M6: 막힌 쪽으로 누름(그 칸 중심에 서서 그쪽을 봄 = 위장) */
   | { t: number; type: 'bump'; dir: Dir; x: number; y: number }
@@ -573,7 +575,8 @@ export class FloorSim {
 
   private closeCall(): void {
     const d = this.rules.disguise;
-    if (!d || this.closeCalls >= d.closeCallMaxPerDay) return;
+    if (!d) return;
+    if (this.closeCalls >= d.closeCallMaxPerDay) { this.events.push({ t: this.time, type: 'closeCallOver' }); return; }
     this.closeCalls++;
     this.events.push({ t: this.time, type: 'closeCall' });
   }
