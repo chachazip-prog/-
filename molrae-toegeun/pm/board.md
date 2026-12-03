@@ -144,6 +144,6 @@
 | T-199 | mt-client-dev | 재미 1차 구현: F1 갸웃 리액션(spotted 연결), F2 세이프 슬로모, F3 슬쩍 퇴근, F5 결과 하이라이트·칭호 | T-197 | 완료 |
 | T-200 | mt-pixel-artist | 재미 1차 아트: 땀방울, 상사 '?' 아이콘, 세이프 도장, 칭호 배지 틀, 슬쩍 퇴근 표시 | T-197 | 완료 |
 | T-201 | mt-sound-designer | 재미 1차 사운드: 상사별 '흠?', 세이프, 슬쩍 퇴근 성공음(기존 별칭 우선) | T-197 | 완료 |
-| T-202 | mt-compliance | 재미 1차 새 대사·칭호 검수(비하·성별·나이 고정관념·음주 연상) | T-198 | 진행 |
+| T-202 | mt-compliance | 재미 1차 새 대사·칭호 검수(비하·성별·나이 고정관념·음주 연상) | T-198 | 완료 |
 | T-203 | mt-game-designer | 사원 구간 7·13·15일 시간 부족(위장 봇 칼퇴 52%) 맵 중립 조정 | T-198 | 진행 |
 | T-204 | mt-client-dev | 칭호는 새로 얻은 것만 표시, hint.sneak_ready·result.sneak_bonus·result.new_title·codex.titles 연결 | T-198 | 진행 |
