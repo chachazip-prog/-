@@ -33,6 +33,8 @@ export interface V3GenContext {
   readonly awayMissionSpots: Readonly<Record<string, readonly string[]>>;
   /** T-151 성별 시설(genderFacilities.enabled + 그날 fromDay 이상). 없으면 기존과 완전히 같은 생성 */
   readonly gender?: GenderDayCtx | null;
+  /** T-214 계단식 대각 통로 모듈 그룹(layout.shapes.stair). 있으면 팀 위쪽 무작위 자리에 1개 끼움. 없으면 기존과 완전히 같음 */
+  readonly stairGroup?: string;
 }
 
 export interface V3Seam { readonly y: number; readonly open: readonly number[] }
@@ -222,6 +224,10 @@ export function generateV3(ctx: V3GenContext, attemptSeed: string): V3GenResult 
   lower = rng.shuffle(lower);
   let above = rng.shuffle([...mids, ...opt]);
   if (tier.authoredOrder) above = [...mids, ...opt];
+  if (ctx.stairGroup) {
+    const st = pickVar(ctx.stairGroup);
+    if (st) above.splice(rng.int(0, above.length), 0, st);
+  }
   let seq: ModuleV3[] = [top, ex, ...above, team, ...lower, bot];
   // 인접 포트 호환: 하나도 안 겹치면 연결부 삽입
   const junction = v3.modules.find((m) => m.id === 'mid_junction_pillars');

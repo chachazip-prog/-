@@ -15,6 +15,7 @@ import type { GenFailure, V3Metrics } from './layoutGen/types';
 import { parseLayoutV3, v3RankT, type LayoutV3, type SpotV3 } from './layoutGen/v3data';
 import { generateV3, type V3Layout } from './layoutGen/v3gen';
 import { validateV3 } from './layoutGen/v3validate';
+import { applyShape, parseShapes, shapeForDay, stairToday, validateShape, type ShapeId } from './layoutGen/v4shape';
 import { bfsDist, occupiedSet } from './layoutGen/v3gen';
 import type { GenderDayCtx } from './gender';
 
@@ -57,6 +58,8 @@ export interface V3Result {
   readonly trimSec: number;
   readonly tourOk: readonly string[];
   readonly signature?: V3Signature;
+  /** T-214 형태(tall이면 없음) */
+  readonly shape?: import('./layoutGen/v4shape').ShapeId;
 }
 
 // ── 데이터 도우미 ─────────────────────────────────────
@@ -384,11 +387,16 @@ function cacheFor(tables: Tables): Map<string, V3Result> {
 export function generateV3Day(req: V3Request, withVariety = true): V3Result | null {
   const v3 = parseLayoutV3(req.tables);
   if (!v3) return null;
-  const key = `${req.day}|${req.seedOverride ?? ''}|${withVariety ? 1 : 0}|${req.toursActive ? 1 : 0}|${req.requiredPatrols.join(',')}|${planMissionIds(req.plan).join(',')}|${str(req.plan['ceo'])}|${num(req.plan['dayPhaseSec'], 0)}|${req.gender ? `${req.gender.tag}${req.gender.mine}${req.gender.lockerMine}${req.gender.fitnessGroup ?? ''}` : ''}`;
+  const key = `${parseShapes(obj(req.tables['layout'])) ? 'S|' : ''}${req.day}|${req.seedOverride ?? ''}|${withVariety ? 1 : 0}|${req.toursActive ? 1 : 0}|${req.requiredPatrols.join(',')}|${planMissionIds(req.plan).join(',')}|${str(req.plan['ceo'])}|${num(req.plan['dayPhaseSec'], 0)}|${req.gender ? `${req.gender.tag}${req.gender.mine}${req.gender.lockerMine}${req.gender.fitnessGroup ?? ''}` : ''}`;
   const cache = cacheFor(req.tables);
   const hit = cache.get(key);
   if (hit) return hit;
   const legend = legendV3(req.tables, v3);
+  // T-214 ⑤ 형태(layout.shapes, 없으면 null = 기존 생성·해시 그대로). 저작일(authoredMapDays 이하)은 tall
+  const shapes = parseShapes(obj(req.tables['layout']));
+  const prevRank = req.planFor && shapes ? str(req.planFor(req.day - 1)['rankId'], req.rankId) : req.rankId;
+  const shape: ShapeId = shapes && req.day > v3.authoredMapDays ? shapeForDay(shapes, req.day, req.rankId, prevRank) : 'tall';
+  const stairGroup = shapes && req.day > v3.authoredMapDays && stairToday(shapes, req.day) ? shapes.stair!.group : null;
   const rank = rankRow(req.tables, req.rankId);
   const dr = arr(rank['dayRange']);
   const t = v3RankT(req.rankId, req.day, [num(dr[0], 1), dr[1] === null || dr[1] === undefined ? null : num(dr[1], 1)]);
@@ -396,7 +404,7 @@ export function generateV3Day(req: V3Request, withVariety = true): V3Result | nu
   const missions = planMissionIds(req.plan);
   const away = awaySpotsOf(req.tables, missions);
   const dests = req.toursActive ? tourDestinations(v3, req.day) : [];
-  const genCtx = { v3, legend, rankId: req.rankId, t, ceoDay, missions, awayMissionSpots: away, gender: req.gender ?? null };
+  const genCtx = { v3, legend, rankId: req.rankId, t, ceoDay, missions, awayMissionSpots: away, gender: req.gender ?? null, ...(stairGroup ? { stairGroup } : {}) };
   const valCtx = { v3, legend, ceoDay, awayMissionSpots: away, budget: budgetCtx(req.tables, req.plan, req.rankId), tourDestinations: dests };
   let yesterday: V3Signature | undefined;
   if (withVariety && req.planFor && req.day - 1 > v3.authoredMapDays) {
@@ -412,7 +420,13 @@ export function generateV3Day(req: V3Request, withVariety = true): V3Result | nu
     const seed = attemptSeed(base, i);
     const g = generateV3(genCtx, seed);
     if (!g.layout) { failures.push(`${seed}: ${g.fail.code} ${g.fail.detail}`); continue; }
-    const L = g.layout;
+    let L = g.layout;
+    if (shape !== 'tall') {
+      const sh = applyShape(L, shape, legend, shapes!, v3.seam.wallChar);
+      const sv = sh ? validateShape(sh.layout, shape, legend, shapes!) : 'shape_failed';
+      if (!sh || sv) { failures.push(`${seed}: shape_${shape} ${sv ?? ''}`); continue; }
+      L = sh.layout;
+    }
     const v = validateV3(L, valCtx);
     const extra: GenFailure[] = [];
     // T-151 V15·V16(genderFacilities.validators): 남녀 화장실 편도 차·다른 쪽이 내 쪽이어도 유효
@@ -431,7 +445,7 @@ export function generateV3Day(req: V3Request, withVariety = true): V3Result | nu
         if (diff < 2) extra.push({ code: 'same_as_yesterday', detail: `V13 차이 ${diff}가지` });
       }
       if (extra.length === 0) {
-        res = { v3, layout: L, legend, seed, attempts: i + 1, failures, metrics: v.metrics, trimSec: v.trimSec, tourOk: v.tourOk, signature: sig };
+        res = { v3, layout: L, legend, seed, attempts: i + 1, failures, metrics: v.metrics, trimSec: v.trimSec, tourOk: v.tourOk, signature: sig, ...(shape !== 'tall' ? { shape } : {}) };
         break;
       }
     }
