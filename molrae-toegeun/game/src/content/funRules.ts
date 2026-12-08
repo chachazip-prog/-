@@ -5,6 +5,7 @@
  * [제안 스키마 — 기획 T-198과 키 이름 합의 필요] 각 필드 설명은 src/core/day/fun.ts 참고.
  */
 import type {
+  BackPassDef, ComboDef, ExcuseDef, ExcuseOption, ExcuseSituation,
   FunDef, HighlightRule, HighlightsDef, SafeDef, ShrugDef, SneakDef, StatCond, TitleDef, TitlesDef,
 } from '../core/day/fun';
 import { hhmm } from './time';
@@ -155,6 +156,109 @@ function titlesOf(b: O): TitlesDef {
   return { list, maxShown: Math.max(1, Math.floor(num(b['maxShown'], 1))), badgeFrame: str(b['badgeFrame'], 'ui/title_ribbon') };
 }
 
+// ── T-205 재미 2차(F6·F7·F8) ──
+
+function comboOf(b: O, warn: Warn): ComboDef | undefined {
+  const mul = Array.isArray(b['multipliers']) ? b['multipliers'].filter((x): x is number => typeof x === 'number' && Number.isFinite(x) && x > 0) : [];
+  if (mul.length === 0) { warn.push('fun.combo.multipliers 없음 → 콤보 끔'); return undefined; }
+  return {
+    fromDay: num(b['fromDay'], 1),
+    multipliers: mul,
+    breakGain: Math.max(0, num(b['breakGain'], 0)),
+    breakWhen: b['breakWhen'] === 'any' ? 'any' : 'moving',
+    breakOnMissionFail: b['breakOnMissionFail'] !== false,
+    breakOnTalked: b['breakOnTalked'] === true,
+    showFromStreak: Math.max(1, Math.floor(num(b['showFromStreak'], 2))),
+    toastKey: str(b['toastKey'], 'toast.combo'),
+    breakToastKey: strOrNull(b['breakToastKey']),
+    sfx: str(b['sfx'], 'sfx_combo_up'),
+    breakSfx: strOrNull(b['breakSfx']),
+  };
+}
+
+function numMap(v: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (typeof v === 'number' && Number.isFinite(v)) out['default'] = v;
+  for (const [k, x] of Object.entries(obj(v))) if (typeof x === 'number' && Number.isFinite(x)) out[k] = x;
+  return out;
+}
+
+function backPassOf(b: O, warn: Warn): BackPassDef | undefined {
+  const r = need(b, 'radiusTiles', 'backPass', warn);
+  const cap = need(b, 'maxPerActorPerDay', 'backPass', warn);
+  if (r === null || cap === null) return undefined;
+  const points = numMap(b['points']);
+  if (Object.keys(points).length === 0) { warn.push('fun.backPass.points 없음 → 등 뒤 통과 끔'); return undefined; }
+  const actors = strList(b['actors']);
+  return {
+    fromDay: num(b['fromDay'], 1),
+    radiusTiles: Math.max(0, r),
+    confirmSec: Math.max(0, num(b['confirmSec'], 0)),
+    behindMinDeg: Math.min(180, Math.max(0, num(b['behindMinDeg'], 90))),
+    requireMoving: b['requireMoving'] !== false,
+    maxPerActorPerDay: cap,
+    maxPerDay: num(b['maxPerDay'], Infinity),
+    points,
+    actors: actors.length ? actors : null,
+    toastKey: str(b['toastKey'], 'toast.back_pass'),
+    sfx: str(b['sfx'], 'sfx_back_pass'),
+  };
+}
+
+function excuseOf(b: O, warn: Warn): ExcuseDef | undefined {
+  const tl = need(b, 'timeLimitSec', 'excuse', warn);
+  const relief = need(b, 'okSuspicionRelief', 'excuse', warn);
+  const trig = need(b, 'triggerRatio', 'excuse', warn);
+  if (tl === null || relief === null || trig === null) return undefined;
+  const excuses: ExcuseOption[] = [];
+  for (const e of Array.isArray(b['excuses']) ? b['excuses'] : []) {
+    if (!isObj(e) || typeof e['id'] !== 'string' || typeof e['textKey'] !== 'string') continue;
+    excuses.push({ id: e['id'], textKey: e['textKey'], ...(typeof e['wrongReplyKey'] === 'string' ? { wrongReplyKey: e['wrongReplyKey'] } : {}) });
+  }
+  const situations: ExcuseSituation[] = [];
+  for (const x of Array.isArray(b['situations']) ? b['situations'] : []) {
+    if (!isObj(x) || typeof x['answer'] !== 'string') continue;
+    const l = (k: string): readonly string[] | undefined => { const v = x[k]; if (typeof v === 'string') return [v]; const a = strList(v); return a.length ? a : undefined; };
+    const s: { -readonly [K in keyof ExcuseSituation]: ExcuseSituation[K] } = { id: str(x['id'], x['answer']), answer: x['answer'] };
+    const ms = l('missions'), zs = l('zones'), cs = l('carry'), ps = l('phases');
+    if (ms) s.missions = ms;
+    if (zs) s.zones = zs;
+    if (cs) s.carry = cs;
+    if (ps) s.phases = ps;
+    if (typeof x['atSeat'] === 'boolean') s.atSeat = x['atSeat'];
+    if (!excuses.some((e) => e.id === s.answer)) { warn.push(`fun.excuse.situations.${s.id}: 변명 ${s.answer} 없음 → 이 상황 무시`); continue; }
+    situations.push(s);
+  }
+  if (excuses.length < 2 || situations.length === 0) { warn.push('fun.excuse: 변명 2개 이상·상황 1개 이상 필요 → 추궁 끔'); return undefined; }
+  const actors = strList(b['actors']);
+  const phases = strList(b['phases']);
+  return {
+    fromDay: num(b['fromDay'], 1),
+    maxPerDay: Math.max(0, Math.floor(num(b['maxPerDay'], 1))),
+    triggerRatio: Math.min(1, Math.max(0.05, trig)),
+    phases: phases.length ? phases : ['day', 'leave'],
+    timeLimitSec: Math.max(0.5, tl),
+    choices: Math.max(2, Math.min(4, Math.floor(num(b['choices'], 3)))),
+    okSuspicionRelief: Math.max(0, relief),
+    wrongOutcome: b['wrongOutcome'] === 'continue' ? 'continue' : 'caught',
+    wrongSuspicionAdd: Math.max(0, num(b['wrongSuspicionAdd'], 0)),
+    actors: actors.length ? actors : null,
+    fallbackActor: str(b['fallbackActor'], 'team_lead'),
+    askKeys: lineMap(b['askKeys']),
+    okReplyKeys: lineMap(b['okReplyKeys']),
+    wrongReplyKeys: lineMap(b['wrongReplyKeys']),
+    timeoutKey: strOrNull(b['timeoutKey']),
+    titleKey: str(b['titleKey'], 'excuse.title'),
+    situations, excuses,
+    caughtReactionKey: strOrNull(b['caughtReactionKey']),
+    caughtTitleKey: strOrNull(b['caughtTitleKey']),
+    sfxAsk: str(obj(b['sfx'])['ask'], 'sfx_excuse_ask'),
+    sfxOk: str(obj(b['sfx'])['ok'], 'sfx_excuse_ok'),
+    sfxWrong: str(obj(b['sfx'])['wrong'], 'sfx_excuse_wrong'),
+    bubbleSec: num(b['bubbleSec'], VIEW.bubbleSec),
+  };
+}
+
 /** 이 날 재미 규칙. 켜진 기능이 하나도 없으면 undefined(= 지금까지와 같은 판) */
 export function buildFun(tables: Readonly<Record<string, unknown>>, day: number, warn: Warn = { push: () => {} }): FunDef | undefined {
   const src = funSource(tables);
@@ -166,5 +270,8 @@ export function buildFun(tables: Readonly<Record<string, unknown>>, day: number,
   if (on(src['sneakLeave'], day)) { const d = sneakOf(src['sneakLeave'], dayRules, warn); if (d) out.sneakLeave = d; }
   if (on(src['highlights'], day)) out.highlights = highlightsOf(src['highlights']);
   if (on(src['titles'], day)) out.titles = titlesOf(src['titles']);
+  if (on(src['combo'], day)) { const d = comboOf(src['combo'], warn); if (d) out.combo = d; }
+  if (on(src['backPass'], day)) { const d = backPassOf(src['backPass'], warn); if (d) out.backPass = d; }
+  if (on(src['excuse'], day)) { const d = excuseOf(src['excuse'], warn); if (d) out.excuse = d; }
   return Object.keys(out).length > 0 ? out : undefined;
 }

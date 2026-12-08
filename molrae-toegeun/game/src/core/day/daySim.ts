@@ -26,7 +26,10 @@ import { evaluateMissionConditions } from './modifiers';
 import type { CameraView } from '../camera';
 import { applyItemBoost, type CloakView, type DayItems } from './items';
 import { createRng } from '../rng';
-import { bump, earnedTitles, freshStats, pickHighlight, shrugLine, shrugSfxCandidates, sneakBonus, type DayStats, type ResultFacts } from './fun';
+import {
+  backPassCheck, backPassPoints, bump, comboMultiplier, earnedTitles, excuseOptions, freshStats, matchSituation, pickHighlight, pickLine,
+  shrugLine, shrugSfxCandidates, sneakBonus, type DayStats, type ExcuseOption, type ResultFacts,
+} from './fun';
 import type {
   BossTourDef, DayContent, DayInterruptDef, DayOutcome, DayPhase, DayResult, LeaveStage, MissionDef, MissionState, TalkZoneDef,
 } from './types';
@@ -91,7 +94,30 @@ export type DayEvent =
   /** F2 세이프: 아슬아슬 판정 순간(점수 상한과 무관하게 매번). nth = 오늘 몇 번째, scored = 점수 받음(상한 안) */
   | { t: number; type: 'safe'; nth: number; scored: boolean }
   /** F3 슬쩍 퇴근: start = 시작, bonus = 칼같은 퇴근 보너스 확정 */
-  | { t: number; type: 'sneak'; stage: 'start' | 'bonus'; points?: number };
+  | { t: number; type: 'sneak'; stage: 'start' | 'bonus'; points?: number }
+  // ── T-205 재미 2차 ──
+  /** F6 콤보: up = 무사고 미션 완료(streak = 연속 수, mul = 배율, bonus = 배율로 더 받은 점수), break = 끊김(직전 연속 수) */
+  | { t: number; type: 'combo'; stage: 'up' | 'break'; streak: number; mul: number; bonus: number }
+  /** F7 등 뒤 통과 성립(상한 안, 점수 받음). nth = 그 액터 오늘 몇 번째 */
+  | { t: number; type: 'backPass'; npc: string; actor: string; points: number; nth: number }
+  /**
+   * F8 추궁 타임. ask = 판 일시정지 + 보기 표시(excuse getter), ok = 맞힘(replyKey = 상사 대사),
+   * wrong = 틀림·시간 초과(replyKey = 엉뚱한 변명 리액션, caught = 바로 적발)
+   */
+  | { t: number; type: 'excuse'; stage: 'ask' | 'ok' | 'wrong'; npc: string | null; actor: string; key: string | null; timeout?: boolean; caught?: boolean };
+
+/** F8 추궁 화면 상태(씬·QA 봇) */
+export interface ExcuseView {
+  readonly npc: string | null;
+  readonly actor: string;
+  readonly situation: string;
+  readonly askKey: string | null;
+  readonly titleKey: string;
+  readonly options: readonly ExcuseOption[];
+  /** 남은 시간(초) / 전체 */
+  readonly left: number;
+  readonly limit: number;
+}
 
 /** 행동 버튼 상태(control-dpad §4-2, 위가 먼저) */
 export type ActionKind = 'greet' | 'nod' | 'activity' | 'gate' | 'pack' | 'accept' | 'use' | 'start' | 'sneak' | 'none';
@@ -151,6 +177,8 @@ export interface DaySimOptions {
   readonly items?: DayItems;
   /** T-175 동료(초대 링크로 받은 동료를 출근 준비에서 부름, D-143). 없으면 등장 없음 */
   readonly helper?: DayHelper;
+  /** T-205 QA 봇: 추궁 타임이 뜨면 즉시 정답/오답을 고름(없으면 chooseExcuse 호출 또는 시간 초과) */
+  readonly excuseAuto?: 'correct' | 'wrong';
 }
 
 /** 동료 효과(rules.helper, 확률 0: 효과는 사용자가 고르고 등장 시각만 시드로 정함) */
@@ -375,6 +403,21 @@ export class DaySim {
   private shrugBy = new Map<string, number>();
   private shrugTotal = 0;
   private lastShrugAt = -Infinity;
+  // ── T-205 재미 2차 ──
+  /** F6 지금 연속 무사고 수 */
+  comboStreak = 0;
+  /** F6 들킴이 있었던 진행 중 미션(완료해도 콤보에 안 셈) */
+  private comboDirty = new Set<MissionRuntime>();
+  /** F7 상사별 근접 상태(반경 안·자격 유지) / 확인 대기(남은 초) */
+  private bpState = new Map<PatrolNpc, { inside: boolean; valid: boolean; pending: number | null }>();
+  private bpBy = new Map<string, number>();
+  private bpTotal = 0;
+  /** F8 진행 중인 추궁 */
+  private excuseRun: { npc: PatrolNpc | null; actor: string; situation: string; askKey: string | null; options: ExcuseOption[]; answer: number; left: number } | null = null;
+  private excuseUsed = 0;
+  private excuseArmed = true;
+  private excuseCaught = false;
+  private readonly excuseAuto: 'correct' | 'wrong' | null;
 
   // ── 이어하기(D-050) ──
   continued = false;
@@ -387,6 +430,11 @@ export class DaySim {
     this.seedStr = seed;
     if (opts.items?.cloak) { this.cloakRules = opts.items.cloak; this.cloakAutoAt = opts.items.cloakAutoAtSec ?? null; }
     this.itemsOn = opts.items ?? null;
+    this.excuseAuto = opts.excuseAuto ?? null;
+    // T-205: 켜진 블록의 통계만 만든다(꺼진 날 결과 객체 불변)
+    if (content.fun?.combo) { this.stats.comboMax = 0; this.stats.comboBonus = 0; }
+    if (content.fun?.backPass) { this.stats.backPasses = 0; this.stats.backPassPoints = 0; this.stats.backPassesBy = {}; }
+    if (content.fun?.excuse) { this.stats.excuse = 0; this.stats.excuseOk = 0; this.stats.excuseWrong = 0; }
     if (opts.helper) this.setupHelper(opts.helper);
     this.floor = new FloorSim(content.floor, seed, {
       camera: { rules: content.camera, view: opts.view },
@@ -470,7 +518,7 @@ export class DaySim {
 
   /** F3 슬쩍 퇴근 시작(QA 봇 훅 겸 행동 버튼). 반환: 시작했는가 */
   sneakLeave(): boolean {
-    if (!this.canSneakLeave()) return false;
+    if (this.excuseRun || !this.canSneakLeave()) return false;
     this.sneakStartClock = this.clockMin;
     this.stats.sneak = 1;
     this.push({ t: this.time, type: 'sneak', stage: 'start' });
@@ -544,7 +592,7 @@ export class DaySim {
   acceptOffer(): boolean {
     const o = this.offer;
     const acc = this.content.accomplice;
-    if (!o || !acc || this.phase !== 'day' || this.frozenAll) return false;
+    if (!o || !acc || this.phase !== 'day' || this.frozenAll || this.excuseRun) return false;
     const m = this.missions.find((x) => x.def.id === o.missionId);
     const seat = this.floor.findNpc((n) => n.def.actorId === 'accomplice' && !!n.def.seated);
     this.offer = null;
@@ -596,6 +644,8 @@ export class DaySim {
     this.wasAtSeat = !atGate;
     this.result = null;
     this.caughtBy = null;
+    this.excuseRun = null; this.excuseCaught = false;
+    this.comboDirty.clear(); this.bpState.clear();
     this.continued = true;
     this.endedFrom = null;
     this.push({ t: this.time, type: 'continued' });
@@ -830,6 +880,7 @@ export class DaySim {
 
   /** 행동 버튼 누름. 반환: 실행한 행동 종류('none' = 아무 일 없음) */
   pressAction(source: 'button' | 'playfield' = 'button'): ActionKind {
+    if (this.excuseRun) return 'none'; // T-205 F8: 추궁 중에는 보기 고르기만
     const st = this.actionState();
     this.actionDown = null;
     switch (st.kind) {
@@ -858,6 +909,7 @@ export class DaySim {
 
   /** 행동 버튼 뗌(누른 시간). QTE·뗄 때 판정 행동만 의미 있음 */
   releaseAction(pressSec: number): void {
+    if (this.excuseRun) { this.actionDown = null; return; }
     const d = this.actionDown;
     this.actionDown = null;
     if (d === 'qte') this.releaseQte(pressSec);
@@ -874,7 +926,7 @@ export class DaySim {
    * 게임 화면 누름. 집중 상황이면 행동 버튼과 같고, 아니면 아무 일도 없음(1~3일차 첫 2번 '이동은 아래 패드로' 안내)
    */
   pressPlayfield(): ActionKind | 'ignored' {
-    if (this.phase === 'intro' || this.phase === 'ended' || this.floor.outcome !== 'playing') return 'ignored';
+    if (this.phase === 'intro' || this.phase === 'ended' || this.floor.outcome !== 'playing' || this.excuseRun) return 'ignored';
     if (this.playfieldFocus) return this.pressAction('playfield');
     this.actionDown = null;
     if (this.phase === 'day' && this.tutorialDay() && this.mapTapHints < this.controls.mapTapHintMaxPerDay) {
@@ -904,6 +956,7 @@ export class DaySim {
    * 들고 복귀 중인 미션 = 내 자리로 안내. 'leave' = 퇴근 아이콘(6일차부터 퇴근 안내)
    */
   tapChip(id: string): boolean {
+    if (this.excuseRun) return false;
     if (this.phase === 'leave' && id === 'leave') { const g = this.leaveGoal(); return g ? this.setGuide('leave', g, Infinity, 'chip') : false; }
     if (this.phase !== 'day' || this.activity) return false;
     const m = this.missions.find((x) => x.def.id === id);
@@ -1061,6 +1114,8 @@ export class DaySim {
   step(): void {
     if (this.phase === 'ended') return;
     const dt = this.content.floor.rules.fixedStepSec;
+    // T-205 F8: 추궁 중에는 판 전체 정지(시계·미션·NPC·의심), 고르기 제한 시간만 흐름
+    if (this.excuseRun) { this.excuseStep(dt); return; }
     this.phaseTime += dt;
     if (this.phase === 'intro') {
       if (this.phaseTime >= this.content.introSec) this.setPhase('day');
@@ -1097,7 +1152,9 @@ export class DaySim {
     this.floor.step();
     this.collectFloorEvents();
     this.gazeRunStep(s0);
-    if (this.floor.outcome === 'caught') { this.end('caught'); return; }
+    if (this.content.fun?.combo) this.comboStep(s0, wasMoving);
+    if (this.content.fun?.backPass) this.backPassStep(s0, dt);
+    if (this.floor.outcome === 'caught') { if (this.maybeExcuse()) return; this.end('caught'); return; }
 
     this.tripStep(dt);
     this.trackSeat();
@@ -1124,6 +1181,8 @@ export class DaySim {
     if (this.floor.suspicion.value >= this.content.floor.rules.suspicion.max && this.caughtBy === null) {
       if (this.ceoState === 'freeze' || this.ceoState === 'qte' || this.ceoState === 'tell') this.caughtBy = 'ceo';
     }
+    // T-205 F8: 의심이 발동 문턱에 닿은 순간(즉시 가산으로 100%가 된 경우 포함) 추궁 타임
+    if ((this.phase as DayPhase) !== 'ended' && this.content.fun?.excuse && this.maybeExcuse()) return;
     // 즉시 가산(미션 실패·보고·게이트 삐빅 등)으로 100%가 된 경우
     if ((this.phase as DayPhase) !== 'ended' && this.floor.suspicion.value >= this.content.floor.rules.suspicion.max) this.end('caught');
   }
@@ -1500,6 +1559,7 @@ export class DaySim {
   forceEnd(outcome: 'overtime' | 'caught' | 'leave'): void {
     if (this.phase === 'ended' || this.phase === 'intro') return;
     if (outcome === 'caught') this.endedFrom = null;
+    this.excuseRun = null;
     this.end(outcome);
   }
 
@@ -1547,6 +1607,12 @@ export class DaySim {
       if (sd.caughtReactionKey) reaction = sd.caughtReactionKey;
       if (sd.caughtTitleKey) titleKey = sd.caughtTitleKey;
     }
+    // T-205 F8: 추궁에서 틀려 적발 = 전용 리액션·제목(데이터에 있을 때만)
+    const xd = c.fun?.excuse;
+    if (outcome === 'caught' && xd && this.excuseCaught) {
+      if (xd.caughtReactionKey) reaction = xd.caughtReactionKey;
+      if (xd.caughtTitleKey) titleKey = xd.caughtTitleKey;
+    }
     const ceoVisit: DayResult['ceoVisit'] = this.ceoState === 'none' ? 'none' : this.ceoState === 'skipped' ? 'skipped'
       : this.ceoState === 'cancelled' || this.ceoState === 'pending' ? 'cancelled' : 'done';
     this.result = {
@@ -1573,6 +1639,197 @@ export class DaySim {
     if (f.titles) out.titles = earnedTitles(f.titles, stats, facts);
     if (this.sneakStartClock !== null) out.sneakLeave = { startClockMin: this.sneakStartClock, bonus: this.sneakBonusGot };
     return out;
+  }
+
+  // ── T-205 F6 연속 땡땡이 콤보(점수만) ─────────────────────
+
+  /** 이 스텝 의심 상승 = 들킴 → 콤보 끊김. 진행 중 미션은 무사고에서 빠짐 */
+  private comboStep(s0: number, wasMoving: boolean): void {
+    const d = this.content.fun!.combo!;
+    const gain = this.floor.suspicion.value - s0;
+    if (!(gain > d.breakGain + 1e-9)) return;
+    if (d.breakWhen === 'moving' && !(wasMoving || this.floor.player.mode === 'moving')) return;
+    for (const m of this.missions) if (m.startedAt !== null && m.state !== 'done' && m.state !== 'failed' && m.state !== 'locked') this.comboDirty.add(m);
+    this.comboBreak();
+  }
+
+  private comboBreak(): void {
+    const d = this.content.fun?.combo;
+    if (!d || this.comboStreak === 0) return;
+    const prev = this.comboStreak;
+    this.comboStreak = 0;
+    this.push({ t: this.time, type: 'combo', stage: 'break', streak: prev, mul: 1, bonus: 0 });
+  }
+
+  /** 미션 완료: 무사고면 연속 +1, 배율만큼 추가 점수(기본 보상은 이미 더함) */
+  private comboOnDone(m: MissionRuntime, base: number): void {
+    const d = this.content.fun!.combo!;
+    if (this.comboDirty.delete(m)) return;
+    this.comboStreak++;
+    const mul = comboMultiplier(d, this.comboStreak);
+    const bonus = base * (mul - 1);
+    if (bonus !== 0) this.addPoints(bonus);
+    this.stats.comboMax = Math.max(this.stats.comboMax ?? 0, this.comboStreak);
+    this.stats.comboBonus = (this.stats.comboBonus ?? 0) + bonus;
+    this.push({ t: this.time, type: 'combo', stage: 'up', streak: this.comboStreak, mul, bonus });
+  }
+
+  // ── T-205 F7 등 뒤 통과(점수만) ───────────────────────────
+
+  private backPassStep(s0: number, dt: number): void {
+    const d = this.content.fun!.backPass!;
+    const f = this.floor, p = f.player;
+    const gained = f.suspicion.value > s0 + 1e-9;
+    const live = (this.phase === 'day' || this.phase === 'leave') && !this.frozenAll && !this.clockPaused && p.mode !== 'talked';
+    for (const [npc, st] of this.bpState) {
+      if (!f.npcs.includes(npc)) { this.bpState.delete(npc); continue; }
+      if (st.pending === null) continue;
+      if (gained) { st.pending = null; continue; }
+      st.pending -= dt;
+      if (st.pending <= 1e-9) { st.pending = null; this.backPassAward(npc); }
+    }
+    for (const npc of f.npcs) {
+      const actor = npc.def.actorId;
+      if (!actor || npc.gazeMultiplier <= 0 || backPassPoints(d, actor) <= 0) continue;
+      let st = this.bpState.get(npc);
+      const talkTell = npc.mode === 'talk' || (npc.mode === 'tell' && npc.tellKind === 'talk');
+      let res = backPassCheck(d, { x: npc.x, y: npc.y, facing: npc.facing, coneOn: npc.coneActive, sees: seesPlayer(f, npc) }, p.pos);
+      if (res !== 'out' && (!live || talkTell || !this.gazeAllowed(npc) || gained || (d.requireMoving && p.mode !== 'moving'))) res = 'bad';
+      if (res === 'out') {
+        if (st?.inside) {
+          st.inside = false;
+          if (st.valid) { if (d.confirmSec <= 0) this.backPassAward(npc); else st.pending = d.confirmSec; }
+        }
+        continue;
+      }
+      if (!st) { st = { inside: false, valid: false, pending: null }; this.bpState.set(npc, st); }
+      if (!st.inside) { st.inside = true; st.valid = res === 'ok'; } else if (res === 'bad') st.valid = false;
+    }
+  }
+
+  private backPassAward(npc: PatrolNpc): void {
+    const d = this.content.fun!.backPass!;
+    const actor = npc.def.actorId!;
+    const n = this.bpBy.get(actor) ?? 0;
+    if (n >= d.maxPerActorPerDay || this.bpTotal >= d.maxPerDay || this.phase === 'ended') return;
+    const pts = backPassPoints(d, actor);
+    this.bpBy.set(actor, n + 1);
+    this.bpTotal++;
+    this.addPoints(pts);
+    this.stats.backPasses = (this.stats.backPasses ?? 0) + 1;
+    this.stats.backPassPoints = (this.stats.backPassPoints ?? 0) + pts;
+    bump(this.stats.backPassesBy ??= {}, actor);
+    this.push({ t: this.time, type: 'backPass', npc: npc.def.id, actor, points: pts, nth: n + 1 });
+  }
+
+  // ── T-205 F8 추궁 타임(데이터 on일 때만 적발 결과에 영향) ──────
+
+  /** 추궁 화면 상태(없으면 null) */
+  get excuse(): ExcuseView | null {
+    const r = this.excuseRun, d = this.content.fun?.excuse;
+    if (!r || !d) return null;
+    return { npc: r.npc?.def.id ?? null, actor: r.actor, situation: r.situation, askKey: r.askKey, titleKey: d.titleKey, options: r.options, left: Math.max(0, r.left), limit: d.timeLimitSec };
+  }
+
+  /** QA 전용: 정답 보기 번호(추궁 중이 아니면 -1). 씬은 쓰지 않는다 */
+  excuseAnswerForQa(): number { return this.excuseRun ? this.excuseRun.answer : -1; }
+
+  /** 변명 고르기(보기 번호 또는 변명 id). 추궁 중이 아니면 false */
+  chooseExcuse(pick: number | string): boolean {
+    const r = this.excuseRun;
+    if (!r) return false;
+    const i = typeof pick === 'number' ? pick : r.options.findIndex((o) => o.id === pick);
+    if (i < 0 || i >= r.options.length) return false;
+    this.resolveExcuse(i, false);
+    return true;
+  }
+
+  private excuseStep(dt: number): void {
+    const r = this.excuseRun!;
+    r.left -= dt;
+    if (r.left <= 1e-9) this.resolveExcuse(-1, true);
+  }
+
+  /** 지금 상황(진행 중 미션·구역·소품·단계·자리) */
+  private excuseFacts(): import('./fun').ExcuseFacts {
+    const ms: string[] = [];
+    for (const m of this.missions) {
+      if (m === this.activeMission || m.state === 'carry' || (m.startedAt !== null && m.state !== 'done' && m.state !== 'failed' && m.state !== 'locked')) ms.push(m.def.id);
+    }
+    const t = this.floor.player.tile;
+    const zones = this.content.zones.filter((z) => inZone(this.content, z.id, t, null)).map((z) => z.id);
+    const lz = zoneAt(this.floor.map, t.x, t.y);
+    if (lz && !zones.includes(lz)) zones.push(lz);
+    return { missions: ms, zones, carry: this.carryProp(), phase: this.phase, atSeat: this.playerAtSeat };
+  }
+
+  /** 발동 조건이면 추궁 시작(판 정지). 반환: 시작함 */
+  private maybeExcuse(): boolean {
+    const d = this.content.fun?.excuse;
+    if (!d) return false;
+    const f = this.floor, max = this.content.floor.rules.suspicion.max;
+    const th = max * d.triggerRatio - 1e-9;
+    if (f.suspicion.value < th) { this.excuseArmed = true; return false; }
+    if (!this.excuseArmed || this.excuseUsed >= d.maxPerDay || !d.phases.includes(this.phase)) return false;
+    if (this.clockPaused || this.frozenAll || this.qteActive || this.elevatorCeo === 'tell' || this.elevatorCeo === 'qte') return false;
+    const sit = matchSituation(d, this.excuseFacts());
+    if (!sit) return false;
+    // 묻는 상사: 지금 보고 있는 상사(배율 큰 쪽) → 적발 원인 액터 → fallbackActor
+    const ok = (a: string | undefined): a is string => !!a && (!d.actors || d.actors.includes(a));
+    let npc: PatrolNpc | null = null;
+    f.npcs.forEach((n, i) => { if (f.seeing[i] && ok(n.def.actorId) && (!npc || n.gazeMultiplier > npc.gazeMultiplier)) npc = n; });
+    const by = this.caughtBy;
+    let asker = npc as PatrolNpc | null;
+    if (!asker && ok(by ?? undefined)) asker = f.findNpc((n) => n.def.actorId === by) ?? null;
+    if (!asker) asker = f.findNpc((n) => n.def.actorId === d.fallbackActor) ?? null;
+    const actor = asker?.def.actorId ?? (ok(by ?? undefined) ? by! : d.fallbackActor);
+    // 적발 순간(문턱 1)을 가로챔: 판을 되살리고 이번 스텝의 적발 신호를 지운다
+    if (f.outcome === 'caught') {
+      f.revive();
+      this.floorEvents = this.floorEvents.filter((e) => e.type !== 'caught');
+    }
+    this.caughtBy = null;
+    this.excuseUsed++;
+    this.excuseArmed = false;
+    this.actionDown = null;
+    const seedTag = `${this.seedStr}|${this.excuseUsed}`;
+    const options = excuseOptions(d, sit, seedTag);
+    const askKey = pickLine(d.askKeys, actor, seedTag, 'ask');
+    this.excuseRun = { npc: asker, actor, situation: sit.id, askKey, options, answer: options.findIndex((o) => o.id === sit.answer), left: d.timeLimitSec };
+    this.stats.excuse = 1;
+    this.push({ t: this.time, type: 'excuse', stage: 'ask', npc: asker?.def.id ?? null, actor, key: askKey });
+    if (this.excuseAuto) {
+      const a = this.excuseRun.answer;
+      this.resolveExcuse(this.excuseAuto === 'correct' ? a : (a === 0 ? 1 : 0), false);
+    }
+    return true;
+  }
+
+  private resolveExcuse(i: number, timeout: boolean): void {
+    const r = this.excuseRun, d = this.content.fun?.excuse;
+    if (!r || !d) return;
+    this.excuseRun = null;
+    const sr = this.content.floor.rules.suspicion;
+    const npcId = r.npc?.def.id ?? null;
+    const seedTag = `${this.seedStr}|${this.excuseUsed}`;
+    if (!timeout && i === r.answer) {
+      this.stats.excuseOk = 1;
+      addSuspicion(this.floor.suspicion, sr, -d.okSuspicionRelief);
+      this.push({ t: this.time, type: 'excuse', stage: 'ok', npc: npcId, actor: r.actor, key: pickLine(d.okReplyKeys, r.actor, seedTag, 'ok') });
+      return;
+    }
+    this.stats.excuseWrong = 1;
+    const opt = i >= 0 ? r.options[i] : undefined;
+    const key = timeout ? (d.timeoutKey ?? pickLine(d.wrongReplyKeys, r.actor, seedTag, 'wrong')) : (opt?.wrongReplyKey ?? pickLine(d.wrongReplyKeys, r.actor, seedTag, 'wrong'));
+    const caught = d.wrongOutcome === 'caught' || this.floor.suspicion.value + d.wrongSuspicionAdd >= sr.max - 1e-9;
+    this.push({ t: this.time, type: 'excuse', stage: 'wrong', npc: npcId, actor: r.actor, key, ...(timeout ? { timeout: true } : {}), caught });
+    if (d.wrongOutcome === 'continue') addSuspicion(this.floor.suspicion, sr, d.wrongSuspicionAdd);
+    if (caught) {
+      this.floor.suspicion.value = sr.max;
+      this.caughtBy = r.actor;
+      this.excuseCaught = true;
+      this.end('caught');
+    }
   }
 
   // ── F1 버팀 판정(연출·통계 전용, 판정 무관) ──────────────
@@ -1890,6 +2147,8 @@ export class DaySim {
     this.push(bonus.length > 0
       ? { t: this.time, type: 'missionDone', id: m.def.id, points: m.def.reward.slackPoints * mul, bonus }
       : { t: this.time, type: 'missionDone', id: m.def.id, points: m.def.reward.slackPoints * mul });
+    // T-205 F6: 미션 완료 신호 뒤에 콤보(토스트가 완료 토스트를 잇도록)
+    if (this.content.fun?.combo) this.comboOnDone(m, m.def.reward.slackPoints * mul);
     if (m === this.joinedMission) this.dismissAccomplice();
   }
 
@@ -1898,6 +2157,8 @@ export class DaySim {
     if (this.pendingMission === m) this.pendingMission = null;
     m.state = 'failed';
     this.stats.missionsFailed++;
+    this.comboDirty.delete(m);
+    if (this.content.fun?.combo?.breakOnMissionFail) this.comboBreak();
     if (m === this.joinedMission) this.dismissAccomplice();
     if (this.offer?.missionId === m.def.id) this.offer = null;
     const pen = reason === 'fail' ? m.def.failPenalty : m.def.timeoutPenalty;
@@ -3068,6 +3329,7 @@ export class DaySim {
         if (intId) this.scriptHint('talk_hint', intId);
       } else if (e.type === 'talk') {
         this.stats.talked++;
+        if (this.content.fun?.combo?.breakOnTalked) this.comboBreak();
         const npc = this.floor.findNpc((n) => n.def.id === e.npc);
         const intId = npc?.def.actorId ? this.content.actors[npc.def.actorId]?.talkEnabledBy : undefined;
         if (intId) {

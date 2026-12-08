@@ -16,6 +16,18 @@ import { addPixelText, fitPanel, placeText, type UIText } from '../ui/pixelText'
 
 type ShrugEvent = Extract<DayEvent, { type: 'shrug' }>;
 type SafeEvent = Extract<DayEvent, { type: 'safe' }>;
+type ComboEvent = Extract<DayEvent, { type: 'combo' }>;
+type BackPassEvent = Extract<DayEvent, { type: 'backPass' }>;
+type ExcuseEvent = Extract<DayEvent, { type: 'excuse' }>;
+
+/** 첫 번째로 아는 소리(없으면 재생 안 함) */
+function sfxFirst(...keys: (string | null | undefined)[]): void {
+  const k = keys.find((x): x is string => !!x && audio.knows(x));
+  if (k) audio.sfx(k);
+}
+
+/** 배율 표시(×1.2) */
+function mulText(m: number): string { return `×${Math.round(m * 100) / 100}`; }
 
 /** 표시 기준값(게임플레이 수치 아님) */
 const HEAD_DY = 21;
@@ -141,6 +153,47 @@ export class FunFx {
     }
     out.push(t);
     return out;
+  }
+
+  // ── T-205 F6·F7·F8(새 그림 없음: 기존 토스트·말풍선·글자, 소리는 데이터 키 → 기존 별칭) ──
+
+  /** F6 콤보: 연속 showFromStreak 이상이면 토스트 '연속 {n}! ×{mul} +{bonus}', 끊기면 (문구가 있을 때만) 토스트 */
+  onCombo(e: ComboEvent, toast: (text: string) => void): void {
+    const d = this.sim.content.fun?.combo;
+    if (!d) return;
+    const str = getStrings();
+    if (e.stage === 'break') {
+      if (e.streak >= d.showFromStreak && d.breakToastKey && str.has(d.breakToastKey)) toast(str.t(d.breakToastKey, { n: e.streak }));
+      if (e.streak >= d.showFromStreak) sfxFirst(d.breakSfx);
+      return;
+    }
+    if (e.streak < d.showFromStreak) return;
+    const vars = { n: e.streak, mul: mulText(e.mul), bonus: Math.round(e.bonus) };
+    // [임시] 문구 키가 없으면 개발 대체 문구(기획 T-206이 strings에 키 추가)
+    toast(str.has(d.toastKey) ? str.t(d.toastKey, vars) : `연속 ${e.streak}! ${vars.mul}`);
+    sfxFirst(d.sfx, 'sfx_modifier_reveal', 'sfx_pop');
+  }
+
+  /** F7 등 뒤 통과: 토스트 '스릴! +{n}' */
+  onBackPass(e: BackPassEvent, toast: (text: string) => void): void {
+    const d = this.sim.content.fun?.backPass;
+    if (!d) return;
+    const str = getStrings();
+    toast(str.has(d.toastKey) ? str.t(d.toastKey, { n: e.points, points: e.points }) : `스릴! +${e.points}`);
+    sfxFirst(d.sfx, 'sfx_look_swish', 'sfx_pop');
+  }
+
+  /** F8 추궁 소리·대사(오버레이는 씬이 그림). 반환: 말풍선/토스트에 쓸 글자(없으면 null) */
+  onExcuse(e: ExcuseEvent): string | null {
+    const d = this.sim.content.fun?.excuse;
+    if (!d) return null;
+    const str = getStrings();
+    if (e.stage === 'ask') sfxFirst(d.sfxAsk, 'sfx_hey', 'sfx_pop');
+    else if (e.stage === 'ok') sfxFirst(d.sfxOk, 'sfx_puzzled', 'sfx_pop');
+    else sfxFirst(d.sfxWrong, 'sfx_gasp', 'sfx_tap');
+    if (e.stage === 'ok' && d.okSuspicionRelief > 0) getPlatform().haptic?.('tickWeak');
+    if (!e.key) return null;
+    return str.has(e.key) ? str.t(e.key, { name: str.t('ui.player_default_name') }) : null;
   }
 
   // ── 매 프레임 ──

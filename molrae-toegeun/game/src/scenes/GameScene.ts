@@ -77,7 +77,7 @@ export interface GameSceneData {
   rewardedBefore?: boolean;
 }
 
-type Overlay = 'none' | 'cutin' | 'offer' | 'result' | 'busy';
+type Overlay = 'none' | 'cutin' | 'offer' | 'result' | 'busy' | 'excuse';
 
 interface ActorView {
   sprite: Phaser.GameObjects.Sprite;
@@ -186,6 +186,8 @@ export class GameScene extends Phaser.Scene {
   private fun!: FunFx;
   /** 마지막 panel() 배경(칭호 리본 위치) */
   private lastPanel: Phaser.GameObjects.Rectangle | null = null;
+  /** T-205 F8 추궁 제한 시간 막대(가득 = 남은 시간 전부) */
+  private excuseBar: { bar: Phaser.GameObjects.Rectangle; w: number } | null = null;
 
   constructor() { super(SceneKey.Game); }
 
@@ -515,10 +517,14 @@ export class GameScene extends Phaser.Scene {
     // 튜토리얼 슬로모(표시 시간만 늦춤, 판정은 같은 고정 스텝)
     // T-199 F2 세이프 슬로모도 같은 방식(표시 시간 배율, 작은 쪽). 소리는 원래 속도
     const scale = Math.min(this.sim.timeScale, this.fun.timeScale);
-    if (this.overlay === 'none' && this.qaBot) {
-      this.qaBot.acc += scale;
+    // T-205 F8: 추궁 중에도 판은 진행 호출(판 자체가 멈추고 고르기 제한 시간만 흐름, 슬로모 없음)
+    const run = this.overlay === 'none' || this.overlay === 'excuse';
+    const sc = this.overlay === 'excuse' ? 1 : scale;
+    if (run && this.qaBot) {
+      this.qaBot.acc += sc;
       while (this.qaBot.acc >= 1 - 1e-9 && this.sim.phase !== 'ended') { this.qaBot.acc -= 1; this.qaBot.step(); }
-    } else if (this.overlay === 'none') this.sim.advance(dt * scale);
+    } else if (run) this.sim.advance(dt * sc);
+    if (this.excuseBar) { const v = this.sim.excuse; this.excuseBar.bar.width = v ? Math.max(0, Math.round(this.excuseBar.w * v.left / v.limit)) : 0; }
     // QA 훅(로컬 mock 전용): ?qaEnd=overtime|leave|caught&qaEndSec=3 → 근무 시작 뒤 n초에 판을 끝냄(결과 화면 확인용)
     if (this.qaEnd && this.sim.phase === 'day' && this.sim.dayTime >= this.qaEnd.sec) { this.sim.forceEnd(this.qaEnd.outcome); this.qaEnd = null; }
     for (const e of this.sim.drainEvents()) this.onDayEvent(e);
@@ -531,7 +537,7 @@ export class GameScene extends Phaser.Scene {
 
   private onDayEvent(e: DayEvent): void {
     const str = getStrings();
-    if (this.qaBot && (e.type === 'shrug' || e.type === 'safe' || e.type === 'sneak' || e.type === 'result')) console.info(`[qa] ${e.type} ${e.type === 'result' ? e.result.outcome : ''}`);
+    if (this.qaBot && (e.type === 'shrug' || e.type === 'safe' || e.type === 'sneak' || e.type === 'result' || e.type === 'combo' || e.type === 'backPass' || e.type === 'excuse')) console.info(`[qa] ${e.type} ${e.type === 'result' ? e.result.outcome : ''}`);
     switch (e.type) {
       case 'hint':
         // 튜토리얼 문구 키가 'tutorial.<id>'에 없고 '<id>'(missions.stringsKo)에 있으면 그것(T-145)
@@ -545,6 +551,10 @@ export class GameScene extends Phaser.Scene {
       case 'safe': this.fun.onSafe(e, { x: this.player.x, y: this.player.y - 6 }); break;
       case 'sneak': if (e.stage === 'start' && audio.knows('sfx_chair_push')) audio.sfx('sfx_chair_push'); break;
       case 'shrug': this.fun.onShrug(e, (npc, text, sec) => this.npcSay(npc, text, sec)); break;
+      // T-205 재미 2차
+      case 'combo': this.fun.onCombo(e, (t) => this.showToast(t)); break;
+      case 'backPass': this.fun.onBackPass(e, (t) => this.showToast(t)); break;
+      case 'excuse': this.onExcuse(e); break;
       case 'missionDone': this.showToast(str.t('hud.mission_done')); audio.sfx('sfx_mission_complete'); break;
       case 'ceo':
         if (e.stage === 'tell') this.showCenter(str.t('hud.ceo_freeze'), 2.2);
@@ -1333,7 +1343,46 @@ export class GameScene extends Phaser.Scene {
     if (can) this.showContinueOffer(free); else this.showResult();
   }
 
+  /**
+   * T-205 F8 추궁 타임: 하단 패널(상사 질문) + 변명 버튼 2~4개 + 제한 시간 막대. 기존 패널·버튼 재사용, 새 그림 없음.
+   * 판은 DaySim이 멈춰 두고 제한 시간만 흐름(시간 초과 = 오답). 광고 금지 구간(플레이 상태)
+   */
+  private onExcuse(e: Extract<DayEvent, { type: 'excuse' }>): void {
+    const str = getStrings();
+    const line = this.fun.onExcuse(e);
+    const npc = e.npc ? this.sim.floor.findNpc((n) => n.def.id === e.npc) : undefined;
+    const sec = this.sim.content.fun?.excuse?.bubbleSec ?? 1.6;
+    if (e.stage !== 'ask') {
+      if (this.overlay === 'excuse') { this.clearOverlay(); this.excuseBar = null; this.overlay = 'none'; }
+      if (line) { if (npc && e.stage === 'ok') this.npcSay(npc, line, sec); else this.showToast(line); }
+      return;
+    }
+    const v = this.sim.excuse;
+    if (!v) return;
+    this.releaseAllInput();
+    this.overlay = 'excuse';
+    this.overlayAge = 0;
+    // [임시] 문구 키가 없으면 개발 대체 문구(기획 T-206이 strings에 키 추가)
+    const ask = line ?? `${str.t('ui.player_default_name')} 씨, 지금 뭐 해요?`;
+    if (npc) this.npcSay(npc, ask, v.limit);
+    const title = str.has(v.titleKey) ? str.t(v.titleKey) : '추궁 타임!';
+    const bottom = this.panel(`${title}\n${ask}`, LOGICAL_HEIGHT * 0.5, 10 + v.options.length * 30);
+    const bg = this.lastPanel;
+    const w = bg ? Math.round(bg.width - 16) : LOGICAL_WIDTH - 60;
+    const bar = this.add.rectangle(LOGICAL_WIDTH / 2 - w / 2, bottom + 5, w, 3, color('point2'), 1).setOrigin(0, 0.5).setScrollFactor(0).setDepth(OV + 2);
+    this.ovObjects.push(bar);
+    this.excuseBar = { bar, w };
+    let y = bottom + 12;
+    v.options.forEach((o, i) => {
+      const b = this.addButton(y, str.has(o.textKey) ? str.t(o.textKey, { name: str.t('ui.player_default_name') }) : o.id, () => {
+        if (!this.sim.chooseExcuse(i)) return;
+      });
+      y += b.h + 4;
+    });
+  }
+
   private clearOverlay(): void {
+    this.excuseBar = null;
     for (const o of this.ovObjects) o.destroy();
     for (const b of this.buttons) b.b.destroy();
     this.ovObjects = [];

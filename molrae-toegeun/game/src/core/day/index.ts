@@ -1,6 +1,6 @@
 export * from './types';
 export * from './missions';
-export { DaySim, contentWithItems, type DayEvent, type MissionRuntime, type DaySimOptions, type PlayerPosture, type DayHelper } from './daySim';
+export { DaySim, contentWithItems, type DayEvent, type MissionRuntime, type DaySimOptions, type PlayerPosture, type DayHelper, type ExcuseView } from './daySim';
 export * from './items';
 export * from './qte';
 export { Follower } from './follower';
