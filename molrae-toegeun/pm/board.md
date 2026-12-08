@@ -159,5 +159,6 @@
 | T-213 | mt-game-designer | v5 1단계 키 켜고 조정(대충 봇 적발 20~30%, 위장 봇 칼퇴 70~80%), smoke 33일차 순시 QTE 실패 원인(T-211 데이터 추정) 해결, route.fallbackDestinations·rules.wayfinding 키 확정 | T-212 | 완료 |
 | T-214 | mt-client-dev | v5 2단계 구현(사무실 형태 5종 생성기 확장·미니맵 연동, NPC 선물·부탁), 데이터 없으면 off | T-213 | 완료 |
 | T-215 | mt-client-dev | 서버 도입 검토서(REQ-036) | - | 완료 |
-| T-216 | mt-client-dev | 서버 B안 설계·구현(server/, 로컬 우선 동기화, 플래그 off) | T-215 | 진행 |
+| T-216 | mt-client-dev | 서버 B안 설계·구현(server/, 로컬 우선 동기화, 플래그 off) | T-215 | 완료 |
 | T-217 | mt-game-designer | v5 2단계 데이터·문구(layout.shapes, npcGifts) 켜고 조정 | T-214 | 진행 |
+| T-218 | mt-compliance | 서버 개인정보 검토(국외 이전·위탁·보관 기간·초대 토큰), 처리방침 문안 | T-216 | 진행 |
