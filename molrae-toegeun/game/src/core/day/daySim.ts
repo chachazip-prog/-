@@ -642,7 +642,7 @@ export class DaySim {
     this.floor.revive();
     this.floor.suspicion.value = cont.resumeSuspicion;
     this.floor.player.teleport(tile);
-    this.floor.camera?.snap(this.floor.player.y);
+    this.floor.camera?.snap(this.floor.player.y, this.floor.player.x);
     for (const n of this.floor.npcs) if (n.mode === 'talk' || n.mode === 'tell' || n.mode === 'look') n.interruptLook(this.floor.rng);
     this.guideState = null; this.trip = null; this.actionDown = null;
     if (this.activeMission) { this.activeMission.state = 'open'; this.activeMission.startedAt = null; delete this.activeMission.run; }

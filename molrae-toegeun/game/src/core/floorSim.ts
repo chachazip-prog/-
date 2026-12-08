@@ -222,7 +222,7 @@ export class FloorSim {
     this.player = new PlayerMover(s);
     this.npcs = content.level.npcs.map((d) => new PatrolNpc(d, this.map, this.rng));
     this.seeing = this.npcs.map(() => false);
-    this.camera = opts.camera ? new CameraModel(opts.camera.rules, opts.camera.view, this.map.height, this.player.y) : null;
+    this.camera = opts.camera ? new CameraModel(opts.camera.rules, opts.camera.view, this.map.height, this.player.y, this.map.width, this.player.x) : null;
     this.player.canEnter = (x, y) => this.playerCanEnter(x, y);
     if (this.rules.input?.inputScheme === 'dpad') this.enableManual();
   }
@@ -498,7 +498,7 @@ export class FloorSim {
       }
     }
 
-    if (this.camera) this.camera.step(p.y, dt * 60, p.mode === 'moving' ? p.moveDy : 0);
+    if (this.camera) this.camera.step(p.y, dt * 60, p.mode === 'moving' ? p.moveDy : 0, p.x);
 
     // 시선 판정: 동시 시선은 배율 최댓값 하나만. 말걸기 중·보내 준 직후 NPC의 시선은 제외(D-043). 화면 밖 콘 주인 제외(X10)
     let mult = 0;
@@ -546,7 +546,7 @@ export class FloorSim {
     if (!npc.coneActive || npc.ignoresPlayer) return false;
     if (this.hooks.npcFrozen?.(npc)) return false;
     if (this.hooks.gazeAllowed && !this.hooks.gazeAllowed(npc)) return false;
-    if (this.rules.offscreenSourceNoGain && this.camera && !this.camera.isOnScreen(npc.y)) return false;
+    if (this.rules.offscreenSourceNoGain && this.camera && !this.camera.isOnScreen(npc.y, npc.x)) return false;
     return canSee(this.map, npc.pos, npc.facing, npc.cone, target);
   }
 
@@ -564,7 +564,7 @@ export class FloorSim {
   }
 
   /** 화면 안 여부(카메라 없으면 항상 true) */
-  isOnScreen(npc: PatrolNpc): boolean { return !this.camera || this.camera.isOnScreen(npc.y); }
+  isOnScreen(npc: PatrolNpc): boolean { return !this.camera || this.camera.isOnScreen(npc.y, npc.x); }
 
   private anyConeCoversPlayer(): boolean {
     return this.npcs.some((n) => n.coneActive && !n.ignoresPlayer && n.gazeMultiplier > 0
