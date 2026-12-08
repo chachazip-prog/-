@@ -8,6 +8,7 @@ import type { Tile } from '../core/grid';
 import { DIR_ANGLE } from '../core/vision';
 import { HUD_TOP_PX, LOGICAL_WIDTH } from '../config/display';
 import { color } from '../render/palette';
+import { perkValue } from '../core/day/growth';
 import { ATLAS_KEY } from '../render/sprites';
 import { TILE } from '../render/tilemap';
 import { addPixelText, placeText } from '../ui/pixelText';
@@ -216,7 +217,14 @@ export class V5Fx {
       if (on) {
         const g = sim.guide;
         if (g) this.miniDot(g.goal, color('point2'), 3);
-        else if (sim.phase === 'day') for (const m of sim.missions) if (m.state === 'open') this.miniDot(sim.missionStartTile(m), color('point2'), 2);
+        else if (sim.phase === 'day') {
+          // T-225 직급 능력(정보형): 미션 목적지를 테두리 있는 칸으로(그 전에는 점만)
+          const icons = perkValue(c.growth, 'minimapMissionIcons') !== null;
+          for (const m of sim.missions) if (m.state === 'open') {
+            const t = sim.missionStartTile(m);
+            if (icons) { this.miniDot(t, color('outline'), 4); this.miniDot(t, color('point2'), 2); } else this.miniDot(t, color('point2'), 2);
+          }
+        }
         this.miniDot(c.leave.gate.spot, color('green'), sim.phase === 'leave' ? 3 : 2);
         this.miniDot(floor.player.pos, color('cool'), 3);
       }

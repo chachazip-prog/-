@@ -28,6 +28,8 @@ import type { HelperEffect } from '../meta/config';
 import { gameV4Init, GameV4 } from './gameV4';
 import { FunFx } from './funFx';
 import { V5Fx } from './v5Fx';
+import { GrowthFx } from './growthFx';
+import { growthOf } from '../content/growthRules';
 import { addTitles, loadTitles } from '../state/progress';
 import { v4, companyNameNow } from '../state/v4';
 import { removeAdsEntitled } from '../state/services';
@@ -187,6 +189,8 @@ export class GameScene extends Phaser.Scene {
   private fun!: FunFx;
   /** T-212 v5 1단계 연출(길 찾기·팀장 모니터·걷는 동료) */
   private v5fx: V5Fx | null = null;
+  /** T-225 직급 외형(옷 색·소품·책상 장식) */
+  private growthFx: GrowthFx | null = null;
   /** 마지막 panel() 배경(칭호 리본 위치) */
   private lastPanel: Phaser.GameObjects.Rectangle | null = null;
   /** T-205 F8 추궁 제한 시간 막대(가득 = 남은 시간 전부) */
@@ -306,6 +310,8 @@ export class GameScene extends Phaser.Scene {
     this.playerKey = sk && this.atlasHas(`${sk.player}/idle_down`) ? sk.player : (sk?.playerFallback ?? content.playerSpriteKey ?? 'player');
     this.player = this.add.sprite(0, 0, ATLAS_KEY, `${this.playerKey}/idle_up`).setOrigin(0.5, 1);
     this.events.once('v4-ready', () => this.v4x.attachPlayer(this.player));
+    this.growthFx?.destroy();
+    this.growthFx = new GrowthFx(this, this.sim, this.playerKey, this.offsetX);
     this.fun = new FunFx(this, this.sim);
     this.v5fx?.destroy();
     this.v5fx = new V5Fx(this, this.sim, () => this.offsetX, (t, sec) => this.showToast(t, sec));
@@ -803,6 +809,7 @@ export class GameScene extends Phaser.Scene {
     const hidden = sim.activity?.mechanic === 'trip_safe_zone';
     this.player.setPosition(Math.round(pw.x), Math.round(pw.y) + FOOT_PX).setDepth(Math.round(pw.y) + FOOT_PX).setVisible(!hidden);
     const pdir = facing4(p.facing);
+    this.growthFx?.sync(this.player, p.facing);
     let label = '';
     const pk = this.playerKey;
     if (sim.phase === 'ended' && sim.result?.outcome === 'caught') this.playAnim(this.player, `${pk}/caught`, `${pk}/caught`);
@@ -1585,6 +1592,14 @@ export class GameScene extends Phaser.Scene {
         const head = res.promotedOnReplay ? `${str.t('result.promotion_passed_replay')}
 ` : '';
         extra.push(head + (V.flags.company ? str.t('promo.title_company', { company: companyNameNow(), rank: str.t(res.promotedTo.nameKey) }) : str.t(prev ? `rank.${prev.id}.promotion` : 'result.promotion_ready')));
+        // T-225: 새 직급 외형·능력 안내(ranks look.promoKey·perk). [임시] 문구 키가 없으면 대체 문구
+        const gw = growthOf(getDataTables(), res.promotedTo.id);
+        if (gw?.look?.promoKey) extra.push(str.has(gw.look.promoKey) ? str.t(gw.look.promoKey) : '새 옷 지급!');
+        for (const pk of gw?.newPerks ?? []) {
+          const nm = str.has(pk.nameKey) ? str.t(pk.nameKey) : pk.id;
+          extra.push(str.has('perk.new') ? str.t('perk.new', { name: nm }) : `새 능력: ${nm}`);
+          if (str.has(pk.descKey)) extra.push(str.t(pk.descKey));
+        }
       } else if (res.promoWaitStars !== undefined && res.promoWaitStars > 0) extra.push(str.t('result.promotion_short', { n: res.promoWaitStars }));
       if (r.cloakUnused) extra.push(str.t('item.cloak.unused_return'));
       const titleName = this.todayTitleName();

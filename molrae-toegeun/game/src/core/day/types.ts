@@ -585,6 +585,8 @@ export interface DayContent {
   readonly fun?: import('./fun').FunDef;
   /** T-212 v5 1단계(팀장 길게 보기·시계 가속, 걷는 동료). 없으면 기존 판 */
   readonly v5?: import('./v5').V5Def;
+  /** T-225 직급 외형·가벼운 성장. 없으면 기존 판 */
+  readonly growth?: import('./growth').GrowthDef;
 }
 
 export type DayPhase = 'intro' | 'day' | 'leave' | 'ended';

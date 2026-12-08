@@ -26,6 +26,7 @@ import { evaluateMissionConditions } from './modifiers';
 import type { CameraView } from '../camera';
 import { applyItemBoost, type CloakView, type DayItems } from './items';
 import { createRng } from '../rng';
+import { perkValue } from './growth';
 import {
   backPassCheck, backPassPoints, bump, comboMultiplier, earnedTitles, excuseOptions, freshStats, matchSituation, pickHighlight, pickLine,
   shrugLine, shrugSfxCandidates, sneakBonus, type DayStats, type ExcuseOption, type ResultFacts,
@@ -438,6 +439,8 @@ export class DaySim {
   // ── T-214 ⑦ 동료 선물·부탁 ──
   private giftRun: { plan: import('./v5').GiftOfferPlan; stage: 'pending' | 'offer' | 'hand' | 'got' | 'expire'; left: number; hand: number }[] = [];
   private giftCoffee: { left: number; mul: number } | null = null;
+  /** T-225 직급 능력 '첫 미션 익숙함'을 이미 썼는가 */
+  private firstPerkUsed = false;
   private giftMemo: { left: number; sec: number } | null = null;
   private giftFolder: { left: number; mul: number } | null = null;
   /** 택배 부탁: 놓을 칸 */
@@ -1854,14 +1857,17 @@ export class DaySim {
   /** ⑦ 믹스커피: 다음 미션 진행 수치 배율(유료 미션 스피드업과 같은 종류 → 큰 값 하나만) */
   private giftMissionParams(m: MissionRuntime, params: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> {
     const gc = this.giftCoffee;
-    if (!gc) return params;
+    // T-225 직급 능력 '첫 미션 익숙함'(같은 종류 → 큰 값 하나만)
+    const perk = !this.firstPerkUsed ? perkValue(this.content.growth, 'firstMissionProgressMul') : null;
+    if (!gc && perk === null) return params;
     const ops = this.itemsOn?.missionBoosts?.[m.def.id] ?? m.def.itemBoost;
     if (!ops || ops.length === 0) return params;
-    gc.left--;
-    if (gc.left <= 0) this.giftCoffee = null;
+    let want = 1;
+    if (gc) { want = Math.max(want, gc.mul); gc.left--; if (gc.left <= 0) this.giftCoffee = null; }
+    if (perk !== null) { want = Math.max(want, perk); this.firstPerkUsed = true; }
     const paid = this.itemsOn?.missionMul ?? 1;
-    // 콘텐츠는 이미 유료 배율로 바뀌어 있음 → 선물이 더 클 때만 차이만큼 더(곱하지 않고 큰 값)
-    return gc.mul > paid ? applyItemBoost(params, ops, gc.mul / paid) : params;
+    // 콘텐츠는 이미 유료 배율로 바뀌어 있음 → 선물·능력이 더 클 때만 차이만큼 더(곱하지 않고 큰 값)
+    return want > paid ? applyItemBoost(params, ops, want / paid) : params;
   }
 
   /** ② 자리 뒤 엿보기 시선(FloorSim extraGaze): 예고 warnSec 이상 지난 걷는 동료가 반경 안 + 내가 자리에서 딴짓 활동 중(토글·멈춤 = 0) */
@@ -2287,7 +2293,7 @@ export class DaySim {
   private makeActivity(m: MissionRuntime): ReturnType<typeof createActivity> {
     if (m.def.mechanic === 'remote_start_fetch' && m.job) return createGrabActivity(m.job, m.def.params);
     const fx = m === this.joinedMission ? m.def.accompliceEffect : undefined;
-    const p0 = this.giftCoffee ? this.giftMissionParams(m, m.def.params) : m.def.params;
+    const p0 = this.giftCoffee || (this.content.growth && !this.firstPerkUsed) ? this.giftMissionParams(m, m.def.params) : m.def.params;
     if (!fx) return createActivity(m.def.mechanic, p0);
     const params = fx.cupsRequired !== undefined ? { ...p0, cupsRequired: fx.cupsRequired } : p0;
     return createActivity(m.def.mechanic, params, fx.bitesRequiredMultiplier !== undefined ? { snackBiteMul: fx.bitesRequiredMultiplier } : {});
