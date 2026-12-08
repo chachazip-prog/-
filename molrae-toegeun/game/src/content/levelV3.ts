@@ -241,17 +241,23 @@ function crowdCheck(tables: Tables, req: V3Request, L: V3Layout, legend: Readonl
   const grid = buildGridMap(L.rows, legend);
   const patrols = arr(obj(tables['patrols'])['patrols']).map(obj).filter((p) => p['mapId'] === v3.sourceMapId);
   const ranges = new Map<string, [number, number]>();
-  const add = (who: string, ys: readonly number[]) => {
+  // T-214 V11 2D: 폭 11 넘는 층은 x 범위도 보고 11×win 사각 창으로 셈(폭 11 이하는 기존과 같음)
+  const xr = new Map<string, [number, number]>();
+  const W0 = L.rows[0]!.length, winX = 11;
+  const add = (who: string, ys: readonly number[], xs: readonly number[] = []) => {
     if (ys.length === 0) return;
     const r = ranges.get(who);
     const lo = Math.min(...ys), hi = Math.max(...ys);
     ranges.set(who, r ? [Math.min(r[0], lo), Math.max(r[1], hi)] : [lo, hi]);
+    if (xs.length) { const q = xr.get(who); const a = Math.min(...xs), b = Math.max(...xs); xr.set(who, q ? [Math.min(q[0], a), Math.max(q[1], b)] : [a, b]); }
   };
+  const lastXs: number[] = [];
   const pathYs = (wps: readonly O[], loop: boolean): number[] => {
     const ys: number[] = [];
+    lastXs.length = 0;
     for (let i = 0; i < wps.length; i++) {
-      ys.push(tile2(wps[i]).y);
-      if (i + 1 < wps.length || (loop && wps.length > 1)) for (const t of findPath(grid, tile2(wps[i]), tile2(wps[(i + 1) % wps.length])) ?? []) ys.push(t.y);
+      ys.push(tile2(wps[i]).y); lastXs.push(tile2(wps[i]).x);
+      if (i + 1 < wps.length || (loop && wps.length > 1)) for (const t of findPath(grid, tile2(wps[i]), tile2(wps[(i + 1) % wps.length])) ?? []) { ys.push(t.y); lastXs.push(t.x); }
     }
     return ys;
   };
@@ -263,7 +269,7 @@ function crowdCheck(tables: Tables, req: V3Request, L: V3Layout, legend: Readonl
     // BUG-019: 같은 액터의 다른 인스턴스(옆 팀 팀장 p_tl2_seat = team_lead #2)는 다른 사람. actorId만으로 묶으면 화면 인원을 1명 적게 셈
     const inst = p['instance'];
     const who = str(p['actorId'], id) + (inst !== undefined && inst !== null && inst !== 1 ? `#${String(inst)}` : '');
-    add(who, pathYs(arr(m['waypoints']).map(obj), p['loop'] !== false && p['kind'] !== 'seated'));
+    add(who, pathYs(arr(m['waypoints']).map(obj), p['loop'] !== false && p['kind'] !== 'seated'), lastXs);
   }
   // 팀장 = 자리 ∪ 순회 경로(같은 사람)
   const tl = L.spots['tl_seat'];
@@ -271,7 +277,7 @@ function crowdCheck(tables: Tables, req: V3Request, L: V3Layout, legend: Readonl
     for (const d of tourDestinations(v3, req.day)) {
       if (!tourOk.includes(d.id)) continue;
       const n = d.spots.find((s) => L.spots[s]);
-      if (n) add('team_lead', (findPath(grid, tl.tile, L.spots[n]!.tile) ?? []).map((t) => t.y));
+      if (n) { const pth = findPath(grid, tl.tile, L.spots[n]!.tile) ?? []; add('team_lead', pth.map((t) => t.y), pth.map((t) => t.x)); }
     }
   }
   // 배경 동료(npcs.background: fromDay·untilRank)
@@ -284,7 +290,7 @@ function crowdCheck(tables: Tables, req: V3Request, L: V3Layout, legend: Readonl
     const at = obj(beh === 'sit' ? b['seat'] : b['spot']);
     const wps = beh === 'walk' ? arr(b['waypoints']).map(obj) : [{ x: num(at['x'], 0), y: num(at['y'], 0), waitSec: 0 }];
     const m = mover({ id: str(b['id']), kind: beh === 'walk' ? 'route' : 'seated', loop: b['loop'] !== false, waypoints: wps });
-    if (m) add(`bg:${str(b['id'])}`, pathYs(arr(m['waypoints']).map(obj), beh === 'walk'));
+    if (m) add(`bg:${str(b['id'])}`, pathYs(arr(m['waypoints']).map(obj), beh === 'walk'), lastXs);
   }
   const seat = L.spots['player_seat']?.tile;
   const count = (exclude: (who: string) => boolean): { screen: number; floor: number; at: number } => {
@@ -292,9 +298,16 @@ function crowdCheck(tables: Tables, req: V3Request, L: V3Layout, legend: Readonl
     const list = [...ranges.entries()].filter(([w]) => !exclude(w));
     floor += list.length;
     for (let y0 = 0; y0 + win <= Math.max(win, L.rows.length); y0++) {
-      let n = 1; // 플레이어
-      for (const [, [a, b]] of list) if (b >= y0 && a < y0 + win) n++;
-      if (n > best) { best = n; at = y0; }
+      for (let x0 = 0; x0 === 0 || x0 + winX <= W0; x0++) {
+        let n = 1; // 플레이어
+        for (const [w, [a, b]] of list) {
+          if (!(b >= y0 && a < y0 + win)) continue;
+          const q = W0 > winX ? xr.get(w) : undefined;
+          if (q && !(q[1] >= x0 && q[0] < x0 + winX)) continue;
+          n++;
+        }
+        if (n > best) { best = n; at = y0; }
+      }
     }
     return { screen: best, floor, at };
   };
