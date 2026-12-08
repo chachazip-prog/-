@@ -157,3 +157,4 @@
 | T-212 | mt-client-dev | v5 1단계 구현: longLook, clockRush, walkerV5, 층 안내도·미니맵·점선·구역 토스트 | T-211 | 완료 |
 | T-213 | mt-game-designer | v5 1단계 키 켜고 조정(대충 봇 적발 20~30%, 위장 봇 칼퇴 70~80%), smoke 33일차 순시 QTE 실패 원인(T-211 데이터 추정) 해결, route.fallbackDestinations·rules.wayfinding 키 확정 | T-212 | 완료 |
 | T-214 | mt-client-dev | v5 2단계 구현(사무실 형태 5종 생성기 확장·미니맵 연동, NPC 선물·부탁), 데이터 없으면 off | T-213 | 진행 |
+| T-215 | mt-client-dev | 서버 도입 검토서(REQ-036) | - | 진행 |
