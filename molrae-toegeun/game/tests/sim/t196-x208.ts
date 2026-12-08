@@ -32,7 +32,7 @@ DaySim.prototype.step = function (this: DaySim) {
 
 function jobs(n: number): Job[] {
   const o: Job[] = [];
-  for (let d = 1; d <= 30; d++) for (let i = 0; i < n; i++) for (const b of ['disguise', 'careless', 'novice'])
+  for (let d = 1; d <= 30; d++) for (let i = 0; i < n; i++) for (const b of (process.env['X208_BOTS'] ?? 'disguise,careless,novice').split(','))
     for (const m of ['off', 'none', 'correct', 'wrong']) {
       const seed = `qa208-${d}-${i}`;
       o.push({ day: d, bot: b, seed, mode: m, rep: false });
@@ -40,6 +40,8 @@ function jobs(n: number): Job[] {
     }
   return o;
 }
+const ceoMemo = new Map<number, boolean>();
+function cacheCeo(T: ReturnType<typeof loadTables>, d: number): boolean { let v = ceoMemo.get(d); if (v === undefined) { v = !!(contentV3(T, d, 'm') as any).ceoVisit; ceoMemo.set(d, v); } return v; }
 if (wi >= 0) {
   const [k, of, n] = args.slice(wi + 1).map(Number) as [number, number, number];
   const T = loadTables(process.env['QA_DATA_DIR'] ?? 'data');
@@ -47,6 +49,7 @@ if (wi >= 0) {
   const file = join(OUT, `x208-${k}.jsonl`); let buf: string[] = [];
   for (let j = k; j < all.length; j += of) {
     const jb = all[j]!;
+    if (process.env['X208_CEO'] && !cacheCeo(T, jb.day)) continue;
     let c = cache.get(jb.day); if (!c) { c = contentV3(T, jb.day, 'm'); cache.set(jb.day, c); }
     const cc: DayContent = jb.mode === 'off' ? { ...c, fun: undefined } as DayContent : c;
     MODE = jb.mode; LAST = null; exTicks = 0; pauseViol = 0;
@@ -55,7 +58,7 @@ if (wi >= 0) {
       const r = runDay(cc, XB[jb.bot as keyof typeof XB]!, jb.seed, { maxSec: 300 });
       const res = (LAST as any)?.result; const H = c.floor.rules.fixedStepSec;
       row = { day: jb.day, bot: jb.bot, seed: jb.seed, mode: jb.mode, rep: jb.rep, outcome: r.outcome, stars: r.stars, timeSec: r.timeSec, peak: r.peak, work: r.work, slack: r.slack, caughtBy: r.caughtBy, caughtCause: r.caughtCause, missionsDone: r.missionsDone, leaveSec: r.leaveSec, closeCalls: r.closeCalls, gateFails: r.gateFails,
-        ceo: r.ceo, stats: res?.stats ?? null, exSec: exTicks * H, pauseViol, hl: res?.highlight?.id ?? null, titles: res?.titles ?? [] };
+        ceo: r.ceo, fair: { noLead: r.fair.onsetNoLead, lookShort: r.fair.lookShortTell, lookNoTell: (r.fair as any).lookWithoutTell, unexpl: r.fair.unexplainedRiseTicks, offscr: r.fair.offscreenGazeTicks }, stats: res?.stats ?? null, exSec: exTicks * H, pauseViol, hl: res?.highlight?.id ?? null, titles: res?.titles ?? [] };
     } catch (e) { row = { error: String((e as Error).stack ?? e), day: jb.day, bot: jb.bot, seed: jb.seed, mode: jb.mode }; }
     buf.push(JSON.stringify(row));
     if (buf.length >= 50) { appendFileSync(file, buf.join('\n') + '\n'); buf = []; }
