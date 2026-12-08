@@ -95,11 +95,13 @@ const ACTION_EST: Record<string, number> = { fetch_carry: 2, remote_start_fetch:
 
 /** 화면에 화살표가 그려지는 사원증 줄(GameScene edgeArrowKey와 같은 규칙: boss/guard/snitch/hr) */
 export function lanyardOf(sim: DaySim, n: PatrolNpc): string {
+  // T-223: 걷는 동료(v5, GameScene lanyard 'walker')는 배경 동료가 아니라 화살표 대상(offscreenArrow일 때)
+  if (n.def.role === 'walker' && process.env['QA_NOWALKER'] !== '1') return 'walker';
   const a = n.def.actorId ?? '';
   if (a.startsWith('background:')) return 'background';
   return sim.content.actors[a]?.lanyard ?? 'background';
 }
-export const ARROW_LANYARDS = new Set(['boss', 'guard', 'snitch', 'hr']);
+export const ARROW_LANYARDS = new Set(['boss', 'guard', 'snitch', 'hr', ...(process.env['QA_NOWALKER'] === '1' ? [] : ['walker'])]);
 
 export class Bot {
   private r: Rng;
