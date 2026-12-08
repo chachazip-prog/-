@@ -9,7 +9,7 @@ import type { GridMap, Tile } from '../core/grid';
 import { nearestWalkable } from '../core/grid';
 import type { WaypointDef } from '../core/patrol';
 import type { BackgroundDef } from '../core/day/types';
-import { seededSeq, type ClockRushDef, type LongLookDef, type WalkerDef } from '../core/day/v5';
+import { seededSeq, type ClockRushDef, type GiftEffect, type GiftItemDef, type GiftOfferPlan, type GiftsDef, type LongLookDef, type WalkerDef } from '../core/day/v5';
 import type { Dir } from '../core/vision';
 
 type O = Record<string, unknown>;
@@ -158,5 +158,68 @@ export function applyWalkers(npcsTable: O, background: BackgroundDef[], c: Walke
       glanceSfx: str(glance['tellSfx'], 'sfx_look_swish'),
       seat: c.seat,
     },
+  };
+}
+
+// ── T-214 ⑦ 동료 선물·부탁(npcGifts) ──
+
+function giftEffectOf(e: O): GiftEffect | null {
+  switch (e['type']) {
+    case 'missionProgressMul': return { type: 'missionProgressMul', value: Math.max(1, num(e['value'], 1.3)), missions: Math.max(1, Math.floor(num(e['missions'], 1))) };
+    case 'leadTellAdd': return { type: 'leadTellAdd', sec: Math.max(0, num(e['sec'], 0.2)), count: Math.max(1, Math.floor(num(e['count'], 2))) };
+    case 'moveSuspicionMul': return { type: 'moveSuspicionMul', value: Math.min(1, Math.max(0, num(e['value'], 0.8))), sec: Math.max(0, num(e['sec'], 15)) };
+    case 'moveSpeedMul': return { type: 'moveSpeedMul', value: Math.min(1, Math.max(0.5, num(e['value'], 0.85))), dropWithinPathTiles: Math.max(1, Math.floor(num(e['dropWithinPathTiles'], 6))) };
+    case 'deliverToLead': return { type: 'deliverToLead', sec: Math.max(1, num(e['sec'], 15)), radiusTiles: Math.max(0.5, num(e['radiusTiles'], 1.5)), failSuspicion: Math.max(0, num(e['failSuspicion'], 0.1)) };
+    default: return null;
+  }
+}
+
+/**
+ * 오늘 선물·부탁 계획(시드 day-{day}-gift, 모든 사용자 같음). 블록: tables.gifts.npcGifts 또는 fun.npcGifts(먼저 찾은 것).
+ * givers: 좋은 것 = 공범(앉은 순찰 accomplice, minDay 이상)·앉은/선 배경 동료, 부탁 = 걷는 동료·지정 배경 동료(ask.giverIds)
+ */
+export function giftsOf(tables: Readonly<Record<string, unknown>>, day: number, rankId: string,
+  cand: { goodGivers: readonly string[]; askGivers: readonly string[] }, dayPhaseSec: number, warn: Warn): GiftsDef | undefined {
+  const b = obj(obj(tables['gifts'])['npcGifts'] ?? obj(tables['fun'])['npcGifts']);
+  if (!on(b) || day < num(b['fromDay'], 6)) return undefined;
+  const items: GiftItemDef[] = [];
+  for (const [id, x0] of Object.entries(obj(b['items']))) {
+    const x = obj(x0);
+    if (x['enabled'] === false) continue;
+    const eff = giftEffectOf(obj(x['effect']));
+    if (!eff) { warn.push(`npcGifts.items.${id}.effect 알 수 없음 → 제외`); continue; }
+    items.push({
+      id, kind: x['kind'] === 'ask' ? 'ask' : 'good', effect: eff, icon: str(x['icon'], ''),
+      nameKey: str(x['nameKey'], `gift.${id}.name`), lineKey: typeof x['lineKey'] === 'string' ? x['lineKey'] : null,
+      doneKey: typeof x['doneKey'] === 'string' ? x['doneKey'] : null,
+    });
+  }
+  const cnt = obj(obj(b['countByRank'])[rankId]);
+  const rnd = seededSeq(str(b['seed'], 'day-{day}-gift').replace('{day}', String(day)));
+  const pickN = (r: readonly [number, number]) => r[0] + Math.floor(rnd() * (r[1] - r[0] + 1));
+  const [w0, w1] = range2(b['windowFrac'], [0.15, 0.7]);
+  const offers: GiftOfferPlan[] = [];
+  const used = new Set<string>();
+  for (const kind of ['good', 'ask'] as const) {
+    const n = pickN(range2(cnt[kind], [0, 0]));
+    const pool = items.filter((i) => i.kind === kind);
+    const givers = (kind === 'good' ? cand.goodGivers : cand.askGivers).filter((g) => !used.has(g));
+    for (let k = 0; k < n && pool.length && givers.length; k++) {
+      const item = pool[Math.floor(rnd() * pool.length) % pool.length]!;
+      const gi = Math.floor(rnd() * givers.length) % givers.length;
+      const giverId = givers.splice(gi, 1)[0]!;
+      used.add(giverId);
+      offers.push({ item, giverId, atSec: Math.round((w0 + (w1 - w0) * rnd()) * dayPhaseSec * 10) / 10 });
+    }
+  }
+  if (offers.length === 0) return undefined;
+  offers.sort((a, c) => a.atSec - c.atSec);
+  return {
+    offers,
+    receiveRadiusTiles: Math.max(0.5, num(b['receiveRadiusTiles'], 1.5)),
+    handTellSec: Math.max(0.4, num(b['handTellSec'], 0.6)),
+    offerSec: Math.max(3, num(b['offerSec'], 20)),
+    sfxHand: str(b['sfxHand'], 'sfx_hey'),
+    sfxGot: str(b['sfxGot'], 'sfx_pop'),
   };
 }

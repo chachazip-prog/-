@@ -54,6 +54,8 @@ export interface V5Def {
   readonly longLook?: LongLookDef;
   readonly clockRush?: ClockRushDef;
   readonly walker?: WalkerDef;
+  /** T-214 ⑦ 동료 선물·부탁 */
+  readonly gifts?: GiftsDef;
 }
 
 /** 시드 문자열 → [0,1) 수열(FNV-1a + xorshift). 판 RNG와 분리 */
@@ -65,4 +67,44 @@ export function seededSeq(seed: string): () => number {
     s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0;
     return s / 4294967296;
   };
+}
+
+// ── T-214 v5 2단계 ⑦ 동료 선물·부탁(npcGifts) ──
+
+export type GiftEffect =
+  | { readonly type: 'missionProgressMul'; readonly value: number; readonly missions: number }
+  | { readonly type: 'leadTellAdd'; readonly sec: number; readonly count: number }
+  | { readonly type: 'moveSuspicionMul'; readonly value: number; readonly sec: number }
+  | { readonly type: 'moveSpeedMul'; readonly value: number; readonly dropWithinPathTiles: number }
+  | { readonly type: 'deliverToLead'; readonly sec: number; readonly radiusTiles: number; readonly failSuspicion: number };
+
+export interface GiftItemDef {
+  readonly id: string;
+  readonly kind: 'good' | 'ask';
+  readonly effect: GiftEffect;
+  /** 말풍선 아이콘(아틀라스 프레임, 없으면 도형) */
+  readonly icon: string;
+  readonly nameKey: string;
+  readonly lineKey: string | null;
+  readonly doneKey: string | null;
+}
+
+/** 오늘 계획된 선물·부탁 하나(시드로 확정) */
+export interface GiftOfferPlan {
+  readonly item: GiftItemDef;
+  /** 주는 사람 NPC id(배경 동료·공범·걷는 동료) */
+  readonly giverId: string;
+  /** 근무 구간 시각(초) */
+  readonly atSec: number;
+}
+
+export interface GiftsDef {
+  readonly offers: readonly GiftOfferPlan[];
+  readonly receiveRadiusTiles: number;
+  /** 건네기 손짓 전조(초, ≥ 0.4) */
+  readonly handTellSec: number;
+  /** 제안 유지 시간(초). 지나면 사라짐 */
+  readonly offerSec: number;
+  readonly sfxHand: string;
+  readonly sfxGot: string;
 }

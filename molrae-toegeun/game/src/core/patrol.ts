@@ -549,6 +549,13 @@ export class PatrolNpc {
     return true;
   }
 
+  /** T-214 ⑦ 포스트잇 선물: 지금 돌아보기 전조를 sec만큼 늘림(전조 중일 때만). 성공 여부 */
+  extendTell(sec: number): boolean {
+    if (this.mode !== 'tell' || this.tellKind !== 'look' || sec <= 0) return false;
+    this.timer += sec;
+    return true;
+  }
+
   /** T-212 앉은 대기(idle) 중이며 다음이 돌아보기 판단인가 */
   get seatIdle(): boolean { return !!this.def.seated && this.mode === 'wait' && this.seatLookPending; }
 

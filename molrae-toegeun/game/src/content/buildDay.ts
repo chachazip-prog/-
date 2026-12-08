@@ -106,7 +106,7 @@ function accompliceEffectOf(e: O): NonNullable<MissionDef['accompliceEffect']> {
 
 import { hhmm } from './time';
 import { buildFun } from './funRules';
-import { applyWalkers, clockRushOf, longLookOf } from './v5Rules';
+import { applyWalkers, clockRushOf, giftsOf, longLookOf } from './v5Rules';
 import type { V5Def } from '../core/day/v5';
 export { hhmm };
 
@@ -917,6 +917,12 @@ export function buildDayContent(tables: Tables, day: number, warn: BuildWarnings
     if (ll) v5.longLook = ll;
     const cr = castHasTl ? clockRushOf(tlSim) : undefined;
     if (cr) v5.clockRush = cr;
+    // T-214 ⑦: 좋은 것 = 공범(앉은 순찰)·앉은/선 배경 동료, 부탁 = 걷는 동료·옆 팀 배경 동료(기존 인물만, 새 인물 없음)
+    const accSeat = cast.filter((d) => d.actorId === 'accomplice' && d.seated).map((d) => d.id);
+    const goodGivers = [...accSeat, ...background.filter((x) => x.behavior !== 'walk').map((x) => x.npc.id)];
+    const askGivers = [...background.filter((x) => x.npc.role === 'walker').map((x) => x.npc.id), ...background.filter((x) => x.npc.id === 'bg_next_team_a' && x.npc.role !== 'walker').map((x) => x.npc.id)];
+    const gf = giftsOf(tables, day, rankId, { goodGivers: goodGivers.filter((g) => !askGivers.includes(g)), askGivers }, dayPhaseSecFinal, warn);
+    if (gf) v5.gifts = gf;
   }
   const maxOn = num(obj(rules['characters'])['maxOnFloor'], 8);
   if (cast.length + background.length + 1 > maxOn) warn.push(`days.${day}: 층 인원 ${cast.length + background.length + 1} > ${maxOn}`);

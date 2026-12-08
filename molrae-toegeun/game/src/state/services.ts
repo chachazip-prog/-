@@ -9,6 +9,7 @@ import type { ItemId } from '../core/day/items';
 import { careerNeedsSubmit } from '../meta/career';
 import { loadEntitlements, loadHelpers, loadInventory, loadProgress, saveEntitlements, saveHelpers, saveInventory, saveProgress } from './progress';
 import { v4 } from './v4';
+import { cloud, notifyCloud } from '../cloud';
 
 /** 상품 → 지급 내용(소모성). 광고 제거는 null */
 function grantsOf(sku: string): Partial<Record<ItemId, number>> | null {
@@ -28,6 +29,7 @@ export async function grantOrderNow(orderId: string, sku: string): Promise<boole
     const inv = await loadInventory(s);
     const r = grantOrder(inv, v4().items, orderId, g);
     if (!r.already) await saveInventory(s, r.inv);
+    notifyCloud({ kind: 'order', orderId, sku }); // T-216: 서버 주문 기록(기다리지 않음, 멱등)
     return true;
   } catch { return false; }
 }
@@ -90,6 +92,13 @@ export async function intakeInviteLink(): Promise<InviteIntake | null> {
   const store = await loadHelpers(s, h.invite.storageKey);
   const r = acceptInvite(store, h, code);
   if (r.result === 'added') await saveHelpers(s, h.invite.storageKey, r.store);
+  // T-216 양방향: 링크에 숫자 토큰이 있으면 서버에 짝 기록(내가 보낸 적 있는 코드 중 마지막 것을 함께). 꺼져 있으면 아무것도 안 함
+  const token = new URLSearchParams((getPlatform().initialUrl().split('?')[1] ?? '').split('#')[0]).get(cloud().inviteTokenParam);
+  if (token && /^\d{10}$/.test(token) && (r.result === 'added' || r.result === 'duplicate')) {
+    const own = (r.result === 'added' ? r.store : store).own;
+    const mine = own[own.length - 1] ?? null;
+    notifyCloud({ kind: 'inviteAccept', token, code: mine });
+  }
   intakeDone = { result: r.result, code, dropped: r.dropped };
   return intakeDone;
 }

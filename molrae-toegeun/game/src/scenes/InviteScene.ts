@@ -8,6 +8,7 @@ import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../config/display';
 import { getStrings } from '../content';
 import { encodeInvite, helperNickKey, rememberOwn } from '../meta/invite';
 import { getPlatform } from '../platform';
+import { cloud, cloudInviteToken } from '../cloud';
 import { color } from '../render/palette';
 import { loadHelpers, saveHelpers } from '../state/progress';
 import { v4 } from '../state/v4';
@@ -80,7 +81,10 @@ export class InviteScene extends Phaser.Scene {
         const code = { look, nick };
         const plat = getPlatform();
         void (async () => {
-          const link = await plat.share.createLink(`?${H.invite.queryParam}=${encodeInvite(H, code)}`);
+          // T-216 양방향(서버 켜졌을 때만): 숫자 토큰을 덧붙임. 못 받으면 지금처럼 토큰 없는 링크
+          const tok = await cloudInviteToken(code);
+          const extra = tok ? `&${cloud().inviteTokenParam}=${tok}` : '';
+          const link = await plat.share.createLink(`?${H.invite.queryParam}=${encodeInvite(H, code)}${extra}`);
           if (link) {
             const st = await loadHelpers(plat.storage, H.invite.storageKey);
             await saveHelpers(plat.storage, H.invite.storageKey, rememberOwn(st, H, code));

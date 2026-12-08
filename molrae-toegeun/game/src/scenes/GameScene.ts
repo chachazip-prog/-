@@ -278,7 +278,8 @@ export class GameScene extends Phaser.Scene {
     this.t = 0;
     this.toastLeft = 0;
     const map = this.sim.floor.map;
-    this.offsetX = Math.floor((LOGICAL_WIDTH - map.width * TILE) / 2);
+    // T-214: 화면보다 넓은 층(wide·ㄷ자)은 왼쪽 정렬 + 카메라 가로 스크롤
+    this.offsetX = map.width * TILE > LOGICAL_WIDTH ? 0 : Math.floor((LOGICAL_WIDTH - map.width * TILE) / 2);
     this.cameras.main.setBackgroundColor(color('dark'));
 
     this.buildMap();
@@ -755,6 +756,12 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /** T-214 가로 스크롤(px). 폭 11 이하 층은 0 */
+  private cameraLeft(): number {
+    const cam = this.sim.floor.camera;
+    return cam?.scrollsHorizontally ? Math.round(cam.left * TILE) : 0;
+  }
+
   private cameraTop(): number {
     const cam = this.sim.floor.camera;
     return cam ? Math.round(cam.top * TILE) : 0;
@@ -765,6 +772,7 @@ export class GameScene extends Phaser.Scene {
     const t = this.t;
     const str = getStrings();
     this.cameras.main.scrollY = this.cameraTop();
+    this.cameras.main.scrollX = this.cameraLeft();
 
     // 위험 단계: BGM 2스템과 화면 테두리가 같은 단계·같은 히스테리시스(visualCues.dangerBorder.followsBgmHysteresis)
     const threats = new Map<PatrolNpc, Threat>();
@@ -966,7 +974,7 @@ export class GameScene extends Phaser.Scene {
       const bubbleOn = (this.sayLeft.has(npc) || talkWarn || qteHere) && !facQuiet;
       v.bubble.setVisible(bubbleOn);
       if (bubbleOn) {
-        placeText(v.bubble, Math.min(LOGICAL_WIDTH - 58, Math.max(58, sx)), headY - 13, 0.5, 1);
+        { const cl = this.cameraLeft(); placeText(v.bubble, Math.min(cl + LOGICAL_WIDTH - 58, Math.max(cl + 58, sx)), headY - 13, 0.5, 1); }
         fitPanel(v.bubbleBg, v.bubble, 3, 2);
       } else v.bubbleBg.setVisible(false);
 
@@ -976,6 +984,18 @@ export class GameScene extends Phaser.Scene {
       const demo = this.demo && npc.def.actorId === this.demo.actor;
       if (ak && !floor.isOnScreen(npc) && (demo || th === 'turning' || th === 'approaching') && npc.gazeMultiplier >= 0 && arrowIdx < this.arrows.length) {
         if ((th === 'turning' || demo) && !blink) continue;
+        const camL = this.cameraLeft();
+        // T-214: 세로로는 보이는데 좌우 밖이면 좌우 가장자리 화살표(같은 프레임 회전)
+        const cm = floor.camera;
+        if (cm?.scrollsHorizontally && npc.y >= cm.visibleTop && npc.y <= cm.visibleBottom) {
+          const right = npc.x > cm.visibleRight;
+          const dist = right ? npc.x - cm.visibleRight : cm.visibleLeft - npc.x;
+          const ar = this.arrows[arrowIdx++]!;
+          if (v.lanyard === 'walker') ar.setTint(color('mid')); else ar.clearTint();
+          ar.setFrame(`${ak}/down_${dist < 3 ? 3 : dist < 7 ? 2 : 1}`).setVisible(true).setAngle(right ? -90 : 90)
+            .setPosition(right ? LOGICAL_WIDTH - ARROW_MARGIN : ARROW_MARGIN, Math.round(Phaser.Math.Clamp(sy - this.cameraTop(), HUD_TOP_PX + ARROW_MARGIN, LOGICAL_HEIGHT - deckBottomPx() - ARROW_MARGIN)));
+          continue;
+        }
         const above = npc.y < (floor.camera?.visibleTop ?? 0);
         const edgeTiles = above ? (floor.camera?.visibleTop ?? 0) - npc.y : npc.y - (floor.camera?.visibleBottom ?? 0);
         const size = edgeTiles < 3 ? 3 : edgeTiles < 7 ? 2 : 1;
@@ -983,7 +1003,7 @@ export class GameScene extends Phaser.Scene {
         const ay = above ? HUD_TOP_PX + ARROW_MARGIN : LOGICAL_HEIGHT - deckBottomPx() - ARROW_MARGIN;
         if (v.lanyard === 'walker') ar.setTint(color('mid')); else ar.clearTint();
         ar.setFrame(`${ak}/down_${size}`).setVisible(true).setAngle(above ? 180 : 0)
-          .setPosition(Math.round(Phaser.Math.Clamp(sx, ARROW_MARGIN, LOGICAL_WIDTH - ARROW_MARGIN)), ay);
+          .setPosition(Math.round(Phaser.Math.Clamp(sx - camL, ARROW_MARGIN, LOGICAL_WIDTH - ARROW_MARGIN)), ay);
       }
       void camTop;
     }
@@ -1251,7 +1271,7 @@ export class GameScene extends Phaser.Scene {
         if (cy >= cam.visibleTop && cy <= cam.visibleBottom) continue;
         const above = cy < cam.visibleTop;
         const ar = this.missionArrows[ai++]!;
-        const x = Phaser.Math.Clamp(this.offsetX + tg.x * TILE + TILE / 2, ARROW_MARGIN, LOGICAL_WIDTH - ARROW_MARGIN);
+        const x = Phaser.Math.Clamp(this.offsetX + tg.x * TILE + TILE / 2 - this.cameraLeft(), ARROW_MARGIN, LOGICAL_WIDTH - ARROW_MARGIN);
         ar.setVisible(true).setAngle(above ? 180 : 0).setPosition(Math.round(x), above ? HUD_TOP_PX + ARROW_MARGIN + 10 : LOGICAL_HEIGHT - deckBottomPx() - ARROW_MARGIN - 10);
       }
     }

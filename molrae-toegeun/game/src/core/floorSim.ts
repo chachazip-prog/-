@@ -180,6 +180,8 @@ export class FloorSim {
   readonly camera: CameraModel | null;
   hooks: FloorHooks;
   outcome: Outcome = 'playing';
+  /** T-214 ⑦ 동료 부탁(택배) 이동 배율. 1 = 기존 */
+  playerSpeedMul = 1;
   /** 경과 시간(초, 고정 스텝 누적) */
   time = 0;
   steps = 0;
@@ -438,7 +440,7 @@ export class FloorSim {
     const p = this.player;
     const wasTalked = p.mode === 'talked';
     this.handleBlocking(dt);
-    p.step(dt, this.rules.playerSpeedTilesPerSec);
+    p.step(dt, this.playerSpeedMul === 1 ? this.rules.playerSpeedTilesPerSec : this.rules.playerSpeedTilesPerSec * this.playerSpeedMul);
     this.drainManual();
     // 말걸기 중에는 목적지를 지우지 않는다(D-039: 종료 후 같은 목적지로 자동 재개)
     if (p.mode !== 'moving' && p.mode !== 'talked' && !p.paused) this.destination = null;

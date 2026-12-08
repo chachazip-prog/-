@@ -133,5 +133,13 @@ export function createMockPlatform(opts: MockOptions = {}): Platform {
     share: new MockShare(),
     safeAreaInsets: cssSafeAreaInsets,
     haptic: () => { /* 로컬: 진동 없음 */ },
+    // T-216 로컬 서버 테스트용 가짜 익명 키(기기 저장). ?anonKey=… 로 다른 사용자 흉내
+    anonymousKey: async () => {
+      const forced = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('anonKey') : null;
+      if (forced) return forced;
+      let k = await storage.getItem('mt.mock.anonKey');
+      if (!k) { k = `mock-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`; await storage.setItem('mt.mock.anonKey', k); }
+      return k;
+    },
   };
 }

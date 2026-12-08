@@ -2,7 +2,7 @@
  * T-214 v5 2단계 ⑤ 사무실 형태(design/v5-spec.md §2-1). v3 생성기가 만든 세로 층(폭 11)을 형태별로 다시 배치한다.
  * - tall: 그대로(기존 맵 해시 불변)
  * - wide: 세로 층을 이음 행에서 둘로 잘라 나란히(왼쪽 = 팀 쪽, 오른쪽 = 로비 쪽). 사이 벽에 옆문 2~3개 → 22폭, 좌우 스크롤
- * - U_atrium: wide와 같은 배치, 사이 벽을 난간(railChar, 통행 불가·시선 통과)으로 바꾸고 위·아래 옆문만 → ㄷ자 + 중정
+ * - U_atrium: wide와 같은 배치, 아래쪽 옆문만 열고 그 위 사이 벽 전체를 난간(railChar, 통행 불가·시선 통과)으로 → U(ㄷ)자 + 중정
  * - L: 위쪽 블록(로비 포함)과 아래 블록을 오른쪽으로 5칸 밀고 가로 복도로 이음 → 16폭, 모퉁이 하나
  * - stair: generateV3가 모듈 그룹(데이터)을 끼움(여기서는 처리 없음)
  * [근사·추측] 사양의 ㄱ자(16×36~46, 날개 7폭)·ㄷ자(16폭) 치수는 모듈이 11폭 고정이라 위 방식으로 근사. 새 모듈(7폭) 데이터가 생기면 교체.
@@ -29,6 +29,8 @@ export interface ShapesCfg {
   readonly floorChar: string;
   readonly sideDoors: readonly [number, number];
   readonly lShift: number;
+  /** V16: 자리 → 게이트 최소 난간 노출 칸 수 상한(0 = 노출 없는 우회로 필수) */
+  readonly maxRailExposedTiles: number;
   readonly seed: string;
   /** 계단 통로 모듈 그룹·하루 확률(없으면 끼우지 않음) */
   readonly stair: { readonly group: string; readonly fromDay: number; readonly chance: number } | null;
@@ -62,6 +64,7 @@ export function parseShapes(layout: O): ShapesCfg | null {
     floorChar: str(b['floorChar'], '.'),
     sideDoors: [Math.max(1, num(sd[0], 2)), Math.max(1, num(sd[1], 3))],
     lShift: Math.max(2, Math.floor(num(b['lShiftTiles'], 5))),
+    maxRailExposedTiles: Math.max(0, Math.floor(num(b['maxRailExposedTiles'], 4))),
     seed: str(b['seed'], 'day-{day}-shape'),
     stair: st['enabled'] === true && typeof st['group'] === 'string'
       ? { group: st['group'], fromDay: num(st['fromDay'], 16), chance: Math.max(0, Math.min(1, num(st['chance'], 0.5))) } : null,
@@ -106,7 +109,9 @@ export function applyShape(L: V3Layout, shape: ShapeId, legend: Readonly<Record<
   if (L.seams.length < 3) return null;
   const rnd = seededSeq(`${L.seed}|shape|${shape}`);
   // 자를 이음 행: 첫 이음(게이트 홀 아래, V10③)은 남기고, 높이 비율에 가장 가까운 것
-  const want = H * (shape === 'L' ? 0.4 : 0.5);
+  // 자르는 높이·아래 블록 정렬은 시도마다 달리 해 거리 예산(V03)에 맞는 배치를 찾음
+  const want = H * (shape === 'L' ? 0.35 + rnd() * 0.15 : shape === 'U_atrium' ? 0.45 + rnd() * 0.15 : 0.4 + rnd() * 0.2);
+  const alignBottom = rnd() < 0.5;
   const cut = L.seams.slice(1).reduce((b, s) => (Math.abs(s.y - want) < Math.abs(b.y - want) ? s : b), L.seams[1]!);
   const ys = cut.y;
   let W2: number, ax: number, ay: number, bx: number, by: number, H2: number;
@@ -126,6 +131,9 @@ export function applyShape(L: V3Layout, shape: ShapeId, legend: Readonly<Record<
     // 왼쪽 = 아래 블록(팀 쪽, 맨 위 벽 1행), 오른쪽 = 위 블록(로비·게이트, 아래 벽 1행)
     W2 = W * 2; ax = W; ay = 0; bx = 0; by = 1;
     H2 = Math.max(ys + 1, by + (H - ys - 1));
+    // wide: 팀 쪽(왼쪽)을 아래에 붙이고 옆문은 아래 절반에만 → 자리 → 옆문 → 로비(위) 게이트로 거리 예산(V03 31~43) 유지
+    // wide: 팀 쪽 아래 붙임(옆문 아래 절반). U: 시도마다 위/아래 붙임을 바꿔 거리 예산에 맞는 배치를 찾음
+    if (shape === 'wide' || alignBottom) by = H2 - (H - ys - 1);
   }
   const canvas: string[][] = Array.from({ length: H2 }, () => Array.from({ length: W2 }, () => wallChar));
   for (let y = 0; y < ys; y++) for (let x = 0; x < W; x++) canvas[y + ay]![x + ax] = L.rows[y]![x]!;
@@ -139,17 +147,21 @@ export function applyShape(L: V3Layout, shape: ShapeId, legend: Readonly<Record<
       const r = canvas[y]!;
       if (walkCh(legend, r[W - 2]) && walkCh(legend, r[W + 1]) && !walkCh(legend, r[W - 1]) && !walkCh(legend, r[W])) cands.push(y);
     }
+    if (shape === 'wide') { const lo = Math.floor(H2 * (0.6 + rnd() * 0.15)); for (let i = cands.length - 1; i >= 0; i--) if (cands[i]! < lo) cands.splice(i, 1); }
     if (cands.length < 2) return null;
     let pick: number[];
     if (shape === 'U_atrium') {
-      // ㄷ자: 맨 위 쪽 하나 + 맨 아래 쪽 하나(사이 = 중정 난간)
-      pick = [cands[0]!, cands[cands.length - 1]!];
-      if (pick[1]! - pick[0]! < 6) return null;
-      for (let y = pick[0]! + 1; y < pick[1]!; y++) {
+      // ㄷ(U)자: 아래 연결 띠에만 옆문(가장 아래 후보 1~2개), 그 위 사이 벽 전체 = 중정 난간 → 자리(왼쪽 날개) → 아래 → 오른쪽 날개 → 로비 게이트
+      // 연결 높이는 시도마다 55~85% 사이(그 아래 사이 벽은 그대로 벽)
+      const aim = H2 * (0.55 + rnd() * 0.3);
+      const bottom = cands.reduce((b, y) => (Math.abs(y - aim) < Math.abs(b - aim) ? y : b), cands[0]!);
+      pick = cands.filter((y) => y <= bottom && bottom - y <= 3 && (y === bottom || bottom - y >= 2)).slice(-2);
+      const top = 1;
+      for (let y = top; y < Math.min(...pick); y++) {
         const r = canvas[y]!;
-        // 양쪽이 모두 벽인 사이 벽만 난간으로(이음 행·구석 벽은 그대로). 한쪽이라도 안쪽이 바닥이어야 의미 있음
         if (!walkCh(legend, r[W - 1]) && !walkCh(legend, r[W]) && (walkCh(legend, r[W - 2]) || walkCh(legend, r[W + 1]))) { r[W - 1] = cfg.railChar; r[W] = cfg.railChar; }
       }
+      if (!canvas.some((r) => r[W - 1] === cfg.railChar)) return null;
     } else {
       const n = Math.min(cands.length, cfg.sideDoors[0] + Math.floor(rnd() * (cfg.sideDoors[1] - cfg.sideDoors[0] + 1)));
       const order = cands.map((y) => ({ y, k: rnd() })).sort((a, b) => a.k - b.k).map((o) => o.y);
@@ -196,7 +208,7 @@ export function applyShape(L: V3Layout, shape: ShapeId, legend: Readonly<Record<
 }
 
 /**
- * V16(형태): ㄷ자는 자리 → 게이트 사이 '난간 옆(8방향 이웃)을 지나지 않는' 우회로가 1개 이상(억울 방지).
+ * V16(형태): ㄷ자는 자리 → 게이트 사이 '난간과 가로로 맞닿은 칸을 지나지 않는' 우회로가 1개 이상(억울 방지).
  * wide는 옆문 2개 이상(applyShape가 보장). 반환: 실패 사유(없으면 null)
  */
 export function validateShape(L: V3Layout, shape: ShapeId, legend: Readonly<Record<string, LegendEntry>>, cfg: ShapesCfg): string | null {
@@ -205,23 +217,27 @@ export function validateShape(L: V3Layout, shape: ShapeId, legend: Readonly<Reco
   if (!seat || !gate) return 'V16 자리·게이트 없음';
   const H = L.rows.length, W = L.rows[0]!.length;
   const nearRail = (x: number, y: number) => {
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (L.rows[y + dy]?.[x + dx] === cfg.railChar) return true;
-    return false;
+    // 난간 건너편에서 보이는 칸 = 난간과 가로로 맞닿은 칸(옆문 칸은 난간이 위·아래라 제외)
+    return L.rows[y]?.[x - 1] === cfg.railChar || L.rows[y]?.[x + 1] === cfg.railChar;
   };
-  const seen = new Uint8Array(W * H);
-  const q: number[] = [seat.y * W + seat.x];
-  seen[q[0]!] = 1;
-  while (q.length) {
-    const i = q.shift()!;
+  // 0-1 BFS: 난간에 노출된 칸을 지날 때마다 비용 1. 최소 노출 칸 수 ≤ maxRailExposedTiles면 통과
+  const cost = new Int32Array(W * H).fill(1 << 30);
+  const dq: number[] = [seat.y * W + seat.x];
+  cost[dq[0]!] = 0;
+  let head = 0;
+  const front: number[] = [];
+  while (head < dq.length || front.length) {
+    const i = front.length ? front.pop()! : dq[head++]!;
     const x = i % W, y = (i - x) / W;
-    if (x === gate.x && y === gate.y) return null;
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
       const nx = x + dx, ny = y + dy;
-      if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
-      const j = ny * W + nx;
-      if (seen[j] || !walkCh(legend, L.rows[ny]![nx]) || (nearRail(nx, ny) && !(nx === gate.x && ny === gate.y))) continue;
-      seen[j] = 1; q.push(j);
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H || !walkCh(legend, L.rows[ny]![nx])) continue;
+      const j = ny * W + nx, w = nearRail(nx, ny) ? 1 : 0;
+      if (cost[i]! + w < cost[j]!) { cost[j] = cost[i]! + w; if (w === 0) front.push(j); else dq.push(j); }
     }
   }
-  return 'V16 난간 노출 없는 퇴근 우회로 없음';
+  const c = cost[gate.y * W + gate.x]!;
+  if (c <= cfg.maxRailExposedTiles) return null;
+  if (c >= 1 << 30) return 'V16 퇴근 경로 없음';
+  return `V16 난간 노출 최소 ${c}칸 > ${cfg.maxRailExposedTiles}`;
 }

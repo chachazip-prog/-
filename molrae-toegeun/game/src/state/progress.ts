@@ -14,6 +14,7 @@ import type { StorageAdapter } from '../platform';
 import { normalizeProgress, toV1, type ProgressV2 } from '../meta/career';
 import { normalizeInventory, type InventoryV1 } from '../meta/inventory';
 import { freshHelpers, normalizeHelpers, type HelpersStore } from '../meta/invite';
+import { notifyCloud } from '../cloud';
 
 /** 하위 호환 이름: 기존 코드의 Progress = v2 */
 export type Progress = ProgressV2;
@@ -48,6 +49,7 @@ export async function saveProgress(s: StorageAdapter, p: Progress): Promise<void
     await s.setItem(PROGRESS_V2, JSON.stringify({ ...p, v: 2 }));
     await s.setItem(PROGRESS_V1, JSON.stringify(toV1(p)));
   } catch (e) { console.warn('[progress] 저장 실패', e); }
+  notifyCloud({ kind: 'progress' }); // T-216: 서버 저장이 꺼져 있으면 아무것도 안 함
 }
 
 /** (구) 하루 결과 반영: 다음 날 해금 = ★1 이상. v4 경로는 meta/career.applyDayResultV2 */

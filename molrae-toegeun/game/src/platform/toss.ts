@@ -3,7 +3,7 @@
  * API 시그니처 출처: npm 패키지 dist/index.d.ts (상세: game/docs/platform-integration.md)
  * 이 모듈은 platform/index.ts에서 동적 import로만 불러와 mock 환경 번들 진입 경로에서 분리한다.
  */
-import { Device, Environment, Game, IAP, SafeArea, Share, Storage, loadFullScreenAd, showFullScreenAd } from '@apps-in-toss/web-framework';
+import { Device, Environment, Game, IAP, SafeArea, Share, Storage, User, loadFullScreenAd, showFullScreenAd } from '@apps-in-toss/web-framework';
 import { cssSafeAreaInsets } from './safeArea';
 import { GRANT_TIMEOUT_MS, withTimeout } from './iapTimeout';
 import type {
@@ -181,6 +181,14 @@ export function createTossPlatform(units: AdUnitConfig): Platform {
     share: new TossShare(),
     iap: new TossIap(),
     // T-199 F2 세이프 진동. SDK 3.10 Device.triggerHaptic(generateHapticFeedback는 deprecated). [확인 필요] 실기기 체감·설정 연동
+    anonymousKey: async () => {
+      // [확인-타입] User.getAnonymousKey(5.232.0+): 미지원이면 throw. hash는 게임별로 다름 [검색]
+      try {
+        if (!User.getAnonymousKey.isSupported()) return null;
+        const r = await User.getAnonymousKey();
+        return r && r.type === 'HASH' && typeof r.hash === 'string' && r.hash ? r.hash : null;
+      } catch { return null; }
+    },
     haptic: (type) => { try { void Device.triggerHaptic({ type }).catch(() => {}); } catch { /* 미지원 */ } },
     // 딥링크 쿼리(?inv=…) 읽기. [확인 필요] 샌드박스 intoss-private:// 스킴으로 쿼리가 웹뷰 location까지 전달되는지 실측 전 → 둘 다 본다
     initialUrl: () => {

@@ -261,6 +261,11 @@ export interface DayStats {
   excuse?: number;
   excuseOk?: number;
   excuseWrong?: number;
+  // ── T-214 ⑦ 동료 선물·부탁(블록이 켜진 날만) ──
+  giftsGot?: number;
+  asksGot?: number;
+  asksDone?: number;
+  asksFailed?: number;
 }
 
 export function freshStats(): DayStats {

@@ -408,7 +408,7 @@ export function generateV3Day(req: V3Request, withVariety = true): V3Result | nu
   // T-214 ⑤ 형태(layout.shapes, 없으면 null = 기존 생성·해시 그대로). 저작일(authoredMapDays 이하)은 tall
   const shapes = parseShapes(obj(req.tables['layout']));
   const prevRank = req.planFor && shapes ? str(req.planFor(req.day - 1)['rankId'], req.rankId) : req.rankId;
-  const shape: ShapeId = shapes && req.day > v3.authoredMapDays ? shapeForDay(shapes, req.day, req.rankId, prevRank) : 'tall';
+  let shape: ShapeId = shapes && req.day > v3.authoredMapDays ? shapeForDay(shapes, req.day, req.rankId, prevRank) : 'tall';
   const stairGroup = shapes && req.day > v3.authoredMapDays && stairToday(shapes, req.day) ? shapes.stair!.group : null;
   const rank = rankRow(req.tables, req.rankId);
   const dr = arr(rank['dayRange']);
@@ -429,7 +429,11 @@ export function generateV3Day(req: V3Request, withVariety = true): V3Result | nu
   const base = req.seedOverride ?? `layout-day-${req.day}`;
   const failures: string[] = [];
   let res: V3Result | null = null;
+  // T-214: 형태 날은 시도를 다 써도 못 만들면 같은 시드 순서로 tall을 다시 시도(수작업 층 폴백 대신). tall 날은 기존 그대로 1회전
+  const rounds: ShapeId[] = shape === 'tall' ? ['tall'] : [shape, 'tall'];
+  for (let ri = 0; ri < rounds.length && !res; ri++)
   for (let i = 0; i < v3.maxAttempts; i++) {
+    shape = rounds[ri]!;
     const seed = attemptSeed(base, i);
     const g = generateV3(genCtx, seed);
     if (!g.layout) { failures.push(`${seed}: ${g.fail.code} ${g.fail.detail}`); continue; }

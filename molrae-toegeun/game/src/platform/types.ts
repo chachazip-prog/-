@@ -94,6 +94,11 @@ export interface Platform {
    * T-199 F2: 짧은 진동(햅틱). 토스 = SDK Device.triggerHaptic, 로컬 = 아무것도 안 함. 실패·미지원은 조용히 무시.
    * 선택 필드: 없는 어댑터(테스트용 등)는 진동 없음
    */
+  /**
+   * T-216(D-182) 게임 전용 익명 사용자 키(= getUserKeyForGame, SDK 3.x 이름 User.getAnonymousKey의 hash). 서버 연동이 켜졌을 때만 부른다.
+   * 미지원·실패면 null. 키는 로그에 찍지 않고 서버 세션 발급에만 쓴다
+   */
+  anonymousKey?(): Promise<string | null>;
   haptic?(type: 'tickWeak' | 'tap' | 'tickMedium' | 'softMedium' | 'basicWeak' | 'basicMedium' | 'success'): void;
 }
 

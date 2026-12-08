@@ -106,6 +106,11 @@ export type DayEvent =
    */
   /** T-212 v5: longLook = 팀장 길게 보기 전조 시작, clockRush = 시계 보기 가속 시작, peekWarn = 걷는 동료가 내 자리 뒤로 다가옴(발소리 예고) */
   | { t: number; type: 'v5'; kind: 'longLook' | 'clockRush' | 'peekWarn'; npc?: string }
+  /**
+   * T-214 ⑦ 동료 선물·부탁: offer = 말풍선 표시 시작(내용 공개), hand = 건네기 손짓 전조(handTellSec), got = 받음(효과 시작),
+   * done = 부탁 완료(택배 놓기·결재 전달), fail = 부탁 시간 초과, expire = 안 받고 지나감, end = 효과 끝
+   */
+  | { t: number; type: 'gift'; stage: 'offer' | 'hand' | 'got' | 'done' | 'fail' | 'expire' | 'end'; id: string; kind: 'good' | 'ask'; npc: string }
   | { t: number; type: 'excuse'; stage: 'ask' | 'ok' | 'wrong'; npc: string | null; actor: string; key: string | null; timeout?: boolean; caught?: boolean };
 
 /** F8 추궁 화면 상태(씬·QA 봇) */
@@ -430,6 +435,15 @@ export class DaySim {
   /** 걷는 동료별 내 자리 접근 예고 누적(초) */
   private peekWarn = new Map<PatrolNpc, number>();
   private walkerHinted = false;
+  // ── T-214 ⑦ 동료 선물·부탁 ──
+  private giftRun: { plan: import('./v5').GiftOfferPlan; stage: 'pending' | 'offer' | 'hand' | 'got' | 'expire'; left: number; hand: number }[] = [];
+  private giftCoffee: { left: number; mul: number } | null = null;
+  private giftMemo: { left: number; sec: number } | null = null;
+  private giftFolder: { left: number; mul: number } | null = null;
+  /** 택배 부탁: 놓을 칸 */
+  giftParcel: { id: string; npc: string; drop: Tile } | null = null;
+  /** 결재 부탁: 남은 초·전달 칸 */
+  giftSign: { id: string; npc: string; left: number; total: number; target: Tile; radius: number; fail: number } | null = null;
 
   // ── 이어하기(D-050) ──
   continued = false;
@@ -445,6 +459,10 @@ export class DaySim {
     this.excuseAuto = opts.excuseAuto ?? null;
     this.v5Walker = content.v5?.walker ?? null;
     if (content.v5?.longLook) this.llRng = createRng(`${seed}|longlook`);
+    if (content.v5?.gifts) {
+      this.giftRun = content.v5.gifts.offers.map((plan) => ({ plan, stage: 'pending' as const, left: 0, hand: 0 }));
+      this.stats.giftsGot = 0; this.stats.asksGot = 0; this.stats.asksDone = 0; this.stats.asksFailed = 0;
+    }
     // T-205: 켜진 블록의 통계만 만든다(꺼진 날 결과 객체 불변)
     if (content.fun?.combo) { this.stats.comboMax = 0; this.stats.comboBonus = 0; }
     if (content.fun?.backPass) { this.stats.backPasses = 0; this.stats.backPassPoints = 0; this.stats.backPassesBy = {}; }
@@ -1209,7 +1227,9 @@ export class DaySim {
     const k = this.follower ? (this.content.accomplice?.suspicionGainMultiplier ?? 1) : 1;
     // T-199 F3: 슬쩍 퇴근 중 근무 시간(가방 든 채) 배율
     const sn = this.sneakingInWorkHours ? (this.content.fun?.sneakLeave?.suspicionMulBeforeLeaveClock ?? 1) : 1;
-    return this.postureRate(base) * k * this.carryMul() * sn;
+    // T-214 ⑦ 빈 서류철: 걷는 중 의심 배율(유료 아이템에 같은 종류 없음)
+    const gf = this.giftFolder && this.floor.player.mode === 'moving' ? this.giftFolder.mul : 1;
+    return this.postureRate(base) * k * this.carryMul() * sn * gf;
   }
 
   /** 들고 돌아오는 중(택배 상자·출력물·컵, carry 변형) 이동 의심 배율(params.carryMovingMul, 여럿이면 최댓값) */
@@ -1691,6 +1711,7 @@ export class DaySim {
         }
       }
     }
+    if (v.gifts) this.giftStep(dt, v.gifts);
     // ② 걷는 동료: 첫 출발 때 튜토리얼 1회, 내 자리 뒤 접근 예고(발소리)
     const w = this.v5Walker;
     if (!w) return;
@@ -1710,6 +1731,135 @@ export class DaySim {
       if (prev === undefined) this.push({ t: this.time, type: 'v5', kind: 'peekWarn', npc: n.def.id });
       this.peekWarn.set(n, (prev ?? 0) + dt);
     }
+  }
+
+  // ── T-214 ⑦ 동료 선물·부탁(판 안 전용, 시드 확정, 받기 전 내용 공개) ──
+
+  /** 선물·부탁 상태(씬·QA 봇) */
+  get giftsView(): { id: string; kind: 'good' | 'ask'; npc: string; stage: string; atSec: number; left: number }[] {
+    return this.giftRun.map((g) => ({ id: g.plan.item.id, kind: g.plan.item.kind, npc: g.plan.giverId, stage: g.stage, atSec: g.plan.atSec, left: g.stage === 'hand' ? g.hand : g.left }));
+  }
+
+  private giftStep(dt: number, d: import('./v5').GiftsDef): void {
+    const f = this.floor, p = f.player.pos;
+    const live = (this.phase === 'day' || this.phase === 'leave') && !this.frozenAll && !this.clockPaused;
+    if (!live) return;
+    for (const g of this.giftRun) {
+      const it = g.plan.item;
+      if (g.stage === 'got' || g.stage === 'expire') continue;
+      const npc = f.findNpc((n) => n.def.id === g.plan.giverId);
+      const ev = (stage: 'offer' | 'hand' | 'got' | 'expire') => this.push({ t: this.time, type: 'gift', stage, id: it.id, kind: it.kind, npc: g.plan.giverId });
+      if (g.stage === 'pending') {
+        if (this.phase !== 'day' || this.dayTime < g.plan.atSec) { if (this.phase === 'leave') g.stage = 'expire'; continue; }
+        if (this.dayTime > g.plan.atSec + d.offerSec) { g.stage = 'expire'; continue; }
+        if (!npc) continue;
+        g.stage = 'offer'; g.left = d.offerSec; ev('offer');
+        continue;
+      }
+      // 퇴근 단계가 되거나 주는 사람이 사라지면 끝(퇴근길 부탁 없음)
+      if (!npc || this.phase === 'leave') { g.stage = 'expire'; ev('expire'); continue; }
+      const near = Math.hypot(p.x - npc.x, p.y - npc.y) <= d.receiveRadiusTiles + 1e-9;
+      if (g.stage === 'offer') {
+        g.left -= dt;
+        if (near) { g.stage = 'hand'; g.hand = d.handTellSec; ev('hand'); }
+        else if (g.left <= 0) { g.stage = 'expire'; ev('expire'); }
+        continue;
+      }
+      // hand: 반경을 벗어나면 취소(피하기), 멈춰도(위장) 계속 진행 = 부탁은 위장으로 못 막음
+      if (!near) { g.stage = 'offer'; continue; }
+      g.hand -= dt;
+      if (g.hand <= 1e-9) { g.stage = 'got'; this.giftApply(g.plan); ev('got'); }
+    }
+    // 효과 시간
+    const end = (id: string, kind: 'good' | 'ask', npc: string, stage: 'end' | 'done' | 'fail') => this.push({ t: this.time, type: 'gift', stage, id, kind, npc });
+    if (this.giftFolder) { this.giftFolder.left -= dt; if (this.giftFolder.left <= 0) { this.giftFolder = null; end('gift_folder', 'good', '', 'end'); } }
+    const pc = this.giftParcel;
+    if (pc) {
+      if (this.phase === 'leave' || Math.hypot(p.x - (pc.drop.x + 0.5), p.y - (pc.drop.y + 0.5)) <= 1 + 1e-9) {
+        // 놓기(또는 퇴근 시작 = 자동 해제, 퇴근 속도 디버프 없음)
+        f.playerSpeedMul = 1;
+        this.giftParcel = null;
+        if (this.phase !== 'leave') { this.stats.asksDone = (this.stats.asksDone ?? 0) + 1; end(pc.id, 'ask', pc.npc, 'done'); } else end(pc.id, 'ask', pc.npc, 'end');
+      }
+    }
+    const sg = this.giftSign;
+    if (sg) {
+      if (Math.hypot(p.x - (sg.target.x + 0.5), p.y - (sg.target.y + 0.5)) <= sg.radius + 1e-9) {
+        this.giftSign = null; this.stats.asksDone = (this.stats.asksDone ?? 0) + 1; end(sg.id, 'ask', sg.npc, 'done');
+      } else if (this.phase === 'leave') { this.giftSign = null; end(sg.id, 'ask', sg.npc, 'end'); }
+      else {
+        sg.left -= dt;
+        if (sg.left <= 0) {
+          this.giftSign = null;
+          this.stats.asksFailed = (this.stats.asksFailed ?? 0) + 1;
+          addSuspicion(f.suspicion, this.content.floor.rules.suspicion, sg.fail);
+          end(sg.id, 'ask', sg.npc, 'fail');
+        }
+      }
+    }
+  }
+
+  private giftApply(plan: import('./v5').GiftOfferPlan): void {
+    const e = plan.item.effect;
+    if (plan.item.kind === 'good') this.stats.giftsGot = (this.stats.giftsGot ?? 0) + 1;
+    else this.stats.asksGot = (this.stats.asksGot ?? 0) + 1;
+    switch (e.type) {
+      case 'missionProgressMul': this.giftCoffee = { left: e.missions, mul: e.value }; break;
+      case 'leadTellAdd': this.giftMemo = { left: e.count, sec: e.sec }; break;
+      case 'moveSuspicionMul': this.giftFolder = { left: e.sec, mul: e.value }; break;
+      case 'moveSpeedMul': {
+        // 놓을 칸: 받은 칸에서 경로 dropWithinPathTiles 칸 안 가장 먼 통행 칸(같으면 시드 해시 순)
+        const drop = this.giftDropTile(e.dropWithinPathTiles, plan.item.id);
+        if (!drop) break;
+        this.floor.playerSpeedMul = e.value;
+        this.giftParcel = { id: plan.item.id, npc: plan.giverId, drop };
+        break;
+      }
+      case 'deliverToLead': {
+        const seat = this.content.spots['tl_seat']?.tile ?? this.floor.findNpc((n) => n.def.actorId === 'team_lead' && !!n.def.seated)?.def.waypoints[0];
+        if (!seat) break;
+        this.giftSign = { id: plan.item.id, npc: plan.giverId, left: e.sec, total: e.sec, target: { x: seat.x, y: seat.y }, radius: e.radiusTiles, fail: e.failSuspicion };
+        break;
+      }
+    }
+  }
+
+  private giftDropTile(maxD: number, id: string): Tile | null {
+    const map = this.floor.map, W = map.width, s = this.floor.player.tile;
+    const dist = new Int32Array(W * map.height).fill(-1);
+    const q = [s.y * W + s.x];
+    dist[q[0]!] = 0;
+    let best: { i: number; d: number; h: number } | null = null;
+    for (let qi = 0; qi < q.length; qi++) {
+      const i = q[qi]!, d = dist[i]!;
+      if (d > 0 && map.kinds[i] !== 'seat') {
+        const h = (Math.imul(i + 1, 2654435761) ^ id.length) >>> 0;
+        if (!best || d > best.d || (d === best.d && h < best.h)) best = { i, d, h };
+      }
+      if (d >= maxD) continue;
+      const x = i % W, y = (i - x) / W;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= W || ny >= map.height) continue;
+        const j = ny * W + nx;
+        if (dist[j] !== -1 || !map.walkable[j]) continue;
+        dist[j] = d + 1; q.push(j);
+      }
+    }
+    return best ? { x: best.i % W, y: Math.floor(best.i / W) } : null;
+  }
+
+  /** ⑦ 믹스커피: 다음 미션 진행 수치 배율(유료 미션 스피드업과 같은 종류 → 큰 값 하나만) */
+  private giftMissionParams(m: MissionRuntime, params: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> {
+    const gc = this.giftCoffee;
+    if (!gc) return params;
+    const ops = this.itemsOn?.missionBoosts?.[m.def.id] ?? m.def.itemBoost;
+    if (!ops || ops.length === 0) return params;
+    gc.left--;
+    if (gc.left <= 0) this.giftCoffee = null;
+    const paid = this.itemsOn?.missionMul ?? 1;
+    // 콘텐츠는 이미 유료 배율로 바뀌어 있음 → 선물이 더 클 때만 차이만큼 더(곱하지 않고 큰 값)
+    return gc.mul > paid ? applyItemBoost(params, ops, gc.mul / paid) : params;
   }
 
   /** ② 자리 뒤 엿보기 시선(FloorSim extraGaze): 예고 warnSec 이상 지난 걷는 동료가 반경 안 + 내가 자리에서 딴짓 활동 중(토글·멈춤 = 0) */
@@ -2135,8 +2285,9 @@ export class DaySim {
   private makeActivity(m: MissionRuntime): ReturnType<typeof createActivity> {
     if (m.def.mechanic === 'remote_start_fetch' && m.job) return createGrabActivity(m.job, m.def.params);
     const fx = m === this.joinedMission ? m.def.accompliceEffect : undefined;
-    if (!fx) return createActivity(m.def.mechanic, m.def.params);
-    const params = fx.cupsRequired !== undefined ? { ...m.def.params, cupsRequired: fx.cupsRequired } : m.def.params;
+    const p0 = this.giftCoffee ? this.giftMissionParams(m, m.def.params) : m.def.params;
+    if (!fx) return createActivity(m.def.mechanic, p0);
+    const params = fx.cupsRequired !== undefined ? { ...p0, cupsRequired: fx.cupsRequired } : p0;
     return createActivity(m.def.mechanic, params, fx.bitesRequiredMultiplier !== undefined ? { snackBiteMul: fx.bitesRequiredMultiplier } : {});
   }
 
@@ -3424,6 +3575,12 @@ export class DaySim {
         }
       } else if (e.type === 'tell') {
         this.coverHintOnTell(e.npc);
+        // T-214 ⑦ 포스트잇: 팀장 돌아보기 전조 count회 +sec초(길게 보기 포함)
+        const gm = this.giftMemo;
+        if (gm) {
+          const n = this.floor.findNpc((x) => x.def.id === e.npc);
+          if (n && n.def.actorId === 'team_lead' && n.extendTell(gm.sec) && --gm.left <= 0) { this.giftMemo = null; this.push({ t: this.time, type: 'gift', stage: 'end', id: 'gift_memo', kind: 'good', npc: '' }); }
+        }
       } else if (e.type === 'caught') {
         let best: PatrolNpc | null = null;
         this.floor.npcs.forEach((n, i) => { if (this.floor.seeing[i] && (!best || n.gazeMultiplier > best.gazeMultiplier)) best = n; });
