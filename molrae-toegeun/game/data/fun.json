@@ -407,5 +407,167 @@
       "wrong": "sfx_gasp"
     },
     "bubbleSec": 1.8
+  },
+  "tattle": {
+    "enabled": false,
+    "_note": "T-227(design/tension-spec.md §1, D-190) 🔧 개발 미구현. 기존 INT-03(정의로운 동료 보고 달리기)을 '추격전'으로 강화. enabled=false면 INT-03 그대로",
+    "extendsInterrupt": "INT-03",
+    "interceptWithoutSnack": {
+      "enabled": true,
+      "radiusTiles": 1.0,
+      "holdSec": 0.8,
+      "lineKey": "tattle.intercept_bare",
+      "_why": "간식 없어도 옆에 붙으면 '잠깐만요!'로 0.8초 붙잡아 무마(간식 있으면 기존처럼 즉시 무마 + 반응)"
+    },
+    "seatDisguise": {
+      "durationSec": 1.5,
+      "checkedAt": "arrival",
+      "_why": "기존 look_innocent 그대로(자리에서 1.5초 열일)"
+    },
+    "chaseUi": {
+      "showPath": true,
+      "remainingBar": true,
+      "bgmStage": "alert",
+      "arrowLanyard": "snitch"
+    },
+    "arrival": {
+      "suspicionAdd": 0.15,
+      "forcedLook": true,
+      "marks": true,
+      "_why": "기존 값 유지(+0.15·팀장 확인). marks=true면 §2 찍힘 상태로 들어감"
+    },
+    "maxPerDayByRank": {
+      "staff": 1,
+      "assistant_manager": 1,
+      "manager": 2,
+      "deputy_general_manager": 2,
+      "general_manager": 2,
+      "executive": 2
+    },
+    "cooldownSec": 15,
+    "tellSec": 0.6,
+    "minRunTiles": 6,
+    "_minRunNote": "동료→팀장 경로가 6칸 미만이면 추격전 생략(따라잡을 시간이 없어 억울함). 📐 동료 1.5칸/초 vs 나 3.0칸/초, 6칸 = 4초"
+  },
+  "marked": {
+    "enabled": false,
+    "_note": "T-227(tension-spec §2) 🔧 개발 미구현. 그날 의심이 한 번 triggerSuspicion 이상이면 팀장이 '찍음'. 전조 길이·페이크 상한·화면 밖 무판정 불변",
+    "triggerSuspicion": 0.6,
+    "alsoOnTattleArrival": true,
+    "effects": {
+      "leadIdleMul": 0.8,
+      "longLookExtraPerDay": 1,
+      "walkerGazeMul": 1.0,
+      "_why": "대기만 20% 짧게, 길게 보기 +1회. 전조 시간은 그대로"
+    },
+    "recover": {
+      "calmSec": 15,
+      "suspicionBelow": 0.3,
+      "_why": "의심이 0.3 아래이고 15초 동안 의심이 오르지 않으면 풀림"
+    },
+    "maxPerDay": 2,
+    "ui": {
+      "leadIcon": "ui/suspect",
+      "hudBadgeKey": "marked.badge",
+      "enterLineKey": "marked.enter",
+      "leaveLineKey": "marked.leave",
+      "sfxEnter": "sfx_chair_creak"
+    }
+  },
+  "elevatorRush": {
+    "enabled": false,
+    "_note": "T-227(tension-spec §3) 🔧 개발 미구현. 퇴근 시작 때 엘리베이터 출발 시각을 보여 주고 카운트다운. 타면 대기 짧음, 놓치면 다음 엘리베이터까지 대기 + 퇴근하는 팀장이 로비로 옴(적발 없음, 어색한 동승). 게이트 뒤 로비 안전(safeAfterGate) 불변",
+    "replacesWaitSecRange": true,
+    "departAfterLeaveStart": {
+      "packSec": true,
+      "pathMul": 1.35,
+      "extraSec": 3.0,
+      "_why": "출발 = 퇴근 시작 + 짐 싸기 + 자리→출구 최단 ÷ 3.0 × 1.35 + 게이트 + 3초. 조심 플레이(멈춤 포함) 약 70%가 타는 여유"
+    },
+    "caughtWaitSec": 0.8,
+    "missedWaitSec": 3.5,
+    "_waitNote": "📐 기존 대기 1.5~3.0초 → 타면 0.8, 놓치면 3.5(최악 +0.5초, 판 최대 95초 유지)",
+    "missed": {
+      "leadArrivesAtSec": 2.0,
+      "leadTellSec": 0.6,
+      "leadTellSfx": "sfx_footsteps_1",
+      "lineKey": "elevator.missed_lead",
+      "noEarlyLeaveBonus": true,
+      "suspicionAdd": 0.0
+    },
+    "caught": {
+      "lineKey": "elevator.caught",
+      "sfx": "sfx_elevator_ding"
+    },
+    "hud": {
+      "countdownKey": "elevator.countdown",
+      "warnUnderSec": 5,
+      "blinkHz": 2
+    }
+  },
+  "tensionAudio": {
+    "enabled": false,
+    "_note": "T-227(tension-spec §4) 🔧 개발 미구현. 소리·화면 연출만(판정 불변). 소리를 꺼도 같은 정보가 화면으로 나옴(visualCues.alwaysOn)",
+    "heartbeat": {
+      "sfx": "sfx_suspicion_loop",
+      "_sfxRequest": "새 소리 sfx_heartbeat(사운드 요청) 생기면 sfx를 교체. 그 전에는 기존 의심 루프를 bpm에 맞춰 재생",
+      "stages": [
+        {
+          "suspicionMin": 0.3,
+          "bpm": 80,
+          "volume": 0.3
+        },
+        {
+          "suspicionMin": 0.5,
+          "bpm": 105,
+          "volume": 0.5
+        },
+        {
+          "suspicionMin": 0.7,
+          "bpm": 130,
+          "volume": 0.7
+        }
+      ],
+      "alsoWhenMarked": true,
+      "visual": "vignette_pulse",
+      "_flashNote": "130bpm = 2.17Hz ≤ 3Hz(광과민 기준)"
+    },
+    "footsteps": {
+      "sources": [
+        "team_lead",
+        "director",
+        "hr_inspector",
+        "security_guard",
+        "snitch",
+        "walker"
+      ],
+      "onlyThreatStages": [
+        "approaching",
+        "turning"
+      ],
+      "offscreenOnly": true,
+      "sfx": [
+        "sfx_footsteps_1",
+        "sfx_footsteps_2",
+        "sfx_footsteps_3"
+      ],
+      "volumeByPathTiles": [
+        [
+          12,
+          0.2
+        ],
+        [
+          8,
+          0.5
+        ],
+        [
+          4,
+          0.9
+        ]
+      ],
+      "panByDirection": true,
+      "visual": "edge_arrow_size",
+      "_why": "멀면 작게, 가까우면 크게. 화살표 크기와 같은 단계"
+    }
   }
 }

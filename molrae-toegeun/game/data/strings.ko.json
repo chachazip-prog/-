@@ -755,7 +755,14 @@
     "settings.server_delete_done": "서버 기록을 지웠어요. 이 휴대폰은 이제 서버에 저장하지 않아요.",
     "settings.server_delete_failed": "지금은 지울 수 없어요. 잠시 뒤에 다시 해 주세요.",
     "invite.default_identity_note": "아직 내 동료를 꾸민 적이 없다면, 모습과 별명은 자동으로 하나 골라서 보내져요. '동료 보내기'에서 언제든 바꿀 수 있어요.",
-    "invite.accepted_back": "{helper} 님도 내 링크를 받아 줬어요! 동료 목록에 합류했어요"
+    "invite.accepted_back": "{helper} 님도 내 링크를 받아 줬어요! 동료 목록에 합류했어요",
+    "tattle.intercept_bare": "\"잠깐만요! 그거 제가 하려던 거예요\"",
+    "marked.badge": "찍힘",
+    "marked.enter": "팀장님이 나를 찍었다… 당분간 조심!",
+    "marked.leave": "팀장님 관심이 식었다. 휴",
+    "elevator.countdown": "엘리베이터 {sec}초 뒤 출발",
+    "elevator.caught": "엘리베이터 탑승! 문 닫힘 버튼 연타",
+    "elevator.missed_lead": "\"어? 같이 내려가요~\" (어색한 30초의 시작)"
   },
   "uiIcons": {
     "prep.ceo_forecast": "ui_icon_megaphone",
