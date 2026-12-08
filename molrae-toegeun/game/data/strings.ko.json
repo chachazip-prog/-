@@ -728,7 +728,8 @@
     "floorguide.missions": "오늘 할 일",
     "floorguide.skip": "톡 해서 건너뛰기",
     "tutorial.tut_walker": "돌아다니는 동료도 눈치가 빨라요. 지나갈 땐 일하는 척!",
-    "tutorial.tut_lead_monitor": "팀장님은 보통 모니터만 봐요. 의자가 삐걱하면 곧 돌아봐요!"
+    "tutorial.tut_lead_monitor": "팀장님은 보통 모니터만 봐요. 의자가 삐걱하면 곧 돌아봐요!",
+    "zone.stair_corridor": "계단식 복도"
   },
   "uiIcons": {
     "prep.ceo_forecast": "ui_icon_megaphone",

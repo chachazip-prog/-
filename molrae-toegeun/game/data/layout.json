@@ -2446,6 +2446,55 @@
         }
       ],
       "_designNote": "T-148 사내 헬스장(과장~ 선택 모듈). 위쪽 = 남녀 탈의실(사물함 벽 l·샤워 칸 W·가림막 문 +)이 5열 축으로 좌우 대칭, 아래쪽 = 운동 공간(정수기 V 2개 = 엄폐). 탈의실 안은 화장실과 같은 안전 규칙. 탈의실 사이 폭 1 통로 2행(V06 ≤ 6). 운동 기구 그림은 바닥 장식(통행·시선 영향 없음)"
+    },
+    {
+      "id": "link_stair",
+      "group": "stair",
+      "tags": [
+        "middle"
+      ],
+      "rows": [
+        "#....######",
+        "##....#####",
+        "###....####",
+        "####....###",
+        "#####....##"
+      ],
+      "mirrorable": true,
+      "weightByComplexity": [
+        1.0,
+        1.0
+      ],
+      "minComplexity": 0.0,
+      "provides": [],
+      "spots": {},
+      "routeNodes": {
+        "n_stair_top": [
+          2,
+          0
+        ],
+        "n_stair_mid": [
+          4,
+          2
+        ],
+        "n_stair_bot": [
+          6,
+          4
+        ]
+      },
+      "zones": [
+        {
+          "id": "stair_corridor",
+          "nameKey": "zone.stair_corridor",
+          "rect": [
+            1,
+            0,
+            9,
+            5
+          ]
+        }
+      ],
+      "_designNote": "T-217(v5-spec §2-1 stair). 계단식 대각 통로: 행마다 통로(폭 4)가 1열씩 옆으로 밀림(4방향 이동이라 지그재그). 모서리 벽이 대각선 시선을 끊어 짧은 엄폐 점프가 생김. 좌우 반전으로 두 방향. 새 타일 없음(벽·바닥). 높이 5 + 이음 1 = 퇴근 거리 약 +2칸(+0.7초) — layout.shapes.stair로만 끼움(optionalPool 아님)"
     }
   ],
   "assembly": {
@@ -3765,5 +3814,62 @@
       "signPictogram": "public_standard_no_body_lines",
       "_note": "T-152(S-03·S-08): 시설 안 그림 범위. 두 쪽 시설은 같은 그림(표지만 다름). 칸 안 플레이어는 그리지 않고 닫힌 문으로 표현. 표지는 공공시설 표준 픽토그램 수준, 허리·가슴 신체선·리본 장식 금지. design/gender-design.md §9-1"
     }
+  },
+  "shapes": {
+    "enabled": true,
+    "fromDay": 8,
+    "maxNonTallShare": 0.5,
+    "noRepeatDays": true,
+    "seed": "day-{day}-shape",
+    "railChar": "g",
+    "floorChar": ".",
+    "sideDoors": [
+      2,
+      3
+    ],
+    "lShiftTiles": 5,
+    "maxRailExposedTiles": 4,
+    "catalog": {
+      "L": {
+        "enabled": true,
+        "fromDay": 8,
+        "shareByRank": {
+          "staff": 0.2,
+          "assistant_manager": 0.15,
+          "manager": 0.15,
+          "deputy_general_manager": 0.15,
+          "general_manager": 0.15,
+          "executive": 0.15
+        }
+      },
+      "U_atrium": {
+        "enabled": true,
+        "fromDay": 16,
+        "shareByRank": {
+          "assistant_manager": 0.2,
+          "manager": 0.2,
+          "deputy_general_manager": 0.2,
+          "general_manager": 0.2,
+          "executive": 0.2
+        }
+      },
+      "wide": {
+        "enabled": true,
+        "fromDay": 28,
+        "shareByRank": {
+          "manager": 0.2,
+          "deputy_general_manager": 0.2,
+          "general_manager": 0.2,
+          "executive": 0.2
+        }
+      }
+    },
+    "stair": {
+      "enabled": true,
+      "group": "stair",
+      "fromDay": 16,
+      "chance": 0.3
+    },
+    "_note": "T-217(v5-spec §2-1, D-183, REQ-033). 개발 T-214 키(src/content/layoutGen/v4shape.ts). 1~7일 tall 고정(fromDay 8), 저작일(authoredMapDays 2 이하) tall. 비기본 합 ≤ 0.5(maxNonTallShare, 넘으면 비례 축소), 같은 형태 이틀 연속 금지. 형태 날 40회 실패 시 같은 시드 순서로 tall(수작업 폴백 대신). railChar 'g' = 기존 유리벽 범례(통행 불가·시선 통과) 재사용 → 새 타일 0B. 거리 예산(V03 31~43)·V12 시간 예산·V11 화면 인원은 모든 형태 동일 적용. shareByRank는 '추첨 비율'이고 실제 출현은 거리 예산 통과율만큼 낮음(실측은 _t217Survey)"
   }
 }
