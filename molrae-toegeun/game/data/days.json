@@ -382,17 +382,18 @@
         "tut_accomplice"
       ],
       "dayPhaseSec": 50,
+      "_t203Note": "T-203(D-170): 미션 순서 커피→간식→화장실(기존 커피→화장실→간식). 공범 강제 커피 뒤 화장실 원정이 겹쳐 할당량·필수 미션 부족(위장 봇 칼퇴 30%) → 짧은 자리 미션을 둘째로. 위장 봇 30 → 60%",
       "missions": [
         {
           "eventId": "coffee",
           "unlockAtSec": 3
         },
         {
-          "eventId": "restroom",
+          "eventId": "snack",
           "unlockAtSec": 15
         },
         {
-          "eventId": "snack",
+          "eventId": "restroom",
           "unlockAtSec": 30
         }
       ],
@@ -559,18 +560,19 @@
         "tut_hr"
       ],
       "dayPhaseSec": 50,
+      "_t203Note": "T-203(D-170): 미션 순서 간식→화장실→커피(기존 화장실 4→커피 18→간식 32). 화장실 뒤 커피를 시작할 시간이 없어 찝찝 퇴근이 많았음. 위장 봇 53 → 90%",
       "missions": [
         {
-          "eventId": "restroom",
+          "eventId": "snack",
           "unlockAtSec": 4
         },
         {
-          "eventId": "coffee",
-          "unlockAtSec": 18
+          "eventId": "restroom",
+          "unlockAtSec": 14
         },
         {
-          "eventId": "snack",
-          "unlockAtSec": 32
+          "eventId": "coffee",
+          "unlockAtSec": 30
         }
       ],
       "missionsRequired": 2,
@@ -745,6 +747,7 @@
       "titleKey": "day.13.title",
       "tutorialIds": [],
       "dayPhaseSec": 50,
+      "_t203Note": "T-203(D-170): 쇼핑 해금 16 → 10초, 근태 점검(INT-05) 24 → 36초. 화장실에서 돌아오는 순간 근태 점검 카운트다운(약 18초)이 겹쳐 둘째 미션을 못 했음(위장 봇 칼퇴 0~2%). 위장 봇 0 → 67%",
       "missions": [
         {
           "eventId": "restroom",
@@ -752,7 +755,7 @@
         },
         {
           "eventId": "shopping",
-          "unlockAtSec": 16
+          "unlockAtSec": 10
         },
         {
           "eventId": "coffee",
@@ -777,7 +780,7 @@
         },
         {
           "id": "INT-05",
-          "atSec": 24.0
+          "atSec": 36.0
         }
       ],
       "leaveInterrupts": [
@@ -862,17 +865,18 @@
       "titleKey": "day.15.title",
       "tutorialIds": [],
       "dayPhaseSec": 50,
+      "_t203Note": "T-203(D-170): 미션 순서 쇼핑 3→커피 12→화장실 30(기존 커피→화장실→쇼핑). 화장실 원정이 근무 중반을 차지해 할당량 미달 야근이 55%였음. 위장 봇 20 → 57%",
       "missions": [
         {
-          "eventId": "coffee",
+          "eventId": "shopping",
           "unlockAtSec": 3
         },
         {
-          "eventId": "restroom",
-          "unlockAtSec": 14
+          "eventId": "coffee",
+          "unlockAtSec": 12
         },
         {
-          "eventId": "shopping",
+          "eventId": "restroom",
           "unlockAtSec": 30
         }
       ],

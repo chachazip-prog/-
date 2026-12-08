@@ -562,6 +562,7 @@ interface AdsTable {
 | 2 (T-188) | 2026-12-02 | QA T-184 반영(D-158~D-160). 필드 추가·값 수정만 → schemaVersion 2 유지. 상세 §15 |
 | 2 (T-191) | 2026-12-02 | QA T-189 반영(D-163). 필드 추가·값 수정만 → schemaVersion 2 유지. 상세 §16 |
 | 2 (T-198) | 2026-12-03 | 재미 1차(D-168). **새 테이블 `fun.json`(schemaVersion 2)**, 키 이름은 개발 T-199 제안 스키마(`src/content/funRules.ts`) 그대로. `bosses.team_lead.rankScaling.staff`에 `sim.gazeMultiplier` 1.15 추가(F4). 문구 101키 추가. 기존 키 이름·계층·값 변경 없음 → schemaVersion 2 유지. 상세 §17 |
+| 2 (T-203) | 2026-12-08 | 사원 7·10·13·15일 미션 순서·해금 시각, 13일 INT-05 시각 조정(값만), 각 날 `_t203Note`. 문구 수정 10키(D-171 컴플라이언스). 검사기: 금칙어 추가(취했·숙취·2차·노래방, '술' 단어 경계), 칭호 설명 숫자 = 조건 값, 별 조건 칭호 설명에 '칼퇴'/'별 3개' 명시. 키·계층 변경 없음 → schemaVersion 2 유지. 근거 `fun-1st.md` §9 |
 
 ### v1 → v2 상세
 - **신규 테이블**: `maps`, `patrols`, `interrupts`, `ads`.
