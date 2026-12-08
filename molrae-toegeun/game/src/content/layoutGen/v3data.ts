@@ -257,8 +257,10 @@ export function parseLayoutV3(tables: Readonly<Record<string, unknown>>): Layout
   for (const [k, v] of Object.entries(obj(L['missionRefOneWayTiles']))) if (typeof v === 'number') ref[k] = v;
   const gv = num(L['generatorVersion'], 1);
   // 버전 태그: 생성에 영향을 주는 입력(모듈·legend·와일드카드·이음 행·조립·수리·복잡도·검증 수치) 해시
+  // T-221: 계단 통로 모듈(layout.shapes.stair.group)은 해시에서 뺌 → 모듈 목록에 넣어도 계단 아닌 날 맵 불변(계단 모듈은 그 그룹으로만 뽑힘)
+  const stairG = obj(obj(L['shapes'])['stair'])['group'];
   const hashSrc = JSON.stringify(stripMemo({
-    m: L['modules'], l: L['legendAdd'], w: L['wildcards'], s: L['seam'], a: L['assembly'], r: L['repair'],
+    m: typeof stairG === 'string' ? arr(L['modules']).filter((m) => obj(m)['group'] !== stairG) : L['modules'], l: L['legendAdd'], w: L['wildcards'], s: L['seam'], a: L['assembly'], r: L['repair'],
     c: L['complexityByRank'], v: L['validators'], ref: L['missionRefOneWayTiles'], g: L['grid'],
   }));
   const out: LayoutV3 = {

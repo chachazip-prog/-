@@ -192,6 +192,7 @@ export function giftsOf(tables: Readonly<Record<string, unknown>>, day: number, 
       id, kind: x['kind'] === 'ask' ? 'ask' : 'good', effect: eff, icon: str(x['icon'], ''),
       nameKey: str(x['nameKey'], `gift.${id}.name`), lineKey: typeof x['lineKey'] === 'string' ? x['lineKey'] : null,
       doneKey: typeof x['doneKey'] === 'string' ? x['doneKey'] : null,
+      failKey: typeof x['failKey'] === 'string' ? x['failKey'] : null,
     });
   }
   const cnt = obj(obj(b['countByRank'])[rankId]);
@@ -221,5 +222,6 @@ export function giftsOf(tables: Readonly<Record<string, unknown>>, day: number, 
     offerSec: Math.max(3, num(b['offerSec'], 20)),
     sfxHand: str(b['sfxHand'], 'sfx_hey'),
     sfxGot: str(b['sfxGot'], 'sfx_pop'),
+    tutorialKey: b['tutorialKey'] === null ? null : str(b['tutorialKey'], 'tutorial.tut_gift'),
   };
 }

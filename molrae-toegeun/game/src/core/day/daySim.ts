@@ -1754,6 +1754,8 @@ export class DaySim {
         if (this.dayTime > g.plan.atSec + d.offerSec) { g.stage = 'expire'; continue; }
         if (!npc) continue;
         g.stage = 'offer'; g.left = d.offerSec; ev('offer');
+        // T-221: 첫 선물·부탁 때 1회 튜토리얼(본 안내는 seenHints로 다시 안 나옴)
+        if (d.tutorialKey) this.hint(d.tutorialKey);
         continue;
       }
       // 퇴근 단계가 되거나 주는 사람이 사라지면 끝(퇴근길 부탁 없음)

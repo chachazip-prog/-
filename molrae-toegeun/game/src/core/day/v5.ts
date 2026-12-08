@@ -87,6 +87,8 @@ export interface GiftItemDef {
   readonly nameKey: string;
   readonly lineKey: string | null;
   readonly doneKey: string | null;
+  /** T-221 부탁 실패(시간 초과) 문구 키 */
+  readonly failKey: string | null;
 }
 
 /** 오늘 계획된 선물·부탁 하나(시드로 확정) */
@@ -107,4 +109,6 @@ export interface GiftsDef {
   readonly offerSec: number;
   readonly sfxHand: string;
   readonly sfxGot: string;
+  /** T-221 첫 선물·부탁이 뜰 때 1회 튜토리얼(없으면 tutorial.tut_gift) */
+  readonly tutorialKey: string | null;
 }

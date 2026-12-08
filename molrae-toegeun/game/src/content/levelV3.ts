@@ -408,8 +408,9 @@ export function generateV3Day(req: V3Request, withVariety = true): V3Result | nu
   // T-214 ⑤ 형태(layout.shapes, 없으면 null = 기존 생성·해시 그대로). 저작일(authoredMapDays 이하)은 tall
   const shapes = parseShapes(obj(req.tables['layout']));
   const prevRank = req.planFor && shapes ? str(req.planFor(req.day - 1)['rankId'], req.rankId) : req.rankId;
-  let shape: ShapeId = shapes && req.day > v3.authoredMapDays ? shapeForDay(shapes, req.day, req.rankId, prevRank) : 'tall';
-  const stairGroup = shapes && req.day > v3.authoredMapDays && stairToday(shapes, req.day) ? shapes.stair!.group : null;
+  // V13 어제 비교용(withVariety=false)은 형태·계단 없이 → 형태 없는 날 맵은 형태 데이터와 무관하게 그대로
+  let shape: ShapeId = shapes && withVariety && req.day > v3.authoredMapDays ? shapeForDay(shapes, req.day, req.rankId, prevRank) : 'tall';
+  const stairGroup = shapes && withVariety && req.day > v3.authoredMapDays && stairToday(shapes, req.day) ? shapes.stair!.group : null;
   const rank = rankRow(req.tables, req.rankId);
   const dr = arr(rank['dayRange']);
   const t = v3RankT(req.rankId, req.day, [num(dr[0], 1), dr[1] === null || dr[1] === undefined ? null : num(dr[1], 1)]);
@@ -430,48 +431,82 @@ export function generateV3Day(req: V3Request, withVariety = true): V3Result | nu
   const failures: string[] = [];
   let res: V3Result | null = null;
   // T-214: 형태 날은 시도를 다 써도 못 만들면 같은 시드 순서로 tall을 다시 시도(수작업 층 폴백 대신). tall 날은 기존 그대로 1회전
-  const rounds: ShapeId[] = shape === 'tall' ? ['tall'] : [shape, 'tall'];
-  for (let ri = 0; ri < rounds.length && !res; ri++)
-  for (let i = 0; i < v3.maxAttempts; i++) {
-    shape = rounds[ri]!;
-    const seed = attemptSeed(base, i);
-    const g = generateV3(genCtx, seed);
-    if (!g.layout) { failures.push(`${seed}: ${g.fail.code} ${g.fail.detail}`); continue; }
-    let L = g.layout;
-    if (shape !== 'tall') {
-      const sh = applyShape(L, shape, legend, shapes!, v3.seam.wallChar);
-      const sv = sh ? validateShape(sh.layout, shape, legend, shapes!) : 'shape_failed';
-      if (!sh || sv) { failures.push(`${seed}: shape_${shape} ${sv ?? ''}`); continue; }
-      L = sh.layout;
-    }
-    const v = validateV3(L, valCtx);
-    const extra: GenFailure[] = [];
-    // T-151 V15·V16(genderFacilities.validators): 남녀 화장실 편도 차·다른 쪽이 내 쪽이어도 유효
-    if (v.ok && req.gender) extra.push(...facilityValidate(L, legend, req.gender, (L2) => validateV3(L2, valCtx).failures));
-    if (v.ok) {
-      const mover = makePatrolMover(req.tables, v3, L, legend);
-      const patrols = arr(obj(req.tables['patrols'])['patrols']).map(obj).filter((p) => p['mapId'] === v3.sourceMapId);
-      for (const id of req.requiredPatrols) {
-        const p = patrols.find((x) => x['id'] === id);
-        if (p && !mover(p)) extra.push({ code: 'patrol_unmappable', detail: `V14 ${id}` });
-      }
-      if (extra.length === 0) { const c = crowdCheck(req.tables, req, L, legend, mover, v.tourOk, v3); if (c) extra.push(c); }
-      const sig = signatureOf(L);
-      if (extra.length === 0 && yesterday) {
-        const diff = (sig.order !== yesterday.order ? 1 : 0) + (sig.variant !== yesterday.variant ? 1 : 0) + (sig.openings !== yesterday.openings ? 1 : 0);
-        if (diff < 2) extra.push({ code: 'same_as_yesterday', detail: `V13 차이 ${diff}가지` });
-      }
-      if (extra.length === 0) {
-        res = { v3, layout: L, legend, seed, attempts: i + 1, failures, metrics: v.metrics, trimSec: v.trimSec, tourOk: v.tourOk, signature: sig, ...(shape !== 'tall' ? { shape } : {}) };
-        break;
-      }
-    }
-    for (const f of [...v.failures, ...extra]) failures.push(`${seed}: ${f.code} ${f.detail}`);
+  // T-214·T-221: 형태 날은 한 시드(생성 1회)에서 형태 배치 변형을 shapeVariants개까지 검증 → 생성 시도 수 절약.
+  // 시도를 다 써도 못 만들면 '계단 없이' → 'tall' 순으로 한 회전씩 더(수작업 층 폴백 대신). tall·계단 없는 날은 기존 그대로 1회전
+  const rounds: { shape: ShapeId; stair: boolean }[] = [];
+  for (const sh of shape === 'tall' ? ['tall' as const] : [shape, 'tall' as const]) {
+    if (stairGroup) rounds.push({ shape: sh, stair: true });
+    rounds.push({ shape: sh, stair: false });
   }
-  if (!res) res = { v3, layout: null, legend, seed: base, attempts: v3.maxAttempts, failures, trimSec: 0, tourOk: [] };
+  const variants = shapes?.shapeVariants ?? 1;
+  // 같은 생성 조건(계단 여부)·같은 시드의 기본 층은 다시 만들지 않음(형태 회전에서 만든 층을 tall 회전이 재사용)
+  const genCache = new Map<string, ReturnType<typeof generateV3>>();
+  let used = 0;
+  for (let ri = 0; ri < rounds.length && !res; ri++) {
+    const rd = rounds[ri]!;
+    shape = rd.shape;
+    const ctxR = rd.stair || !stairGroup ? genCtx : (({ stairGroup: _sg, ...rest }) => rest)(genCtx);
+    const maxA = shape === 'tall' ? v3.maxAttempts : Math.min(v3.maxAttempts, shapes!.shapeMaxAttempts);
+    for (let i = 0; i < maxA && !res; i++) {
+      const seed = attemptSeed(base, i);
+      const gk = `${ctxR === genCtx ? 1 : 0}|${i}`;
+      let g = genCache.get(gk);
+      if (!g) { g = generateV3(ctxR, seed); genCache.set(gk, g); used++; }
+      if (!g.layout) { failures.push(`${seed}: ${g.fail.code} ${g.fail.detail}`); continue; }
+      const nv = shape === 'tall' ? 1 : variants;
+      for (let vi = 0; vi < nv && !res; vi++) {
+        let L = g.layout;
+        if (shape !== 'tall') {
+          const sh = applyShape(L, shape, legend, shapes!, v3.seam.wallChar, vi);
+          // 값싼 사전 검사: 자리 → 게이트 거리(V03 범위) 밖이면 전체 검증 없이 다음 변형
+          const pre = sh ? shapeDistanceOk(sh.layout, legend, valCtx.ceoDay, v3) : null;
+          if (sh && pre) { failures.push(`${seed}#${vi}: shape_${shape} ${pre}`); continue; }
+          const sv = sh ? validateShape(sh.layout, shape, legend, shapes!) : 'shape_failed';
+          if (!sh || sv) { failures.push(`${seed}#${vi}: shape_${shape} ${sv ?? ''}`); continue; }
+          L = sh.layout;
+        }
+        const v = validateV3(L, valCtx);
+        const extra: GenFailure[] = [];
+        // T-151 V15·V16(genderFacilities.validators): 남녀 화장실 편도 차·다른 쪽이 내 쪽이어도 유효
+        if (v.ok && req.gender) extra.push(...facilityValidate(L, legend, req.gender, (L2) => validateV3(L2, valCtx).failures));
+        if (v.ok) {
+          const mover = makePatrolMover(req.tables, v3, L, legend);
+          const patrols = arr(obj(req.tables['patrols'])['patrols']).map(obj).filter((p) => p['mapId'] === v3.sourceMapId);
+          for (const id of req.requiredPatrols) {
+            const p = patrols.find((x) => x['id'] === id);
+            if (p && !mover(p)) extra.push({ code: 'patrol_unmappable', detail: `V14 ${id}` });
+          }
+          if (extra.length === 0) { const c = crowdCheck(req.tables, req, L, legend, mover, v.tourOk, v3); if (c) extra.push(c); }
+          const sig = signatureOf(L);
+          if (extra.length === 0 && yesterday) {
+            const diff = (sig.order !== yesterday.order ? 1 : 0) + (sig.variant !== yesterday.variant ? 1 : 0) + (sig.openings !== yesterday.openings ? 1 : 0);
+            if (diff < 2) extra.push({ code: 'same_as_yesterday', detail: `V13 차이 ${diff}가지` });
+          }
+          if (extra.length === 0) {
+            res = { v3, layout: L, legend, seed, attempts: ri === 0 ? i + 1 : used, failures, metrics: v.metrics, trimSec: v.trimSec, tourOk: v.tourOk, signature: sig, ...(shape !== 'tall' ? { shape } : {}) };
+            break;
+          }
+        }
+        for (const f of [...v.failures, ...extra]) failures.push(`${seed}${shape !== 'tall' ? `#${vi}` : ''}: ${f.code} ${f.detail}`);
+      }
+    }
+  }
+  if (!res) res = { v3, layout: null, legend, seed: base, attempts: used, failures, trimSec: 0, tourOk: [] };
   cache.set(key, res);
   return res;
 }
 
 export { isWalkable };
 export type { Dir };
+
+/** T-221 형태 변형 사전 검사: V03 자리 → 게이트 거리만(validateV3와 같은 BFS·같은 범위). 통과면 null */
+function shapeDistanceOk(L: V3Layout, legend: Readonly<Record<string, LegendEntry>>, ceoDay: boolean, v3: LayoutV3): string | null {
+  const seat = L.spots['player_seat']?.tile, gate = L.spots['gate_use']?.tile;
+  if (!seat || !gate) return null;
+  const W = L.rows[0]!.length;
+  const d = bfsDist(L.rows, legend, seat, occupiedSet(L.spots, W))[gate.y * W + gate.x]!;
+  const V03 = v3.validators['V03_distance'] ?? {};
+  let [lo, hi] = L.tier.seatToGate;
+  if (ceoDay) hi = Math.min(hi, typeof V03['ceoDaySeatToGateMax'] === 'number' ? V03['ceoDaySeatToGateMax'] as number : 40);
+  return d < lo || d > hi ? `pre V03 ${d} [${lo}, ${hi}]` : null;
+}

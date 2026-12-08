@@ -185,7 +185,7 @@ export class V5Fx {
         this.toast(line ?? `${e.kind === 'good' ? '선물' : '부탁'}: ${name}`, 1.6);
       }
       if (e.stage === 'done') this.toast(item?.doneKey && str.has(item.doneKey) ? str.t(item.doneKey) : '고마워요!', 1.2);
-      if (e.stage === 'fail') this.toast(`${name}… 못 전했다`, 1.2);
+      if (e.stage === 'fail') this.toast(item?.failKey && str.has(item.failKey) ? str.t(item.failKey) : `${name}… 못 전했다`, 1.2);
     } else if (e.type === 'v5') {
       if (e.kind === 'longLook' && v5?.longLook) sfx(v5.longLook.tellSfx);
       if (e.kind === 'peekWarn' && e.npc) { this.peek.set(e.npc, 0.8); sfx('sfx_footsteps_1', 'sfx_footsteps_2'); }

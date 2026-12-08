@@ -31,6 +31,10 @@ export interface ShapesCfg {
   readonly lShift: number;
   /** V16: 자리 → 게이트 최소 난간 노출 칸 수 상한(0 = 노출 없는 우회로 필수) */
   readonly maxRailExposedTiles: number;
+  /** T-221 생성 1회당 시험할 형태 배치 변형 수(자르는 높이·정렬·옆문·L 밀기). 거리 사전 검사로 걸러 값쌈. 기본 48 */
+  readonly shapeVariants: number;
+  /** T-221 형태 회전에 쓰는 생성 시도 상한(넘으면 같은 시드 층을 다시 만들지 않고 tall로). 기본 10 */
+  readonly shapeMaxAttempts: number;
   readonly seed: string;
   /** 계단 통로 모듈 그룹·하루 확률(없으면 끼우지 않음) */
   readonly stair: { readonly group: string; readonly fromDay: number; readonly chance: number } | null;
@@ -65,6 +69,8 @@ export function parseShapes(layout: O): ShapesCfg | null {
     sideDoors: [Math.max(1, num(sd[0], 2)), Math.max(1, num(sd[1], 3))],
     lShift: Math.max(2, Math.floor(num(b['lShiftTiles'], 5))),
     maxRailExposedTiles: Math.max(0, Math.floor(num(b['maxRailExposedTiles'], 4))),
+    shapeVariants: Math.max(1, Math.min(64, Math.floor(num(b['shapeVariants'], 48)))),
+    shapeMaxAttempts: Math.max(1, Math.floor(num(b['shapeMaxAttempts'], 10))),
     seed: str(b['seed'], 'day-{day}-shape'),
     stair: st['enabled'] === true && typeof st['group'] === 'string'
       ? { group: st['group'], fromDay: num(st['fromDay'], 16), chance: Math.max(0, Math.min(1, num(st['chance'], 0.5))) } : null,
@@ -103,11 +109,11 @@ const walkCh = (legend: Readonly<Record<string, LegendEntry>>, ch: string | unde
  * 형태 적용. 실패(자를 이음 행 없음·옆문 자리 없음)면 null → 생성기가 다음 시도로.
  * wallChar = seam.wallChar
  */
-export function applyShape(L: V3Layout, shape: ShapeId, legend: Readonly<Record<string, LegendEntry>>, cfg: ShapesCfg, wallChar: string): { layout: V3Layout; sideDoors: number } | null {
+export function applyShape(L: V3Layout, shape: ShapeId, legend: Readonly<Record<string, LegendEntry>>, cfg: ShapesCfg, wallChar: string, variant = 0): { layout: V3Layout; sideDoors: number } | null {
   if (shape === 'tall') return { layout: L, sideDoors: 0 };
   const H = L.rows.length, W = L.rows[0]!.length;
   if (L.seams.length < 3) return null;
-  const rnd = seededSeq(`${L.seed}|shape|${shape}`);
+  const rnd = seededSeq(`${L.seed}|shape|${shape}|${variant}`);
   // 자를 이음 행: 첫 이음(게이트 홀 아래, V10③)은 남기고, 높이 비율에 가장 가까운 것
   // 자르는 높이·아래 블록 정렬은 시도마다 달리 해 거리 예산(V03)에 맞는 배치를 찾음
   const want = H * (shape === 'L' ? 0.35 + rnd() * 0.15 : shape === 'U_atrium' ? 0.45 + rnd() * 0.15 : 0.4 + rnd() * 0.2);
@@ -117,7 +123,8 @@ export function applyShape(L: V3Layout, shape: ShapeId, legend: Readonly<Record<
   let W2: number, ax: number, ay: number, bx: number, by: number, H2: number;
   const extra: { y: number; row: string; x0: number }[] = [];
   if (shape === 'L') {
-    const sh = cfg.lShift;
+    // 변형마다 미는 칸 수를 lShift−1 ~ lShift+1로 바꿔 거리 예산에 맞춤
+    const sh = Math.max(2, cfg.lShift + (variant % 3) - 1);
     W2 = W + sh; ax = 0; ay = 0; bx = sh;
     // A 아래: 원래 이음 행(그대로, y = ys) → 가로 복도(ys + 1) → B 위 이음(ys + 2, 같은 열을 sh만큼 밀어 엶) → B
     by = ys + 3;
@@ -155,7 +162,9 @@ export function applyShape(L: V3Layout, shape: ShapeId, legend: Readonly<Record<
       // 연결 높이는 시도마다 55~85% 사이(그 아래 사이 벽은 그대로 벽)
       const aim = H2 * (0.55 + rnd() * 0.3);
       const bottom = cands.reduce((b, y) => (Math.abs(y - aim) < Math.abs(b - aim) ? y : b), cands[0]!);
-      pick = cands.filter((y) => y <= bottom && bottom - y <= 3 && (y === bottom || bottom - y >= 2)).slice(-2);
+      // 연결 띠 옆문 2개(간격 3~6) → 우회로(V04) 확보. 변형마다 간격을 바꿈
+      const gap = 3 + (variant % 4);
+      pick = [bottom, ...cands.filter((y) => y < bottom && bottom - y >= 3 && bottom - y <= gap).slice(-1)];
       const top = 1;
       for (let y = top; y < Math.min(...pick); y++) {
         const r = canvas[y]!;
@@ -163,10 +172,11 @@ export function applyShape(L: V3Layout, shape: ShapeId, legend: Readonly<Record<
       }
       if (!canvas.some((r) => r[W - 1] === cfg.railChar)) return null;
     } else {
-      const n = Math.min(cands.length, cfg.sideDoors[0] + Math.floor(rnd() * (cfg.sideDoors[1] - cfg.sideDoors[0] + 1)));
+      // 변형 절반은 옆문 1개 더(우회로 V04 확보)
+      const n = Math.min(cands.length, cfg.sideDoors[0] + Math.floor(rnd() * (cfg.sideDoors[1] - cfg.sideDoors[0] + 1)) + (variant % 2));
       const order = cands.map((y) => ({ y, k: rnd() })).sort((a, b) => a.k - b.k).map((o) => o.y);
       pick = [];
-      for (const y of order) { if (pick.length >= n) break; if (pick.every((p) => Math.abs(p - y) >= 4)) pick.push(y); }
+      for (const y of order) { if (pick.length >= n) break; if (pick.every((p) => Math.abs(p - y) >= 3)) pick.push(y); }
       if (pick.length < 2) return null;
     }
     for (const y of pick) { canvas[y]![W - 1] = cfg.floorChar; canvas[y]![W] = cfg.floorChar; }
