@@ -168,8 +168,9 @@
 | T-222 | mt-compliance | v5 2단계 문구 검수(선물·부탁·서버 삭제·초대) | T-220 | 완료 |
 | T-223 | mt-qa-tester | v5 1·2단계 축소 측정 | T-220 | 완료 |
 | T-224 | mt-game-designer | BUG-042: QA 하니스(t193, walker 포함) 기준 6~15일 위장 봇 칼퇴 70%·적발 ≤5% 조정(7·8·12·15일), 기획·QA 측정 차이 원인 확인 | T-223 | 완료 |
-| T-225 | mt-client-dev | v5 3단계 구현: 직급별 외형(옷 색 팔레트 교체·소품·책상 장식 누적)·작은 능력 해금(한 판 1초 이하), 데이터 off | T-224 | 진행 |
+| T-225 | mt-client-dev | v5 3단계 구현: 직급별 외형(옷 색 팔레트 교체·소품·책상 장식 누적)·작은 능력 해금(한 판 1초 이하), 데이터 off | T-224 | 완료 |
 | T-226 | mt-pixel-artist | v5 3단계 아트: 직급 소품·책상 장식 시트(약 1KB 목표, 나이 연상 소품 금지, 남녀 공통) | T-224 | 완료 |
 | T-227 | mt-game-designer | 긴장 요소 4종 사양·데이터 키(off) | - | 완료 |
-| T-228 | mt-client-dev | 긴장 요소 4종 구현(tension-spec.md) | T-225, T-227 | 대기 |
+| T-228 | mt-client-dev | 긴장 요소 4종 구현(tension-spec.md) | T-225, T-227 | 진행 |
 | T-229 | mt-sound-designer | sfx_heartbeat(약 3KB) | T-227 | 완료 |
+| T-230 | mt-game-designer | 3단계 데이터: ranks.json look·perk, 문구 | T-225 | 진행 |
