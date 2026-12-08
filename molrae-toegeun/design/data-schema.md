@@ -563,6 +563,7 @@ interface AdsTable {
 | 2 (T-191) | 2026-12-02 | QA T-189 반영(D-163). 필드 추가·값 수정만 → schemaVersion 2 유지. 상세 §16 |
 | 2 (T-198) | 2026-12-03 | 재미 1차(D-168). **새 테이블 `fun.json`(schemaVersion 2)**, 키 이름은 개발 T-199 제안 스키마(`src/content/funRules.ts`) 그대로. `bosses.team_lead.rankScaling.staff`에 `sim.gazeMultiplier` 1.15 추가(F4). 문구 101키 추가. 기존 키 이름·계층·값 변경 없음 → schemaVersion 2 유지. 상세 §17 |
 | 2 (T-203) | 2026-12-08 | 사원 7·10·13·15일 미션 순서·해금 시각, 13일 INT-05 시각 조정(값만), 각 날 `_t203Note`. 문구 수정 10키(D-171 컴플라이언스). 검사기: 금칙어 추가(취했·숙취·2차·노래방, '술' 단어 경계), 칭호 설명 숫자 = 조건 값, 별 조건 칭호 설명에 '칼퇴'/'별 3개' 명시. 키·계층 변경 없음 → schemaVersion 2 유지. 근거 `fun-1st.md` §9 |
+| 2 (T-211) | 2026-12-08 | v5 1단계(D-180). 값 수정: 팀장 idle 약 2배, 순회 대리~ +1. 새 키(off, 동작 불변): `bosses.team_lead.sim.longLook`·`clockRush`, `npcs.walkerV5`. 문구 7키 추가. 키 이름·계층 변경 없음 → schemaVersion 2 유지. 상세 §19 |
 
 ### v1 → v2 상세
 - **신규 테이블**: `maps`, `patrols`, `interrupts`, `ads`.
@@ -1146,3 +1147,18 @@ D-175·D-176. 키는 개발 T-205(`src/content/funRules.ts`·`src/core/day/fun.t
 - 상황 매칭은 위에서부터 첫 일치: `leaving`(퇴근 단계) → 미션별 7종(drink = coffee·cafe, parcel, print, nap, shopping, snack, chat) → `at_seat`/`away`(근무 중 공통). 공과금(bank)은 `at_seat`(업무 메신저), 화장실·창가는 `away`(바람 쐬기)로 떨어집니다. 화장실 미션·시설 구역은 상황 조건에 쓰지 않습니다(시설 단어 금지).
 - 문구 51키: `toast.combo`·`toast.combo_break`·`toast.back_pass`, `excuse.*`(41: title·ask 8·ok 8·wrong 7·timeout·opt 13), `react.excuse.caught`·`result.title_excuse_caught`, `hl.*` 4, `title.<id>.name/desc` 4. 변명 13자 이하(버튼 136px).
 - 검사기: 새 stat 7종(`comboMax`·`comboBonus`·`backPasses`·`backPassPoints`·`excuse`·`excuseOk`·`excuseWrong`, `backPassesBy.<액터>`), 칭호 22종, 콤보 배율(첫 1.0·오름차순·≤1.5), 등 뒤(반경 1~2·확인 1~3초·각도 90~180·이동 필수·액터 ≤2·하루 ≤3·점수 ≤ 아슬아슬 30), 추궁(D-176 고정값·4~5초·보기 3·정답 감소 < 이어하기 재개 차·상황 6~10·변명 10~15·정답 중복 금지·미션/구역/소품 참조·화장실·시설 구역 금지·공통 상황 필수), 소리 키 ⊂ 매니페스트(추궁 sfx 딕셔너리 포함).
+
+## 19. T-211 v5 1단계 (schemaVersion 2 유지, 2026-12-08)
+
+D-180, 근거 `v5-spec.md` §1. **값 수정 + 새 키 추가만.** 새 키는 `enabled: false`라 지금 코드에서는 동작이 바뀌지 않습니다.
+
+| 경로 | 종류 | 내용 | 코드 연동 |
+|---|---|---|---|
+| `bosses.team_lead.sim.idleSecRange`, `rankScaling.*.{start,end}.sim.idleSecRange` | 값 수정 | 약 2배(사원 5.0~8.0 → 4.6~7.6 … 임원 3.3~6.3). 노트는 `rankScaling.staff._t211IdleNote` | 기존 코드가 읽음 |
+| `layout.leadRoaming.byRank.<직급>.countRange` | 값 수정 | 대리 [2,2]→[3,3], 과장~임원 [2,3]→[3,3]. 사원 [2,2] 유지 | 기존 코드가 읽음(생성기는 회차 수 미사용, 맵 해시 불변) |
+| `bosses.team_lead.sim.longLook` | 신규 | `enabled`, `perDayByRank`, `tellSec` 1.0, `lookSecRange` [2.2,2.6], `halfAngleDegAdd` 5, `tellVisual`, `tellSfx`, `seed`, `windowFrac`, `notWithinSecOfTour`, `countsAsFake` | 🔧 필요 |
+| `bosses.team_lead.sim.clockRush` | 신규 | `enabled`, `startBeforeLeaveSec` 20, `idleMul` 0.7, `tellVisual`, `tellSfx` | 🔧 필요 |
+| `npcs.walkerV5` | 신규 | `enabled`, `fromDay`, `countByRank`, `converts`, `route`, `cone`, `glance`, `peekBehindSeat`, `crossCorridor`, `offscreenArrow`, `tutorialKey` | 🔧 필요 |
+| `strings` | 추가 | `floorguide.title`·`seat`·`exit`·`missions`·`skip`, `tutorial.tut_walker`·`tut_lead_monitor`. 구역 이름은 기존 `zone.*`(layout 15종 모두 있음, lounge·printer_room·storage는 missions.json) | 🔧 안내도·토스트 UI |
+
+- 검사기: 변경 없음(OK). 새 키 검사(전조 ≥ 0.4, 배율 ≤ 1, 화면 밖 선행 ≥ 0.4)는 개발 키 확정 후 추가합니다.
