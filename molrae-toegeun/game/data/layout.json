@@ -2446,49 +2446,6 @@
         }
       ],
       "_designNote": "T-148 사내 헬스장(과장~ 선택 모듈). 위쪽 = 남녀 탈의실(사물함 벽 l·샤워 칸 W·가림막 문 +)이 5열 축으로 좌우 대칭, 아래쪽 = 운동 공간(정수기 V 2개 = 엄폐). 탈의실 안은 화장실과 같은 안전 규칙. 탈의실 사이 폭 1 통로 2행(V06 ≤ 6). 운동 기구 그림은 바닥 장식(통행·시선 영향 없음)"
-    },
-    {
-      "id": "link_stair",
-      "group": "stair",
-      "tags": [
-        "middle"
-      ],
-      "rows": [
-        "#..o..#####",
-        "##.....####",
-        "###.....###"
-      ],
-      "mirrorable": true,
-      "weightByComplexity": [
-        1.0,
-        1.0
-      ],
-      "minComplexity": 0.0,
-      "provides": [],
-      "spots": {},
-      "routeNodes": {
-        "n_stair_top": [
-          2,
-          0
-        ],
-        "n_stair_bot": [
-          5,
-          2
-        ]
-      },
-      "zones": [
-        {
-          "id": "stair_corridor",
-          "nameKey": "zone.stair_corridor",
-          "rect": [
-            1,
-            0,
-            9,
-            3
-          ]
-        }
-      ],
-      "_designNote": "T-217(v5-spec §2-1 stair). 계단식 대각 통로: 행마다 통로(폭 4)가 1열씩 옆으로 밀림(4방향 이동이라 지그재그). 모서리 벽이 대각선 시선을 끊어 짧은 엄폐 점프가 생김. 좌우 반전으로 두 방향. 새 타일 없음(벽·바닥). 높이 3 + 이음 1(폭 5, 행마다 1열 밀림, 엄폐 후보 o 1칸). 5행 버전은 폴백이 더 많아(7일) 3행으로 줄임 — layout.shapes.stair로만 끼움(optionalPool 아님)"
     }
   ],
   "assembly": {
@@ -3863,7 +3820,7 @@
       "group": "stair",
       "fromDay": 16,
       "chance": 0.3,
-      "_t217Note": "T-217 끔: 켜면(link_stair 3~5행, chance 0.2~0.3) 3~200일 폴백 3~7일 발생(계단을 끼운 tall이 40회 모두 실패해도 '계단 없이' 재시도가 없음). 개발에 '계단 날 실패 시 계단 없이 한 회전 더' 요청 후 켬. 모듈 link_stair는 3행 엄폐 1칸 버전으로 둠"
+      "_t217Note": "T-217 끔: 켜면(link_stair 3~5행, chance 0.2~0.3) 3~200일 폴백 3~7일 발생(계단을 끼운 tall이 40회 모두 실패해도 '계단 없이' 재시도가 없음). 개발에 '계단 날 실패 시 계단 없이 한 회전 더' 요청 후 켬. 모듈 link_stair는 3행 엄폐 1칸 버전으로 둠. 모듈 정의는 여기 보관(modules에 넣으면 생성기 RNG 소비가 바뀌어 계단을 끈 상태에서도 3~200일 맵이 모두 바뀜 → 1~7일 해시 불변 조건 위반). 켤 때 layout.modules에 추가: {\"id\": \"link_stair\", \"group\": \"stair\", \"tags\": [\"middle\"], \"rows\": [\"#..o..#####\", \"##.....####\", \"###.....###\"], \"mirrorable\": true, \"weightByComplexity\": [1.0, 1.0], \"minComplexity\": 0.0, \"provides\": [], \"spots\": {}, \"routeNodes\": {\"n_stair_top\": [2, 0], \"n_stair_bot\": [5, 2]}, \"zones\": [{\"id\": \"stair_corridor\", \"nameKey\": \"zone.stair_corridor\", \"rect\": [1, 0, 9, 3]}]}"
     },
     "_note": "T-217(v5-spec §2-1, D-183, REQ-033). 개발 T-214 키(src/content/layoutGen/v4shape.ts). 1~7일 tall 고정(fromDay 8), 저작일(authoredMapDays 2 이하) tall. 비기본 합 ≤ 0.5(maxNonTallShare, 넘으면 비례 축소), 같은 형태 이틀 연속 금지. 형태 날 40회 실패 시 같은 시드 순서로 tall(수작업 폴백 대신). railChar 'g' = 기존 유리벽 범례(통행 불가·시선 통과) 재사용 → 새 타일 0B. 거리 예산(V03 31~43)·V12 시간 예산·V11 화면 인원은 모든 형태 동일 적용. shareByRank는 '추첨 비율'이고 실제 출현은 거리 예산 통과율만큼 낮음(실측은 _t217Survey)",
     "_t217Survey": "T-217 실측(3~200일, contentV3, 시도 = 실패 시드 묶음 수 + 1). 형태 끔: 평균 5.03회, 폴백 1일(기존). 이 설정: 평균 9.30회, 폴백 1일(같은 날), 실제 출현 L 23/25·U 7/13·wide 3/12(추첨 대비 성공 L 92%·U 54%·wide 25%). 형태별 평균 시도 L 14·U 30·wide 37, 실패 사유 1위 distance_out_of_band·no_alternative_route(옆문 sideDoors [3,4]·[4,5]는 결과 변화 0) → U·wide는 비율이 아니라 생성기 배치 개선이 필요(개발). 비율을 올리면(U 0.15·wide 0.1) 평균 10.7회로 늘어 낮춤. 목표 '평균 ≤ 5'는 형태 끔 기준선이 이미 5.03이라 데이터로 불가"

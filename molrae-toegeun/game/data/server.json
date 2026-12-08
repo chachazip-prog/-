@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 2,
+  "_comment": "T-217(D-182·D-184, server/README.md §6). 보조 서버 연동 설정. 기본은 전부 꺼짐(enabled false)이라 지금과 똑같이 휴대폰 단독으로 동작. 켜는 것은 사업자·인증서 확보와 배포 승인 뒤(오너). 게임 판정·보상과 무관, 서버 장애 시 로컬로 계속",
+  "enabled": false,
+  "baseUrl": "",
+  "features": {
+    "save": false,
+    "inventory": false,
+    "remoteConfig": false,
+    "invites": false
+  },
+  "timeoutMs": 3000,
+  "uploadMinIntervalSec": 60,
+  "configRefreshHours": 6,
+  "pauseHoursOnLimit": 24,
+  "inviteTokenParam": "ir",
+  "_timingNote": "📐 3초 안에 응답이 없으면 로컬로 계속(판 시작을 막지 않음). 판 끝 저장은 60초에 1번까지(D1 하루 쓰기 10만 행 무료 한도 보호). 한도 응답(503·429) 뒤 24시간 쉼",
+  "invites": {
+    "defaultIdentity": {
+      "source": "anonKeyHash",
+      "lookRange": [
+        1,
+        6
+      ],
+      "nickRange": [
+        1,
+        20
+      ],
+      "noteKey": "invite.default_identity_note"
+    },
+    "_note": "D-184: 초대받은 사람이 자기 동료(모습·별명)를 정한 적 없으면 익명 키 해시로 모습 1~6·프리셋 별명 1~20을 정해 보낸 사람 쪽에 표시. 직접 정하면 그 값을 씀. 이름·닉네임·연락처 없음, 보상 없음(D-143)"
+  },
+  "remoteConfig": {
+    "allow": [
+      {
+        "path": "ads.interstitial.everyNGames",
+        "kind": "number",
+        "min": 3,
+        "max": 6
+      },
+      {
+        "path": "ads.interstitial.maxPerDay",
+        "kind": "number",
+        "min": 0,
+        "max": 5
+      },
+      {
+        "path": "ads.interstitial.enabled",
+        "kind": "boolean",
+        "offOnly": true
+      },
+      {
+        "path": "items.enabled",
+        "kind": "boolean",
+        "offOnly": true
+      },
+      {
+        "path": "gifts.npcGifts.enabled",
+        "kind": "boolean",
+        "offOnly": true
+      },
+      {
+        "path": "layout.shapes.enabled",
+        "kind": "boolean",
+        "offOnly": true
+      },
+      {
+        "path": "npcs.walkerV5.enabled",
+        "kind": "boolean",
+        "offOnly": true
+      }
+    ],
+    "_allowNote": "원격으로 바꿀 수 있는 것은 광고를 '덜' 보여 주는 방향과 기능 끄기(킬 스위치)뿐. 가격·확률·보상·밸런스 수치는 넣지 않음(같은 일차는 모든 사용자 같은 판 원칙, 결정성 보호). layout.shapes를 끄면 그날 맵이 바뀌므로 문제가 생겼을 때만 사용"
+  }
+}

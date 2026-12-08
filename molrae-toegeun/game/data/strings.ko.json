@@ -747,7 +747,15 @@
     "gift.ask_sign.line": "\"이것 좀 팀장님께 전해 주세요, 급하대요\"",
     "gift.ask_sign.done": "결재 서류 전달 완료",
     "gift.ask_sign.fail": "결재 서류를 못 전했다… 찜찜하다",
-    "tutorial.tut_gift": "동료가 손을 흔들면 뭔가 건네려는 거예요. 초록 테두리는 선물, 주황 테두리는 부탁!"
+    "tutorial.tut_gift": "동료가 손을 흔들면 뭔가 건네려는 거예요. 초록 테두리는 선물, 주황 테두리는 부탁!",
+    "settings.server_delete": "서버 기록 삭제",
+    "settings.server_delete_confirm": "서버에 저장된 진행·아이템·동료 초대 기록을 지울까요? 이 휴대폰의 게임 기록은 그대로 남아요.",
+    "settings.server_delete_yes": "지우기",
+    "settings.server_delete_no": "취소",
+    "settings.server_delete_done": "서버 기록을 지웠어요. 이 휴대폰은 이제 서버에 저장하지 않아요.",
+    "settings.server_delete_failed": "지금은 지울 수 없어요. 잠시 뒤에 다시 해 주세요.",
+    "invite.default_identity_note": "아직 내 동료를 꾸민 적이 없다면, 모습과 별명은 자동으로 하나 골라서 보내져요. '동료 보내기'에서 언제든 바꿀 수 있어요.",
+    "invite.accepted_back": "{helper} 님도 내 링크를 받아 줬어요! 동료 목록에 합류했어요"
   },
   "uiIcons": {
     "prep.ceo_forecast": "ui_icon_megaphone",
