@@ -583,13 +583,14 @@
     }
   ],
   "walkerV5": {
-    "enabled": false,
+    "enabled": true,
+    "_t213Note": "T-213(D-180) 켬. gazeMultiplier 0.5 유지(0.4~1.0 사이에서 6~15일 지표 변화가 잡음 수준 — 사원 걷는 동료는 탕비실 쪽이라 플레이어와 잘 안 만남. 긴장 주 손잡이는 bosses.team_lead.sim.longLook). 🧪 QA 하니스는 걷는 동료 화살표(GameScene lanyard 'walker')를 아직 '화살표'로 세지 않아 선행 미달이 6~15일 24시드에서 6건으로 잡힘 → 하니스 반영 후 재측정 필요",
     "_note": "T-211(v5 §1-2, D-180, REQ-029·030) 🔧 신규(개발 미구현, enabled=false면 동작 불변 · 기존 background 항목·웨이포인트·mechanics 그대로). 켜면 배경 동료 중 converts 목록을 '걷는 동료'로 바꿈(인원 불변 → V11 8/12 불변, 단 경로 y 범위는 V11에 반영). 걷는 동안 약한 진행 방향 콘, 정지점에서 힐끔(전조 0.5초), 내 자리 뒤 지나가기 엿보기. 의심 = 기존 상태별 값 × gazeMultiplier(멈춤·위장 0/초 불변). 화면 밖 무판정·화살표 선행 0.4초 불변. 6일차부터(인턴 1~5일 불변).",
     "fromDay": 6,
     "countByRank": { "staff": 1, "assistant_manager": 2, "manager": 2, "deputy_general_manager": 2, "general_manager": 3, "executive": 3 },
     "_countNote": "background 인원 안에서 변환만 함(차장~ 배경 2명이면 2명까지). 부장·임원 3은 옆 팀 지나가는 사람(crossCorridor) 포함 상한",
     "converts": ["bg_pantry_walker", "bg_next_team_a"],
-    "route": { "fromSeatOrSpot": true, "destinations": ["tour_copier", "tour_printer", "tour_pantry", "tour_water"], "sitSecRange": [6.0, 12.0], "stopSecRange": [2.0, 4.0], "speedTilesPerSec": 1.6, "seed": "day-{day}-walker" },
+    "route": { "fromSeatOrSpot": true, "destinations": ["tour_copier", "tour_printer", "tour_pantry", "tour_water"], "sitSecRange": [6.0, 12.0], "stopSecRange": [2.0, 4.0], "speedTilesPerSec": 1.6, "seed": "day-{day}-walker", "fallbackDestinations": ["coffee_use", "meeting_door_w"], "_fallbackNote": "T-213 확정(개발 T-212 제안): tour_* 스팟이 없는 층(수작업 맵 1~2일·layout off)에서 쓸 목적지. 탕비실 커피 자리·회의실 서쪽 문. 둘 다 없으면 변환 안 함(경고)" },
     "cone": { "range": 3, "halfAngleDeg": 25, "activeIn": ["walk", "glance"], "gazeMultiplier": 0.5 },
     "glance": { "atStops": true, "tellSec": 0.5, "lookSec": 0.8, "tellVisual": "head_turn", "tellSfx": "sfx_look_swish", "fake": false },
     "peekBehindSeat": { "enabled": true, "radiusTiles": 2, "warnSec": 0.5, "warnVisual": "shadow_footsteps", "onlyWhileSlackMission": true, "safeIfToggledOrStopped": true, "gazeMultiplier": 0.5 },

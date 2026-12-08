@@ -1162,3 +1162,14 @@ D-180, 근거 `v5-spec.md` §1. **값 수정 + 새 키 추가만.** 새 키는 `
 | `strings` | 추가 | `floorguide.title`·`seat`·`exit`·`missions`·`skip`, `tutorial.tut_walker`·`tut_lead_monitor`. 구역 이름은 기존 `zone.*`(layout 15종 모두 있음, lounge·printer_room·storage는 missions.json) | 🔧 안내도·토스트 UI |
 
 - 검사기: 변경 없음(OK). 새 키 검사(전조 ≥ 0.4, 배율 ≤ 1, 화면 밖 선행 ≥ 0.4)는 개발 키 확정 후 추가합니다.
+
+**T-213 추가(2026-12-08)**
+- 켬: `longLook`(lookSecRange 1.8~2.2로 조정), `clockRush`(idleMul 0.8로 조정), `walkerV5`(배율 0.5).
+- 확정 키(개발 T-212 제안)
+  - `npcs.walkerV5.route.fallbackDestinations`: 기본 `["coffee_use","meeting_door_w"]`.
+  - `rules.wayfinding`: `enabled`, `floorGuideSec` 1.5, `floorGuideRepeatSec` 0.8, `guidePxPerTile` 2, `minimap`, `pathPreviewSec` 1.5, `zoneToastSec` 0.8.
+- 📐 측정(6~15일 × 24시드)
+  - 대충 봇 적발 25.8%.
+  - 위장 봇 칼퇴 71.3%, 적발 4.2%.
+  - 1~10일 위장 봇 칼퇴 77.1%.
+  - 판 최대 84.6초.

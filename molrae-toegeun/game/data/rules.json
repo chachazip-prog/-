@@ -736,5 +736,15 @@
       "helper.nick.20"
     ],
     "_nicknameNote": "프리셋 별명(번호로만 전달). 톤 원칙: 업무 상황 공감 코미디, 8자 이하, 외모·성별·나이·출신 표현 금지, 비하·자조 비속어(루팡·노예 등) 금지, 성+직함(김대리 등) 금지(실존 인물처럼 읽힘), 실존 상표 금지, '몰래'·시설 단어 금지, 술 금지. 검사기: 길이·시설 단어·금칙 단어"
+  },
+  "wayfinding": {
+    "enabled": true,
+    "floorGuideSec": 1.5,
+    "floorGuideRepeatSec": 0.8,
+    "guidePxPerTile": 2,
+    "minimap": true,
+    "pathPreviewSec": 1.5,
+    "zoneToastSec": 0.8,
+    "_note": "T-213(v5-spec §1-4, 개발 T-212 제안 키 확정). 표시 전용(판정·판 길이 무관, 안내도는 인트로 2초 안). floorGuideRepeatSec = 이번 실행에서 본 층을 다시 할 때. minimap은 구조·나·목적지·출구만(상사·NPC 표시 안 함, D-180 Q1 A). enabled=false면 네 가지 모두 끔"
   }
 }

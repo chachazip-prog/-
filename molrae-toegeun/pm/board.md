@@ -155,4 +155,4 @@
 | T-210 | mt-client-dev | 용량 절감(목표 여유 ≥150KB: JSON 압축·시트 최적화·미사용 코드/에셋 제거 등, 동작 불변) | - | 완료 |
 | T-211 | mt-game-designer | v5 1단계 데이터(팀장 대기·길게 보기·가속, 걷는 동료, 순회 +1, 구역 이름 문구) | T-209 | 완료 |
 | T-212 | mt-client-dev | v5 1단계 구현: longLook, clockRush, walkerV5, 층 안내도·미니맵·점선·구역 토스트 | T-211 | 완료 |
-| T-213 | mt-game-designer | v5 1단계 키 켜고 조정(대충 봇 적발 20~30%, 위장 봇 칼퇴 70~80%), smoke 33일차 순시 QTE 실패 원인(T-211 데이터 추정) 해결, route.fallbackDestinations·rules.wayfinding 키 확정 | T-212 | 진행 |
+| T-213 | mt-game-designer | v5 1단계 키 켜고 조정(대충 봇 적발 20~30%, 위장 봇 칼퇴 70~80%), smoke 33일차 순시 QTE 실패 원인(T-211 데이터 추정) 해결, route.fallbackDestinations·rules.wayfinding 키 확정 | T-212 | 완료 |

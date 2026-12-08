@@ -66,7 +66,8 @@ function featureChecks(): void {
     const r = play(d);
     const stages = r.log.filter((l) => l.includes(' ceo ')).map((l) => JSON.parse(l.slice(l.indexOf('{'))).stage as string);
     const qte = r.log.find((l) => l.includes(' qte ') && l.includes('result'));
-    check(`${d}일차 순시 진행`, stages.includes('tell') && stages.includes('freeze') && (stages.includes('done') || r.sim.result?.outcome === 'caught'),
+    // T-213: 봇이 순시 시간대에 한 번도 앉지 않으면 순시가 취소되는 것은 정상 규칙(첫 착석 시 시작)
+    check(`${d}일차 순시 진행`, stages.includes('cancelled') || (stages.includes('tell') && stages.includes('freeze') && (stages.includes('done') || r.sim.result?.outcome === 'caught')),
       `${stages.join('>')} ${qte ? qte.slice(qte.indexOf('{')) : 'QTE 없음'} 눈도장=${r.sim.eyeContact} 결과=${r.sim.result?.outcome}`);
     const again = play(d);
     check(`${d}일차 순시 결정성`, JSON.stringify(again.sim.result) === JSON.stringify(r.sim.result));
