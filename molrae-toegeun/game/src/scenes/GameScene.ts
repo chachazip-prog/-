@@ -27,6 +27,7 @@ import type { HelperCode } from '../meta/invite';
 import type { HelperEffect } from '../meta/config';
 import { gameV4Init, GameV4 } from './gameV4';
 import { FunFx } from './funFx';
+import { V5Fx } from './v5Fx';
 import { addTitles, loadTitles } from '../state/progress';
 import { v4, companyNameNow } from '../state/v4';
 import { removeAdsEntitled } from '../state/services';
@@ -184,6 +185,8 @@ export class GameScene extends Phaser.Scene {
   private centerLeft = 0;
   /** T-199 재미 1차 연출(갸웃·세이프·슬쩍 퇴근 소리·칭호 리본) */
   private fun!: FunFx;
+  /** T-212 v5 1단계 연출(길 찾기·팀장 모니터·걷는 동료) */
+  private v5fx: V5Fx | null = null;
   /** 마지막 panel() 배경(칭호 리본 위치) */
   private lastPanel: Phaser.GameObjects.Rectangle | null = null;
   /** T-205 F8 추궁 제한 시간 막대(가득 = 남은 시간 전부) */
@@ -303,6 +306,8 @@ export class GameScene extends Phaser.Scene {
     this.player = this.add.sprite(0, 0, ATLAS_KEY, `${this.playerKey}/idle_up`).setOrigin(0.5, 1);
     this.events.once('v4-ready', () => this.v4x.attachPlayer(this.player));
     this.fun = new FunFx(this, this.sim);
+    this.v5fx?.destroy();
+    this.v5fx = new V5Fx(this, this.sim, () => this.offsetX, (t, sec) => this.showToast(t, sec));
     this.ownedTitles = null;
     if (content.fun?.titles) void loadTitles(getPlatform().storage).then((v) => { this.ownedTitles = v; });
     for (let i = 0; i < 96; i++) this.routeDots.push({ img: this.img(0, 0, 'dot/hint').setDepth(D.path).setVisible(false) });
@@ -343,7 +348,9 @@ export class GameScene extends Phaser.Scene {
     const weekday = str.t(`day.weekday.${content.weekday}`);
     const title = str.variants(content.titleKey) > 1 ? str.t(content.titleKey, undefined, content.day) : str.t(content.titleKey);
     setPixelText(this.banner, `${str.t('day.intro', { n: content.day, weekday })}\n${title}`);
-    placeText(this.banner, LOGICAL_WIDTH / 2, LOGICAL_HEIGHT * 0.42, 0.5, 0.5);
+    // T-212: 층 안내도가 뜨면 날짜 배너는 안내도 아래로
+    const gb = this.v5fx?.guideBottom ?? null;
+    placeText(this.banner, LOGICAL_WIDTH / 2, gb !== null ? Math.max(LOGICAL_HEIGHT * 0.42, gb + 24) : LOGICAL_HEIGHT * 0.42, 0.5, 0.5);
     fitPanel(this.bannerBg, this.banner, 10, 7);
 
     this.vignette = this.add.graphics().setScrollFactor(0).setDepth(9500);
@@ -410,6 +417,8 @@ export class GameScene extends Phaser.Scene {
   private onPointerDown(pointer: Phaser.Input.Pointer): void {
     const sim = this.sim;
     if (this.modal) { this.modal.hit(pointer.x, pointer.y); return; }
+    // T-212 층 안내도: 톡 = 건너뛰기
+    if (this.v5fx?.guideHit()) return;
     if (this.overlay !== 'none') {
       // 오버레이 버튼만 받음. 결과·제안 화면이 뜬 직후 보호 시간(rules.input.resultInputGuardSec, BUG-006)
       if (this.overlay === 'cutin' || this.overlay === 'busy' || this.overlayAge < sim.content.resultInputGuardSec) return;
@@ -537,6 +546,7 @@ export class GameScene extends Phaser.Scene {
 
   private onDayEvent(e: DayEvent): void {
     const str = getStrings();
+    this.v5fx?.onDayEvent(e);
     if (this.qaBot && (e.type === 'shrug' || e.type === 'safe' || e.type === 'sneak' || e.type === 'result' || e.type === 'combo' || e.type === 'backPass' || e.type === 'excuse')) console.info(`[qa] ${e.type} ${e.type === 'result' ? e.result.outcome : ''}`);
     switch (e.type) {
       case 'hint':
@@ -648,6 +658,7 @@ export class GameScene extends Phaser.Scene {
 
   private onFloorEvent(e: SimEvent): void {
     const str = getStrings();
+    this.v5fx?.onFloorEvent(e);
     if (e.type === 'tell') {
       // 전조 효과음: 앉은 상사 고유음 / 걷는 사람 walkTellSfx(화면 안일 때만, 화면 밖은 화살표 깜빡임)
       const npc = this.sim.floor.findNpc((n) => n.def.id === e.npc);
@@ -697,9 +708,9 @@ export class GameScene extends Phaser.Scene {
     this.sayLeft.set(npc, sec);
   }
 
-  private showToast(text: string): void {
+  private showToast(text: string, sec = TOAST_SEC): void {
     setPixelText(this.toast, text);
-    this.toastLeft = TOAST_SEC;
+    this.toastLeft = sec;
   }
 
   // ── 표시 ─────────────────────────────────────────────
@@ -721,7 +732,8 @@ export class GameScene extends Phaser.Scene {
     const sk = this.sim.content.skins;
     const want = sk ? (bg ? sk.background[npc.def.id] : sk.byPatrol[npc.def.patrolId ?? ''] ?? sk.byActor[actorId]) : undefined;
     const base = want && has(`${want}/idle_down`) ? want : base0;
-    const lanyard = bg ? 'background' : (this.sim.content.actors[actorId]?.lanyard ?? 'background');
+    // T-212 걷는 동료: 사원증 줄 'walker'(화면 밖 화살표 = 회색으로 칠한 기존 화살표)
+    const lanyard = npc.def.role === 'walker' ? 'walker' : bg ? 'background' : (this.sim.content.actors[actorId]?.lanyard ?? 'background');
     const sprite = this.add.sprite(0, 0, ATLAS_KEY, `${base}/idle_down`).setOrigin(0.5, 1);
     // T-159 K-02: 머리 위 표식('!'·말풍선 아이콘·같은/다른 성별 표식)은 모든 말풍선·토스트(D.overhead + 1~3)보다 위
     const mark = this.add.sprite(0, 0, ATLAS_KEY, 'ui/suspect').setOrigin(0.5, 1).setDepth(D.overhead + 4).setVisible(false);
@@ -960,7 +972,7 @@ export class GameScene extends Phaser.Scene {
 
       // 화면 밖 경고 화살표(D-034, 색 = 사원증 줄, 크기 = 거리 3단계)
       const th = threats.get(npc) ?? 'none';
-      const ak = edgeArrowKey(v.lanyard);
+      const ak = v.lanyard === 'walker' ? (this.sim.content.v5?.walker?.offscreenArrow ? 'edge_boss' : null) : edgeArrowKey(v.lanyard);
       const demo = this.demo && npc.def.actorId === this.demo.actor;
       if (ak && !floor.isOnScreen(npc) && (demo || th === 'turning' || th === 'approaching') && npc.gazeMultiplier >= 0 && arrowIdx < this.arrows.length) {
         if ((th === 'turning' || demo) && !blink) continue;
@@ -969,6 +981,7 @@ export class GameScene extends Phaser.Scene {
         const size = edgeTiles < 3 ? 3 : edgeTiles < 7 ? 2 : 1;
         const ar = this.arrows[arrowIdx++]!;
         const ay = above ? HUD_TOP_PX + ARROW_MARGIN : LOGICAL_HEIGHT - deckBottomPx() - ARROW_MARGIN;
+        if (v.lanyard === 'walker') ar.setTint(color('mid')); else ar.clearTint();
         ar.setFrame(`${ak}/down_${size}`).setVisible(true).setAngle(above ? 180 : 0)
           .setPosition(Math.round(Phaser.Math.Clamp(sx, ARROW_MARGIN, LOGICAL_WIDTH - ARROW_MARGIN)), ay);
       }
@@ -1016,6 +1029,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.fun.sync(dt, this.player, (n) => this.views.get(n)?.sprite);
+    this.v5fx?.sync(dt, this.overlay !== 'none', (n) => this.views.get(n)?.sprite);
     this.hud.update(dt, t, stage);
     this.v4x.sync(dt, pw);
   }

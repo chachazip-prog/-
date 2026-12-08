@@ -106,6 +106,8 @@ function accompliceEffectOf(e: O): NonNullable<MissionDef['accompliceEffect']> {
 
 import { hhmm } from './time';
 import { buildFun } from './funRules';
+import { applyWalkers, clockRushOf, longLookOf } from './v5Rules';
+import type { V5Def } from '../core/day/v5';
 export { hhmm };
 
 /**
@@ -900,6 +902,22 @@ export function buildDayContent(tables: Tables, day: number, warn: BuildWarnings
   }
   // 앉기·서기 웨이포인트는 useActorIdle로 무한 대기
   for (const bg of background) if (bg.behavior !== 'walk') (bg.npc.waypoints as WaypointDef[])[0] = { ...bg.npc.waypoints[0]!, useActorIdle: true };
+  // ── T-212 v5 1단계(D-180): 키가 꺼져 있으면 아무것도 바꾸지 않음 ──
+  const v5: { -readonly [K in keyof V5Def]: V5Def[K] } = {};
+  {
+    const sight = obj(rules['sight']);
+    const wk = applyWalkers(obj(tables['npcs']), background, {
+      day, rankId, rankOrder, grid: buildGridMap(map.rows, map.legend), spots: map.spots, zones: map.zones,
+      seat: map.spots['player_seat']?.tile ?? map.playerStart,
+      turnTellSec: num(sight['cornerTurnTellSec'], 0.4), returnSec: num(sight['returnSec'], 0.3),
+    }, warn);
+    if (wk.walker) { background.splice(0, background.length, ...wk.background); v5.walker = wk.walker; }
+    const tlSim = obj(actorRaw.get('team_lead')?.['sim']);
+    const ll = castHasTl ? longLookOf(tlSim, rankId, day, dayPhaseSecFinal) : undefined;
+    if (ll) v5.longLook = ll;
+    const cr = castHasTl ? clockRushOf(tlSim) : undefined;
+    if (cr) v5.clockRush = cr;
+  }
   const maxOn = num(obj(rules['characters'])['maxOnFloor'], 8);
   if (cast.length + background.length + 1 > maxOn) warn.push(`days.${day}: 층 인원 ${cast.length + background.length + 1} > ${maxOn}`);
 
@@ -1333,7 +1351,7 @@ export function buildDayContent(tables: Tables, day: number, warn: BuildWarnings
     day, seed: str(plan['seed'], `day-${day}`), rankId, t, weekday: num(plan['weekday'], (day - 1) % 5),
     controls: controlsOf(rules, tables),
     titleKey: str(plan['titleKey']),
-    floor: { level, rules: floorRules },
+    floor: { level, rules: v5.walker?.offscreenArrow ? withWalkerLanyard(floorRules) : floorRules },
     camera: {
       visibleAboveTiles: num(camera['visibleAboveTiles'], 11), visibleBelowTiles: num(camera['visibleBelowTiles'], 8),
       deadZoneTiles: num(camera['deadZoneTiles'], 2), lerpPerFrame: num(camera['lerpPerFrame'], 0.15), clampToMap: camera['clampToMap'] !== false,
@@ -1362,6 +1380,7 @@ export function buildDayContent(tables: Tables, day: number, warn: BuildWarnings
     missionsRequired: budget ? budget.required : num(plan['missionsRequired'], missions.length),
     ...(budget ? { budget } : {}),
     ...(fun ? { fun } : {}),
+    ...(Object.keys(v5).length > 0 ? { v5 } : {}),
     leave,
     interrupts,
     patrols,
@@ -1489,4 +1508,10 @@ function buildFacility(
     };
   }
   return fac;
+}
+
+/** T-212: 걷는 동료(사원증 줄 'walker')도 화면 밖 가장자리 접근 경고 대상(선행 0.4초 장치 그대로) */
+function withWalkerLanyard(r: FloorRules): FloorRules {
+  const add = (e: FloorRules['belowApproach']) => (e ? { ...e, lanyards: e.lanyards.includes('walker') ? e.lanyards : [...e.lanyards, 'walker'] } : e);
+  return { ...r, ...(r.belowApproach ? { belowApproach: add(r.belowApproach)! } : {}), ...(r.aboveApproach ? { aboveApproach: add(r.aboveApproach)! } : {}) };
 }

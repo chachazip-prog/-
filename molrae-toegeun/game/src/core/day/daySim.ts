@@ -104,6 +104,8 @@ export type DayEvent =
    * F8 추궁 타임. ask = 판 일시정지 + 보기 표시(excuse getter), ok = 맞힘(replyKey = 상사 대사),
    * wrong = 틀림·시간 초과(replyKey = 엉뚱한 변명 리액션, caught = 바로 적발)
    */
+  /** T-212 v5: longLook = 팀장 길게 보기 전조 시작, clockRush = 시계 보기 가속 시작, peekWarn = 걷는 동료가 내 자리 뒤로 다가옴(발소리 예고) */
+  | { t: number; type: 'v5'; kind: 'longLook' | 'clockRush' | 'peekWarn'; npc?: string }
   | { t: number; type: 'excuse'; stage: 'ask' | 'ok' | 'wrong'; npc: string | null; actor: string; key: string | null; timeout?: boolean; caught?: boolean };
 
 /** F8 추궁 화면 상태(씬·QA 봇) */
@@ -418,6 +420,16 @@ export class DaySim {
   private excuseArmed = true;
   private excuseCaught = false;
   private readonly excuseAuto: 'correct' | 'wrong' | null;
+  // ── T-212 v5 1단계 ──
+  private readonly v5Walker: import('./v5').WalkerDef | null;
+  private llIdx = 0;
+  private llRng = createRng('longlook');
+  private llLeadAwayAt = -Infinity;
+  /** 시계 보기 가속 중(표시용) */
+  clockRushOn = false;
+  /** 걷는 동료별 내 자리 접근 예고 누적(초) */
+  private peekWarn = new Map<PatrolNpc, number>();
+  private walkerHinted = false;
 
   // ── 이어하기(D-050) ──
   continued = false;
@@ -431,6 +443,8 @@ export class DaySim {
     if (opts.items?.cloak) { this.cloakRules = opts.items.cloak; this.cloakAutoAt = opts.items.cloakAutoAtSec ?? null; }
     this.itemsOn = opts.items ?? null;
     this.excuseAuto = opts.excuseAuto ?? null;
+    this.v5Walker = content.v5?.walker ?? null;
+    if (content.v5?.longLook) this.llRng = createRng(`${seed}|longlook`);
     // T-205: 켜진 블록의 통계만 만든다(꺼진 날 결과 객체 불변)
     if (content.fun?.combo) { this.stats.comboMax = 0; this.stats.comboBonus = 0; }
     if (content.fun?.backPass) { this.stats.backPasses = 0; this.stats.backPassPoints = 0; this.stats.backPassesBy = {}; }
@@ -449,8 +463,8 @@ export class DaySim {
         blockedForPlayer: (x, y) => this.gateBlocked(x, y),
         onNpcEnded: (npc) => this.onNpcEnded(npc),
         npcFrozen: (npc) => this.frozenAll && npc !== this.ceoNpc,
-        extraGaze: () => this.followerGaze(),
-        lanyardOf: (npc) => { const a = npc.def.actorId; return a ? this.content.actors[a]?.lanyard : undefined; },
+        extraGaze: () => (this.v5Walker?.peek ? Math.max(this.followerGaze(), this.peekGaze()) : this.followerGaze()),
+        lanyardOf: (npc) => { if (npc.def.role === 'walker') return 'walker'; const a = npc.def.actorId; return a ? this.content.actors[a]?.lanyard : undefined; },
       },
     });
     for (const b of content.background) this.floor.addNpc(b.npc);
@@ -1149,6 +1163,7 @@ export class DaySim {
     this.applyPad();
     this.facilityTalkCancel();
     if (!this.playerOnGate()) this.offGateStill = this.floor.playerStill && !this.floor.player.paused;
+    if (this.content.v5) this.v5PreStep(dt);
     this.floor.step();
     this.collectFloorEvents();
     this.gazeRunStep(s0);
@@ -1641,6 +1656,75 @@ export class DaySim {
     return out;
   }
 
+  // ── T-212 v5 1단계(⑥ 길게 보기·시계 가속, ② 걷는 동료) ─────────
+
+  /** 판 스텝 전: 길게 보기 발동, 시계 가속 배율, 걷는 동료 엿보기 예고. 판 RNG 미사용 */
+  private v5PreStep(dt: number): void {
+    const v = this.content.v5!;
+    const f = this.floor;
+    const live = this.phase === 'day' && !this.clockPaused && !this.frozenAll;
+    const leads = v.longLook || v.clockRush ? f.npcs.filter((n) => n.def.actorId === 'team_lead') : [];
+    // ⑥ 시계 보기 가속: 퇴근 구간 시작 startBeforeLeaveSec 전부터 팀장 대기 추첨 × idleMul(전조·보기 불변)
+    const cr = v.clockRush;
+    if (cr) {
+      const onNow = this.phase === 'leave' || (this.phase === 'day' && this.dayTime >= this.content.dayPhaseSec - cr.startBeforeLeaveSec);
+      for (const n of leads) n.idleMul = onNow ? cr.idleMul : 1;
+      if (onNow && !this.clockRushOn) { this.clockRushOn = true; this.push({ t: this.time, type: 'v5', kind: 'clockRush' }); }
+    }
+    // ⑥ 길게 보기: 예정 시각이 지났고 팀장이 자리 대기(idle) 중이면 발동. 순회 출발 예정·복귀 ±N초는 미룸
+    const ll = v.longLook;
+    if (ll && live && this.llIdx < ll.atSec.length) {
+      const seatLead = leads.find((n) => n.def.seated);
+      if (!seatLead) this.llLeadAwayAt = this.dayTime;
+      else if (this.dayTime >= ll.atSec[this.llIdx]! && seatLead.seatIdle) {
+        const near = this.dayTime - this.llLeadAwayAt < ll.notWithinSecOfTour
+          || (this.content.bossTours ?? []).some((t) => t.atSec.some((a) => Math.abs(a - this.dayTime) < ll.notWithinSecOfTour));
+        if (!near) {
+          const wp = seatLead.def.waypoints[seatLead.waypointIndex];
+          const dirs = wp?.lookDirs && wp.lookDirs.length > 0 ? wp.lookDirs : (['down'] as const);
+          const dir = dirs[Math.min(dirs.length - 1, Math.floor(ll.dirPick[this.llIdx]! * dirs.length))]!;
+          if (seatLead.longLook(DIR_ANGLE[dir], this.llRng, { tellSec: ll.tellSec, lookSec: ll.lookSec[this.llIdx]!, halfAdd: ll.halfAngleDegAdd })) {
+            this.llIdx++;
+            this.push({ t: this.time, type: 'v5', kind: 'longLook', npc: seatLead.def.id });
+            this.hint('tutorial.tut_lead_monitor');
+          }
+        }
+      }
+    }
+    // ② 걷는 동료: 첫 출발 때 튜토리얼 1회, 내 자리 뒤 접근 예고(발소리)
+    const w = this.v5Walker;
+    if (!w) return;
+    if (!this.walkerHinted && w.tutorialKey && this.phase === 'day' && f.npcs.some((n) => n.def.role === 'walker' && n.mode === 'walk' && f.isOnScreen(n))) {
+      this.walkerHinted = true;
+      this.hint(w.tutorialKey);
+    }
+    const pk = w.peek;
+    if (!pk) return;
+    const sc = { x: w.seat.x + 0.5, y: w.seat.y + 0.5 };
+    for (const n of f.npcs) {
+      if (n.def.role !== 'walker') continue;
+      const warnR = pk.radiusTiles + n.def.speedTilesPerSec * pk.warnSec;
+      const near = live && this.playerAtSeat && Math.hypot(n.x - sc.x, n.y - sc.y) <= warnR + 1e-9 && f.isOnScreen(n);
+      if (!near) { this.peekWarn.delete(n); continue; }
+      const prev = this.peekWarn.get(n);
+      if (prev === undefined) this.push({ t: this.time, type: 'v5', kind: 'peekWarn', npc: n.def.id });
+      this.peekWarn.set(n, (prev ?? 0) + dt);
+    }
+  }
+
+  /** ② 자리 뒤 엿보기 시선(FloorSim extraGaze): 예고 warnSec 이상 지난 걷는 동료가 반경 안 + 내가 자리에서 딴짓 활동 중(토글·멈춤 = 0) */
+  private peekGaze(): number {
+    const pk = this.v5Walker?.peek;
+    if (!pk || this.phase !== 'day' || !this.playerAtSeat || this.frozenAll) return 0;
+    if (pk.onlyWhileSlackMission && this.posture !== 'activity') return 0;
+    if (!pk.onlyWhileSlackMission && (this.posture === 'paused' || this.floor.playerStill)) return 0;
+    const sc = { x: this.v5Walker!.seat.x + 0.5, y: this.v5Walker!.seat.y + 0.5 };
+    for (const [n, sec] of this.peekWarn) {
+      if (sec + 1e-9 >= pk.warnSec && this.floor.npcs.includes(n) && Math.hypot(n.x - sc.x, n.y - sc.y) <= pk.radiusTiles + 1e-9) return pk.gazeMultiplier;
+    }
+    return 0;
+  }
+
   // ── T-205 F6 연속 땡땡이 콤보(점수만) ─────────────────────
 
   /** 이 스텝 의심 상승 = 들킴 → 콤보 끊김. 진행 중 미션은 무사고에서 빠짐 */
@@ -1775,7 +1859,7 @@ export class DaySim {
     const sit = matchSituation(d, this.excuseFacts());
     if (!sit) return false;
     // 묻는 상사: 지금 보고 있는 상사(배율 큰 쪽) → 적발 원인 액터 → fallbackActor
-    const ok = (a: string | undefined): a is string => !!a && (!d.actors || d.actors.includes(a));
+    const ok = (a: string | undefined): a is string => !!a && !a.startsWith('background:') && (!d.actors || d.actors.includes(a));
     let npc: PatrolNpc | null = null;
     f.npcs.forEach((n, i) => { if (f.seeing[i] && ok(n.def.actorId) && (!npc || n.gazeMultiplier > npc.gazeMultiplier)) npc = n; });
     const by = this.caughtBy;

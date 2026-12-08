@@ -207,6 +207,10 @@ interface LookOpts {
   coneRange?: number;
   gazeScale?: number;
   second?: boolean;
+  /** T-212 콘 반각 가산(도, 길게 보기) */
+  halfAdd?: number;
+  /** T-212 이 회차 연속 보기 없음 */
+  noDouble?: boolean;
 }
 
 export class PatrolNpc {
@@ -250,6 +254,13 @@ export class PatrolNpc {
   private returnFacing: number | null = null;
   private coneRangeOverride: number | null = null;
   private gazeScaleOverride: number | null = null;
+  /** T-212 길게 보기 중 콘 반각 가산(도) */
+  private coneHalfAdd: number | null = null;
+  private noDoubleThis = false;
+  /** T-212 지금 전조·돌아보기가 '길게 보기'인가(표시용) */
+  longLookOn = false;
+  /** T-212 시계 보기 가속: 대기(idleSecRange 추첨) 배율. 1 = 기존 */
+  idleMul = 1;
   private seatLookPending = false;
   /** 이 웨이포인트를 떠나기 전 남은 출발 전조 길이(0 = 없음/이미 함, BUG-018) */
   private departLeft = 0;
@@ -291,6 +302,7 @@ export class PatrolNpc {
 
   /** 지금 판정에 쓰는 콘 (강제 시선의 거리 덮어쓰기 반영) */
   get cone(): ConeDef {
+    if (this.coneHalfAdd !== null) return { range: this.coneRangeOverride ?? this.def.cone.range, halfAngleDeg: this.def.cone.halfAngleDeg + this.coneHalfAdd };
     return this.coneRangeOverride !== null ? { range: this.coneRangeOverride, halfAngleDeg: this.def.cone.halfAngleDeg } : this.def.cone;
   }
 
@@ -337,6 +349,9 @@ export class PatrolNpc {
     this.inSecondLook = opts.second === true;
     this.coneRangeOverride = opts.coneRange ?? null;
     this.gazeScaleOverride = opts.gazeScale ?? null;
+    this.coneHalfAdd = opts.halfAdd ?? null;
+    this.noDoubleThis = opts.noDouble === true;
+    this.longLookOn = opts.halfAdd !== undefined;
     // 페이크(X2): 상한 = min(chance, capChance, 전역 상한). 연속 페이크 금지면 직전이 페이크일 때 진짜
     this.tellIsFake = false;
     this.plainThisLook = this.plainPending && !opts.second;
@@ -395,7 +410,7 @@ export class PatrolNpc {
     const wp = this.def.waypoints[i]!;
     const lastStop = !this.loop && i >= this.def.waypoints.length - 1;
     this.departLeft = !this.def.seated && !lastStop && (wp.departTellSec ?? 0) > 0 ? wp.departTellSec! : 0;
-    const waitSec0 = wp.useActorIdle && this.def.idleSecRange ? this.drawRange(this.def.idleSecRange, wp.waitSec, rng) : wp.waitSec;
+    const waitSec0 = wp.useActorIdle && this.def.idleSecRange ? this.drawRange(this.def.idleSecRange, wp.waitSec, rng) * this.idleMul : wp.waitSec;
     const waitSec = Math.max(waitSec0, this.departLeft);
     this.waitLeft = waitSec;
     if (wp.facing && this.def.seated) this.facing = DIR_ANGLE[wp.facing];
@@ -523,6 +538,20 @@ export class PatrolNpc {
     return true;
   }
 
+  /**
+   * T-212 ⑥ 길게 보기: 앉은 대기(idle) 중일 때만 대기를 끝내고 긴 전조 → 넓은 콘 돌아보기(페이크·연속 보기 없음).
+   * rng는 호출 측 전용 시드(판 RNG를 쓰지 않음, 전조·보기 길이를 넘기므로 추첨 없음). 성공 여부
+   */
+  longLook(angle: number, rng: Rng, opts: { tellSec: number; lookSec: number; halfAdd: number }): boolean {
+    if (!this.def.seated || this.mode !== 'wait' || !this.seatLookPending || this.suppressed) return false;
+    this.seatLookPending = false;
+    this.startLook(angle, 'next', rng, { tellSec: opts.tellSec, lookSec: opts.lookSec, noFake: true, halfAdd: opts.halfAdd, noDouble: true });
+    return true;
+  }
+
+  /** T-212 앉은 대기(idle) 중이며 다음이 돌아보기 판단인가 */
+  get seatIdle(): boolean { return !!this.def.seated && this.mode === 'wait' && this.seatLookPending; }
+
   /** 말걸기 가능 여부 */
   canTalk(): boolean {
     return !!this.def.talk && this.talkCooldown <= 0 && (this.mode === 'walk' || this.mode === 'wait');
@@ -638,6 +667,8 @@ export class PatrolNpc {
     this.tellKind = null;
     this.coneRangeOverride = null;
     this.gazeScaleOverride = null;
+    this.coneHalfAdd = null;
+    this.longLookOn = false;
     this.pendingSecond = null;
     this.inSecondLook = false;
     this.escapeLookPending = false;
@@ -706,6 +737,7 @@ export class PatrolNpc {
         if (this.timer <= 0) {
           this.coneRangeOverride = null;
           this.gazeScaleOverride = null;
+          this.coneHalfAdd = null;
           this.afterLook(rng, ctx);
         }
         return;
@@ -767,7 +799,10 @@ export class PatrolNpc {
     if (this.curLookKind === 'turn' && !wasFake) { this.resumeAfter(rng, ctx); return; }
     const plain = this.plainThisLook;
     this.plainThisLook = false;
-    if (dl && !wasFake && !plain && this.curLookKind === 'look' && !this.inSecondLook && dl.chance > 0 && rng.chance(Math.min(dl.chance, dl.capChance))) {
+    const noDouble = this.noDoubleThis;
+    this.noDoubleThis = false;
+    this.longLookOn = false;
+    if (dl && !wasFake && !plain && !noDouble && this.curLookKind === 'look' && !this.inSecondLook && dl.chance > 0 && rng.chance(Math.min(dl.chance, dl.capChance))) {
       this.lastLookFacing = this.facing;
       const o: LookOpts = { second: true, noFake: true };
       if (dl.secondTellSec !== undefined) o.tellSec = dl.secondTellSec;
