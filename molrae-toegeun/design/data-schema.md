@@ -1130,3 +1130,19 @@ titles: { list: { id: string; nameKey: StringKey; descKey?: StringKey; priority:
 
 `shrug.<액터>.n`(28) · `hud.safe`·`hud.safe_count` · `action.sneak_leave`·`toast.sneak_start`·`toast.sneak_bonus`·`hint.sneak_ready`·`react.sneak.caught`·`result.title_sneak_caught`·`result.sneak_bonus` · `hl.*`(22) · `result.new_title`·`codex.titles` · `title.<id>.name/desc`(40)
 
+
+## 18. T-206 재미 2차 (schemaVersion 2 유지, 2026-12-08)
+
+D-175·D-176. 키는 개발 T-205(`src/content/funRules.ts`·`src/core/day/fun.ts`)가 정한 것을 그대로 씁니다(기획 변경 없음, **추가만**). 블록이 없으면 off.
+
+| 블록 | 주요 값 | 근거 |
+|---|---|---|
+| `fun.combo` | fromDay 1, multipliers [1.0, 1.15, 1.3, 1.5], breakGain 0, breakWhen moving, breakOnMissionFail·breakOnTalked true, showFromStreak 2, sfx `sfx_stamp`(별칭), breakSfx null | 상한 ×1.5. 실측 점수 +2~5%, 결과·★ 불변 |
+| `fun.backPass` | fromDay 3, radius 2.0칸, confirm 1.2초, behind 90°, requireMoving, 액터별 2·하루 3, 점수 선배 15·팀장 20·인사 25·본부장·대표 30·경비 15, sfx `sfx_pop` | 기획 예시(1.5칸·100°)는 하루 0.51회라 완화 → 1.05회(봇은 노리지 않음). `sfx_look_swish`(상사 돌아보기 전조)는 의미 혼동이라 쓰지 않음 |
+| `fun.excuse` | fromDay 3, 하루 1, triggerRatio 1.0, phases day·leave, 4.5초, 보기 3, 정답 −0.3, 오답 caught, 상황 10·변명 13(정답용 10 + 농담 오답 3), sfx ask `sfx_hey`·ok `sfx_safe`·wrong `sfx_gasp` | D-176. 정답 −0.3(→0.7)은 이어하기 재개 0.6보다 덜 내림 |
+| `fun.highlights` | `excuse_caught`(99)·`excuse_ok`(79)·`combo`(72)·`back_pass`(62) 추가 → 25종 | |
+| `fun.titles` | `combo_master`(comboMax ≥ 3)·`back_pass`(backPasses ≥ 3) 추가 → 22종 | |
+
+- 상황 매칭은 위에서부터 첫 일치: `leaving`(퇴근 단계) → 미션별 7종(drink = coffee·cafe, parcel, print, nap, shopping, snack, chat) → `at_seat`/`away`(근무 중 공통). 공과금(bank)은 `at_seat`(업무 메신저), 화장실·창가는 `away`(바람 쐬기)로 떨어집니다. 화장실 미션·시설 구역은 상황 조건에 쓰지 않습니다(시설 단어 금지).
+- 문구 51키: `toast.combo`·`toast.combo_break`·`toast.back_pass`, `excuse.*`(41: title·ask 8·ok 8·wrong 7·timeout·opt 13), `react.excuse.caught`·`result.title_excuse_caught`, `hl.*` 4, `title.<id>.name/desc` 4. 변명 13자 이하(버튼 136px).
+- 검사기: 새 stat 7종(`comboMax`·`comboBonus`·`backPasses`·`backPassPoints`·`excuse`·`excuseOk`·`excuseWrong`, `backPassesBy.<액터>`), 칭호 22종, 콤보 배율(첫 1.0·오름차순·≤1.5), 등 뒤(반경 1~2·확인 1~3초·각도 90~180·이동 필수·액터 ≤2·하루 ≤3·점수 ≤ 아슬아슬 30), 추궁(D-176 고정값·4~5초·보기 3·정답 감소 < 이어하기 재개 차·상황 6~10·변명 10~15·정답 중복 금지·미션/구역/소품 참조·화장실·시설 구역 금지·공통 상황 필수), 소리 키 ⊂ 매니페스트(추궁 sfx 딕셔너리 포함).

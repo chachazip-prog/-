@@ -472,6 +472,14 @@ if os.path.exists(AUDIO):
     for a_, v_ in T.get("fun", {}).get("shrug", {}).get("sfx", {}).items():  # T-198: 갸웃 상사별 소리(값이 딕셔너리라 아래 일반 검사에 안 걸림)
         if isinstance(v_, str) and v_ not in akeys:
             err(f"fun.shrug.sfx.{a_}: 오디오 키 없음 '{v_}'")
+    for k_, v_ in (T.get("fun", {}).get("excuse", {}).get("sfx", {}) or {}).items():  # T-206: 추궁 소리(딕셔너리 ask·ok·wrong)
+        if isinstance(v_, str) and v_ not in akeys:
+            err(f"fun.excuse.sfx.{k_}: 오디오 키 없음 '{v_}'(새 파일 금지, 기존 키·별칭만)")
+    for k_ in ("combo", "backPass"):
+        b_ = T.get("fun", {}).get(k_, {}) or {}
+        for sk_ in ("sfx", "breakSfx"):
+            if b_.get("enabled") is not False and sk_ in b_ and b_[sk_] is not None and b_[sk_] not in akeys:
+                err(f"fun.{k_}.{sk_}: 오디오 키 없음 '{b_[sk_]}'(새 파일 금지)")
     for name, t in T.items():
         for p, k, v in walk_json(t):
             if isinstance(v, str) and (k == "sfx" or k.endswith("Sfx") or (".walkTellSfx." in p + "." and k != "onScreenOnly")):
@@ -1777,7 +1785,9 @@ if _fun_on(sn_):
     FUN_REPORT.append(f"슬쩍 {sn_.get('fromDay')}일~ {sn_.get('minClock')} 이후 · 의심 ×{sn_.get('suspicionMulBeforeLeaveClock')} · 1분 +{sn_.get('bonusPerMin')} 상한 {bm_}")
 # F5 하이라이트·칭호: 통계 이름은 개발 src/core/day/fun.ts statValue와 같아야 함
 _STATS = {"spotted", "endured", "shrugs", "closeCalls", "talkDodged", "talked", "gateFails", "missionsDone", "missionsFailed",
-          "sneak", "sneakBonus", "enduredMax", "outcome", "stars", "peakSuspicionPct", "clockMin", "slackPoints", "timeSec", "eyeContact", "day"}
+          "sneak", "sneakBonus", "enduredMax", "outcome", "stars", "peakSuspicionPct", "clockMin", "slackPoints", "timeSec", "eyeContact", "day",
+          # T-206(D-175): 재미 2차 통계(해당 블록이 켜진 날만 값이 있음, 꺼진 날은 조건 불충족)
+          "comboMax", "comboBonus", "backPasses", "backPassPoints", "excuse", "excuseOk", "excuseWrong"}
 _MISSION_IDS = {e["id"] for e in T["events"].get("events", [])} | {m.get("id") for m in T["missions"].get("missionPool", {}).get("new", []) if isinstance(m, dict)}
 _OUTCOMES = {"leave", "leave_short", "overtime", "caught"}
 def _conds_ok(where_, conds_):
@@ -1787,7 +1797,7 @@ def _conds_ok(where_, conds_):
         st_ = c_.get("stat", "")
         head_, _, key_ = st_.partition(".")
         if key_:
-            if head_ in ("spottedBy", "enduredBy"):
+            if head_ in ("spottedBy", "enduredBy", "backPassesBy"):
                 if key_ not in _ACTORS_ALL:
                     err(f"{where_}: {st_} 없는 액터")
             elif head_ == "missionDoneBy":
@@ -1834,8 +1844,8 @@ if _fun_on(ti_):
     ids_ = [t_.get("id") for t_ in lst_]
     if len(ids_) != len(set(ids_)):
         err("fun.titles.list: id 중복")
-    if len(lst_) != 20:
-        err(f"fun.titles.list: {len(lst_)}종(기획 20종, fun-1st.md §4-2)")
+    if len(lst_) != 22:
+        err(f"fun.titles.list: {len(lst_)}종(기획 20종 + T-206 2종 = 22종, fun-1st.md §4-2)")
     for t_ in lst_:
         _conds_ok(f"fun.titles.{t_.get('id')}", t_.get("when", []))
         _fun_text_ok(t_.get("nameKey", ""))
@@ -1852,6 +1862,148 @@ if _fun_on(ti_):
         if len(S.get(t_.get("nameKey", ""), "")) > 6:
             err(f"strings.{t_.get('nameKey')}: 칭호 이름 6자 초과(리본 88px)")
     FUN_REPORT.append(f"칭호 {len(lst_)}종")
+# ── T-206 재미 2차(D-175·D-176, 개발 T-205 src/content/funRules.ts) ──
+def _fun_from_ok(where_, b_, lo_):
+    if not (isinstance(b_.get("fromDay"), int) and b_["fromDay"] >= lo_):
+        err(f"fun.{where_}.fromDay: 정수 {lo_} 이상")
+cb_ = FUN_.get("combo")
+if _fun_on(cb_):
+    _fun_from_ok("combo", cb_, 1)
+    ml_ = cb_.get("multipliers")
+    if not (isinstance(ml_, list) and ml_ and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in ml_)):
+        err("fun.combo.multipliers: 숫자 목록(필수)")
+    else:
+        if ml_[0] != 1.0 or any(b < a for a, b in zip(ml_, ml_[1:])) or max(ml_) > 1.5:
+            err("fun.combo.multipliers: 첫 값 1.0·오름차순·상한 ×1.5(랭킹 점수 분포 변화 작게, T-206)")
+    if not (isinstance(cb_.get("breakGain"), (int, float)) and 0 <= cb_["breakGain"] <= 0.05):
+        err("fun.combo.breakGain: 0~0.05(들킴 = 의심 상승)")
+    if cb_.get("breakWhen") not in ("moving", "any"):
+        err("fun.combo.breakWhen: moving|any")
+    if cb_.get("breakOnMissionFail") is not True:
+        err("fun.combo.breakOnMissionFail: true(실패한 미션 뒤 연속 유지 금지)")
+    if not (isinstance(cb_.get("showFromStreak"), int) and 2 <= cb_["showFromStreak"] <= 3):
+        err("fun.combo.showFromStreak: 2~3(첫 미션 토스트 소음 방지)")
+    for k_ in ("toastKey", "breakToastKey"):
+        if cb_.get(k_):
+            _fun_text_ok(cb_[k_])
+    if "{n}" not in S.get(cb_.get("toastKey", ""), "") or "{mul}" not in S.get(cb_.get("toastKey", ""), ""):
+        err("strings.toast.combo: {n}·{mul} 필요")
+    FUN_REPORT.append(f"콤보 {cb_.get('fromDay')}일~ 배율 {ml_}")
+bp_ = FUN_.get("backPass")
+if _fun_on(bp_):
+    _fun_from_ok("backPass", bp_, 1)
+    if not (1.0 <= bp_.get("radiusTiles", 0) <= 2.0):
+        err("fun.backPass.radiusTiles: 1~2칸(말걸기 반경과 비슷한 '바로 뒤')")
+    if not (1.0 <= bp_.get("confirmSec", 0) <= 3.0):
+        err("fun.backPass.confirmSec: 1~3초(지나간 뒤 들키면 무효)")
+    if not (90 <= bp_.get("behindMinDeg", 0) <= 180):
+        err("fun.backPass.behindMinDeg: 90~180도(정면에서는 성립 금지)")
+    if bp_.get("requireMoving") is not True:
+        err("fun.backPass.requireMoving: true(멈춤 = 위장, 서 있기로 점수 금지)")
+    if not (isinstance(bp_.get("maxPerActorPerDay"), int) and 1 <= bp_["maxPerActorPerDay"] <= 2 and isinstance(bp_.get("maxPerDay"), int) and bp_["maxPerActorPerDay"] <= bp_["maxPerDay"] <= 3):
+        err("fun.backPass: 액터별 1~2·하루 ≤ 3회(목표 하루 1~3회, fun-review F7)")
+    cc_pts_ = rules["disguise"].get("closeCallBonusPoints", 30)
+    for a_, v_ in bp_.get("points", {}).items():
+        if a_ != "default" and a_ not in _ACTORS_ALL:
+            err(f"fun.backPass.points.{a_}: 없는 액터")
+        if not (isinstance(v_, (int, float)) and 0 <= v_ <= cc_pts_):
+            err(f"fun.backPass.points.{a_}: 0~{cc_pts_}(아슬아슬 점수 이하)")
+    for a_ in bp_.get("actors", []):
+        if a_ not in _ACTORS_ALL:
+            err(f"fun.backPass.actors: {a_} 없는 액터")
+        if not bp_.get("points", {}).get(a_, bp_.get("points", {}).get("default", 0)):
+            err(f"fun.backPass.actors.{a_}: 점수 0(대상인데 점수 없음)")
+    _fun_text_ok(bp_.get("toastKey", "toast.back_pass"))
+    if "{n}" not in S.get(bp_.get("toastKey", "toast.back_pass"), ""):
+        err("strings.toast.back_pass: {n} 필요")
+    FUN_REPORT.append(f"등 뒤 {bp_.get('fromDay')}일~ 반경 {bp_.get('radiusTiles')}칸 · 상한 {bp_.get('maxPerActorPerDay')}/{bp_.get('maxPerDay')}")
+ex_ = FUN_.get("excuse")
+_ZONE_IDS = set()
+def _zones_walk(o_):
+    if isinstance(o_, dict):
+        if isinstance(o_.get("zones"), list):
+            _ZONE_IDS.update(z_["id"] for z_ in o_["zones"] if isinstance(z_, dict) and "id" in z_)
+        for v_ in o_.values():
+            _zones_walk(v_)
+    elif isinstance(o_, list):
+        for v_ in o_:
+            _zones_walk(v_)
+_zones_walk(T.get("maps", {}))
+_zones_walk(T.get("layout", {}))
+_CARRY = {str(m_.get("params", {}).get("carryProp")) for m_ in list(T["events"].get("events", [])) + list(T["missions"].get("missionPool", {}).get("new", [])) if isinstance(m_, dict) and m_.get("params", {}).get("carryProp")}
+if _fun_on(ex_):
+    _fun_from_ok("excuse", ex_, 3)
+    if ex_.get("maxPerDay") != 1 or ex_.get("triggerRatio") != 1.0 or ex_.get("wrongOutcome") != "caught":
+        err("fun.excuse: 하루 1회·triggerRatio 1.0·오답 = 적발(D-176)")
+    if not (4.0 <= ex_.get("timeLimitSec", 0) <= 5.0):
+        err("fun.excuse.timeLimitSec: 4~5초(T-206)")
+    if ex_.get("choices") != 3:
+        err("fun.excuse.choices: 3(보기 읽기 시간 기준)")
+    if not (0 < ex_.get("okSuspicionRelief", 0) <= rules["suspicion"]["max"] - rules["continueAd"]["resumeSuspicion"]):
+        err("fun.excuse.okSuspicionRelief: 0 초과, 이어하기 재개 의심보다 덜 내림(광고 이어하기 가치 유지)")
+    if not set(ex_.get("phases", [])) <= {"day", "leave"}:
+        err("fun.excuse.phases: day|leave")
+    for a_ in ex_.get("actors", []) + [ex_.get("fallbackActor")]:
+        if a_ not in _ACTORS_ALL:
+            err(f"fun.excuse.actors: {a_} 없는 액터")
+    for mk_ in ("askKeys", "okReplyKeys", "wrongReplyKeys"):
+        mp_ = ex_.get(mk_, {})
+        if "default" not in mp_:
+            err(f"fun.excuse.{mk_}.default 없음")
+        for a_, keys_ in mp_.items():
+            if a_ != "default" and a_ not in _ACTORS_ALL:
+                err(f"fun.excuse.{mk_}.{a_}: 없는 액터")
+            for k_ in keys_:
+                _fun_text_ok(k_)
+    for a_ in ex_.get("actors", []):
+        if a_ not in ex_.get("askKeys", {}):
+            err(f"fun.excuse.askKeys.{a_}: 없음(상사별 말투)")
+    for k_ in ("timeoutKey", "titleKey", "caughtReactionKey", "caughtTitleKey"):
+        if ex_.get(k_):
+            _fun_text_ok(ex_[k_])
+    exs_ = ex_.get("excuses", [])
+    exids_ = [e_.get("id") for e_ in exs_]
+    if len(exids_) != len(set(exids_)) or not (10 <= len(exids_) <= 15):
+        err(f"fun.excuse.excuses: id 중복 없이 10~15개(현재 {len(exids_)})")
+    for e_ in exs_:
+        _fun_text_ok(e_.get("textKey", ""))
+        if len(S.get(e_.get("textKey", ""), "")) > 13:
+            err(f"strings.{e_.get('textKey')}: 변명 13자 초과(버튼 136px · 10px 글꼴 한 줄)")
+        if e_.get("wrongReplyKey"):
+            _fun_text_ok(e_["wrongReplyKey"])
+    sits_ = ex_.get("situations", [])
+    sids_ = [x_.get("id") for x_ in sits_]
+    if len(sids_) != len(set(sids_)) or not (6 <= len(sids_) <= 10):
+        err(f"fun.excuse.situations: id 중복 없이 6~10종(현재 {len(sids_)})")
+    answers_ = [x_.get("answer") for x_ in sits_]
+    if len(answers_) != len(set(answers_)):
+        err("fun.excuse.situations: 상황마다 정답 변명이 달라야 함(같은 변명이 두 상황 정답이면 보기에서 헷갈림)")
+    for x_ in sits_:
+        w_ = f"fun.excuse.situations.{x_.get('id')}"
+        if x_.get("answer") not in exids_:
+            err(f"{w_}: 정답 변명 {x_.get('answer')} 없음")
+        for m_ in x_.get("missions", []):
+            if m_ not in _MISSION_IDS:
+                err(f"{w_}: 없는 미션 {m_}")
+            if m_ == "restroom":
+                err(f"{w_}: 화장실 피신은 추궁 상황 조건 금지(시설 단어 금지 원칙, 자리 밖 공통으로 처리)")
+        for z_ in x_.get("zones", []):
+            if z_ not in _ZONE_IDS:
+                err(f"{w_}: 없는 구역 {z_}")
+            if z_.startswith("restroom") or z_.startswith("locker") or z_ == "fitness":
+                err(f"{w_}: 시설 구역 조건 금지")
+        for c_ in x_.get("carry", []):
+            if c_ not in _CARRY:
+                err(f"{w_}: 없는 소품 {c_}")
+        if not set(x_.get("phases", [])) <= set(ex_.get("phases", [])):
+            err(f"{w_}: phases가 excuse.phases 밖")
+    # 마지막 공통 상황(자리/자리 밖 day)이 있어야 근무 중 추궁이 '상황 없음'으로 빠지지 않음
+    cov_ = {(tuple(x_.get("phases", [])), x_.get("atSeat")) for x_ in sits_ if not any(k_ in x_ for k_ in ("missions", "zones", "carry"))}
+    if not ({(("day",), True), (("day",), False)} <= cov_ or ((), None) in cov_):
+        err("fun.excuse.situations: 근무 중 자리/자리 밖 공통 상황 필요(일치 없음 = 추궁 없이 적발)")
+    if not any(x_.get("phases") == ["leave"] and len(x_) == 3 for x_ in sits_):
+        err("fun.excuse.situations: 퇴근 단계 공통 상황 필요")
+    FUN_REPORT.append(f"추궁 {ex_.get('fromDay')}일~ {ex_.get('timeLimitSec')}초 · 상황 {len(sids_)} · 변명 {len(exids_)} · 정답 −{ex_.get('okSuspicionRelief')}")
 # F4 긴장 재조정: 사원 팀장 시선 배율만, 상한 1.25, 다른 직급·인턴 불변
 _tl_ = next((b_ for b_ in T["bosses"]["bosses"] if b_["id"] == "team_lead"), {})
 for rk_, sc_ in _tl_.get("rankScaling", {}).items():

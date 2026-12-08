@@ -148,4 +148,6 @@
 | T-203 | mt-game-designer | 사원 구간 7·13·15일 시간 부족(위장 봇 칼퇴 52%) 맵 중립 조정 | T-198 | 완료 |
 | T-204 | mt-client-dev | 칭호는 새로 얻은 것만 표시, hint.sneak_ready·result.sneak_bonus·result.new_title·codex.titles 연결 | T-198 | 완료 |
 | T-205 | mt-client-dev | 재미 2차 구현(F6 콤보·F7 등 뒤 지나가기·F8 추궁 타임), 데이터 없으면 off, 키 정의 | - | 완료 |
-| T-206 | mt-game-designer | 재미 2차 데이터·문구 | T-205 | 진행 |
+| T-206 | mt-game-designer | 재미 2차 데이터·문구 | T-205 | 완료 |
+| T-207 | mt-compliance | 재미 2차 문구 검수(변명·추궁 대사·칭호) | T-206 | 진행 |
+| T-208 | mt-qa-tester | 재미 2차 축소 측정 | T-206 | 진행 |

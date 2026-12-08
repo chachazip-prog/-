@@ -73,19 +73,23 @@
     "_designNote": "F5 결과 화면 맨 위 한 줄. priority가 가장 큰 규칙 1개(같으면 위쪽). 실패 결과(적발·야근·찝찝)도 웃기게 한 줄. {n} = nStat(없으면 첫 조건 stat). 성공 규칙은 stars ≥ 2를 함께 걸어 실패 날에 칭찬이 뜨지 않게 함. 문턱은 T-198 실측 분포에서 '흔하지 않지만 일주일에 몇 번은 보는' 수준(설계 표 design/fun-1st.md §4-1). 판정·점수 무관",
     "rules": [
       { "id": "sneak_caught", "textKey": "hl.sneak_caught", "priority": 100, "when": [{ "stat": "outcome", "eq": "caught" }, { "stat": "sneak", "eq": 1 }] },
+      { "id": "excuse_caught", "textKey": "hl.excuse_caught", "priority": 99, "when": [{ "stat": "outcome", "eq": "caught" }, { "stat": "excuseWrong", "eq": 1 }] },
       { "id": "caught_after_endure", "textKey": "hl.caught_after_endure", "priority": 95, "when": [{ "stat": "outcome", "eq": "caught" }, { "stat": "endured", "gte": 3 }], "nStat": "endured" },
       { "id": "caught", "textKey": "hl.caught", "priority": 90, "when": [{ "stat": "outcome", "eq": "caught" }] },
       { "id": "gate_lost", "textKey": "hl.gate_lost", "priority": 89, "when": [{ "stat": "outcome", "eq": "overtime" }, { "stat": "gateFails", "gte": 3 }] },
       { "id": "overtime", "textKey": "hl.overtime", "priority": 88, "when": [{ "stat": "outcome", "eq": "overtime" }] },
       { "id": "leave_short", "textKey": "hl.leave_short", "priority": 87, "when": [{ "stat": "outcome", "eq": "leave_short" }], "nStat": "missionsDone" },
       { "id": "eye_contact", "textKey": "hl.eye_contact", "priority": 80, "when": [{ "stat": "eyeContact", "eq": 1 }, { "stat": "stars", "gte": 2 }] },
+      { "id": "excuse_ok", "textKey": "hl.excuse_ok", "priority": 79, "when": [{ "stat": "excuseOk", "eq": 1 }, { "stat": "stars", "gte": 2 }] },
       { "id": "sneak_big", "textKey": "hl.sneak_big", "priority": 78, "when": [{ "stat": "sneak", "eq": 1 }, { "stat": "stars", "gte": 2 }, { "stat": "sneakBonus", "gte": 60 }], "nStat": "sneakBonus" },
       { "id": "safe_master", "textKey": "hl.safe_master", "priority": 75, "when": [{ "stat": "closeCalls", "gte": 3 }, { "stat": "stars", "gte": 2 }] },
+      { "id": "combo", "textKey": "hl.combo", "priority": 72, "when": [{ "stat": "comboMax", "gte": 3 }, { "stat": "stars", "gte": 2 }], "nStat": "comboMax" },
       { "id": "lead_fooled", "textKey": "hl.lead_fooled", "priority": 70, "when": [{ "stat": "enduredBy.team_lead", "gte": 5 }, { "stat": "stars", "gte": 2 }] },
       { "id": "senior_fooled", "textKey": "hl.senior_fooled", "priority": 69, "when": [{ "stat": "enduredBy.senior", "gte": 6 }, { "stat": "stars", "gte": 2 }] },
       { "id": "director_fooled", "textKey": "hl.director_fooled", "priority": 68, "when": [{ "stat": "enduredBy.director", "gte": 2 }, { "stat": "stars", "gte": 2 }] },
       { "id": "hr_fooled", "textKey": "hl.hr_fooled", "priority": 67, "when": [{ "stat": "enduredBy.hr_inspector", "gte": 2 }, { "stat": "stars", "gte": 2 }] },
       { "id": "invisible", "textKey": "hl.invisible", "priority": 65, "when": [{ "stat": "peakSuspicionPct", "lte": 5 }, { "stat": "stars", "eq": 3 }, { "stat": "day", "gte": 6 }], "nStat": "peakSuspicionPct" },
+      { "id": "back_pass", "textKey": "hl.back_pass", "priority": 62, "when": [{ "stat": "backPasses", "gte": 2 }, { "stat": "stars", "gte": 2 }], "nStat": "backPasses" },
       { "id": "talk_dodger", "textKey": "hl.talk_dodger", "priority": 60, "when": [{ "stat": "talkDodged", "gte": 2 }, { "stat": "stars", "gte": 2 }] },
       { "id": "sneak", "textKey": "hl.sneak", "priority": 58, "when": [{ "stat": "sneak", "eq": 1 }, { "stat": "stars", "gte": 2 }], "nStat": "sneakBonus" },
       { "id": "busy", "textKey": "hl.busy", "priority": 55, "when": [{ "stat": "missionsDone", "gte": 3 }, { "stat": "stars", "gte": 2 }] },
@@ -99,7 +103,7 @@
   "titles": {
     "enabled": true,
     "fromDay": 1,
-    "_designNote": "F5 칭호 20종. 하루 통계로 정해지는 결정적 해금(확률·구매·광고 시청 조건 없음, 아이템 효과로 쉬워지는 조건(시간·속도) 없음). 게임 안 표시만(결과 화면 리본 + 도감 칭호 칸). 랭킹·토스포인트·공유 카드와 연결하지 않음. '실력' 표현 금지(D-140). 화장실 피신 미션은 칭호 조건에 쓰지 않음(공유 카드 제외 원칙 S-04 연장). 실패 칭호 2종(적발·야근)은 '실패도 웃긴 기억'용. priority = 같은 날 여러 개면 높은 것부터 maxShown개 표시(이미 가진 칭호 거르기는 개발 진행 저장 소관)",
+    "_designNote": "F5 칭호 22종(T-206: 콤보·등 뒤 2종 추가, 실측 하루 출현 무사고 행진 약 2%·그림자 사원 약 1~9%). 하루 통계로 정해지는 결정적 해금(확률·구매·광고 시청 조건 없음, 아이템 효과로 쉬워지는 조건(시간·속도) 없음). 게임 안 표시만(결과 화면 리본 + 도감 칭호 칸). 랭킹·토스포인트·공유 카드와 연결하지 않음. '실력' 표현 금지(D-140). 화장실 피신 미션은 칭호 조건에 쓰지 않음(공유 카드 제외 원칙 S-04 연장). 실패 칭호 2종(적발·야근)은 '실패도 웃긴 기억'용. priority = 같은 날 여러 개면 높은 것부터 maxShown개 표시(이미 가진 칭호 거르기는 개발 진행 저장 소관)",
     "maxShown": 1,
     "badgeFrame": "ui/title_ribbon",
     "list": [
@@ -122,7 +126,286 @@
       { "id": "nap_pro", "nameKey": "title.nap_pro.name", "descKey": "title.nap_pro.desc", "priority": 24, "when": [{ "stat": "missionDoneBy.nap", "gte": 1 }, { "stat": "stars", "eq": 3 }] },
       { "id": "cart_fairy", "nameKey": "title.cart_fairy.name", "descKey": "title.cart_fairy.desc", "priority": 23, "when": [{ "stat": "missionDoneBy.shopping", "gte": 1 }, { "stat": "stars", "eq": 3 }] },
       { "id": "snack_silent", "nameKey": "title.snack_silent.name", "descKey": "title.snack_silent.desc", "priority": 22, "when": [{ "stat": "missionDoneBy.snack", "gte": 1 }, { "stat": "stars", "eq": 3 }] },
+      { "id": "combo_master", "nameKey": "title.combo_master.name", "descKey": "title.combo_master.desc", "priority": 33, "when": [{ "stat": "comboMax", "gte": 3 }, { "stat": "stars", "gte": 2 }] },
+      { "id": "back_pass", "nameKey": "title.back_pass.name", "descKey": "title.back_pass.desc", "priority": 36, "when": [{ "stat": "backPasses", "gte": 3 }, { "stat": "stars", "gte": 2 }] },
       { "id": "busy_bee", "nameKey": "title.busy_bee.name", "descKey": "title.busy_bee.desc", "priority": 28, "when": [{ "stat": "missionsDone", "gte": 3 }, { "stat": "missionsFailed", "lte": 0 }, { "stat": "stars", "gte": 2 }] }
     ]
+  },
+  "combo": {
+    "enabled": true,
+    "fromDay": 1,
+    "_designNote": "F6 연속 땡땡이 콤보(D-175, fun-review §4 F6). 미션 진행 중 '이동하다 의심이 오름(breakWhen moving, breakGain 0)' 없이 끝내면 무사고 +1, n번째 무사고 미션 보상 × multipliers[n-1](목록 끝 = 상한 ×1.5). 미션 실패·말걸기 붙잡힘도 끊김. 점수만 바뀌고 판정·★은 불변(결정적, 확률 없음). 📐 하루 미션 2~4개라 최대 보너스 ≈ 기본 보상 200 × (0.15 + 0.3 + 0.5) ≈ +190(하루 점수 600~900의 약 20% 이내). ×1.2·1.4·1.6(기획 예시)보다 한 단계 낮춰 랭킹 점수 분포 변화를 작게. showFromStreak 2 = 첫 미션은 토스트 없음(토스트 소음 방지). 끊김 소리는 없음(의심 상승 소리가 이미 있음). 📐 T-206 실측(1~30일 × 위장·대충·초보 봇 495판): 하루 점수 +2~5%(콤보 보너스는 점수의 1~2%), 연속 2 이상 33%·3 이상 0~11%(16일~ 미션이 늘며 증가), 결과·★·판 길이 완전 동일(끔 대조). 🧪 QA: 위장 봇 comboBonus 평균 ≤ 하루 점수의 15%, ★ 분포 불변",
+    "multipliers": [
+      1.0,
+      1.15,
+      1.3,
+      1.5
+    ],
+    "breakGain": 0,
+    "breakWhen": "moving",
+    "breakOnMissionFail": true,
+    "breakOnTalked": true,
+    "showFromStreak": 2,
+    "toastKey": "toast.combo",
+    "breakToastKey": "toast.combo_break",
+    "sfx": "sfx_stamp",
+    "breakSfx": null
+  },
+  "backPass": {
+    "enabled": true,
+    "fromDay": 3,
+    "_designNote": "F7 등 뒤로 지나가기(fun-review §4 F7). 상사 반경 2칸 안을 계속 걸어서(requireMoving) 정면 기준 90° 이상 옆·뒤쪽(콘 꺼져 있으면 각도 무관)으로만 지나가고, 반경을 벗어난 뒤 1.2초 동안 의심 상승 0이면 성립. 말걸기 전조·상사가 플레이어를 보는 중이면 무효(개발 판정). 점수만(판정 무관, 결정적). 점수 15~30 = 아슬아슬(+30) 이하, 하루 상한 3회 → 최대 +90 이내. 대표님·본부장은 드물고 위험해 30. 동료(snitch)는 '상사'가 아니라 제외. 1~2일차 튜토리얼 집중이라 3일차부터. 📐 T-206 실측(3~30일 × 위장·대충 봇 144판, 봇은 일부러 다가가지 않음): 기획 예시 1.5칸·100°·1.5초 = 하루 0.51회(0회 55%) → 2.0칸 0.82회 → 2.0칸·90°·1.2초 1.05회(0회 27%, 2회 이상 31%, 3회 1%) 채택. 일부러 노리는 플레이어는 1~3회 예상. 대부분 팀장(76%)·선배(22%). 적발률 변화 없음(점수만). 🧪 QA: 위장 봇 backPasses 하루 평균 0.8~1.5, 노림 봇 2~3",
+    "radiusTiles": 2.0,
+    "confirmSec": 1.2,
+    "behindMinDeg": 90,
+    "requireMoving": true,
+    "maxPerActorPerDay": 2,
+    "maxPerDay": 3,
+    "points": {
+      "senior": 15,
+      "team_lead": 20,
+      "director": 30,
+      "ceo": 30,
+      "hr_inspector": 25,
+      "security_guard": 15,
+      "default": 0
+    },
+    "actors": [
+      "senior",
+      "team_lead",
+      "director",
+      "ceo",
+      "hr_inspector",
+      "security_guard"
+    ],
+    "toastKey": "toast.back_pass",
+    "sfx": "sfx_pop"
+  },
+  "excuse": {
+    "enabled": true,
+    "fromDay": 3,
+    "_designNote": "F8 추궁 타임(D-175·D-176). 의심이 100%에 닿는 순간(triggerRatio 1.0) 하루 1번 적발을 가로채 상사가 묻고, 변명 3개 중 지금 상황(진행 중 미션·자리·단계)에 맞는 것을 4.5초 안에 고름. 정답 = 의심 −0.3(→ 0.7, 이어하기 재개 0.6보다 덜 내려 광고 이어하기 가치 유지), 오답·시간 초과 = 원래대로 적발(전용 리액션·제목만). 즉 적발이 늘 수는 없음. 상황은 위에서부터 첫 일치: 퇴근 단계 → 미션별 8종 → 자리/자리 밖 공통. 화장실 피신은 미션 조건으로 쓰지 않고 '자리 밖 공통(바람 쐬기)'으로 떨어짐(시설 단어 금지 원칙). 보기 = 정답 + 해시로 고른 오답 2개(판 RNG 미사용, 확률형 아님) — 오답 후보 12개 중 3개는 일부러 엉뚱한 농담(산책·그림자·의자). 4.5초 = 보기 3개(각 최대 13자) 읽기 약 2.5초 + 터치 여유. 1~2일차 튜토리얼 집중이라 3일차부터. 판은 멈추고 이 타이머만 흐름(판 길이 +1~4.5초, 하루 1회). 📐 T-206 실측(3~30일 소표본 495판, 같은 시드): 무응답(시간 초과) = 끔과 결과·★·판정 시간 완전 동일(오답 = 원래 적발이라 손해 없음 확인). 항상 정답 봇 적발률 6~15일 위장 6→2%·대충 22→10%·초보 10→4%, 16~30일 대충 33→11%·초보 20→9%(★2+ +3~11%p). 즉 '두 번째 기회'라 실력 있는 플레이어의 적발이 약 절반으로 줄어듦(D-176 수용 범위, 실제 정답률은 100%보다 낮음). 판정 시간(timeSec)은 멈춤 중 흐르지 않아 불변, 실제 시간만 하루 최대 +4.5초. 표본에 대표님 적발이 없어 대표님 생존율은 미확인. 🧪 QA: 정답 봇 적발률 감소폭, 대표님 방문 생존율(40~60%) 재확인, 실제 시간 포함 판 길이 최대 ≤ 95초",
+    "maxPerDay": 1,
+    "triggerRatio": 1.0,
+    "phases": [
+      "day",
+      "leave"
+    ],
+    "timeLimitSec": 4.5,
+    "choices": 3,
+    "okSuspicionRelief": 0.15,
+    "wrongOutcome": "caught",
+    "wrongSuspicionAdd": 0,
+    "actors": [
+      "senior",
+      "team_lead",
+      "director",
+      "ceo",
+      "hr_inspector",
+      "security_guard"
+    ],
+    "fallbackActor": "team_lead",
+    "titleKey": "excuse.title",
+    "askKeys": {
+      "senior": [
+        "excuse.ask.senior"
+      ],
+      "team_lead": [
+        "excuse.ask.team_lead.1",
+        "excuse.ask.team_lead.2"
+      ],
+      "director": [
+        "excuse.ask.director"
+      ],
+      "ceo": [
+        "excuse.ask.ceo"
+      ],
+      "hr_inspector": [
+        "excuse.ask.hr_inspector"
+      ],
+      "security_guard": [
+        "excuse.ask.security_guard"
+      ],
+      "default": [
+        "excuse.ask.default"
+      ]
+    },
+    "okReplyKeys": {
+      "senior": [
+        "excuse.ok.senior"
+      ],
+      "team_lead": [
+        "excuse.ok.team_lead.1",
+        "excuse.ok.team_lead.2"
+      ],
+      "director": [
+        "excuse.ok.director"
+      ],
+      "ceo": [
+        "excuse.ok.ceo"
+      ],
+      "hr_inspector": [
+        "excuse.ok.hr_inspector"
+      ],
+      "security_guard": [
+        "excuse.ok.security_guard"
+      ],
+      "default": [
+        "excuse.ok.default"
+      ]
+    },
+    "wrongReplyKeys": {
+      "team_lead": [
+        "excuse.wrong.team_lead"
+      ],
+      "director": [
+        "excuse.wrong.director"
+      ],
+      "default": [
+        "excuse.wrong.default.1",
+        "excuse.wrong.default.2"
+      ]
+    },
+    "timeoutKey": "excuse.timeout",
+    "situations": [
+      {
+        "id": "leaving",
+        "phases": [
+          "leave"
+        ],
+        "answer": "dentist"
+      },
+      {
+        "id": "drink",
+        "missions": [
+          "coffee",
+          "cafe"
+        ],
+        "answer": "drink"
+      },
+      {
+        "id": "parcel",
+        "missions": [
+          "parcel"
+        ],
+        "answer": "parcel"
+      },
+      {
+        "id": "print",
+        "missions": [
+          "print"
+        ],
+        "answer": "print"
+      },
+      {
+        "id": "nap",
+        "missions": [
+          "nap"
+        ],
+        "answer": "nap"
+      },
+      {
+        "id": "shopping",
+        "missions": [
+          "shopping"
+        ],
+        "answer": "price"
+      },
+      {
+        "id": "snack",
+        "missions": [
+          "snack"
+        ],
+        "answer": "snack"
+      },
+      {
+        "id": "chat",
+        "missions": [
+          "chat"
+        ],
+        "answer": "chat"
+      },
+      {
+        "id": "at_seat",
+        "phases": [
+          "day"
+        ],
+        "atSeat": true,
+        "answer": "seat"
+      },
+      {
+        "id": "away",
+        "phases": [
+          "day"
+        ],
+        "atSeat": false,
+        "answer": "air"
+      }
+    ],
+    "excuses": [
+      {
+        "id": "dentist",
+        "textKey": "excuse.opt.dentist"
+      },
+      {
+        "id": "drink",
+        "textKey": "excuse.opt.drink"
+      },
+      {
+        "id": "parcel",
+        "textKey": "excuse.opt.parcel"
+      },
+      {
+        "id": "print",
+        "textKey": "excuse.opt.print"
+      },
+      {
+        "id": "nap",
+        "textKey": "excuse.opt.nap"
+      },
+      {
+        "id": "price",
+        "textKey": "excuse.opt.price"
+      },
+      {
+        "id": "snack",
+        "textKey": "excuse.opt.snack"
+      },
+      {
+        "id": "chat",
+        "textKey": "excuse.opt.chat"
+      },
+      {
+        "id": "seat",
+        "textKey": "excuse.opt.seat"
+      },
+      {
+        "id": "air",
+        "textKey": "excuse.opt.air"
+      },
+      {
+        "id": "walk",
+        "textKey": "excuse.opt.walk",
+        "wrongReplyKey": "excuse.wrong.walk"
+      },
+      {
+        "id": "shadow",
+        "textKey": "excuse.opt.shadow",
+        "wrongReplyKey": "excuse.wrong.shadow"
+      },
+      {
+        "id": "chair",
+        "textKey": "excuse.opt.chair",
+        "wrongReplyKey": "excuse.wrong.chair"
+      }
+    ],
+    "caughtReactionKey": "react.excuse.caught",
+    "caughtTitleKey": "result.title_excuse_caught",
+    "sfx": {
+      "ask": "sfx_hey",
+      "ok": "sfx_safe",
+      "wrong": "sfx_gasp"
+    },
+    "bubbleSec": 1.8
   }
 }
