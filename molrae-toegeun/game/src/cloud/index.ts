@@ -75,6 +75,17 @@ export function notifyCloud(ev: CloudEvent): void {
   void import('./sync').then((m) => m.onEvent(ev)).catch(() => { /* 무시 */ });
 }
 
+/** 서버 저장 기능 중 하나라도 켜졌는가(설정 화면 '서버 기록 삭제' 버튼 표시 조건) */
+export const cloudAnyOn = (): boolean => { const c = cloud(); return c.on && Object.values(c.features).some(Boolean); };
+
+/**
+ * T-219 서버 기록 삭제(설정 화면). 성공하면 이 기기는 이후 서버에 올리지 않는다(사용 안 함). 실패·꺼짐이면 false
+ */
+export async function cloudDeleteRecords(): Promise<boolean> {
+  if (!cloudAnyOn()) return false;
+  try { return await (await import('./sync')).deleteServerRecords(); } catch { return false; }
+}
+
 /** 초대 링크에 붙일 숫자 토큰(시간 제한 안에 못 받으면 null → 지금처럼 토큰 없는 링크) */
 export async function cloudInviteToken(code: { look: number; nick: number }): Promise<string | null> {
   if (!cloudOn('invites')) return null;

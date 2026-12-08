@@ -161,6 +161,22 @@ async function main(): Promise<void> {
     const a2 = await session(env, 'userA-hash-0001', later);
     check('400일 지난 저장 정리', (await call(env, '/v1/save/get', {}, a2, later)).j['save'] === null);
   }
+  // ── 보관 기간: 주문 5년, 초대 짝 30일(D-185)
+  {
+    const env = mkEnv();
+    const a = await session(env, 'inviter-hash-01');
+    const b = await session(env, 'invitee-hash-02');
+    await call(env, '/v1/orders/claim', { orderId: 'mock-old', sku: 's' }, a);
+    const tok = (await call(env, '/v1/invites/create', { code: { look: 1, nick: 1 } }, a)).j['token'] as string;
+    await call(env, '/v1/invites/accept', { token: tok, code: { look: 2, nick: 2 } }, b, T0 + 29 * 86400);
+    await cleanup(env, T0 + 31 * 86400);
+    const rows = await env.DB.prepare('SELECT COUNT(*) AS n FROM invite_pairs').first<{ n: number }>();
+    check('초대가 30일로 지워지면 짝도 함께 삭제(29일째 수락분 포함)', rows?.n === 0);
+    await cleanup(env, T0 + 1826 * 86400);
+    check('주문 5년 안에는 보관', (await env.DB.prepare('SELECT COUNT(*) AS n FROM orders').first<{ n: number }>())?.n === 1);
+    await cleanup(env, T0 + 1828 * 86400);
+    check('주문 5년 지나면 삭제', (await env.DB.prepare('SELECT COUNT(*) AS n FROM orders').first<{ n: number }>())?.n === 0);
+  }
   // ── 토스 응답 파서(추정 모양)
   check('검증 응답 파싱', parseVerify(true) && parseVerify({ success: true }) && parseVerify({ success: { valid: true } }) && !parseVerify({ success: false }));
   check('주문 응답 파싱', parseOrder({ success: { status: 'COMPLETED', sku: 'a' } }).status === 'COMPLETED' && parseOrder({}).status === 'NOT_FOUND');

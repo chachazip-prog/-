@@ -145,6 +145,13 @@ const PENDING_KEYS: Readonly<Record<string, string>> = {
   'settings.title': '설정',
   'settings.back': '돌아가기',
   'stage.back': '←',
+  // T-219 서버 기록 삭제(기획 문구 추가 전 임시, D-185)
+  'settings.server_delete': '서버 기록 삭제',
+  'settings.server_delete_confirm': '서버에 저장된 진행·아이템·초대 기록을 지울까요? 이 기기의 게임은 그대로예요.',
+  'settings.server_delete_yes': '지우기',
+  'settings.server_delete_no': '취소',
+  'settings.server_delete_done': '서버 기록을 지웠어요. 이 기기는 이제 서버에 저장하지 않아요.',
+  'settings.server_delete_failed': '지금은 지울 수 없어요. 잠시 뒤 다시 해 주세요.',
 };
 export function tk(str: { has(k: string): boolean; t(k: string, v?: Readonly<Record<string, string | number>>): string }, key: string, vars?: Readonly<Record<string, string | number>>): string {
   if (str.has(key)) return str.t(key, vars);

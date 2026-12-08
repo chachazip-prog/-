@@ -46,6 +46,8 @@ export interface Env {
   INVITE_MAX_ACCEPTS?: string;
   INVITE_TTL_DAYS?: string;
   SAVE_TTL_DAYS?: string;
+  /** 주문 기록 보관 일수(기본 1827 = 5년, D-185) */
+  ORDER_RETAIN_DAYS?: string;
   CONFIG_CACHE_SEC?: string;
   TOSS_API_BASE?: string;
   TOSS_ANON_VERIFY_PATH?: string;

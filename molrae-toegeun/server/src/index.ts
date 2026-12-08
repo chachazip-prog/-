@@ -71,14 +71,17 @@ async function deleteMe(env: Env, user: string, now: number): Promise<{ deleted:
   return { deleted: true };
 }
 
-/** 하루 1회(cron): 오래된 초대·짝·저장·사용량 정리 */
+/** 하루 1회(cron): 오래된 초대·짝(30일)·저장(400일)·주문(5년)·사용량(14일) 정리 */
 export async function cleanup(env: Env, now = nowSec()): Promise<void> {
   const inviteCut = now - num(env.INVITE_TTL_DAYS, 30) * 86400;
   const saveCut = now - num(env.SAVE_TTL_DAYS, 400) * 86400;
   const usageCut = new Date((now - 14 * 86400) * 1000).toISOString().slice(0, 10);
+  const orderCut = now - num(env.ORDER_RETAIN_DAYS, 1827) * 86400; // 전자상거래법 시행령 제6조 5년(D-185)
   await env.DB.batch([
-    env.DB.prepare('DELETE FROM invite_pairs WHERE created_at < ?1').bind(inviteCut),
     env.DB.prepare('DELETE FROM invites WHERE created_at < ?1').bind(inviteCut),
+    // 짝은 수락 후 30일 또는 초대가 지워질 때 함께(초대 생성 후 최대 30일)
+    env.DB.prepare('DELETE FROM invite_pairs WHERE created_at < ?1 OR token NOT IN (SELECT token FROM invites)').bind(inviteCut),
+    env.DB.prepare('DELETE FROM orders WHERE claimed_at < ?1').bind(orderCut),
     env.DB.prepare('DELETE FROM saves WHERE updated_at < ?1').bind(saveCut),
     env.DB.prepare('DELETE FROM usage WHERE day < ?1').bind(usageCut),
   ]);

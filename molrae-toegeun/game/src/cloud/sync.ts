@@ -14,7 +14,7 @@ import { parseRemoteConfig } from './remotePatch';
 
 const STATE_KEY = 'mt.cloud.v1';
 
-interface CloudState { token?: string; exp?: number; pausedUntil?: number; cfgAt?: number; inviteCursor?: number; lastUploadAt?: number }
+interface CloudState { optOut?: boolean; token?: string; exp?: number; pausedUntil?: number; cfgAt?: number; inviteCursor?: number; lastUploadAt?: number }
 
 async function readState(): Promise<CloudState> {
   try { const r = await getPlatform().storage.getItem(STATE_KEY); return r ? JSON.parse(r) as CloudState : {}; } catch { return {}; }
@@ -27,7 +27,8 @@ async function writeState(patch: Partial<CloudState>): Promise<CloudState> {
 
 const nowSec = (): number => Math.floor(Date.now() / 1000);
 
-async function paused(): Promise<boolean> { return ((await readState()).pausedUntil ?? 0) > nowSec(); }
+/** 일시 중지(무료 한도) 또는 사용자가 서버 기록을 지워 사용 안 함을 고른 경우 */
+async function paused(): Promise<boolean> { const st = await readState(); return st.optOut === true || (st.pausedUntil ?? 0) > nowSec(); }
 
 async function pause(): Promise<void> {
   await writeState({ pausedUntil: nowSec() + Math.round(cloud().pauseHoursOnLimit * 3600) });
@@ -67,9 +68,9 @@ async function session(force: boolean): Promise<string | null> {
   return r.token;
 }
 
-/** 인증이 필요한 호출(토큰 만료면 한 번 다시 발급) */
-async function call<T>(path: string, body: unknown = {}): Promise<T | null> {
-  if (await paused()) return null;
+/** 인증이 필요한 호출(토큰 만료면 한 번 다시 발급). force = 일시 중지여도 시도(삭제 요청) */
+async function call<T>(path: string, body: unknown = {}, force = false): Promise<T | null> {
+  if (!force && await paused()) return null;
   let tok = await session(false);
   if (!tok) return null;
   let r = await http<T>(path, body, tok);
@@ -170,7 +171,7 @@ async function refreshRemoteConfig(): Promise<void> {
 // ── 초대 양방향 ────────────────────────────────────────
 
 export async function inviteToken(code: { look: number; nick: number }): Promise<string | null> {
-  const r = await call<{ token: string }>('/v1/invites/create', { code });
+  const r = await call<{ token: string }>('/v1/invites/create', { code }); // optOut이면 null(paused)
   return r && /^\d{10}$/.test(r.token) ? r.token : null;
 }
 
@@ -193,6 +194,20 @@ async function pullInviteAccepts(): Promise<void> {
   await writeState({ inviteCursor: r.cursor });
 }
 
+// ── 서버 기록 삭제(T-219) ───────────────────────────────
+
+/** 서버의 저장·초대·짝 삭제(주문은 연결만 끊김). 성공하면 이 기기는 서버에 다시 올리지 않는다 */
+export async function deleteServerRecords(): Promise<boolean> {
+  const r = await call<{ deleted: boolean }>('/v1/me/delete', {}, true);
+  if (!r?.deleted) return false;
+  if (uploadTimer) { clearTimeout(uploadTimer); uploadTimer = null; }
+  const s = getPlatform().storage;
+  await s.removeItem(STAGED_KEY);
+  await s.removeItem(STATE_KEY);
+  await writeState({ optOut: true });
+  return true;
+}
+
 // ── 진입점 ────────────────────────────────────────────
 
 export async function startupSync(): Promise<void> {
@@ -207,6 +222,7 @@ let uploadTimer: ReturnType<typeof setTimeout> | null = null;
 
 export async function onEvent(ev: CloudEvent): Promise<void> {
   const c = cloud();
+  if (await paused()) return;
   if (ev.kind === 'order') {
     await call('/v1/orders/claim', { orderId: ev.orderId, sku: ev.sku });
     if (c.features.save) scheduleUpload(0);

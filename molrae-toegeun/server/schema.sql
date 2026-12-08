@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS saves (
 
 CREATE TABLE IF NOT EXISTS orders (
   order_id   TEXT PRIMARY KEY,          -- 같은 주문은 한 번만(멱등)
-  user_id    TEXT,                      -- 탈퇴 시 NULL(환불 분쟁 대비 주문 기록만 남김)
+  user_id    TEXT,                      -- 삭제 요청 시 NULL(주문 기록만 남김), 5년 지나면 cron 삭제
   sku        TEXT NOT NULL,
   status     TEXT NOT NULL,             -- COMPLETED | REFUNDED
   claimed_at INTEGER NOT NULL

@@ -15,6 +15,7 @@ INVITE_CREATE_PER_DAY = "10"
 INVITE_MAX_ACCEPTS = "20"
 INVITE_TTL_DAYS = "30"
 SAVE_TTL_DAYS = "400"
+ORDER_RETAIN_DAYS = "1827"   # 주문 기록 5년(전자상거래법 시행령 제6조, D-185)
 CONFIG_CACHE_SEC = "300"
 TOSS_API_BASE = "https://apps-in-toss-api.toss.im"
 TOSS_ORDER_STATUS_PATH = ""   # [추정] 주문 상태 조회 경로, 문서 확인 후 기입

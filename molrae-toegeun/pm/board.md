@@ -162,4 +162,4 @@
 | T-216 | mt-client-dev | 서버 B안 설계·구현(server/, 로컬 우선 동기화, 플래그 off) | T-215 | 완료 |
 | T-217 | mt-game-designer | v5 2단계 데이터·문구(layout.shapes, npcGifts) 켜고 조정 | T-214 | 진행 |
 | T-218 | mt-compliance | 서버 개인정보 검토(국외 이전·위탁·보관 기간·초대 토큰), 처리방침 문안 | T-216 | 완료 |
-| T-219 | mt-client-dev | 서버 후속: orders 5년 후 삭제 cron, README 키 표기 정정, 설정 '서버 기록 삭제' 버튼 연결 | T-218 | 대기 |
+| T-219 | mt-client-dev | 서버 후속: orders 5년 후 삭제 cron, README 키 표기 정정, 설정 '서버 기록 삭제' 버튼 연결 | T-218 | 완료 |
