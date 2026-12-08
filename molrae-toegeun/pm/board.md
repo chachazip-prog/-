@@ -165,5 +165,5 @@
 | T-219 | mt-client-dev | 서버 후속: orders 5년 후 삭제 cron, README 키 표기 정정, 설정 '서버 기록 삭제' 버튼 연결 | T-218 | 완료 |
 | T-220 | mt-game-designer | 11~15일 위장 봇 칼퇴 70%+ 조정, 16~30일 위장 봇 적발 13% 원인 확인 | T-217 | 완료 |
 | T-221 | mt-client-dev | 생성 시도 수 개선(형태 날), 계단 실패 시 계단 없이 재시도, gifts failKey·tut_gift 연결 | T-217 | 완료 |
-| T-222 | mt-compliance | v5 2단계 문구 검수(선물·부탁·서버 삭제·초대) | T-220 | 진행 |
+| T-222 | mt-compliance | v5 2단계 문구 검수(선물·부탁·서버 삭제·초대) | T-220 | 완료 |
 | T-223 | mt-qa-tester | v5 1·2단계 축소 측정 | T-220 | 진행 |

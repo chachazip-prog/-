@@ -147,7 +147,7 @@ const PENDING_KEYS: Readonly<Record<string, string>> = {
   'stage.back': '←',
   // T-219 서버 기록 삭제(기획 문구 추가 전 임시, D-185)
   'settings.server_delete': '서버 기록 삭제',
-  'settings.server_delete_confirm': '서버에 저장된 진행·아이템·초대 기록을 지울까요? 이 기기의 게임은 그대로예요.',
+  'settings.server_delete_confirm': '서버에 저장된 진행·아이템 가방·동료 초대 기록을 지울까요? 지우면 기기를 바꿀 때 이어하기가 안 돼요. 이 휴대폰의 게임 기록은 그대로 남아요. (결제 주문 기록은 법에 따라 이용자와의 연결만 끊고 보관돼요.)',
   'settings.server_delete_yes': '지우기',
   'settings.server_delete_no': '취소',
   'settings.server_delete_done': '서버 기록을 지웠어요. 이 기기는 이제 서버에 저장하지 않아요.',
