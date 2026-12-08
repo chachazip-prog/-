@@ -408,6 +408,20 @@
         "(design/fun-review.md §4 F2, 데이터 키 없음)"
       ],
       "visual": "'세이프!' 도장 + 0.4배속 슬로모 0.25초 (+ 설정 시 짧은 진동)"
+    },
+    {
+      "key": "sfx_heartbeat",
+      "category": "feedback",
+      "files": {
+        "mp3": "sfx/sfx_heartbeat.mp3"
+      },
+      "durationSec": 0.22,
+      "loop": false,
+      "play": "긴장 스펙 ④: 긴장 단계에 따라 간격 60/bpm초(80/105/130bpm)로 반복 재생. 볼륨 0.35~0.5 권장(발소리 0.2~0.9, 전조보다 항상 작게), 전조 소리가 나는 60ms 구간은 심장 박을 건너뜀. 단발이라 rate는 1.0 고정",
+      "dataRefs": [
+        "design/tension-spec.md ④"
+      ],
+      "visual": "화면 가장자리 비네트 맥동(박마다 같은 타이밍)"
     }
   ],
   "bgm": {

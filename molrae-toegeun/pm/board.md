@@ -172,4 +172,4 @@
 | T-226 | mt-pixel-artist | v5 3단계 아트: 직급 소품·책상 장식 시트(약 1KB 목표, 나이 연상 소품 금지, 남녀 공통) | T-224 | 완료 |
 | T-227 | mt-game-designer | 긴장 요소 4종 사양·데이터 키(off) | - | 완료 |
 | T-228 | mt-client-dev | 긴장 요소 4종 구현(tension-spec.md) | T-225, T-227 | 대기 |
-| T-229 | mt-sound-designer | sfx_heartbeat(약 3KB) | T-227 | 진행 |
+| T-229 | mt-sound-designer | sfx_heartbeat(약 3KB) | T-227 | 완료 |
