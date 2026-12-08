@@ -709,3 +709,7 @@ python3 art/tools/pixelgen.py --preview-tag t130   # 미리보기 파일 접두�
 
 - `_locked` = 도감 잠김 회색(노랑·황갈·하늘색·초록·흰 → 회색 계열). 자물쇠는 기존 `ui/lock`을 얹습니다.
 - 권장 용도(확정은 기획·개발): 리본 = 결과 화면 새 칭호, 카드 = 도감 칭호 칸, 명패 = 공유 카드. 공유 카드에 회사 이름은 넣지 않음(D-136).
+
+## 21. T-226 v5 3단계 캐릭터 변화 (D-179, design/v5-spec.md §3)
+
+원본 `art/tools/t226_src.py`, 미리보기 `art/tools/t226_preview.py` → `preview/t226-ranks.png`. 기존 1,450프레임 픽셀 불변, 18프레임 추가(1,468). 직급 소품 `fx/rank_gear/<pen|scarf|epaulet|tablet|case|tumbler>_<down|right>`(16×20, 원점 (0.5, 1), 왼쪽은 flipX, 뒷모습은 숨김), 책상 장식 `fx/desk_deco/<mug|pencup|frame|tray|calendar|nameplate>`(16×16, 원점 (0.5, 1), 서로 안 겹치는 자리라 누적해 겹쳐 그림).
