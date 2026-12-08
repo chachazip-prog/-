@@ -683,17 +683,18 @@
         "tut_badge"
       ],
       "dayPhaseSec": 50,
+      "_t220Note": "T-220(D-187, D-173 방식·맵 불변): 미션 순서 낮잠(3)·간식(16)·커피(30) → 간식(3)·커피(16)·낮잠(30). v5(팀장 순회·길게 보기) 이후 낮잠을 먼저 열면 위장 봇이 낮잠을 거의 못 끝내 짧은 퇴근(★1)이 20/24판. 조정 후 12일 위장 봇 칼퇴 0 → 75%(24시드). 인사팀 6초 등장은 그대로",
       "missions": [
         {
-          "eventId": "nap",
+          "eventId": "snack",
           "unlockAtSec": 3
         },
         {
-          "eventId": "snack",
+          "eventId": "coffee",
           "unlockAtSec": 16
         },
         {
-          "eventId": "coffee",
+          "eventId": "nap",
           "unlockAtSec": 30
         }
       ],
