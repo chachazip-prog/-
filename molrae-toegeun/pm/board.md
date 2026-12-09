@@ -173,4 +173,4 @@
 | T-227 | mt-game-designer | 긴장 요소 4종 사양·데이터 키(off) | - | 완료 |
 | T-228 | mt-client-dev | 긴장 요소 4종 구현(tension-spec.md) | T-225, T-227 | 진행 |
 | T-229 | mt-sound-designer | sfx_heartbeat(약 3KB) | T-227 | 완료 |
-| T-230 | mt-game-designer | 3단계 데이터: ranks.json look·perk, 문구 | T-225 | 진행 |
+| T-230 | mt-game-designer | 3단계 데이터: ranks.json look·perk, 문구 | T-225 | 완료 |

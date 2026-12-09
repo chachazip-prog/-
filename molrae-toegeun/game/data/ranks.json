@@ -32,6 +32,7 @@
       "id": "intern",
       "order": 1,
       "nameKey": "rank.intern.name",
+      "look": { "palette": {}, "prop": null, "desk": [], "_note": "T-230: 인턴은 기본 옷(사원증만)·빈 책상·능력 없음" },
       "dayRange": [
         1,
         5
@@ -116,6 +117,8 @@
       "id": "staff",
       "order": 2,
       "nameKey": "rank.staff.name",
+      "look": {"palette": {"shirt": "#3f8fd9", "shirt_sh": "#2b67a6"}, "prop": "fx/rank_gear/pen", "desk": ["fx/desk_deco/mug"], "promoKey": "promo.look.staff"},
+      "perk": {"id": "map_icons", "effect": {"type": "minimapMissionIcons"}},
       "dayRange": [
         6,
         15
@@ -239,6 +242,8 @@
       "id": "assistant_manager",
       "order": 3,
       "nameKey": "rank.assistant_manager.name",
+      "look": {"palette": {"shirt": "#5a7fa3", "shirt_sh": "#3f5d7c"}, "prop": "fx/rank_gear/scarf", "desk": ["fx/desk_deco/pencup"], "promoKey": "promo.look.assistant_manager"},
+      "perk": {"id": "quick_pack", "effect": {"type": "packSecDelta", "value": -0.2}},
       "dayRange": [
         16,
         27
@@ -371,6 +376,8 @@
       "id": "manager",
       "order": 4,
       "nameKey": "rank.manager.name",
+      "look": {"palette": {"shirt": "#7a8b99", "shirt_sh": "#56636e"}, "prop": "fx/rank_gear/epaulet", "desk": ["fx/desk_deco/frame"], "promoKey": "promo.look.manager"},
+      "perk": {"id": "safe_eye", "effect": {"type": "closeCallWindowAddSec", "value": 0.05}},
       "dayRange": [
         28,
         40
@@ -504,6 +511,8 @@
       "id": "deputy_general_manager",
       "order": 5,
       "nameKey": "rank.deputy_general_manager.name",
+      "look": {"palette": {"shirt": "#44546a", "shirt_sh": "#2f3b4b"}, "prop": "fx/rank_gear/tablet", "desk": ["fx/desk_deco/tray"], "promoKey": "promo.look.deputy_general_manager"},
+      "perk": {"id": "calm_excuse", "effect": {"type": "excuseTimeAddSec", "value": 0.5}},
       "dayRange": [
         41,
         52
@@ -637,6 +646,8 @@
       "id": "general_manager",
       "order": 6,
       "nameKey": "rank.general_manager.name",
+      "look": {"palette": {"shirt": "#6b5d52", "shirt_sh": "#4a4038"}, "prop": "fx/rank_gear/case", "desk": ["fx/desk_deco/calendar"], "promoKey": "promo.look.general_manager"},
+      "perk": {"id": "routine", "effect": {"type": "firstMissionProgressMul", "value": 1.1}},
       "dayRange": [
         53,
         64
@@ -770,6 +781,8 @@
       "id": "executive",
       "order": 7,
       "nameKey": "rank.executive.name",
+      "look": {"palette": {"shirt": "#2e3440", "shirt_sh": "#1c2028"}, "prop": "fx/rank_gear/tumbler", "desk": ["fx/desk_deco/nameplate"], "promoKey": "promo.look.executive"},
+      "perk": {"id": "seat_done", "effect": {"type": "none"}},
       "dayRange": [
         65,
         null
