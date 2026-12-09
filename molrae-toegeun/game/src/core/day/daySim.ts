@@ -111,6 +111,12 @@ export type DayEvent =
    * T-214 ⑦ 동료 선물·부탁: offer = 말풍선 표시 시작(내용 공개), hand = 건네기 손짓 전조(handTellSec), got = 받음(효과 시작),
    * done = 부탁 완료(택배 놓기·결재 전달), fail = 부탁 시간 초과, expire = 안 받고 지나감, end = 효과 끝
    */
+  /** T-228 §1 고자질: tell = 벌떡 일어남 전조, run = 추격 시작 */
+  | { t: number; type: 'tattle'; stage: 'tell' | 'run'; npc: string }
+  /** T-228 §2 찍힘: enter·leave */
+  | { t: number; type: 'marked'; stage: 'enter' | 'leave' }
+  /** T-228 §3 엘리베이터: caught = 탐, missed = 놓침, leadTell = 팀장 발소리 전조, lead = 팀장 동승 */
+  | { t: number; type: 'rush'; stage: 'caught' | 'missed' | 'leadTell' | 'lead' }
   | { t: number; type: 'gift'; stage: 'offer' | 'hand' | 'got' | 'done' | 'fail' | 'expire' | 'end'; id: string; kind: 'good' | 'ask'; npc: string }
   | { t: number; type: 'excuse'; stage: 'ask' | 'ok' | 'wrong'; npc: string | null; actor: string; key: string | null; timeout?: boolean; caught?: boolean };
 
@@ -436,6 +442,25 @@ export class DaySim {
   /** 걷는 동료별 내 자리 접근 예고 누적(초) */
   private peekWarn = new Map<PatrolNpc, number>();
   private walkerHinted = false;
+  private llExtra: number[] = [];
+  // ── T-228 긴장 요소 4종 ──
+  /** 고자질 전조 남은 초(null = 없음) */
+  private tattleTell: number | null = null;
+  private tattleLastAt = -Infinity;
+  private tattleRunOk: boolean | null = null;
+  private tattleHold = 0;
+  private seatStillSec = 0;
+  private reportTotalTiles = 0;
+  /** 찍힘 상태 */
+  markedOn = false;
+  private markedCount = 0;
+  private markedArmed = true;
+  private markedCalm = 0;
+  /** 엘리베이터 출발 시각(판 시간 초). null = 타임어택 없음 */
+  private rushDepartAt: number | null = null;
+  private rushMissed = false;
+  private rushWait = 0;
+  private rushLeadStage = 0;
   // ── T-214 ⑦ 동료 선물·부탁 ──
   private giftRun: { plan: import('./v5').GiftOfferPlan; stage: 'pending' | 'offer' | 'hand' | 'got' | 'expire'; left: number; hand: number }[] = [];
   private giftCoffee: { left: number; mul: number } | null = null;
@@ -680,6 +705,8 @@ export class DaySim {
     this.result = null;
     this.caughtBy = null;
     this.excuseRun = null; this.excuseCaught = false;
+    this.tattleTell = null; this.tattleHold = 0;
+    if (this.content.fun?.elevatorRush && this.phase === 'leave') this.rushDepartAt = this.rushDepartFrom(atGate ? 'walk' : 'pack');
     this.comboDirty.clear(); this.bpState.clear();
     this.continued = true;
     this.endedFrom = null;
@@ -1185,10 +1212,13 @@ export class DaySim {
     this.facilityTalkCancel();
     if (!this.playerOnGate()) this.offGateStill = this.floor.playerStill && !this.floor.player.paused;
     if (this.content.v5) this.v5PreStep(dt);
+    if (this.content.fun?.marked) this.markedPreStep();
     this.floor.step();
     this.collectFloorEvents();
     this.gazeRunStep(s0);
     if (this.content.fun?.combo) this.comboStep(s0, wasMoving);
+    if (this.content.fun?.marked) this.markedPostStep(s0, dt);
+    if (this.content.fun?.tattle) this.seatStillSec = this.playerAtSeat && this.floor.playerStill && this.activity === null && this.floor.player.mode !== 'talked' ? this.seatStillSec + dt : 0;
     if (this.content.fun?.backPass) this.backPassStep(s0, dt);
     if (this.floor.outcome === 'caught') { if (this.maybeExcuse()) return; this.end('caught'); return; }
 
@@ -1575,6 +1605,7 @@ export class DaySim {
     else if (this.ceoState === 'exit' || this.ceoState === 'resume') this.endCeoVisit(true);
     this.setPhase('leave');
     this.leaveStage = 'pack';
+    if (this.content.fun?.elevatorRush) this.rushDepartAt = this.rushDepartFrom('pack');
     this.push({ t: this.time, type: 'leaveStage', stage: 'pack' });
     const sk = this.sneakStartClock !== null ? this.content.fun?.sneakLeave?.startToastKey : null;
     this.push({ t: this.time, type: 'toast', key: sk ?? 'hud.leave_start' });
@@ -1696,18 +1727,22 @@ export class DaySim {
     }
     // ⑥ 길게 보기: 예정 시각이 지났고 팀장이 자리 대기(idle) 중이면 발동. 순회 출발 예정·복귀 ±N초는 미룸
     const ll = v.longLook;
-    if (ll && live && this.llIdx < ll.atSec.length) {
+    // T-228 찍힘: 길게 보기 추가 회차(llExtra, 근무 구간 초)도 같은 규칙으로 발동
+    const llDue = !!ll && ((this.llIdx < ll.atSec.length && this.dayTime >= ll.atSec[this.llIdx]!) || (this.llExtra.length > 0 && this.dayTime >= this.llExtra[0]!));
+    if (ll && live && (this.llIdx < ll.atSec.length || this.llExtra.length > 0)) {
       const seatLead = leads.find((n) => n.def.seated);
       if (!seatLead) this.llLeadAwayAt = this.dayTime;
-      else if (this.dayTime >= ll.atSec[this.llIdx]! && seatLead.seatIdle) {
+      else if (llDue && seatLead.seatIdle) {
+        const extra = !(this.llIdx < ll.atSec.length && this.dayTime >= ll.atSec[this.llIdx]!);
+        const k = extra ? 0 : this.llIdx;
         const near = this.dayTime - this.llLeadAwayAt < ll.notWithinSecOfTour
           || (this.content.bossTours ?? []).some((t) => t.atSec.some((a) => Math.abs(a - this.dayTime) < ll.notWithinSecOfTour));
         if (!near) {
           const wp = seatLead.def.waypoints[seatLead.waypointIndex];
           const dirs = wp?.lookDirs && wp.lookDirs.length > 0 ? wp.lookDirs : (['down'] as const);
-          const dir = dirs[Math.min(dirs.length - 1, Math.floor(ll.dirPick[this.llIdx]! * dirs.length))]!;
-          if (seatLead.longLook(DIR_ANGLE[dir], this.llRng, { tellSec: ll.tellSec, lookSec: ll.lookSec[this.llIdx]!, halfAdd: ll.halfAngleDegAdd })) {
-            this.llIdx++;
+          const dir = dirs[Math.min(dirs.length - 1, Math.floor((ll.dirPick[k] ?? 0.5) * dirs.length))]!;
+          if (seatLead.longLook(DIR_ANGLE[dir], this.llRng, { tellSec: ll.tellSec, lookSec: ll.lookSec[k] ?? ll.lookSec[0] ?? 2.4, halfAdd: ll.halfAngleDegAdd })) {
+            if (extra) this.llExtra.shift(); else this.llIdx++;
             this.push({ t: this.time, type: 'v5', kind: 'longLook', npc: seatLead.def.id });
             this.hint('tutorial.tut_lead_monitor');
           }
@@ -1734,6 +1769,108 @@ export class DaySim {
       if (prev === undefined) this.push({ t: this.time, type: 'v5', kind: 'peekWarn', npc: n.def.id });
       this.peekWarn.set(n, (prev ?? 0) + dt);
     }
+  }
+
+  // ── T-228 긴장 요소(고자질 추격전·찍힘·엘리베이터 타임어택) ──────
+
+  /** 고자질 추격 경로가 minRunTiles 이상인가(동료 자리 → 추격 순찰 끝, 하루 한 번 계산) */
+  private tattleRunLong(rep: DayInterruptDef): boolean {
+    if (this.tattleRunOk !== null) return this.tattleRunOk;
+    const td = this.content.fun!.tattle!;
+    const sn = this.floor.findNpc((n) => n.def.actorId === 'snitch' && !!n.def.seated);
+    const goal = this.tattleGoal(rep);
+    if (!sn || !goal) { this.tattleRunOk = false; return false; }
+    const path = findPath(this.floor.map, tileOf(sn.pos), goal);
+    this.reportTotalTiles = path ? path.length - 1 : 0;
+    this.tattleRunOk = !!path && path.length - 1 >= td.minRunTiles;
+    return this.tattleRunOk;
+  }
+
+  private tattleGoal(rep: DayInterruptDef | undefined): Tile | null {
+    const runDef = rep && typeof rep.effect['patrolId'] === 'string' ? this.content.patrols[rep.effect['patrolId'] as string] : undefined;
+    // 보고 지점 = holdForReport 웨이포인트(없으면 마지막)
+    const g = runDef?.waypoints.find((w) => w.holdForReport) ?? runDef?.waypoints[runDef.waypoints.length - 1];
+    return g ? { x: g.x, y: g.y } : null;
+  }
+
+  /** 고자질 화면 상태(씬: 점선 경로·남은 거리 바). 없으면 null */
+  get tattleView(): { stage: 'tell' | 'run'; npc: string; goal: Tile; left: number; total: number } | null {
+    if (!this.content.fun?.tattle) return null;
+    const rep = this.content.interrupts.find((i) => i.category === 'report_run');
+    const goal = this.tattleGoal(rep);
+    if (!goal) return null;
+    if (this.tattleTell !== null) {
+      const sn = this.floor.findNpc((n) => n.def.actorId === 'snitch' && !!n.def.seated);
+      return sn ? { stage: 'tell', npc: sn.def.id, goal, left: this.reportTotalTiles, total: Math.max(1, this.reportTotalTiles) } : null;
+    }
+    if (!this.reportActive || this.reportCancelled || !rep) return null;
+    const run = this.floor.findNpc((n) => n.def.patrolId === numStr(rep.effect['patrolId']));
+    if (!run) return null;
+    const path = findPath(this.floor.map, tileOf(run.pos), goal);
+    return { stage: 'run', npc: run.def.id, goal, left: path ? path.length - 1 : 0, total: Math.max(1, this.reportTotalTiles) };
+  }
+
+  private enterMarked(): void {
+    const d = this.content.fun?.marked;
+    if (!d || this.markedOn || this.markedCount >= d.maxPerDay) return;
+    this.markedOn = true; this.markedCount++; this.markedArmed = false; this.markedCalm = 0;
+    // 길게 보기 하루 +N회(길게 보기가 켜진 날만): 지금부터 5초 뒤 기회부터
+    if (d.longLookExtraPerDay > 0 && this.content.v5?.longLook) for (let i = 0; i < d.longLookExtraPerDay; i++) this.llExtra.push(this.dayTime + 5 + i * 8);
+    this.push({ t: this.time, type: 'marked', stage: 'enter' });
+  }
+
+  /** 찍힘: 팀장 대기 배율(시계 가속과 곱) — 판 스텝 전 */
+  private markedPreStep(): void {
+    const d = this.content.fun!.marked!;
+    const cr = this.content.v5?.clockRush;
+    const base = cr && this.clockRushOn ? cr.idleMul : 1;
+    for (const n of this.floor.npcs) if (n.def.actorId === 'team_lead') n.idleMul = base * (this.markedOn ? d.leadIdleMul : 1);
+  }
+
+  /** 찍힘: 진입(의심 문턱)·풀림(의심 낮고 오르지 않은 시간) — 판 스텝 뒤 */
+  private markedPostStep(s0: number, dt: number): void {
+    const d = this.content.fun!.marked!;
+    const v = this.floor.suspicion.value;
+    if (this.phase !== 'day' && this.phase !== 'leave') return;
+    if (!this.markedOn) {
+      if (v < d.triggerSuspicion - 1e-9) this.markedArmed = true;
+      else if (this.markedArmed) this.enterMarked();
+      return;
+    }
+    if (v < d.recoverBelow && !(v > s0 + 1e-9)) this.markedCalm += dt; else this.markedCalm = 0;
+    if (this.markedCalm >= d.recoverCalmSec) { this.markedOn = false; this.markedCalm = 0; this.push({ t: this.time, type: 'marked', stage: 'leave' }); }
+  }
+
+  /** 엘리베이터 출발 시각(판 시간): 지금 + (짐 싸기) + 출발점→출구 최단 ÷ 기본 속도 × pathMul + 게이트 한 주기 + extraSec */
+  private rushDepartFrom(from: 'pack' | 'walk'): number {
+    const er = this.content.fun!.elevatorRush!, L = this.content.leave;
+    const map = this.floor.map, W = map.width, exit = this.content.floor.level.exitZone;
+    const start = from === 'pack' ? this.content.playerSeat : L.gate.spot;
+    const dist = new Int32Array(W * map.height).fill(-1);
+    const q = [start.y * W + start.x];
+    dist[q[0]!] = 0;
+    let d = -1;
+    for (let qi = 0; qi < q.length; qi++) {
+      const i = q[qi]!, x = i % W, y = (i - x) / W;
+      if (map.zones[i] === exit) { d = dist[i]!; break; }
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= W || ny >= map.height) continue;
+        const j = ny * W + nx;
+        if (dist[j] !== -1 || !(map.walkable[j] || map.zones[j] === exit)) continue;
+        dist[j] = dist[i]! + 1; q.push(j);
+      }
+    }
+    // 기본 속도(이동 아이템 배율 제외 — 아이템이 출발 시각을 앞당기지 않게)
+    const speed = this.content.floor.rules.playerSpeedTilesPerSec / (this.itemsOn?.moveMul ?? 1);
+    const walk = d > 0 ? (d / speed) * er.pathMul : 0;
+    return this.time + (from === 'pack' && er.includePack ? L.packSec : 0) + walk + L.gate.markerCycleSec + er.extraSec;
+  }
+
+  /** 엘리베이터 출발까지 남은 초(퇴근 중 엘리베이터 단계 전에만, 아니면 null) */
+  get elevatorRushLeft(): number | null {
+    if (this.rushDepartAt === null || this.phase !== 'leave' || this.leaveStage === 'elevator' || this.leaveStage === 'done') return null;
+    return this.rushDepartAt - this.time;
   }
 
   // ── T-214 ⑦ 동료 선물·부탁(판 안 전용, 시드 확정, 받기 전 내용 공개) ──
@@ -2441,8 +2578,18 @@ export class DaySim {
         const t = p.tile;
         if (zoneAt(this.floor.map, t.x, t.y) === c.floor.level.exitZone && p.mode !== 'moving') {
           this.setLeaveStage('elevator');
-          const [a, b] = L.elevatorWaitSecRange;
-          this.elevatorLeft = a === b ? a : this.floor.rng.range(a, b);
+          const er = c.fun?.elevatorRush;
+          if (er && this.rushDepartAt !== null) {
+            // T-228 §3: 출발 시각 안이면 0.8초 뒤 탑승, 놓치면 다음 엘리베이터(3.5초) + 팀장 동승 연출(로비 = 안전)
+            this.rushMissed = this.time > this.rushDepartAt + 1e-9;
+            this.rushWait = 0; this.rushLeadStage = 0;
+            this.elevatorLeft = this.rushMissed ? er.missedWaitSec : er.caughtWaitSec;
+            this.push({ t: this.time, type: 'rush', stage: this.rushMissed ? 'missed' : 'caught' });
+            if (this.rushMissed && er.missedSuspicion > 0) addSuspicion(this.floor.suspicion, this.content.floor.rules.suspicion, er.missedSuspicion);
+          } else {
+            const [a, b] = L.elevatorWaitSecRange;
+            this.elevatorLeft = a === b ? a : this.floor.rng.range(a, b);
+          }
         }
         break;
       }
@@ -2455,9 +2602,15 @@ export class DaySim {
         }
         if (this.elevatorCeo === 'tell' || this.elevatorCeo === 'qte') break; // 대표님 인사가 끝날 때까지 엘리베이터 대기
         this.elevatorLeft -= dt;
+        const er2 = c.fun?.elevatorRush;
+        if (er2 && this.rushMissed) {
+          this.rushWait += dt;
+          if (this.rushLeadStage === 0 && this.rushWait >= er2.leadArrivesAtSec - er2.leadTellSec) { this.rushLeadStage = 1; this.push({ t: this.time, type: 'rush', stage: 'leadTell' }); }
+          if (this.rushLeadStage === 1 && this.rushWait >= er2.leadArrivesAtSec) { this.rushLeadStage = 2; this.push({ t: this.time, type: 'rush', stage: 'lead' }); }
+        }
         if (this.elevatorLeft <= 0) {
           this.addPoints(L.reward);
-          if (this.clockMin < c.clock.earlyLeaveBeforeMin) { this.addPoints(L.earlyLeaveBonusPoints); this.push({ t: this.time, type: 'toast', key: 'event.leave.early_bonus' }); }
+          if (this.clockMin < c.clock.earlyLeaveBeforeMin && !(er2?.noEarlyLeaveBonus && this.rushMissed)) { this.addPoints(L.earlyLeaveBonusPoints); this.push({ t: this.time, type: 'toast', key: 'event.leave.early_bonus' }); }
           // T-199 F3: 슬쩍 퇴근 성공 = '칼같은 퇴근' 보너스(기준 시각 이전 1분당, 상한)
           const sd = c.fun?.sneakLeave;
           if (sd && this.sneakStartClock !== null) {
@@ -2700,10 +2853,25 @@ export class DaySim {
       const posture = this.posture;
       const trig = (posture === 'activity' && states.includes('activity')) || (this.carryingBag && states.includes('leaving_with_bag'));
       const sees = snitch && snitch.coneActive && this.floor.isOnScreen(snitch) && seesPlayer(this.floor, snitch);
-      if (sees && trig && (!st || st.count < rep.maxPerDay)) {
-        this.snitchDwell += dt;
-        if (this.snitchDwell >= (actor?.spot?.dwellSec ?? 0.4)) { this.snitchDwell = 0; this.startInterrupt(rep); }
-      } else this.snitchDwell = 0;
+      const td = this.content.fun?.tattle;
+      if (td && this.tattleTell !== null) {
+        // T-228 §1 전조(벌떡 일어남 + '!' + 경로 표시) 뒤 출발. 동료가 사라지면 취소
+        this.tattleTell -= dt;
+        if (!snitch) this.tattleTell = null;
+        else if (this.tattleTell <= 1e-9) { this.tattleTell = null; this.tattleLastAt = this.time; this.startInterrupt(rep); if (this.reportActive) this.push({ t: this.time, type: 'tattle', stage: 'run', npc: snitch.def.id }); }
+      } else {
+        const maxN = td ? (td.maxPerDayByRank[this.content.rankId] ?? rep.maxPerDay) : rep.maxPerDay;
+        const okMore = !st || st.count < maxN;
+        const okTd = !td || (this.time - this.tattleLastAt >= td.cooldownSec && this.tattleRunLong(rep));
+        if (sees && trig && okMore && okTd) {
+          this.snitchDwell += dt;
+          if (this.snitchDwell >= (actor?.spot?.dwellSec ?? 0.4)) {
+            this.snitchDwell = 0;
+            if (td) { this.tattleTell = td.tellSec; this.push({ t: this.time, type: 'tattle', stage: 'tell', npc: snitch!.def.id }); }
+            else this.startInterrupt(rep);
+          }
+        } else this.snitchDwell = 0;
+      }
     }
     if (this.reportActive && rep) {
       const run = this.floor.findNpc((n) => n.def.patrolId === numStr(rep.effect['patrolId']));
@@ -2714,6 +2882,18 @@ export class DaySim {
         this.reportCancelled = true;
         this.push({ t: this.time, type: 'report', result: 'blocked' });
         this.push({ t: this.time, type: 'toast', key: 'npc.snitch.snack_thanks' });
+      }
+      // T-228 §1 맨몸 가로막기: 간식이 없어도 옆에 holdSec 붙어 있으면 '잠깐만요!'로 무마
+      const ic = this.content.fun?.tattle?.intercept;
+      if (ic && !this.reportCancelled && run.mode === 'walk' && this.snackStock <= 0) {
+        if (Math.hypot(run.x - p.x, run.y - p.y) <= ic.radiusTiles + 1e-9) {
+          this.tattleHold += dt;
+          if (this.tattleHold >= ic.holdSec) {
+            this.reportCancelled = true; this.tattleHold = 0;
+            this.push({ t: this.time, type: 'report', result: 'blocked' });
+            this.push({ t: this.time, type: 'toast', key: ic.lineKey });
+          }
+        } else this.tattleHold = 0;
       }
       if (run.mode === 'hold') {
         const tl = this.floor.findNpc((n) => n.def.actorId === 'team_lead');
@@ -2728,12 +2908,15 @@ export class DaySim {
           }
           return;
         }
-        if (this.playerAtSeat && this.floor.playerStill && this.activity === null) {
+        const tdA = this.content.fun?.tattle;
+        if (this.playerAtSeat && this.floor.playerStill && this.activity === null && (!tdA || this.seatStillSec + 1e-9 >= tdA.seatDisguiseSec)) {
           this.push({ t: this.time, type: 'report', result: 'doubt' });
           this.push({ t: this.time, type: 'toast', key: 'react.snitch.doubt' });
         } else {
           this.push({ t: this.time, type: 'report', result: 'arrive' });
-          addSuspicion(this.floor.suspicion, this.content.floor.rules.suspicion, numOr(rep.effect['arrivalSuspicion'], 0));
+          addSuspicion(this.floor.suspicion, this.content.floor.rules.suspicion, this.content.fun?.tattle?.arrivalSuspicion ?? numOr(rep.effect['arrivalSuspicion'], 0));
+          // T-228 §2: 고자질 도착 = 찍힘
+          if (this.content.fun?.tattle?.marks && this.content.fun.marked?.alsoOnTattleArrival) this.enterMarked();
           const fl = rep.effect['forcedLook'] as Record<string, unknown> | undefined;
           if (tl && fl) {
             const pp = this.floor.player.pos;
