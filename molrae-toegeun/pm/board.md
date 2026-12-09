@@ -179,3 +179,5 @@
 | T-233 | mt-compliance | 성장·긴장 요소 문구 검수 | T-231 | 완료 |
 | T-234 | mt-game-designer | BUG-044 6~15일 위장 봇 재조정(40시드), BUG-045 엘리베이터 후반 탑승률 균일화(약 70%) | T-232 | 완료 |
 | T-235 | mt-client-dev | fun.elevatorRush.departByRank 연동 | T-234 | 완료 |
+| T-236 | mt-game-designer | 판 길이 단축·긴장 밀도 상향 재설계(데이터) | - | 진행 |
+| T-237 | mt-client-dev | 전면광고 시간 기준 간격(데이터 키) | - | 진행 |
