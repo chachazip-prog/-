@@ -16,8 +16,9 @@ const PHRASE_RE = /^[a-z][a-z0-9_]{0,23}$/;
 const B64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
 /** 경로 base64 상한: 경로 2KB + 머리 2 + 사건 128×3 → 약 3.3KB */
 const MAX_PATH_B64 = 3300;
-/** 회신 행 저장 상한(넘으면 수만 셈) */
+/** 회신 내용 저장 상한. 넘는 회신은 (ghost_id, 가명 id) 행만 남기고 내용을 비워(OVERFLOW) 수만 셈 — 중복 회신은 PK로 계속 막힘 */
 const REACT_ROWS_MAX = 50;
+const OVERFLOW = '_';
 /** 1회 동기화 카운터 상한(social.counter.sync.maxAddPerCall) */
 const MAX_ADD = 12;
 /** 기본 모습·별명 범위(server.json invites.defaultIdentity, D-184) */
@@ -111,11 +112,10 @@ export async function reactGhost(env: Env, userId: string, input: Record<string,
   if (dup) throw new HttpError(409, 'react_done');
   const me = identityOf(userId, input);
   await spendSocialWrite(env, nowSec);
-  if (g.react_count < REACT_ROWS_MAX) {
-    const r = await env.DB.prepare('INSERT OR IGNORE INTO ghost_reacts(ghost_id, user_id, react, success, look, nick, created_at) VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7)')
-      .bind(g.id, userId, react, success, me.look, me.nick, nowSec).run();
-    if (r.meta.changes === 0) throw new HttpError(409, 'react_done');
-  }
+  const keep = g.react_count < REACT_ROWS_MAX;
+  const r = await env.DB.prepare('INSERT OR IGNORE INTO ghost_reacts(ghost_id, user_id, react, success, look, nick, created_at) VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7)')
+    .bind(g.id, userId, keep ? react : OVERFLOW, keep ? success : 0, keep ? me.look : 0, keep ? me.nick : 0, nowSec).run();
+  if (r.meta.changes === 0) throw new HttpError(409, 'react_done');
   await env.DB.prepare('UPDATE ghosts SET react_count = react_count + 1 WHERE id = ?1').bind(g.id).run();
   return { ok: true };
 }
@@ -201,9 +201,9 @@ export async function socialSync(env: Env, userId: string, input: Record<string,
   }
   const rep = await env.DB.prepare(
     `SELECT g.day AS day, r.react AS react, r.success AS success, r.look AS look, r.nick AS nick, r.created_at AS at
-     FROM ghost_reacts r JOIN ghosts g ON g.id = r.ghost_id WHERE g.owner_id = ?1 AND r.created_at > ?2 ORDER BY r.created_at LIMIT 50`,
-  ).bind(userId, since).all<SyncOut['replies'][number]>();
-  const more = (await env.DB.prepare('SELECT COALESCE(SUM(MAX(react_count - ?2, 0)), 0) AS n FROM ghosts WHERE owner_id = ?1').bind(userId, REACT_ROWS_MAX).first<{ n: number }>())?.n ?? 0;
+     FROM ghost_reacts r JOIN ghosts g ON g.id = r.ghost_id WHERE g.owner_id = ?1 AND r.created_at > ?2 AND r.react != ?3 ORDER BY r.created_at LIMIT 50`,
+  ).bind(userId, since, OVERFLOW).all<SyncOut['replies'][number]>();
+  const more = (await env.DB.prepare('SELECT COUNT(*) AS n FROM ghost_reacts r JOIN ghosts g ON g.id = r.ghost_id WHERE g.owner_id = ?1 AND r.react = ?2').bind(userId, OVERFLOW).first<{ n: number }>())?.n ?? 0;
   const helped = (await env.DB.prepare('SELECT COALESCE(SUM(helpful), 0) AS n FROM notes WHERE user_id = ?1').bind(userId).first<{ n: number }>())?.n ?? 0;
   const replies = rep.results;
   return {

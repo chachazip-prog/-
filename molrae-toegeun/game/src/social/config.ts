@@ -183,3 +183,16 @@ export function counterText(c: SocialConfig['counter'], n: number | null): { key
 
 /** KST 날짜(카운터 날 경계) */
 export const kstDay = (ms: number): string => new Date(ms + 9 * 3600_000).toISOString().slice(0, 10);
+
+/** 도전 결과(0.1초 단위 비교, 동점 = 받는 사람 성공) */
+export type ChallengeOutcome = { kind: 'win'; diffSec: number } | { kind: 'tie' } | { kind: 'lose'; diffSec: number } | { kind: 'lose_caught' };
+
+/** escaped = 퇴근에 성공(적발 아님). [추정] 야근(overtime)도 퇴근은 한 것으로 보고 시간 비교 */
+export function compareChallenge(escaped: boolean, mySec: number, ghostDs: number): ChallengeOutcome {
+  if (!escaped) return { kind: 'lose_caught' };
+  const mine = Math.round(mySec * 10);
+  if (mine === ghostDs) return { kind: 'tie' };
+  return mine < ghostDs ? { kind: 'win', diffSec: (ghostDs - mine) / 10 } : { kind: 'lose', diffSec: (mine - ghostDs) / 10 };
+}
+
+export const challengeSuccess = (o: ChallengeOutcome): boolean => o.kind === 'win' || o.kind === 'tie';

@@ -205,10 +205,15 @@ async function main(): Promise<void> {
     check('본문 4KB 초과 413', big.status === 413);
     for (let i = 0; i < 4; i++) await call(env, '/v1/ghost/create', { floorKey: FK, day: 5, timeDs: 600, boost: 1, path: PATH }, a);
     check('도전장 하루 5개 초과 429', (await call(env, '/v1/ghost/create', { floorKey: FK, day: 5, timeDs: 600, boost: 1, path: PATH }, a)).status === 429);
+    // 회신 50개 초과: 내용은 저장하지 않고 수만 셈, 같은 사람 중복 회신은 계속 409
+    await env.DB.prepare('UPDATE ghosts SET react_count = 50 WHERE id = ?1').bind(id).run();
+    check('50개 초과 회신도 1회는 ok', (await call(env, '/v1/ghost/react', { ghostId: id, react: 'again', success: 0 }, c)).j['ok'] === true);
+    check('50개 초과 뒤 중복 회신 409', (await call(env, '/v1/ghost/react', { ghostId: id, react: 'again', success: 0 }, c)).status === 409);
     const sy = await call(env, '/v1/social/sync', { add: 0, votes: [], since: 0 }, a);
     const reps = sy.j['replies'] as { react: string; success: number; nick: number }[];
     check('보낸 사람 동기화로 답장 받음(별명 번호·성공·한마디)', reps.length === 1 && reps[0]?.react === 'won' && reps[0]?.success === 1 && typeof reps[0]?.nick === 'number');
     check('답장에 가명 id 없음', !/[0-9a-f]{32}/.test(JSON.stringify(sy.j)));
+    check('초과 회신은 내용 없이 수만(more=1)', sy.j['more'] === 1);
     check('만료 도전장(30일) 410', (await call(env, `/v1/ghost/${id}`, undefined, undefined, T0 + 31 * 86400, 'GET')).status === 410);
     await cleanup(env, T0 + 31 * 86400);
     const left = await env.DB.prepare('SELECT (SELECT COUNT(*) FROM ghosts) + (SELECT COUNT(*) FROM ghost_reacts) AS n').first<{ n: number }>();

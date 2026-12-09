@@ -29,6 +29,20 @@ async function writeJ(k: string, v: unknown): Promise<void> { try { await st().s
 
 export const usable = (): Promise<boolean> => socialUsable().catch(() => false);
 
+/** BUG-048: 서버에 실제로 닿는가(공개 GET 1회, 엣지 캐시·3초 제한). 60초 동안 결과를 재사용. 실패·미도달이면 소셜 버튼을 숨김 */
+let reach: { at: number; p: Promise<boolean> } | null = null;
+export function reachable(): Promise<boolean> {
+  const now = Date.now();
+  if (reach && now - reach.at < 60_000) return reach.p;
+  const p = (async () => {
+    if (!(await usable())) return false;
+    const r = await http<{ today?: number } & ErrBody>('/v1/social/today', null, null, 'GET').catch(() => null);
+    return !!r && r !== 'auth' && !r.__error && typeof r.today === 'number';
+  })();
+  reach = { at: now, p };
+  return p;
+}
+
 /** 다른 사람에게 보일 내 모습·별명 번호(내 동료 코드가 있으면 그것, 없으면 서버가 가명 id 해시로 기본값을 정함, D-184) */
 async function myCode(): Promise<{ look?: number; nick?: number }> {
   try {

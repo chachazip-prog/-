@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS ghosts (
   look        INTEGER NOT NULL,         -- 보낸 사람 모습 번호(프리셋)
   nick        INTEGER NOT NULL,         -- 보낸 사람 프리셋 별명 번호
   path        TEXT NOT NULL,            -- 위치 기록(base64)
-  react_count INTEGER NOT NULL DEFAULT 0, -- 받은 회신 수(50개 넘는 회신은 행 없이 수만)
+  react_count INTEGER NOT NULL DEFAULT 0, -- 받은 회신 수(50개 넘는 회신은 내용 없는 행 react='_'로 중복만 막고 수만 셈)
   created_at  INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ghosts_owner ON ghosts(owner_id, created_at);

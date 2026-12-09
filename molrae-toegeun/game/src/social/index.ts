@@ -5,7 +5,7 @@
 import { cloud } from '../cloud';
 import { getDataTables } from '../data/loader';
 import { getPlatform } from '../platform';
-import { GHOST_ID_RE, socialConfig, type SocialConfig } from './config';
+import { GHOST_ID_RE, compareChallenge, socialConfig, type SocialConfig } from './config';
 
 let cached: SocialConfig | null = null;
 
@@ -85,3 +85,13 @@ export function incomingGhost(): Promise<Incoming | null> {
 
 /** 도전장 창을 이미 띄웠음(같은 실행에서 다시 띄우지 않음) */
 export function markIncomingShown(): void { incomingShown = true; }
+
+/** BUG-047: 도전 비교 한 줄(결과 패널 본문에 넣음 — 서버 없이 계산). 도전 판이 아니면 '' */
+export function challengeLine(str: { has(k: string): boolean; t(k: string, v?: Readonly<Record<string, string | number>>): string }, run: GhostRun | null, r: { outcome: string; timeSec: number }): string {
+  if (!run) return '';
+  const o = compareChallenge(r.outcome !== 'caught', r.timeSec, run.timeDs);
+  const [key, vars] = o.kind === 'win' ? ['ghost.result_win', { sec: o.diffSec.toFixed(1) }] as const
+    : o.kind === 'tie' ? ['ghost.result_tie', {}] as const
+    : o.kind === 'lose' ? ['ghost.result_lose', { sec: o.diffSec.toFixed(1) }] as const : ['ghost.result_lose_caught', {}] as const;
+  return str.has(key) ? str.t(key, vars) : '';
+}

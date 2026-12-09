@@ -41,7 +41,7 @@ import { openPicker } from '../ui/v4ui';
 import type { CompanySceneData } from './CompanyScene';
 import type { StageSelectData } from './StageSelectScene';
 import type { PrepSceneData } from './PrepScene';
-import { armGhostRun, social, takeGhostRun, type GhostRun } from '../social';
+import { armGhostRun, challengeLine, social, takeGhostRun, type GhostRun } from '../social';
 import type { SocialFx } from '../social/fx';
 import { tk } from '../ui/v4ui';
 
@@ -1573,6 +1573,7 @@ export class GameScene extends Phaser.Scene {
       `${str.t('hud.work')} ${Math.round(r.work * 100)}% / ${Math.round(r.quota * 100)}%`,
       str.t('result.slack_points', { n: r.slackPoints }),
       str.t('result.play_time', { n: r.timeSec.toFixed(1) }),
+      challengeLine(str, this.ghostRun, r),
       r.continued ? str.t('result.leaderboard_skipped_continue') : '',
       // T-170 §6-1 ⑩: 1일차 결과 화면 한 줄 '설정에서 조작 위치를 바꿀 수 있어요'(한 번만)
       this.handSettingLine(),
@@ -1658,6 +1659,7 @@ export class GameScene extends Phaser.Scene {
         str.t('result.missions', { n: r.missionsDone, total: r.missionsTotal }),
         `${str.t('hud.work')} ${Math.round(r.work * 100)}% / ${Math.round(r.quota * 100)}% · ${str.t('result.peak_suspicion', { n: Math.round(r.peakSuspicion * 100) })}`,
         str.t('result.slack_points', { n: r.slackPoints }),
+        challengeLine(str, this.ghostRun, r),
         skipped ? str.t(skipped) : '',
         ...extra,
         this.handSettingLine(),
@@ -1702,7 +1704,7 @@ export class GameScene extends Phaser.Scene {
     this.overlayAge = 0;
     this.result = this.result ?? addPixelText(this, -100, -100, '', { role: 'label' }).setVisible(false);
     this.resultAge = 0;
-    const lines = [tk(str, social().ghost.practiceLabelKey), str.t(r.titleKey), str.t('result.play_time', { n: r.timeSec.toFixed(1) })];
+    const lines = [tk(str, social().ghost.practiceLabelKey), str.t(r.titleKey), str.t('result.play_time', { n: r.timeSec.toFixed(1) }), challengeLine(str, this.ghostRun, r)].filter((l) => l !== '');
     const bottom = this.panel(lines.join('\n'), LOGICAL_HEIGHT * 0.3, 40);
     const half = Math.floor((LOGICAL_WIDTH - 44 - 6) / 2);
     const run = this.ghostRun;
@@ -1730,6 +1732,7 @@ export class GameScene extends Phaser.Scene {
         addButtonAt: (x, y, w, t, a) => this.addButtonAt(x, y, w, t, a),
         addObject: (o) => { this.ovObjects.push(o); },
         bottomY: () => Math.max(0, ...this.buttons.filter((b) => b.b.bg.visible).map((b) => b.b.y + b.b.h)),
+        panel: () => this.lastPanel,
         toast: (t) => this.showOverlayToast(t),
         setModal: (md) => { this.modal = md; },
         active: () => this.scene.isActive() && (this.overlay === 'result' || this.overlay === 'busy') && this.sim.result === r,

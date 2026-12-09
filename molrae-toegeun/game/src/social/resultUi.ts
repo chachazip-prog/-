@@ -16,6 +16,9 @@ import { addArt, modalPanel, tk } from '../ui/v4ui';
 import { counterText } from './config';
 import type { SocialFx } from './fx';
 import { challengeSuccess, compareChallenge, toBase64, type ChallengeOutcome } from './ghostPath';
+
+/** 소셜 버튼 줄 높이(두 줄 글 포함) */
+const ROW_H = 30;
 import { social, type GhostRun } from './index';
 import * as net from './net';
 import { noteSpots, phrasesFor } from './notes';
@@ -34,6 +37,8 @@ export interface ResultHost {
   addObject(o: Phaser.GameObjects.GameObject): void;
   /** 지금 결과 화면 버튼들의 가장 아래 y */
   bottomY(): number;
+  /** 결과 패널 배경(소셜 줄을 넣을 만큼 아래로 늘림, BUG-047) */
+  panel(): Phaser.GameObjects.Rectangle | null;
   toast(text: string): void;
   setModal(m: Modal | null): void;
   /** 씬이 살아 있고 결과 화면 상태인가 */
@@ -44,14 +49,6 @@ type Action = { readonly key: string; readonly label: string; readonly run: () =
 
 const escapedOf = (r: DayResult): boolean => r.outcome !== 'caught';
 
-/** 도전 결과 한 줄 */
-export function compareLine(o: ChallengeOutcome): string {
-  const str = getStrings();
-  if (o.kind === 'win') return tk(str, 'ghost.result_win', { sec: o.diffSec.toFixed(1) });
-  if (o.kind === 'tie') return tk(str, 'ghost.result_tie');
-  if (o.kind === 'lose') return tk(str, 'ghost.result_lose', { sec: o.diffSec.toFixed(1) });
-  return tk(str, 'ghost.result_lose_caught');
-}
 
 export class ResultSocial {
   private buttons: UiButton[] = [];
@@ -70,7 +67,7 @@ export class ResultSocial {
     // 칼퇴 카운터: 퇴근 성공 판(야근·체험 판 제외)만 기기에 쌓아 묶어 보냄
     if (countRun && S.counter.on && !this.h.practice && (r.outcome === 'leave' || r.outcome === 'leave_short')) await net.countRun().catch(() => {});
     else void net.trySync().catch(() => {});
-    if (S.counter.on && !this.h.practice) {
+    if (S.counter.on && !this.h.practice && (await net.reachable())) {
       const ct = counterText(S.counter, await net.todayCount().catch(() => null));
       if (ct) this.counterLine = getStrings().t(ct.key, { n: ct.n.toLocaleString('ko-KR') });
     }
@@ -81,7 +78,8 @@ export class ResultSocial {
     const S = social(), h = this.h, r = h.result;
     const str = getStrings();
     const out: Action[] = [];
-    if (!(await net.usable())) return out;
+    // BUG-048: 삭제·쉼이 아니어도 서버에 실제로 닿지 않으면 소셜 버튼을 모두 숨김
+    if (!(await net.usable()) || !(await net.reachable())) return out;
     if (h.run && S.ghost.on && !this.done.has('react') && !(await net.hasReacted(h.run.id))) out.push({ key: 'react', label: tk(str, 'ghost.react_prompt'), run: () => this.openReact() });
     const rep = await net.replies();
     if (S.ghost.on && rep.unseen > 0 && !this.done.has('inbox')) out.push({ key: 'inbox', label: tk(str, 'ghost.inbox_title'), run: () => void this.openReplies() });
@@ -101,23 +99,32 @@ export class ResultSocial {
     for (const b of this.buttons) { b.bg.setVisible(false); b.label.setVisible(false); b.enabled = false; }
     this.buttons = [];
     this.lines?.destroy(); this.lines = null;
-    const text = [this.outcome ? compareLine(this.outcome) : '', this.counterLine].filter((x) => x).join('\n');
-    const rowH = 28, lineH = text ? text.split('\n').length * 11 + 2 : 0;
+    // BUG-047: 패널 안에 넣고 버튼 높이를 맞춤. 화면 아래로 넘치면 카운터 줄부터 뺌(도전 비교는 결과 패널 본문에 있음)
     const shown = acts.slice(0, 2); // 한 줄에 두 개까지. 하나를 끝내면 다음 것이 올라옴
-    const need = lineH + (shown.length ? rowH : 0);
-    if (need === 0) return;
-    const y0 = Math.min(h.bottomY() + 4, LOGICAL_HEIGHT - 2 - need);
+    const rowH = shown.length ? ROW_H : 0;
+    const maxBottom = LOGICAL_HEIGHT - 4;
+    const y0 = h.bottomY() + 4;
+    let text = this.counterLine;
+    if (text && y0 + 12 + rowH > maxBottom) text = '';
+    const lineH = text ? 12 : 0;
+    if (lineH + rowH === 0) return;
+    const top = Math.min(y0, maxBottom - lineH - rowH);
     if (text) {
-      const t = addPixelText(h.scene, 0, 0, text, { role: 'label', color: color('outline'), align: 'center', lineSpacing: 2 }).setScrollFactor(0).setDepth(h.depth + 1);
-      setWrap(t, LOGICAL_WIDTH - 24);
-      placeText(t, LOGICAL_WIDTH / 2, y0, 0.5, 0);
+      const t = addPixelText(h.scene, 0, 0, text, { role: 'label', color: color('outline'), align: 'center' }).setScrollFactor(0).setDepth(h.depth + 1);
+      placeText(t, LOGICAL_WIDTH / 2, top, 0.5, 0);
       h.addObject(t);
       this.lines = t;
     }
     const w = shown.length === 1 ? LOGICAL_WIDTH - 44 : Math.floor((LOGICAL_WIDTH - 44 - 6) / 2);
     shown.forEach((a, i) => {
-      this.buttons.push(h.addButtonAt(22 + i * (w + 6), y0 + lineH, w, a.label, a.run));
+      const b = h.addButtonAt(22 + i * (w + 6), top + lineH, w, a.label, a.run);
+      // 같은 높이(두 줄 글도 들어가는 ROW_H 고정)
+      b.h = ROW_H - 2; b.bg.setSize(b.w, b.h); b.setText(a.label);
+      this.buttons.push(b);
     });
+    const bg = h.panel();
+    const bottom = top + lineH + rowH + 2;
+    if (bg && bottom > bg.y + bg.height) bg.setSize(bg.width, bottom - bg.y);
   }
 
   private finish(key: string): void { this.done.add(key); void this.render(); }
