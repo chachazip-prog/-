@@ -867,18 +867,19 @@
       "tutorialIds": [],
       "dayPhaseSec": 50,
       "_t203Note": "T-203(D-170): 미션 순서 쇼핑 3→커피 12→화장실 30(기존 커피→화장실→쇼핑). 화장실 원정이 근무 중반을 차지해 할당량 미달 야근이 55%였음. 위장 봇 20 → 57%",
+      "_t234Note": "T-234(BUG-044, qa168 40시드, 맵 불변): 쇼핑(3)·커피(12)·화장실(30) → 쇼핑(3)·화장실(12)·커피(26). 15일 위장 봇 칼퇴 55 → 80%(짧은 퇴근 10/40 → 0)",
       "missions": [
         {
           "eventId": "shopping",
           "unlockAtSec": 3
         },
         {
-          "eventId": "coffee",
+          "eventId": "restroom",
           "unlockAtSec": 12
         },
         {
-          "eventId": "restroom",
-          "unlockAtSec": 30
+          "eventId": "coffee",
+          "unlockAtSec": 26
         }
       ],
       "missionsRequired": 2,

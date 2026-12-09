@@ -177,4 +177,5 @@
 | T-231 | mt-game-designer | 긴장 요소 4종 켜고 조정(추격 minRunTiles, 찍힘 풀림 조건, 엘리베이터 탑승률) | T-228 | 완료 |
 | T-232 | mt-qa-tester | v5 3단계·긴장 요소 축소 측정(qa168 시드 확대) | T-231 | 완료 |
 | T-233 | mt-compliance | 성장·긴장 요소 문구 검수 | T-231 | 완료 |
-| T-234 | mt-game-designer | BUG-044 6~15일 위장 봇 재조정(40시드), BUG-045 엘리베이터 후반 탑승률 균일화(약 70%) | T-232 | 진행 |
+| T-234 | mt-game-designer | BUG-044 6~15일 위장 봇 재조정(40시드), BUG-045 엘리베이터 후반 탑승률 균일화(약 70%) | T-232 | 완료 |
+| T-235 | mt-client-dev | fun.elevatorRush.departByRank 연동 | T-234 | 진행 |
