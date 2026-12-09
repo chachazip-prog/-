@@ -107,9 +107,9 @@ D1(새 테이블 5개, 모두 `user_id` = 가명 id)
 
 | 테이블 | 열 | 보관 |
 |---|---|---|
-| `ghosts` | id(8자 PK), owner_id, floor_key, day, time_ds, boost(0/1), look, nick, path(base64), created_at | 30일 |
+| `ghosts` | id(8자 PK), owner_id, floor_key, day, time_ds, boost(0/1), look, nick, path(base64), react_count(받은 회신 수), created_at | 30일 |
 | `ghost_reacts` | (ghost_id, user_id) PK, react, success(0/1), created_at | 고스트와 함께 삭제 |
-| `notes` | id, floor_key, user_id, x, y, phrase, helpful, created_at / UNIQUE(floor_key, user_id) | 14일, 층당 60 |
+| `notes` | id, floor_key, user_id, x, y, phrase, helpful, puts(오늘 붙인 횟수), created_at / UNIQUE(floor_key, user_id) | 14일, 층당 60 |
 | `note_votes` | (note_id, user_id) PK | 쪽지와 함께 삭제 |
 | `kaltoe_daily` | day(KST) PK, count | 14일 |
 

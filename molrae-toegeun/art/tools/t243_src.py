@@ -21,8 +21,8 @@ ICONS = {
         "...OO..OO...", "..OCCOOCCO..", "..OCcOOcCO..", "...OCOOCO...", "....OOOO....", "...OYYYYO...",
         "..OYWYYYYO..", "..OYWYYYYO..", "..OYYYYYtO..", "...OYYYtO...", "....OOOO....", "............"],
     "ui_icon_react_again": [
-        "............", "...OOOOO.O..", "..OCCCCCOCO.", ".OCCOOOOOCCO", ".OCO.....OOO", ".OCO........",
-        ".OCO.....OO.", ".OCCO...OCCO", "..OcCCCCCcO.", "...OOOOOOO..", "............", "............"],
+        "...O........", "..OCO.......", ".OCCCOOOOOO.", "OCCCCCCCCCCO", ".OCCCOOOOCCO", "..OCO...OCCO",
+        "...O....OCCO", "........OCCO", "...OOOOOOCCO", "..OCCCCCCCcO", "...OcccccO..", "....OOOOO..."],
     "ui_icon_react_close": [
         "..OOOOOOOO..", ".OLLLLLLLLO.", ".OLYYOTTTTO.", ".OLYYOTtTTO.", ".OLYYOTTTTO.", ".OLYYOTTTYO.",
         ".OLYYOTTTTO.", ".OLYYOTTTTO.", ".OLYYOTtTTO.", ".OLYYOTTTTO.", ".OOOOOOOOOO.", "............"],

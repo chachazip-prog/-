@@ -33,18 +33,18 @@
   {
    "name": "ui_icon_react_again",
    "rows": [
-    "............",
-    "...OOOOO.O..",
-    "..OCCCCCOCO.",
-    ".OCCOOOOOCCO",
-    ".OCO.....OOO",
-    ".OCO........",
-    ".OCO.....OO.",
-    ".OCCO...OCCO",
-    "..OcCCCCCcO.",
-    "...OOOOOOO..",
-    "............",
-    "............"
+    "...O........",
+    "..OCO.......",
+    ".OCCCOOOOOO.",
+    "OCCCCCCCCCCO",
+    ".OCCCOOOOCCO",
+    "..OCO...OCCO",
+    "...O....OCCO",
+    "........OCCO",
+    "...OOOOOOCCO",
+    "..OCCCCCCCcO",
+    "...OcccccO..",
+    "....OOOOO..."
    ]
   },
   {
