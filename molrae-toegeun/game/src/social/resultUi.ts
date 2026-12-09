@@ -122,6 +122,9 @@ export class ResultSocial {
       b.h = ROW_H - 2; b.bg.setSize(b.w, b.h); b.setText(a.label);
       this.buttons.push(b);
     });
+    // setText가 두 줄 글이면 높이를 키우므로, 마지막에 가장 큰 높이로 모두 통일(30/28 차이 방지)
+    const maxH = Math.max(...this.buttons.map((b) => b.h));
+    this.buttons.forEach((b, i) => { if (b.h !== maxH) { b.h = maxH; b.bg.setSize(b.w, b.h); b.setText(shown[i]!.label); } });
     const bg = h.panel();
     const bottom = top + lineH + rowH + 2;
     if (bg && bottom > bg.y + bg.height) bg.setSize(bg.width, bottom - bg.y);

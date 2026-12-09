@@ -60,7 +60,7 @@ export interface Env {
   NOTE_PER_DAY?: string;
   NOTE_FLOOR_MAX?: string;
   NOTE_VOTES_PER_DAY?: string;
-  /** 동기화 최소 간격(초, 가명 id·IP 단위 메모리 레이트리밋. 기본 600 — 기기 규칙 900초보다 느슨하게) */
+  /** 동기화 최소 간격(초, 가명 id·IP 단위 메모리 레이트리밋. 기본 900 — 사양 15분, 기기 규칙과 동일) */
   SOCIAL_SYNC_MIN_SEC?: string;
   /** 소셜 조회 엣지 캐시(초, 기본 300) */
   SOCIAL_CACHE_SEC?: string;

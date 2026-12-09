@@ -174,7 +174,7 @@ async function todayOf(env: Env, nowSec: number): Promise<number> {
 
 export async function socialSync(env: Env, userId: string, input: Record<string, unknown>, nowSec: number): Promise<SyncOut> {
   const since = isInt(input['since'], 0, 1e11) ? input['since'] : 0;
-  const minGap = num(env.SOCIAL_SYNC_MIN_SEC, 600);
+  const minGap = num(env.SOCIAL_SYNC_MIN_SEC, 900);
   if (lastSync.size > MAP_MAX) lastSync.clear();
   const prev = lastSync.get(userId);
   const limited = prev !== undefined && nowSec - prev < minGap;
