@@ -181,3 +181,8 @@
 | T-235 | mt-client-dev | fun.elevatorRush.departByRank 연동 | T-234 | 완료 |
 | T-236 | mt-game-designer | 판 길이 단축·긴장 밀도 상향 재설계(데이터) | - | 진행 |
 | T-237 | mt-client-dev | 전면광고 시간 기준 간격(데이터 키) | - | 완료 |
+| T-238 | mt-qa-tester | 팀장 시야 상향 후 재측정 | - | 완료 |
+| T-239 | mt-game-designer | 대충 적발·후반 판 길이·엘리베이터 보정 | T-238 | 완료 |
+| T-240 | mt-game-designer | REQ-039 사양(고스트·쪽지·카운터) | - | 진행 |
+| T-241 | mt-compliance | REQ-039 정책·개인정보 검토 | - | 진행 |
+| T-242 | mt-client-dev | REQ-039 구현(플래그 꺼짐) | T-240, T-241 | 대기 |
