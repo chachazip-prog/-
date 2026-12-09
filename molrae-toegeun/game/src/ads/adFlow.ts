@@ -17,6 +17,8 @@ export type RewardedOutcome = 'rewarded' | 'not_completed' | 'unavailable';
 let capNoticeDate: string | null = null;
 
 export class AdFlow {
+  /** T-237 이번 실행(앱 켠 뒤) 누적 플레이 시간(초). 저장하지 않음 = '첫 진입 면제' 기준 */
+  static sessionPlaySec = 0;
   private readonly rewarded = parseRewardedRules(getAdsTable());
   private readonly interstitial = parseInterstitialRules(getAdsTable());
   constructor(private readonly platform: Platform) {}
@@ -88,11 +90,13 @@ export class AdFlow {
    * 한 판 종료 처리 + 결과 → 다음 날 전환의 전면광고. notice는 예고 표시(초) 후 resolve되는 콜백.
    * 광고 미지원 환경에서는 판정하지 않음.
    */
-  async afterGame(rewardedWatchedThisGame: boolean, notice: (key: string, sec: number) => Promise<void>, iapRemoveAds = false): Promise<void> {
+  async afterGame(rewardedWatchedThisGame: boolean, notice: (key: string, sec: number) => Promise<void>, iapRemoveAds = false, playSec = 0): Promise<void> {
     const now = Date.now();
-    let c = onGameFinished(await loadAdCounters(this.platform.storage, now), now);
+    // T-237: 판 플레이 시간 누적(시간 기준 빈도용). 이번 실행 누적은 메모리(첫 진입 면제)
+    AdFlow.sessionPlaySec += Math.max(0, playSec);
+    let c = onGameFinished(await loadAdCounters(this.platform.storage, now), now, playSec);
     if (this.platform.ads.isSupported()) {
-      const d = decideInterstitial(this.interstitial, c, now, { iapRemoveAds, duringPlay: false, rewardedWatchedThisGame });
+      const d = decideInterstitial(this.interstitial, c, now, { iapRemoveAds, duringPlay: false, rewardedWatchedThisGame, sessionPlaySec: AdFlow.sessionPlaySec });
       if (d.show) {
         const loaded = this.platform.ads.isLoaded('interstitial') || (await this.platform.ads.preload('interstitial'));
         if (loaded) {

@@ -1832,7 +1832,7 @@ export class GameScene extends Phaser.Scene {
     await this.ads.afterGame(this.rewardedThisGame, (key, sec) => new Promise<void>((res) => {
       this.showOverlayToast(getStrings().t(key), sec);
       this.time.delayedCall(sec * 1000, () => res());
-    }), await removeAdsEntitled());
+    }), await removeAdsEntitled(), r.timeSec);
     if (!v4on) {
       const next = r.stars >= 1 ? Math.min(this.day + 1, Math.max(lastAuthoredDay() + 50, this.day + 1)) : this.day;
       this.scene.start(SceneKey.Prep, { day: next, playerVariant: this.variant });

@@ -15,6 +15,7 @@
     "noticeSec": 1.0,
     "installDayMaxShows": 0,
     "everyNGames": 3,
+    "cadence": { "mode": "time", "intervalSec": 180, "graceSec": 300, "graceScope": "day", "_why": "D-194: 판이 짧아져도 체감 빈도 유지(기존 3판 1회 ≈ 약 3분, 첫 5판 면제 ≈ 5분)" },
     "maxPerDay": 5,
     "minIntervalSec": 180,
     "skipIfRewardedWatchedThisGame": true,

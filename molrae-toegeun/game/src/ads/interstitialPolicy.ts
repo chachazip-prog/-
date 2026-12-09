@@ -15,6 +15,11 @@ export interface InterstitialRules {
   readonly skipIfRewardedWatchedThisGame: boolean;
   readonly noticeSec: number;
   readonly noticeKey: string;
+  /**
+   * T-237(D-194) 빈도 기준. 'games' = 기존 판 수(everyNGames), 'time' = 누적 플레이 시간(intervalSec마다 1회).
+   * ads.interstitial.cadence가 없으면 'games'(기존과 같음)
+   */
+  readonly cadence: { readonly mode: 'games' } | { readonly mode: 'time'; readonly intervalSec: number; readonly graceSec: number; readonly graceScope: 'session' | 'day' };
 }
 
 export interface AdCounters {
@@ -28,9 +33,13 @@ export interface AdCounters {
   rewardedByPlacementToday: Record<string, number>;
   /** 오늘 카운터 기준일(로컬 자정 경계) */
   countersDate: string;
+  /** T-237 마지막 전면광고 뒤 누적 플레이 시간(초, 판 결과 시간 합) */
+  playSecSinceLastInterstitial: number;
+  /** T-237 오늘 누적 플레이 시간(초, 자정에 0) */
+  playSecToday: number;
 }
 
-export type SkipReason = 'disabled' | 'iap' | 'during_play' | 'install_day' | 'daily_cap' | 'interval' | 'rewarded_this_game' | 'not_nth_game';
+export type SkipReason = 'disabled' | 'iap' | 'during_play' | 'install_day' | 'daily_cap' | 'interval' | 'rewarded_this_game' | 'not_nth_game' | 'grace' | 'not_play_interval';
 export type InterstitialDecision = { show: true } | { show: false; reason: SkipReason };
 
 export function parseInterstitialRules(ads: Readonly<Record<string, unknown>>): InterstitialRules {
@@ -45,7 +54,15 @@ export function parseInterstitialRules(ads: Readonly<Record<string, unknown>>): 
     skipIfRewardedWatchedThisGame: i['skipIfRewardedWatchedThisGame'] !== false,
     noticeSec: n('noticeSec', 1),
     noticeKey: typeof i['noticeKey'] === 'string' ? i['noticeKey'] as string : 'ad.interstitial_notice',
+    cadence: cadenceOf(i['cadence']),
   };
+}
+
+function cadenceOf(v: unknown): InterstitialRules['cadence'] {
+  const c = (v && typeof v === 'object' && !Array.isArray(v) ? v : {}) as Record<string, unknown>;
+  if (c['mode'] !== 'time') return { mode: 'games' };
+  const n = (k: string, d: number) => (typeof c[k] === 'number' && Number.isFinite(c[k]) ? Math.max(0, c[k] as number) : d);
+  return { mode: 'time', intervalSec: Math.max(1, n('intervalSec', 180)), graceSec: n('graceSec', 0), graceScope: c['graceScope'] === 'day' ? 'day' : 'session' };
 }
 
 /** 로컬 날짜 'YYYY-MM-DD' (dayBoundary: local_midnight) */
@@ -59,6 +76,7 @@ export function freshCounters(nowMs: number): AdCounters {
   return {
     installDate: today, gamesPlayedLifetime: 0, gamesSinceLastInterstitial: 0, interstitialShownToday: 0,
     lastInterstitialAt: 0, rewardedShownToday: 0, rewardedByPlacementToday: {}, countersDate: today,
+    playSecSinceLastInterstitial: 0, playSecToday: 0,
   };
 }
 
@@ -72,20 +90,24 @@ export function rollDay(c: AdCounters, nowMs: number): AdCounters {
   if (c.countersDate === today) return c;
   const leavingInstallDay = c.countersDate === c.installDate;
   return {
-    ...c, interstitialShownToday: 0, rewardedShownToday: 0, rewardedByPlacementToday: {}, countersDate: today,
+    ...c, interstitialShownToday: 0, rewardedShownToday: 0, rewardedByPlacementToday: {}, countersDate: today, playSecToday: 0,
     ...(leavingInstallDay ? { gamesSinceLastInterstitial: 0 } : {}),
   };
 }
 
 /** 한 판이 끝났을 때(결과 화면 진입) 카운터 갱신 */
-export function onGameFinished(c: AdCounters, nowMs: number): AdCounters {
+export function onGameFinished(c: AdCounters, nowMs: number, playSec = 0): AdCounters {
   const r = rollDay(c, nowMs);
-  return { ...r, gamesPlayedLifetime: r.gamesPlayedLifetime + 1, gamesSinceLastInterstitial: r.gamesSinceLastInterstitial + 1 };
+  const ps = Math.max(0, playSec);
+  return {
+    ...r, gamesPlayedLifetime: r.gamesPlayedLifetime + 1, gamesSinceLastInterstitial: r.gamesSinceLastInterstitial + 1,
+    playSecSinceLastInterstitial: (r.playSecSinceLastInterstitial ?? 0) + ps, playSecToday: (r.playSecToday ?? 0) + ps,
+  };
 }
 
 export function decideInterstitial(
   rules: InterstitialRules, c0: AdCounters, nowMs: number,
-  ctx: { iapRemoveAds: boolean; duringPlay: boolean; rewardedWatchedThisGame: boolean },
+  ctx: { iapRemoveAds: boolean; duringPlay: boolean; rewardedWatchedThisGame: boolean; sessionPlaySec?: number },
 ): InterstitialDecision {
   const c = rollDay(c0, nowMs);
   if (!rules.enabled) return { show: false, reason: 'disabled' };
@@ -95,13 +117,21 @@ export function decideInterstitial(
   if (c.interstitialShownToday >= rules.maxPerDay) return { show: false, reason: 'daily_cap' };
   if (c.lastInterstitialAt > 0 && nowMs - c.lastInterstitialAt < rules.minIntervalSec * 1000) return { show: false, reason: 'interval' };
   if (rules.skipIfRewardedWatchedThisGame && ctx.rewardedWatchedThisGame) return { show: false, reason: 'rewarded_this_game' };
+  const cd = rules.cadence;
+  if (cd.mode === 'time') {
+    // T-237: 첫 진입 면제(이번 실행 또는 오늘 누적 플레이 < graceSec) → 마지막 광고 뒤 누적 플레이 < intervalSec
+    const graceBase = cd.graceScope === 'day' ? (c.playSecToday ?? 0) : (ctx.sessionPlaySec ?? 0);
+    if (graceBase < cd.graceSec) return { show: false, reason: 'grace' };
+    if ((c.playSecSinceLastInterstitial ?? 0) < cd.intervalSec) return { show: false, reason: 'not_play_interval' };
+    return { show: true };
+  }
   if (c.gamesSinceLastInterstitial < rules.everyNGames) return { show: false, reason: 'not_nth_game' };
   return { show: true };
 }
 
 export function onInterstitialShown(c: AdCounters, nowMs: number): AdCounters {
   const r = rollDay(c, nowMs);
-  return { ...r, interstitialShownToday: r.interstitialShownToday + 1, lastInterstitialAt: nowMs, gamesSinceLastInterstitial: 0 };
+  return { ...r, interstitialShownToday: r.interstitialShownToday + 1, lastInterstitialAt: nowMs, gamesSinceLastInterstitial: 0, playSecSinceLastInterstitial: 0 };
 }
 
 // ── 보상형(ads.json rewarded, D-031 하루 최대 12회 + 배치별 maxPerDay) ─────────────
