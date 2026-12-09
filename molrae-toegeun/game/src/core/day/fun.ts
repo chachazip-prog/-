@@ -261,6 +261,8 @@ export interface ElevatorRushDef {
   readonly includePack: boolean;
   readonly pathMul: number;
   readonly extraSec: number;
+  /** T-235 직급 id → 출발 여유(있으면 pathMul·extraSec를 이 값으로). 없으면 공통값 */
+  readonly departByRank: Readonly<Record<string, { readonly pathMul?: number; readonly extraSec?: number }>>;
   readonly caughtWaitSec: number;
   readonly missedWaitSec: number;
   readonly leadArrivesAtSec: number;

@@ -292,6 +292,12 @@ function elevatorRushOf(b: O): ElevatorRushDef {
   const d = obj(b['departAfterLeaveStart']), m = obj(b['missed']), c = obj(b['caught']), h = obj(b['hud']);
   return {
     includePack: d['packSec'] !== false, pathMul: Math.max(1, num(d['pathMul'], 1.35)), extraSec: Math.max(0, num(d['extraSec'], 3)),
+    departByRank: Object.fromEntries(Object.entries(obj(b['departByRank'])).map(([k, v]) => {
+      const o = obj(v), e: { pathMul?: number; extraSec?: number } = {};
+      if (typeof o['pathMul'] === 'number') e.pathMul = Math.max(1, o['pathMul']);
+      if (typeof o['extraSec'] === 'number') e.extraSec = Math.max(0, o['extraSec']);
+      return [k, e];
+    })),
     caughtWaitSec: Math.max(0, num(b['caughtWaitSec'], 0.8)), missedWaitSec: Math.max(0, num(b['missedWaitSec'], 3.5)),
     leadArrivesAtSec: Math.max(0, num(m['leadArrivesAtSec'], 2)), leadTellSec: Math.max(0.4, num(m['leadTellSec'], 0.6)),
     leadTellSfx: str(m['leadTellSfx'], 'sfx_footsteps_1'), missedLineKey: strOrNull(m['lineKey']), noEarlyLeaveBonus: m['noEarlyLeaveBonus'] !== false,

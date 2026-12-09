@@ -1863,8 +1863,10 @@ export class DaySim {
     }
     // 기본 속도(이동 아이템 배율 제외 — 아이템이 출발 시각을 앞당기지 않게)
     const speed = this.content.floor.rules.playerSpeedTilesPerSec / (this.itemsOn?.moveMul ?? 1);
-    const walk = d > 0 ? (d / speed) * er.pathMul : 0;
-    return this.time + (from === 'pack' && er.includePack ? L.packSec : 0) + walk + L.gate.markerCycleSec + er.extraSec;
+    // T-235: 직급별 여유(departByRank)가 있으면 그 값, 없으면 공통값
+    const rk = er.departByRank[this.content.rankId];
+    const walk = d > 0 ? (d / speed) * (rk?.pathMul ?? er.pathMul) : 0;
+    return this.time + (from === 'pack' && er.includePack ? L.packSec : 0) + walk + L.gate.markerCycleSec + (rk?.extraSec ?? er.extraSec);
   }
 
   /** 엘리베이터 출발까지 남은 초(퇴근 중 엘리베이터 단계 전에만, 아니면 null) */
