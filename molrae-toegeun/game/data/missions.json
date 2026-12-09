@@ -134,7 +134,7 @@
           }
         ],
         "params": {
-          "pickupSec": 1.5,
+          "pickupSec": 1.07,
           "tapPauses": true,
           "pauseShowsPose": "check_phone",
           "carryProp": "parcel_box",
@@ -197,7 +197,7 @@
         "params": {
           "startAtSeatSec": 0.5,
           "pagesRequired": 4,
-          "secPerPage": 0.7,
+          "secPerPage": 0.5,
           "trayExposeSec": 6.0,
           "trayExposedPenalty": 0.1,
           "trayExposedBy": [
@@ -263,7 +263,7 @@
           }
         ],
         "params": {
-          "bitesRequired": 5,
+          "bitesRequired": 4,
           "minIntervalSec": 0.55,
           "perfectWindowSec": [
             0.55,
@@ -330,7 +330,7 @@
           }
         ],
         "params": {
-          "cartFillPerSec": 0.35,
+          "cartFillPerSec": 0.49,
           "itemsRequired": 3,
           "checkoutHoldSec": 1.0,
           "tapDuringCheckout": "reset_checkout",
@@ -396,7 +396,7 @@
           }
         ],
         "params": {
-          "orderSec": 2.5,
+          "orderSec": 1.79,
           "tapPauses": true,
           "pauseShowsPose": "check_phone",
           "pickupCue": "cup_ready",

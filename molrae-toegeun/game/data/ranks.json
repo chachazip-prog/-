@@ -32,7 +32,12 @@
       "id": "intern",
       "order": 1,
       "nameKey": "rank.intern.name",
-      "look": { "palette": {}, "prop": null, "desk": [], "_note": "T-230: 인턴은 기본 옷(사원증만)·빈 책상·능력 없음" },
+      "look": {
+        "palette": {},
+        "prop": null,
+        "desk": [],
+        "_note": "T-230: 인턴은 기본 옷(사원증만)·빈 책상·능력 없음"
+      },
       "dayRange": [
         1,
         5
@@ -41,17 +46,17 @@
       "mvp": true,
       "starsToPromote": 8,
       "maxStars": 15,
-      "dayPhaseSec": 40,
+      "dayPhaseSec": 28,
       "ceoDayPhaseReductionSec": 0,
       "missionsPerDay": [
         2,
         2
       ],
       "missionsRequired": [
-        2,
-        2
+        1,
+        1
       ],
-      "workQuota": 0.4,
+      "workQuota": 0.2,
       "salaryBase": 100,
       "cast": {
         "bosses": {
@@ -97,7 +102,7 @@
       },
       "leaveInterrupts": {
         "countRange": [
-          1,
+          0,
           1
         ],
         "pool": [
@@ -117,8 +122,23 @@
       "id": "staff",
       "order": 2,
       "nameKey": "rank.staff.name",
-      "look": {"palette": {"shirt": "#3f8fd9", "shirt_sh": "#2b67a6"}, "prop": "fx/rank_gear/pen", "desk": ["fx/desk_deco/mug"], "promoKey": "promo.look.staff"},
-      "perk": {"id": "map_icons", "effect": {"type": "minimapMissionIcons"}},
+      "look": {
+        "palette": {
+          "shirt": "#3f8fd9",
+          "shirt_sh": "#2b67a6"
+        },
+        "prop": "fx/rank_gear/pen",
+        "desk": [
+          "fx/desk_deco/mug"
+        ],
+        "promoKey": "promo.look.staff"
+      },
+      "perk": {
+        "id": "map_icons",
+        "effect": {
+          "type": "minimapMissionIcons"
+        }
+      },
       "dayRange": [
         6,
         15
@@ -127,17 +147,17 @@
       "mvp": true,
       "starsToPromote": 17,
       "maxStars": 30,
-      "dayPhaseSec": 50,
+      "dayPhaseSec": 32,
       "ceoDayPhaseReductionSec": 6,
       "missionsPerDay": [
         3,
         3
       ],
       "missionsRequired": [
-        2,
-        2
+        1,
+        1
       ],
-      "workQuota": 0.4,
+      "workQuota": 0.2,
       "salaryBase": 150,
       "cast": {
         "bosses": {
@@ -206,8 +226,8 @@
       },
       "leaveInterrupts": {
         "countRange": [
-          1,
-          2
+          0,
+          1
         ],
         "pool": [
           {
@@ -242,8 +262,24 @@
       "id": "assistant_manager",
       "order": 3,
       "nameKey": "rank.assistant_manager.name",
-      "look": {"palette": {"shirt": "#5a7fa3", "shirt_sh": "#3f5d7c"}, "prop": "fx/rank_gear/scarf", "desk": ["fx/desk_deco/pencup"], "promoKey": "promo.look.assistant_manager"},
-      "perk": {"id": "quick_pack", "effect": {"type": "packSecDelta", "value": -0.2}},
+      "look": {
+        "palette": {
+          "shirt": "#5a7fa3",
+          "shirt_sh": "#3f5d7c"
+        },
+        "prop": "fx/rank_gear/scarf",
+        "desk": [
+          "fx/desk_deco/pencup"
+        ],
+        "promoKey": "promo.look.assistant_manager"
+      },
+      "perk": {
+        "id": "quick_pack",
+        "effect": {
+          "type": "packSecDelta",
+          "value": -0.2
+        }
+      },
       "dayRange": [
         16,
         27
@@ -252,17 +288,17 @@
       "mvp": true,
       "starsToPromote": 20,
       "maxStars": 36,
-      "dayPhaseSec": 54,
+      "dayPhaseSec": 34,
       "ceoDayPhaseReductionSec": 6,
       "missionsPerDay": [
         3,
         4
       ],
       "missionsRequired": [
-        2,
-        3
+        1,
+        2
       ],
-      "workQuota": 0.42,
+      "workQuota": 0.21,
       "salaryBase": 200,
       "cast": {
         "bosses": {
@@ -336,8 +372,8 @@
       },
       "leaveInterrupts": {
         "countRange": [
-          2,
-          2
+          1,
+          1
         ],
         "pool": [
           {
@@ -376,8 +412,24 @@
       "id": "manager",
       "order": 4,
       "nameKey": "rank.manager.name",
-      "look": {"palette": {"shirt": "#7a8b99", "shirt_sh": "#56636e"}, "prop": "fx/rank_gear/epaulet", "desk": ["fx/desk_deco/frame"], "promoKey": "promo.look.manager"},
-      "perk": {"id": "safe_eye", "effect": {"type": "closeCallWindowAddSec", "value": 0.05}},
+      "look": {
+        "palette": {
+          "shirt": "#7a8b99",
+          "shirt_sh": "#56636e"
+        },
+        "prop": "fx/rank_gear/epaulet",
+        "desk": [
+          "fx/desk_deco/frame"
+        ],
+        "promoKey": "promo.look.manager"
+      },
+      "perk": {
+        "id": "safe_eye",
+        "effect": {
+          "type": "closeCallWindowAddSec",
+          "value": 0.05
+        }
+      },
       "dayRange": [
         28,
         40
@@ -386,17 +438,17 @@
       "mvp": true,
       "starsToPromote": 22,
       "maxStars": 39,
-      "dayPhaseSec": 56,
+      "dayPhaseSec": 36,
       "ceoDayPhaseReductionSec": 12,
       "missionsPerDay": [
         4,
         4
       ],
       "missionsRequired": [
-        3,
-        3
+        2,
+        2
       ],
-      "workQuota": 0.45,
+      "workQuota": 0.225,
       "salaryBase": 260,
       "cast": {
         "bosses": {
@@ -471,8 +523,8 @@
       },
       "leaveInterrupts": {
         "countRange": [
-          2,
-          3
+          1,
+          2
         ],
         "pool": [
           {
@@ -511,8 +563,24 @@
       "id": "deputy_general_manager",
       "order": 5,
       "nameKey": "rank.deputy_general_manager.name",
-      "look": {"palette": {"shirt": "#44546a", "shirt_sh": "#2f3b4b"}, "prop": "fx/rank_gear/tablet", "desk": ["fx/desk_deco/tray"], "promoKey": "promo.look.deputy_general_manager"},
-      "perk": {"id": "calm_excuse", "effect": {"type": "excuseTimeAddSec", "value": 0.5}},
+      "look": {
+        "palette": {
+          "shirt": "#44546a",
+          "shirt_sh": "#2f3b4b"
+        },
+        "prop": "fx/rank_gear/tablet",
+        "desk": [
+          "fx/desk_deco/tray"
+        ],
+        "promoKey": "promo.look.deputy_general_manager"
+      },
+      "perk": {
+        "id": "calm_excuse",
+        "effect": {
+          "type": "excuseTimeAddSec",
+          "value": 0.5
+        }
+      },
       "dayRange": [
         41,
         52
@@ -521,17 +589,17 @@
       "mvp": true,
       "starsToPromote": 21,
       "maxStars": 36,
-      "dayPhaseSec": 56,
+      "dayPhaseSec": 36,
       "ceoDayPhaseReductionSec": 12,
       "missionsPerDay": [
         4,
         4
       ],
       "missionsRequired": [
-        3,
-        3
+        2,
+        2
       ],
-      "workQuota": 0.48,
+      "workQuota": 0.24,
       "salaryBase": 320,
       "cast": {
         "bosses": {
@@ -606,8 +674,8 @@
       },
       "leaveInterrupts": {
         "countRange": [
-          2,
-          3
+          1,
+          2
         ],
         "pool": [
           {
@@ -646,8 +714,24 @@
       "id": "general_manager",
       "order": 6,
       "nameKey": "rank.general_manager.name",
-      "look": {"palette": {"shirt": "#6b5d52", "shirt_sh": "#4a4038"}, "prop": "fx/rank_gear/case", "desk": ["fx/desk_deco/calendar"], "promoKey": "promo.look.general_manager"},
-      "perk": {"id": "routine", "effect": {"type": "firstMissionProgressMul", "value": 1.1}},
+      "look": {
+        "palette": {
+          "shirt": "#6b5d52",
+          "shirt_sh": "#4a4038"
+        },
+        "prop": "fx/rank_gear/case",
+        "desk": [
+          "fx/desk_deco/calendar"
+        ],
+        "promoKey": "promo.look.general_manager"
+      },
+      "perk": {
+        "id": "routine",
+        "effect": {
+          "type": "firstMissionProgressMul",
+          "value": 1.1
+        }
+      },
       "dayRange": [
         53,
         64
@@ -656,17 +740,17 @@
       "mvp": true,
       "starsToPromote": 21,
       "maxStars": 36,
-      "dayPhaseSec": 57,
+      "dayPhaseSec": 36,
       "ceoDayPhaseReductionSec": 13,
       "missionsPerDay": [
         4,
         4
       ],
       "missionsRequired": [
-        3,
-        3
+        2,
+        2
       ],
-      "workQuota": 0.5,
+      "workQuota": 0.25,
       "salaryBase": 380,
       "cast": {
         "bosses": {
@@ -741,8 +825,8 @@
       },
       "leaveInterrupts": {
         "countRange": [
-          2,
-          3
+          1,
+          2
         ],
         "pool": [
           {
@@ -781,8 +865,23 @@
       "id": "executive",
       "order": 7,
       "nameKey": "rank.executive.name",
-      "look": {"palette": {"shirt": "#2e3440", "shirt_sh": "#1c2028"}, "prop": "fx/rank_gear/tumbler", "desk": ["fx/desk_deco/nameplate"], "promoKey": "promo.look.executive"},
-      "perk": {"id": "seat_done", "effect": {"type": "none"}},
+      "look": {
+        "palette": {
+          "shirt": "#2e3440",
+          "shirt_sh": "#1c2028"
+        },
+        "prop": "fx/rank_gear/tumbler",
+        "desk": [
+          "fx/desk_deco/nameplate"
+        ],
+        "promoKey": "promo.look.executive"
+      },
+      "perk": {
+        "id": "seat_done",
+        "effect": {
+          "type": "none"
+        }
+      },
       "dayRange": [
         65,
         null
@@ -791,17 +890,17 @@
       "mvp": true,
       "starsToPromote": null,
       "maxStars": null,
-      "dayPhaseSec": 57,
+      "dayPhaseSec": 36,
       "ceoDayPhaseReductionSec": 13,
       "missionsPerDay": [
         4,
         4
       ],
       "missionsRequired": [
-        3,
-        3
+        2,
+        2
       ],
-      "workQuota": 0.5,
+      "workQuota": 0.25,
       "salaryBase": 450,
       "cast": {
         "bosses": {
@@ -876,8 +975,8 @@
       },
       "leaveInterrupts": {
         "countRange": [
-          2,
-          3
+          1,
+          2
         ],
         "pool": [
           {

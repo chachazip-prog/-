@@ -90,7 +90,7 @@
         "tut_offscreen",
         "tut_guide"
       ],
-      "dayPhaseSec": 50,
+      "dayPhaseSec": 44,
       "_t183DayPhaseNote": "T-183(D-153, QA T-168 §3-2 C안): 44 → 50초. 패드 조작(캐주얼 η 0.846)에서 2일차 칼퇴(★2+) 2.5%, 필수 미달 48/50판(근무 여유 1.0초). 48초면 65%, 50초면 80%로 노이즈 없는 봇이 44초에서 낸 값과 같음. 1판 평균 72.0초·최대 77.0초(튜토리얼 구간 50~75초 평균 안). 저작일(office_floor_1)이라 생성 맵 영향 없음. 🧪 QA: 2일차 ★2+ 70~85%, 1~10일 ★2+ 70~80%, 2일차 평균 ≤ 75초",
       "_t139DayPhaseNote": "T-139: 40 → 44초. 커피(13) + 화장실(17.5) + 할당량 10초 = 40.5초로 40초 근무 구간을 넘어 T-140 코드 기준 캐주얼 봇 칼퇴 7%(화장실 미착수 92%). 2일차는 화장실·경로 튜토리얼이라 화장실을 빼지 않고 시간을 늘림. 실측 칼퇴 89%, 길이 평균 66.3초(튜토리얼 50~75초 안)",
       "missions": [
@@ -100,7 +100,7 @@
         },
         {
           "eventId": "restroom",
-          "unlockAtSec": 16
+          "unlockAtSec": 14
         }
       ],
       "missionsRequired": 2,
@@ -141,7 +141,8 @@
         "accomplice"
       ],
       "_designNote": "경로 선택 첫 학습: 화장실 최단 경로는 선배 시선 콘을 지나고 왼쪽 우회는 +6타일. 화장실에 있을 때 화면 밖 선배 화살표 시연.",
-      "_t171Note": "T-171: tut_guide(처음 미션 칩이 열릴 때 길 안내 설명) 추가"
+      "_t171Note": "T-171: tut_guide(처음 미션 칩이 열릴 때 길 안내 설명) 추가",
+      "_t236Note": "T-236: 튜토리얼 2일차 근무 50 → 44초(판 최대 76.8 → 75초 이하 목표). 1일차는 34초 그대로"
     },
     {
       "day": 3,
@@ -154,7 +155,7 @@
         "tut_snack",
         "tut_cover"
       ],
-      "dayPhaseSec": 40,
+      "dayPhaseSec": 28,
       "missions": [
         {
           "eventId": "snack",
@@ -162,10 +163,10 @@
         },
         {
           "eventId": "coffee",
-          "unlockAtSec": 16
+          "unlockAtSec": 11
         }
       ],
-      "missionsRequired": 2,
+      "missionsRequired": 1,
       "castPatrols": [
         "p_senior_seat",
         "p_guard_gatehall",
@@ -206,7 +207,7 @@
         "tut_nap",
         "tut_smalltalk"
       ],
-      "dayPhaseSec": 40,
+      "dayPhaseSec": 28,
       "missions": [
         {
           "eventId": "nap",
@@ -214,7 +215,7 @@
         },
         {
           "eventId": "restroom",
-          "unlockAtSec": 18
+          "unlockAtSec": 13
         }
       ],
       "missionsRequired": 1,
@@ -263,7 +264,7 @@
       "tutorialIds": [
         "tut_shopping"
       ],
-      "dayPhaseSec": 40,
+      "dayPhaseSec": 28,
       "missions": [
         {
           "eventId": "shopping",
@@ -271,10 +272,10 @@
         },
         {
           "eventId": "snack",
-          "unlockAtSec": 16
+          "unlockAtSec": 11
         }
       ],
-      "missionsRequired": 2,
+      "missionsRequired": 1,
       "castPatrols": [
         "p_senior_seat",
         "p_guard_gatehall",
@@ -308,7 +309,7 @@
         "tut_phone",
         "tut_callout"
       ],
-      "dayPhaseSec": 50,
+      "dayPhaseSec": 32,
       "missions": [
         {
           "eventId": "coffee",
@@ -316,14 +317,14 @@
         },
         {
           "eventId": "nap",
-          "unlockAtSec": 14
+          "unlockAtSec": 9
         },
         {
           "eventId": "shopping",
-          "unlockAtSec": 28
+          "unlockAtSec": 18
         }
       ],
-      "missionsRequired": 2,
+      "missionsRequired": 1,
       "castPatrols": [
         "p_tl_seat",
         "p_guard_gatehall",
@@ -345,7 +346,7 @@
         {
           "type": "boss_look",
           "actor": "team_lead",
-          "atSec": 2.5,
+          "atSec": 1.6,
           "tellSec": 0.8,
           "gazeMultiplierScale": 0.5
         },
@@ -353,7 +354,7 @@
           "type": "boss_opportunity",
           "actor": "team_lead",
           "opportunity": "phone_call",
-          "atSec": 20.0,
+          "atSec": 12.8,
           "durationSec": 4.0
         },
         {
@@ -381,23 +382,23 @@
       "tutorialIds": [
         "tut_accomplice"
       ],
-      "dayPhaseSec": 50,
+      "dayPhaseSec": 32,
       "_t203Note": "T-203(D-170): 미션 순서 커피→간식→화장실(기존 커피→화장실→간식). 공범 강제 커피 뒤 화장실 원정이 겹쳐 할당량·필수 미션 부족(위장 봇 칼퇴 30%) → 짧은 자리 미션을 둘째로. 위장 봇 30 → 60%",
       "missions": [
         {
-          "eventId": "coffee",
+          "eventId": "snack",
           "unlockAtSec": 3
         },
         {
-          "eventId": "snack",
-          "unlockAtSec": 15
+          "eventId": "coffee",
+          "unlockAtSec": 10
         },
         {
           "eventId": "restroom",
-          "unlockAtSec": 30
+          "unlockAtSec": 19
         }
       ],
-      "missionsRequired": 2,
+      "missionsRequired": 1,
       "castPatrols": [
         "p_tl_seat",
         "p_guard_gatehall",
@@ -426,7 +427,8 @@
       "expectedDurationSec": 72.3,
       "ambientOnly": [
         "snitch"
-      ]
+      ],
+      "_t236Note": "T-236(D-194 판 단축): 커피(3, 공범 강제 제안)를 첫 미션으로 두면 32초 근무에서 공범 동행으로 시간이 모자라 위장 봇 칼퇴 30%(qa168 40시드) → 간식(3)·커피(10)·화장실(19)로 80%"
     },
     {
       "day": 8,
@@ -438,22 +440,22 @@
       "tutorialIds": [
         "tut_snitch"
       ],
-      "dayPhaseSec": 50,
+      "dayPhaseSec": 32,
       "missions": [
         {
           "eventId": "shopping",
-          "unlockAtSec": 4
+          "unlockAtSec": 3
         },
         {
           "eventId": "coffee",
-          "unlockAtSec": 16
+          "unlockAtSec": 10
         },
         {
           "eventId": "nap",
-          "unlockAtSec": 30
+          "unlockAtSec": 19
         }
       ],
-      "missionsRequired": 2,
+      "missionsRequired": 1,
       "castPatrols": [
         "p_tl_seat",
         "p_guard_gatehall",
@@ -479,7 +481,7 @@
         {
           "type": "snitch_spot",
           "when": "first_activity_in_cone",
-          "fallbackAtSec": 12.0,
+          "fallbackAtSec": 7.7,
           "hintKey": "tutorial.tut_snitch"
         }
       ],
@@ -497,7 +499,7 @@
       "tutorialIds": [
         "tut_meeting"
       ],
-      "dayPhaseSec": 50,
+      "dayPhaseSec": 32,
       "missions": [
         {
           "eventId": "coffee",
@@ -505,14 +507,14 @@
         },
         {
           "eventId": "shopping",
-          "unlockAtSec": 12
+          "unlockAtSec": 8
         },
         {
           "eventId": "restroom",
-          "unlockAtSec": 30
+          "unlockAtSec": 19
         }
       ],
-      "missionsRequired": 2,
+      "missionsRequired": 1,
       "castPatrols": [
         "p_tl_seat",
         "p_guard_gatehall",
@@ -522,7 +524,7 @@
       "dayInterrupts": [
         {
           "id": "INT-08",
-          "atSec": 10.0
+          "atSec": 6.4
         },
         {
           "id": "INT-01",
@@ -532,9 +534,6 @@
       "leaveInterrupts": [
         {
           "id": "INT-07"
-        },
-        {
-          "id": "INT-01"
         }
       ],
       "scripted": [
@@ -559,23 +558,23 @@
       "tutorialIds": [
         "tut_hr"
       ],
-      "dayPhaseSec": 50,
+      "dayPhaseSec": 32,
       "_t203Note": "T-203(D-170): 미션 순서 간식→화장실→커피(기존 화장실 4→커피 18→간식 32). 화장실 뒤 커피를 시작할 시간이 없어 찝찝 퇴근이 많았음. 위장 봇 53 → 90%",
       "missions": [
         {
           "eventId": "snack",
-          "unlockAtSec": 4
+          "unlockAtSec": 3
         },
         {
           "eventId": "restroom",
-          "unlockAtSec": 14
+          "unlockAtSec": 9
         },
         {
           "eventId": "coffee",
-          "unlockAtSec": 30
+          "unlockAtSec": 19
         }
       ],
-      "missionsRequired": 2,
+      "missionsRequired": 1,
       "castPatrols": [
         "p_tl_seat",
         "p_guard_gatehall",
@@ -620,7 +619,7 @@
       "tutorialIds": [
         "tut_gossip"
       ],
-      "dayPhaseSec": 50,
+      "dayPhaseSec": 32,
       "missions": [
         {
           "eventId": "coffee",
@@ -628,14 +627,14 @@
         },
         {
           "eventId": "restroom",
-          "unlockAtSec": 14
+          "unlockAtSec": 9
         },
         {
           "eventId": "shopping",
-          "unlockAtSec": 30
+          "unlockAtSec": 19
         }
       ],
-      "missionsRequired": 2,
+      "missionsRequired": 1,
       "castPatrols": [
         "p_tl_seat",
         "p_guard_gatehall",
@@ -645,7 +644,7 @@
       "dayInterrupts": [
         {
           "id": "INT-04",
-          "atSec": 16.0
+          "atSec": 10.2
         },
         {
           "id": "INT-01",
@@ -655,9 +654,6 @@
       "leaveInterrupts": [
         {
           "id": "INT-04"
-        },
-        {
-          "id": "INT-07"
         }
       ],
       "scripted": [
@@ -682,7 +678,7 @@
       "tutorialIds": [
         "tut_badge"
       ],
-      "dayPhaseSec": 50,
+      "dayPhaseSec": 32,
       "_t220Note": "T-220(D-187, D-173 방식·맵 불변): 미션 순서 낮잠(3)·간식(16)·커피(30) → 간식(3)·커피(16)·낮잠(30). v5(팀장 순회·길게 보기) 이후 낮잠을 먼저 열면 위장 봇이 낮잠을 거의 못 끝내 짧은 퇴근(★1)이 20/24판. 조정 후 12일 위장 봇 칼퇴 0 → 75%(24시드). 인사팀 6초 등장은 그대로",
       "missions": [
         {
@@ -691,14 +687,14 @@
         },
         {
           "eventId": "coffee",
-          "unlockAtSec": 16
+          "unlockAtSec": 10
         },
         {
           "eventId": "nap",
-          "unlockAtSec": 30
+          "unlockAtSec": 19
         }
       ],
-      "missionsRequired": 2,
+      "missionsRequired": 1,
       "castPatrols": [
         "p_tl_seat",
         "p_guard_gatehall",
@@ -708,7 +704,7 @@
       "dayInterrupts": [
         {
           "id": "INT-06",
-          "atSec": 6.0
+          "atSec": 3.8
         },
         {
           "id": "INT-01",
@@ -722,9 +718,6 @@
       "leaveInterrupts": [
         {
           "id": "INT-06"
-        },
-        {
-          "id": "INT-01"
         }
       ],
       "scripted": [
@@ -747,7 +740,7 @@
       "mapId": "office_floor_1",
       "titleKey": "day.13.title",
       "tutorialIds": [],
-      "dayPhaseSec": 50,
+      "dayPhaseSec": 32,
       "_t203Note": "T-203(D-170): 쇼핑 해금 16 → 10초, 근태 점검(INT-05) 24 → 36초. 화장실에서 돌아오는 순간 근태 점검 카운트다운(약 18초)이 겹쳐 둘째 미션을 못 했음(위장 봇 칼퇴 0~2%). 위장 봇 0 → 67%",
       "missions": [
         {
@@ -756,14 +749,14 @@
         },
         {
           "eventId": "shopping",
-          "unlockAtSec": 10
+          "unlockAtSec": 6
         },
         {
           "eventId": "coffee",
-          "unlockAtSec": 30
+          "unlockAtSec": 19
         }
       ],
-      "missionsRequired": 2,
+      "missionsRequired": 1,
       "castPatrols": [
         "p_tl_seat",
         "p_guard_gatehall",
@@ -781,15 +774,12 @@
         },
         {
           "id": "INT-05",
-          "atSec": 36.0
+          "atSec": 23.0
         }
       ],
       "leaveInterrupts": [
         {
           "id": "INT-08"
-        },
-        {
-          "id": "INT-07"
         }
       ],
       "scripted": [],
@@ -805,7 +795,7 @@
       "mapId": "office_floor_1",
       "titleKey": "day.14.title",
       "tutorialIds": [],
-      "dayPhaseSec": 50,
+      "dayPhaseSec": 32,
       "missions": [
         {
           "eventId": "snack",
@@ -813,14 +803,14 @@
         },
         {
           "eventId": "coffee",
-          "unlockAtSec": 15
+          "unlockAtSec": 10
         },
         {
           "eventId": "nap",
-          "unlockAtSec": 32
+          "unlockAtSec": 20
         }
       ],
-      "missionsRequired": 2,
+      "missionsRequired": 1,
       "castPatrols": [
         "p_tl_seat",
         "p_guard_gatehall",
@@ -834,15 +824,12 @@
         },
         {
           "id": "INT-08",
-          "atSec": 8.0
+          "atSec": 5.1
         }
       ],
       "leaveInterrupts": [
         {
           "id": "INT-04"
-        },
-        {
-          "id": "INT-06"
         }
       ],
       "scripted": [
@@ -865,7 +852,7 @@
       "mapId": "office_floor_1",
       "titleKey": "day.15.title",
       "tutorialIds": [],
-      "dayPhaseSec": 50,
+      "dayPhaseSec": 32,
       "_t203Note": "T-203(D-170): 미션 순서 쇼핑 3→커피 12→화장실 30(기존 커피→화장실→쇼핑). 화장실 원정이 근무 중반을 차지해 할당량 미달 야근이 55%였음. 위장 봇 20 → 57%",
       "_t234Note": "T-234(BUG-044, qa168 40시드, 맵 불변): 쇼핑(3)·커피(12)·화장실(30) → 쇼핑(3)·화장실(12)·커피(26). 15일 위장 봇 칼퇴 55 → 80%(짧은 퇴근 10/40 → 0)",
       "missions": [
@@ -875,14 +862,14 @@
         },
         {
           "eventId": "restroom",
-          "unlockAtSec": 12
+          "unlockAtSec": 8
         },
         {
           "eventId": "coffee",
-          "unlockAtSec": 26
+          "unlockAtSec": 17
         }
       ],
-      "missionsRequired": 2,
+      "missionsRequired": 1,
       "castPatrols": [
         "p_tl_seat",
         "p_guard_gatehall",
@@ -900,15 +887,12 @@
         },
         {
           "id": "INT-06",
-          "atSec": 20.0
+          "atSec": 12.8
         }
       ],
       "leaveInterrupts": [
         {
           "id": "INT-01"
-        },
-        {
-          "id": "INT-03"
         }
       ],
       "scripted": [],

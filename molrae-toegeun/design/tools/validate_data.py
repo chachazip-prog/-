@@ -2004,19 +2004,20 @@ if _fun_on(ex_):
     if not any(x_.get("phases") == ["leave"] and len(x_) == 3 for x_ in sits_):
         err("fun.excuse.situations: 퇴근 단계 공통 상황 필요")
     FUN_REPORT.append(f"추궁 {ex_.get('fromDay')}일~ {ex_.get('timeLimitSec')}초 · 상황 {len(sids_)} · 변명 {len(exids_)} · 정답 −{ex_.get('okSuspicionRelief')}")
-# F4 긴장 재조정: 사원 팀장 시선 배율만, 상한 1.25, 다른 직급·인턴 불변
+# F4 긴장 재조정: 팀장 시선 배율 상한(D-195, 오너 승인): 사원 ≤ 1.5, 대리 이후 ≤ 1.2, 인턴 불변
 _tl_ = next((b_ for b_ in T["bosses"]["bosses"] if b_["id"] == "team_lead"), {})
 for rk_, sc_ in _tl_.get("rankScaling", {}).items():
     for se_ in ("start", "end"):
         g_ = sc_.get(se_, {}).get("sim.gazeMultiplier")
         if g_ is None:
             continue
-        if rk_ != "staff":
-            err(f"bosses.team_lead.rankScaling.{rk_}.{se_}.sim.gazeMultiplier: F4는 사원(6~15일)만(대리 이후는 이미 대충 플레이 적발 22~27%)")
-        elif not (1.0 <= g_ <= 1.25):
-            err(f"bosses.team_lead.rankScaling.staff.{se_}.sim.gazeMultiplier {g_}: 1.0~1.25(위장 봇 적발 ≤ 5% 범위, T-198)")
+        cap_ = 1.5 if rk_ == "staff" else 1.2
+        if rk_ == "intern":
+            err(f"bosses.team_lead.rankScaling.intern.{se_}.sim.gazeMultiplier: 인턴은 팀장 미등장(불변)")
+        elif not (1.0 <= g_ <= cap_):
+            err(f"bosses.team_lead.rankScaling.{rk_}.{se_}.sim.gazeMultiplier {g_}: 1.0~{cap_}(D-195)")
         else:
-            FUN_REPORT.append(f"F4 사원 팀장 시선 ×{g_}({se_})")
+            FUN_REPORT.append(f"F4 {rk_} 팀장 시선 ×{g_}({se_})")
 if rules["suspicion"].get("graceSec", 0) < 0.12 or MIN_TELL < 0.4 or FAKE_CAP > 0.35:
     err("공정성 장치(입력 유예 0.12·전조 0.4·페이크 상한 0.35) 변경 감지(D-168 불변)")
 for line_ in FUN_REPORT:

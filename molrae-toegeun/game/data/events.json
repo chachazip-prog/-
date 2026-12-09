@@ -67,7 +67,7 @@
       "timeoutPenalty": { "suspicion": 0.2 },
       "itemBoost": [{ "param": "insideRestSec", "op": "div" }],
       "params": {
-        "insideRestSec": 3.0,
+        "insideRestSec": 2.14,
         "insideBonusMaxSec": 4.0,
         "insidePointsPerSec": 20,
         "tapInsideAfterRest": "leave_stall",
@@ -104,7 +104,7 @@
       "itemBoost": [{ "param": "fatigueRecoverPerSec", "op": "mul" }],
       "params": {
         "fatigueStart": 1.0,
-        "fatigueRecoverPerSec": 0.25,
+        "fatigueRecoverPerSec": 0.35,
         "headDropPerSec": 0.35,
         "headRaisePerSec": 0.7,
         "headThudAt": 1.0,
@@ -145,7 +145,7 @@
       "timeoutPenalty": { "suspicion": 0.1 },
       "itemBoost": [{ "param": "cartFillPerSec", "op": "mul" }],
       "params": {
-        "cartFillPerSec": 0.3,
+        "cartFillPerSec": 0.42,
         "itemsRequired": 2,
         "_itemsRequiredNote": "T-134 확정: 결제 전에 채울 장바구니 상품 수. 결제(checkoutHoldSec)는 별도 단계라 세지 않음. 2개 × 3.33초 + 결제 0.8초 = 7.5초 → 위장 왕복 여유 포함 예상 9초 / 제한 13초. 3개면 10.8초로 제한 대비 여유 2.2초뿐이라 팀장 look 1회만 겹쳐도 시간 초과",
         "checkoutHoldSec": 0.8,
@@ -185,7 +185,7 @@
       "timeoutPenalty": { "suspicion": 0.0 },
       "itemBoost": [{ "param": "bitesRequired", "op": "ceilDiv" }],
       "params": {
-        "bitesRequired": 6,
+        "bitesRequired": 5,
         "minIntervalSec": 0.55,
         "perfectWindowSec": [0.55, 1.1],
         "maxPressSec": 0.35,
@@ -234,7 +234,7 @@
         "clockStart": "17:48",
         "gameMinutesPerSec": 1.0,
         "phases": [
-          { "id": "pack", "type": "auto_progress_at_seat", "sec": 1.5, "tapPauses": true, "ifAwayWalkToSeatFirst": true },
+          { "id": "pack", "type": "auto_progress_at_seat", "sec": 1.0, "tapPauses": true, "ifAwayWalkToSeatFirst": true },
           { "id": "walk", "type": "free_walk", "to": "gate_use", "carryingBag": true },
           { "id": "gate", "type": "timing_tap", "npc": "security_guard", "ref": "npcs.security_guard.gate" },
           { "id": "elevator", "type": "wait_at_exit", "waitSecRange": [1.5, 3.0], "safeAfterGate": true, "interruptHook": "INT-11" }
