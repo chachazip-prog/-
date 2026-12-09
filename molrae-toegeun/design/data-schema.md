@@ -1314,8 +1314,9 @@ D-180 ③. 개발 T-225 키(`src/content/growthRules.ts`)에 맞춰 `ranks.ranks
 |---|---|---|
 | 새 테이블 `social.json` | `floorKey`·`ghost`·`notes`·`counter`·`server` 블록. 전부 `enabled: false` | 사양·키 설명: `design/server-social-spec.md` |
 | `server.json` `remoteConfig.allow` | `social.{ghost,notes,counter}.enabled` 끄기 전용 3개 추가 | 켜기는 배포로만 |
-| `strings.ko.json` | `ghost.*` 36키·`note.*` 30키·`counter.*` 3키(69키) 추가. `copyRules.shareText.keys`에 `ghost.share_text`, `copyRules.dataPlaceholders`에 `ghost.note`·`note.note`의 `{max}`(보관 일수) 추가 | `{sec}`=초(0.1 단위), `{helper}`=보낸·답한 사람 별명 |
+| `strings.ko.json` | `ghost.*` 36키·`note.*` 30키·`counter.*` 3키(69키) 추가 → D-198로 `ghost.practice_label`·`ghost.practice_note`·`note.pick_spot`·`note.no_spot` 4키 추가, `ghost.locked`·`note.button` 문구 변경(73키). `copyRules.shareText.keys`에 `ghost.share_text`, `copyRules.dataPlaceholders`에 `ghost.note`·`note.note`의 `{max}`(보관 일수) 추가 | `{sec}`=초(0.1 단위), `{helper}`=보낸·답한 사람 별명 |
 
 - 아이콘은 `icon` 필드(`ui_icon_*`, 아트 스프라이트 키)입니다. `*Key`로 끝나면 문자열 키로 검사되므로 이름을 피했습니다.
 - 장소 문구 `place`는 `any` 또는 `{nearZone|nearTileKind, withinTiles}`(걷는 칸 수 BFS)·`{adjacentTileKind|adjacentTileFlag}`(4방향 이웃 칸)입니다. 붙이는 쪽과 보는 쪽 클라이언트가 모두 검사합니다.
 - 검사기: T-240 블록을 추가했습니다(플래그 꺼짐, 보상·확률·자유 입력 필드 금지, 고스트 판정 무관, 경로 크기·4비트 범위, 문구 수·13자·금칙어, 쪽지 한도, 카운터 간격).
+- D-198 후속: `ghost.receiverDayRule` `unlockedOnly` → `practiceIfLocked`, 새 블록 `ghost.practice`(기록·아이템·광고 플래그 전부 false). `notes.place.where` `pause_menu_current_tile` → `result_screen_visited_tiles`, 새 키 `visitedSource`·`candidateMax`(8)·`fromPractice`(false). `notes.limits.retentionDays` 30 → 14. 검사기에 세 규칙을 추가했습니다.

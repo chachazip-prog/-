@@ -2082,6 +2082,12 @@ if SOC_:
         err("social.ghost.limits: 회신 1회, 보관 ≤ 30일, 생성 하루 1~10")
     if G_.get("shareTextKey") not in T["strings.ko"]["copyRules"]["shareText"]["keys"]:
         err("social.ghost.shareTextKey: copyRules.shareText.keys에 등록(보상 약속 금지어 검사)")
+    pr_ = G_.get("practice", {})
+    if G_.get("receiverDayRule") != "practiceIfLocked" or not pr_:
+        err("social.ghost: 못 연 일차 = 체험 판(receiverDayRule practiceIfLocked + practice 블록, D-198)")
+    for f_ in ("records", "progress", "stars", "salary", "leaderboard", "codex", "titles", "missionsRecord", "counter", "items", "helper", "continueAd"):
+        if pr_ and pr_.get(f_) is not False:
+            err(f"social.ghost.practice.{f_}: false(체험 판은 기록 없음·유료/광고 아이템 소모 없음, D-198)")
     N_ = SOC_.get("notes", {})
     ph_ = N_.get("phrases", [])
     if not (10 <= len(ph_) <= 16) or len({x_.get("id") for x_ in ph_}) != len(ph_):
@@ -2096,6 +2102,8 @@ if SOC_:
             elif pl_.get("nearZone") and pl_["nearZone"] not in _zone_all_:
                 err(f"social.notes.phrases.{x_.get('id')}: 없는 구역 {pl_['nearZone']}")
     npl_ = N_.get("place", {})
+    if npl_.get("where") != "result_screen_visited_tiles" or npl_.get("fromPractice") is not False:
+        err("social.notes.place: 결과 화면에서 이번 판에 지나간 칸만, 체험 판 불가(D-198)")
     if not (1 <= npl_.get("perUserPerRealDay", 0) <= 2) or npl_.get("perUserPerFloor") != 1:
         err("social.notes.place: 하루 1~2장, 한 층 1장(D-197)")
     if not {"restroom", "locker_room", "fitness", "gate", "exit"} <= set(npl_.get("forbiddenZones", [])):
@@ -2110,8 +2118,8 @@ if SOC_:
         err("social.notes.display.pick 합 ≤ maxPerFloor")
     if N_.get("helpful", {}).get("perUserPerNote") != 1 or N_.get("helpful", {}).get("selfVote") is not False:
         err("social.notes.helpful: 쪽지당 1회, 내 쪽지 금지")
-    if not (1 <= N_.get("limits", {}).get("retentionDays", 0) <= 30):
-        err("social.notes.limits.retentionDays ≤ 30")
+    if N_.get("limits", {}).get("retentionDays") != 14 or gl_.get("retentionDays") != 30:
+        err("social: 보관 쪽지 14일·도전장 30일(D-198)")
     C_ = SOC_.get("counter", {})
     cs_ = C_.get("sync", {})
     if cs_.get("minIntervalSec", 0) < 300 or cs_.get("maxCallsPerUserPerDay", 99) > 6:

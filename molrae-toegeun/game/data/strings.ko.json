@@ -790,8 +790,7 @@
     "ghost.badge_boost": "아이템을 쓴 기록",
     "ghost.start": "도전하기",
     "ghost.later": "나중에",
-    "ghost.locked": "{n}일차에 도착하면 도전할 수 있어요",
-    "ghost.saved_note": "도전장은 보관함에 넣어 뒀어요",
+    "ghost.locked": "아직 못 가 본 {n}일차예요. 체험 판으로 도전할게요",
     "ghost.inbox_full": "보관함이 꽉 차서 가장 오래된 도전장을 뺐어요",
     "ghost.floor_changed": "사무실 배치가 바뀌어서 고스트가 길을 잃었어요",
     "ghost.expired": "기간이 지난 도전장이에요",
@@ -818,7 +817,7 @@
     "ghost.react.how": "그 길 어떻게 찾았어요?",
     "ghost.react.won": "제가 먼저 나갔어요",
     "ghost.react.see_you": "내일 사무실에서 봐요",
-    "note.button": "여기에 쪽지 남기기",
+    "note.button": "쪽지 남기기",
     "note.pick_title": "남길 쪽지 고르기",
     "note.left": "쪽지를 붙였어요",
     "note.replaced": "이 층에 붙인 쪽지를 바꿨어요",
@@ -850,7 +849,12 @@
     "note.p.gate_near": "게이트가 코앞이에요",
     "counter.today": "오늘 전국 칼퇴 {n}번",
     "counter.today_plus": "오늘 전국 칼퇴 {n}번 넘게",
-    "counter.share_line": "오늘 전국 칼퇴 {n}번 중 하나"
+    "counter.share_line": "오늘 전국 칼퇴 {n}번 중 하나",
+    "ghost.saved_note": "도전장은 보관함에 넣어 뒀어요",
+    "ghost.practice_label": "체험 판",
+    "ghost.practice_note": "체험 판은 기록이 남지 않고 아이템도 쓸 수 없어요",
+    "note.pick_spot": "이번 판에 지나간 곳 중 골라 주세요",
+    "note.no_spot": "이번 판에는 쪽지를 붙일 곳이 없었어요"
   },
   "uiIcons": {
     "prep.ceo_forecast": "ui_icon_megaphone",
