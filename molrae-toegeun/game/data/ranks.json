@@ -288,7 +288,8 @@
       "mvp": true,
       "starsToPromote": 20,
       "maxStars": 36,
-      "dayPhaseSec": 34,
+      "dayPhaseSec": 32,
+      "_t239DayPhaseNote": "T-239(REQ-038): 34→32. 16~30일 평균 판 56.3초(위장 58.8) → ≤ 55초. 미션 해금 간격 floor((근무−22)÷미션 수)가 3~4초 → 2~3초로 줄 뿐 미션·필수 수 불변. 📐 qa168 40시드(과장 35 + 엘리베이터 여유 조정 포함): 16~30일 평균 56.3→54.0초, 위장 적발 7.3→5.7%·칼퇴 34.2→36.7%(노출 시간이 줄어 적발도 내려감). 근무 시간은 V12 시간 예산 입력이라 생성 층이 바뀔 수 있음",
       "ceoDayPhaseReductionSec": 6,
       "missionsPerDay": [
         3,
@@ -438,7 +439,8 @@
       "mvp": true,
       "starsToPromote": 22,
       "maxStars": 39,
-      "dayPhaseSec": 36,
+      "dayPhaseSec": 35,
+      "_t239DayPhaseNote": "T-239: 36→35. 16~30일 평균 판 ≤ 55초(대리 34→32와 같은 근거). 대표님 날은 여기서 ceoDayPhaseReductionSec를 뺌",
       "ceoDayPhaseReductionSec": 12,
       "missionsPerDay": [
         4,
