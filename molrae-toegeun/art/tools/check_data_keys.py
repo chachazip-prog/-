@@ -75,7 +75,10 @@ def main():
         elif k in ("art", "floorMark") and "/" in v:
             need(fn, k, v, [("frame", x) for x in art_keys(v)])
         elif k == "pose":
-            need(fn, k, v, [("anim", v if "/" in v else "player/pose_" + v)])
+            if "/" in v and v.endswith("_side"):  # 코드(poseAnim)가 _left/_right 접미를 붙여 찾음
+                need(fn, k, v, [("anim", v + "_left"), ("anim", v + "_right")])
+            else:
+                need(fn, k, v, [("anim", v if "/" in v else "player/pose_" + v)])
         elif k in ("pauseShowsPose", "carryDisguisePose"):
             need(fn, k, v, [("anim", "player/pose_%s_down" % v)])
         elif k == "carryProp":
@@ -83,7 +86,7 @@ def main():
             if v in CARRY_ITEM:
                 r.append(("anim", "player/carry_%s_down" % CARRY_ITEM[v]))
             need(fn, k, v, r)
-        elif k == "hudBadgeKey":
+        elif k == "hudBadgeKey" and v.startswith("hud."):  # strings.ko.json 키(예: marked.badge)는 제외
             need(fn, k, v, [("frame", v.replace(".", "/", 1))])
         elif k in ("spriteKey", "sprite") and "/" not in v and " " not in v:
             need(fn, k, v, [("frame", v + "/idle_down")])
