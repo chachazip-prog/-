@@ -215,6 +215,73 @@ export interface ExcuseDef {
   readonly bubbleSec: number;
 }
 
+// ── T-228 긴장 요소 4종(D-190, design/tension-spec.md) ──
+
+/** §1 고자질 추격전(INT-03 강화) */
+export interface TattleDef {
+  /** 직급 id → 하루 최대(없으면 기존 INT-03 maxPerDay) */
+  readonly maxPerDayByRank: Readonly<Record<string, number>>;
+  readonly cooldownSec: number;
+  /** 벌떡 일어남 전조(초, ≥ 0.4) */
+  readonly tellSec: number;
+  /** 동료 → 팀장 경로가 이 칸 수 미만이면 추격전 없음 */
+  readonly minRunTiles: number;
+  /** 간식 없이 옆에 붙어 붙잡기(없으면 기존: 간식만) */
+  readonly intercept: { readonly radiusTiles: number; readonly holdSec: number; readonly lineKey: string } | null;
+  /** 도착 때 자리에서 이 시간 이상 열일 중이면 무마(기존 '자리에서 멈춤' 대신) */
+  readonly seatDisguiseSec: number;
+  /** 도착 의심 가산(없으면 기존 INT-03 effect.arrivalSuspicion) */
+  readonly arrivalSuspicion: number | null;
+  /** 도착하면 찍힘 상태(§2) */
+  readonly marks: boolean;
+  readonly showPath: boolean;
+  readonly remainingBar: boolean;
+}
+
+/** §2 찍힘 상태 */
+export interface MarkedDef {
+  readonly triggerSuspicion: number;
+  readonly alsoOnTattleArrival: boolean;
+  /** 팀장 대기 배율(전조·페이크 불변) */
+  readonly leadIdleMul: number;
+  /** 길게 보기 하루 추가 횟수(길게 보기가 켜진 날만) */
+  readonly longLookExtraPerDay: number;
+  readonly recoverCalmSec: number;
+  readonly recoverBelow: number;
+  readonly maxPerDay: number;
+  readonly leadIcon: string;
+  readonly hudBadgeKey: string;
+  readonly enterLineKey: string | null;
+  readonly leaveLineKey: string | null;
+  readonly sfxEnter: string | null;
+}
+
+/** §3 엘리베이터 타임어택 */
+export interface ElevatorRushDef {
+  readonly includePack: boolean;
+  readonly pathMul: number;
+  readonly extraSec: number;
+  readonly caughtWaitSec: number;
+  readonly missedWaitSec: number;
+  readonly leadArrivesAtSec: number;
+  readonly leadTellSec: number;
+  readonly leadTellSfx: string;
+  readonly missedLineKey: string | null;
+  readonly noEarlyLeaveBonus: boolean;
+  readonly missedSuspicion: number;
+  readonly caughtLineKey: string | null;
+  readonly caughtSfx: string;
+  readonly countdownKey: string;
+  readonly warnUnderSec: number;
+  readonly blinkHz: number;
+}
+
+/** §4 심장소리·발소리(표시·소리 전용, 판정 불변) */
+export interface TensionAudioDef {
+  readonly heartbeat: { readonly sfx: string; readonly stages: readonly { readonly min: number; readonly bpm: number; readonly volume: number }[]; readonly alsoWhenMarked: boolean } | null;
+  readonly footsteps: { readonly sources: readonly string[]; readonly stages: readonly string[]; readonly offscreenOnly: boolean; readonly sfx: readonly string[]; readonly volumeByPathTiles: readonly (readonly [number, number])[]; readonly pan: boolean } | null;
+}
+
 export interface FunDef {
   readonly shrug?: ShrugDef;
   readonly safe?: SafeDef;
@@ -224,6 +291,10 @@ export interface FunDef {
   readonly combo?: ComboDef;
   readonly backPass?: BackPassDef;
   readonly excuse?: ExcuseDef;
+  readonly tattle?: TattleDef;
+  readonly marked?: MarkedDef;
+  readonly elevatorRush?: ElevatorRushDef;
+  readonly tensionAudio?: TensionAudioDef;
 }
 
 /** 하루 통계(F5, 결정적). 판정과 무관한 집계만 */

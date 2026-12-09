@@ -5,6 +5,7 @@
  * [제안 스키마 — 기획 T-198과 키 이름 합의 필요] 각 필드 설명은 src/core/day/fun.ts 참고.
  */
 import type {
+  ElevatorRushDef, MarkedDef, TattleDef, TensionAudioDef,
   BackPassDef, ComboDef, ExcuseDef, ExcuseOption, ExcuseSituation,
   FunDef, HighlightRule, HighlightsDef, SafeDef, ShrugDef, SneakDef, StatCond, TitleDef, TitlesDef,
 } from '../core/day/fun';
@@ -259,6 +260,63 @@ function excuseOf(b: O, warn: Warn): ExcuseDef | undefined {
   };
 }
 
+// ── T-228 긴장 요소 4종 ──
+
+function tattleOf(b: O): TattleDef {
+  const ic = obj(b['interceptWithoutSnack']), sd = obj(b['seatDisguise']), ar = obj(b['arrival']), ui = obj(b['chaseUi']);
+  const mp: Record<string, number> = {};
+  for (const [k, v] of Object.entries(obj(b['maxPerDayByRank']))) if (typeof v === 'number') mp[k] = v;
+  return {
+    maxPerDayByRank: mp, cooldownSec: Math.max(0, num(b['cooldownSec'], 15)), tellSec: Math.max(0.4, num(b['tellSec'], 0.6)),
+    minRunTiles: Math.max(0, num(b['minRunTiles'], 6)),
+    intercept: ic['enabled'] === false || Object.keys(ic).length === 0 ? null
+      : { radiusTiles: num(ic['radiusTiles'], 1), holdSec: Math.max(0, num(ic['holdSec'], 0.8)), lineKey: str(ic['lineKey'], 'tattle.intercept_bare') },
+    seatDisguiseSec: Math.max(0, num(sd['durationSec'], 0)),
+    arrivalSuspicion: typeof ar['suspicionAdd'] === 'number' ? ar['suspicionAdd'] : null,
+    marks: ar['marks'] === true, showPath: ui['showPath'] !== false, remainingBar: ui['remainingBar'] !== false,
+  };
+}
+
+function markedOf(b: O): MarkedDef {
+  const e = obj(b['effects']), r = obj(b['recover']), ui = obj(b['ui']);
+  return {
+    triggerSuspicion: num(b['triggerSuspicion'], 0.6), alsoOnTattleArrival: b['alsoOnTattleArrival'] !== false,
+    leadIdleMul: Math.min(1, Math.max(0.3, num(e['leadIdleMul'], 1))), longLookExtraPerDay: Math.max(0, Math.floor(num(e['longLookExtraPerDay'], 0))),
+    recoverCalmSec: Math.max(0, num(r['calmSec'], 15)), recoverBelow: num(r['suspicionBelow'], 0.3), maxPerDay: Math.max(0, Math.floor(num(b['maxPerDay'], 2))),
+    leadIcon: str(ui['leadIcon'], 'ui/suspect'), hudBadgeKey: str(ui['hudBadgeKey'], 'marked.badge'),
+    enterLineKey: strOrNull(ui['enterLineKey']), leaveLineKey: strOrNull(ui['leaveLineKey']), sfxEnter: strOrNull(ui['sfxEnter']),
+  };
+}
+
+function elevatorRushOf(b: O): ElevatorRushDef {
+  const d = obj(b['departAfterLeaveStart']), m = obj(b['missed']), c = obj(b['caught']), h = obj(b['hud']);
+  return {
+    includePack: d['packSec'] !== false, pathMul: Math.max(1, num(d['pathMul'], 1.35)), extraSec: Math.max(0, num(d['extraSec'], 3)),
+    caughtWaitSec: Math.max(0, num(b['caughtWaitSec'], 0.8)), missedWaitSec: Math.max(0, num(b['missedWaitSec'], 3.5)),
+    leadArrivesAtSec: Math.max(0, num(m['leadArrivesAtSec'], 2)), leadTellSec: Math.max(0.4, num(m['leadTellSec'], 0.6)),
+    leadTellSfx: str(m['leadTellSfx'], 'sfx_footsteps_1'), missedLineKey: strOrNull(m['lineKey']), noEarlyLeaveBonus: m['noEarlyLeaveBonus'] !== false,
+    missedSuspicion: Math.max(0, num(m['suspicionAdd'], 0)), caughtLineKey: strOrNull(c['lineKey']), caughtSfx: str(c['sfx'], 'sfx_elevator_ding'),
+    countdownKey: str(h['countdownKey'], 'elevator.countdown'), warnUnderSec: num(h['warnUnderSec'], 5), blinkHz: Math.min(3, Math.max(0.5, num(h['blinkHz'], 2))),
+  };
+}
+
+function tensionAudioOf(b: O): TensionAudioDef {
+  const hb = obj(b['heartbeat']), fs = obj(b['footsteps']);
+  const stages = (Array.isArray(hb['stages']) ? hb['stages'] : []).map(obj)
+    .map((x) => ({ min: num(x['suspicionMin'], 1), bpm: Math.min(180, Math.max(30, num(x['bpm'], 80))), volume: Math.min(1, Math.max(0, num(x['volume'], 0.4))) }))
+    .sort((a, c) => a.min - c.min);
+  const vol = (Array.isArray(fs['volumeByPathTiles']) ? fs['volumeByPathTiles'] : [])
+    .filter((x): x is [number, number] => Array.isArray(x) && typeof x[0] === 'number' && typeof x[1] === 'number').map((x) => [x[0], x[1]] as const)
+    .sort((a, c) => c[0] - a[0]);
+  return {
+    heartbeat: hb['enabled'] === false || stages.length === 0 ? null : { sfx: str(hb['sfx'], 'sfx_heartbeat'), stages, alsoWhenMarked: hb['alsoWhenMarked'] !== false },
+    footsteps: fs['enabled'] === false || Object.keys(fs).length === 0 ? null : {
+      sources: strList(fs['sources']), stages: strList(fs['onlyThreatStages']).length ? strList(fs['onlyThreatStages']) : ['approaching', 'turning'],
+      offscreenOnly: fs['offscreenOnly'] !== false, sfx: strList(fs['sfx']).length ? strList(fs['sfx']) : ['sfx_footsteps_1'], volumeByPathTiles: vol, pan: fs['panByDirection'] !== false,
+    },
+  };
+}
+
 /** 이 날 재미 규칙. 켜진 기능이 하나도 없으면 undefined(= 지금까지와 같은 판) */
 export function buildFun(tables: Readonly<Record<string, unknown>>, day: number, warn: Warn = { push: () => {} }): FunDef | undefined {
   const src = funSource(tables);
@@ -273,5 +331,9 @@ export function buildFun(tables: Readonly<Record<string, unknown>>, day: number,
   if (on(src['combo'], day)) { const d = comboOf(src['combo'], warn); if (d) out.combo = d; }
   if (on(src['backPass'], day)) { const d = backPassOf(src['backPass'], warn); if (d) out.backPass = d; }
   if (on(src['excuse'], day)) { const d = excuseOf(src['excuse'], warn); if (d) out.excuse = d; }
+  if (on(src['tattle'], day)) out.tattle = tattleOf(src['tattle']);
+  if (on(src['marked'], day)) out.marked = markedOf(src['marked']);
+  if (on(src['elevatorRush'], day)) out.elevatorRush = elevatorRushOf(src['elevatorRush']);
+  if (on(src['tensionAudio'], day)) out.tensionAudio = tensionAudioOf(src['tensionAudio']);
   return Object.keys(out).length > 0 ? out : undefined;
 }
