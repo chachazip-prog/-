@@ -68,8 +68,24 @@
         "path": "npcs.walkerV5.enabled",
         "kind": "boolean",
         "offOnly": true
+      },
+      {
+        "path": "social.ghost.enabled",
+        "kind": "boolean",
+        "offOnly": true
+      },
+      {
+        "path": "social.notes.enabled",
+        "kind": "boolean",
+        "offOnly": true
+      },
+      {
+        "path": "social.counter.enabled",
+        "kind": "boolean",
+        "offOnly": true
       }
     ],
-    "_allowNote": "원격으로 바꿀 수 있는 것은 광고를 '덜' 보여 주는 방향과 기능 끄기(킬 스위치)뿐. 가격·확률·보상·밸런스 수치는 넣지 않음(같은 일차는 모든 사용자 같은 판 원칙, 결정성 보호). layout.shapes를 끄면 그날 맵이 바뀌므로 문제가 생겼을 때만 사용"
+    "_allowNote": "원격으로 바꿀 수 있는 것은 광고를 '덜' 보여 주는 방향과 기능 끄기(킬 스위치)뿐. 가격·확률·보상·밸런스 수치는 넣지 않음(같은 일차는 모든 사용자 같은 판 원칙, 결정성 보호). layout.shapes를 끄면 그날 맵이 바뀌므로 문제가 생겼을 때만 사용",
+    "_t240Note": "T-240(REQ-039): 소셜 기능 3종 킬 스위치(끄기만). 켜기는 배포로만"
   }
 }

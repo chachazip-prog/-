@@ -27,6 +27,8 @@
              item_grant = 종류별 3 × 3·야식 1·아이템 광고 + 이어하기 ≤ 전체 − 1·광고 제거 범위/2,900원), 랭킹(이어하기·아이템·동료 판 포함 D-140,
              '랭킹에 안 올라감' 문구 금지), {company}·{helper}·{item} 뒤 조사, 회사 이름 기본·추천 글자, 동료(링크 숫자 코드·화이트리스트·
              보상 필드 금지·남녀 대칭·별명 톤·전조 ≥ 0.4초).
+      T-240: social.json(플래그 꺼짐·보상/확률/자유 입력 필드 금지·고스트 판정 무관·경로 크기·한마디/쪽지 문구 수·길이·금칙어·
+             쪽지 하루 2장·층당 표시 ≤ 3·시설 금지 구역·카운터 동기화 간격·공유 문구 등록).
 """
 import itertools
 import json
@@ -2020,6 +2022,110 @@ for rk_, sc_ in _tl_.get("rankScaling", {}).items():
             FUN_REPORT.append(f"F4 {rk_} 팀장 시선 ×{g_}({se_})")
 if rules["suspicion"].get("graceSec", 0) < 0.12 or MIN_TELL < 0.4 or FAKE_CAP > 0.35:
     err("공정성 장치(입력 유예 0.12·전조 0.4·페이크 상한 0.35) 변경 감지(D-168 불변)")
+# ── T-240 서버 소셜 1차(REQ-039, D-197, design/server-social-spec.md) ──
+SOC_ = T.get("social")
+SOC_REPORT = []
+if SOC_ is None:
+    err("social.json 없음(T-240)")
+    SOC_ = {}
+if SOC_:
+    if SOC_.get("enabled") is not False or any(SOC_.get(b_, {}).get("enabled") is not False for b_ in ("ghost", "notes", "counter")):
+        err("social: enabled·ghost·notes·counter 기본 false(D-197 플래그 기본 꺼짐)")
+    _soc_banned_ = re.compile(r"reward|prize|point|bonus|gacha|chance|prob|freeText|customText", re.I)
+    for p_, k_, v_ in walk_json(SOC_):
+        if _soc_banned_.search(k_):
+            err(f"social{p_}: 보상·확률·자유 입력 필드 금지(D-197·D-021)")
+    if not re.fullmatch(r"d\{day\}-g\{gen\}-\{hash\}", SOC_.get("floorKey", {}).get("format", "")):
+        err("social.floorKey.format: d{day}-g{gen}-{hash}(같은 시드·층 판별)")
+    _fac_words_ = T["strings.ko"]["copyRules"]["facilityCombo"]["facilityWords"]
+    def _soc_text_(key_, max_):
+        v_ = S.get(key_)
+        if not isinstance(v_, str):
+            err(f"social: 문구 키 {key_} 없음")
+            return
+        if len(v_) > max_ or not font_ok(v_):
+            err(f"strings.{key_}: {max_}자 이내·글꼴 서브셋(현재 {len(v_)}자)")
+        hit_ = [w_ for w_ in _FUN_BANNED + _fac_words_ + ["몰래", "팀장", "상사", "임원", "대표"] if w_ in v_]
+        if hit_ or _FUN_SUL.search(v_):
+            err(f"strings.{key_}: 금칙어 {hit_}(톤·시설 단어·상사 실시간 정보 금지)")
+    G_ = SOC_.get("ghost", {})
+    gr_ = G_.get("rules", {})
+    if any(gr_.get(f_) is not False for f_ in ("affectsJudgement", "interactsWithBosses", "blocksMovement", "visibleToNpcs")):
+        err("social.ghost.rules: 판정·상사·이동·NPC 시야 영향 모두 false")
+    if gr_.get("tie") != "success":
+        err("social.ghost.rules.tie: success(동점은 받는 사람 편)")
+    rec_ = G_.get("recording", {})
+    vmax_ = rules["playerSpeedTilesPerSec"] * 1.75 * 1.3 / rec_.get("sampleHz", 1) / rec_.get("quantTile", 1)
+    if vmax_ >= 7.5:
+        err(f"social.ghost.recording: 최고 속도 차이 {vmax_:.1f}단위가 4비트(−8~7)를 넘음 → sampleHz↑ 또는 quantTile↑")
+    need_ = rec_.get("maxRunSec", 0) * rec_.get("sampleHz", 0)
+    if not (need_ <= rec_.get("maxPathBytes", 0) <= 2048) or rec_.get("maxBodyBytes", 0) > 4096:
+        err(f"social.ghost.recording: 경로 {need_}바이트 ≤ maxPathBytes ≤ 2048, 본문 ≤ 4KB")
+    if rec_.get("maxRunSec", 0) < 95:
+        err("social.ghost.recording.maxRunSec ≥ 95(판 최대 상한)")
+    if not (0.3 <= G_.get("display", {}).get("alpha", 0) <= 0.6) or G_.get("display", {}).get("sound") is not False:
+        err("social.ghost.display: alpha 0.3~0.6, 소리 없음")
+    if "red" in G_.get("display", {}).get("tint", "") or "orange" in G_.get("display", {}).get("tint", ""):
+        err("social.ghost.display.tint: 위험색 금지(D-025)")
+    rx_ = G_.get("reactions", [])
+    if not (4 <= len(rx_) <= 8) or len({r_.get("id") for r_ in rx_}) != len(rx_):
+        err("social.ghost.reactions: id 중복 없이 4~8개")
+    for w_ in ("success", "fail"):
+        if sum(1 for r_ in rx_ if r_.get("when") in ("any", w_)) < 3:
+            err(f"social.ghost.reactions: {w_} 때 고를 수 있는 한마디 ≥ 3")
+    for r_ in rx_:
+        _soc_text_(r_.get("textKey", ""), 13)
+        if not str(r_.get("icon", "")).startswith("ui_icon_") or r_.get("when") not in ("any", "success", "fail"):
+            err(f"social.ghost.reactions.{r_.get('id')}: icon=ui_icon_*(이모지 글자 금지 D-047), when any|success|fail")
+    gl_ = G_.get("limits", {})
+    if gl_.get("reactPerReceiverPerGhost") != 1 or not (1 <= gl_.get("retentionDays", 0) <= 30) or not (1 <= gl_.get("createPerUserPerDay", 0) <= 10):
+        err("social.ghost.limits: 회신 1회, 보관 ≤ 30일, 생성 하루 1~10")
+    if G_.get("shareTextKey") not in T["strings.ko"]["copyRules"]["shareText"]["keys"]:
+        err("social.ghost.shareTextKey: copyRules.shareText.keys에 등록(보상 약속 금지어 검사)")
+    N_ = SOC_.get("notes", {})
+    ph_ = N_.get("phrases", [])
+    if not (10 <= len(ph_) <= 16) or len({x_.get("id") for x_ in ph_}) != len(ph_):
+        err(f"social.notes.phrases: id 중복 없이 10~16개(현재 {len(ph_)})")
+    _zone_all_ = set(_ZONE_IDS) | {"locker_room", "fitness", "player_seat", "gate", "exit"}
+    for x_ in ph_:
+        _soc_text_(x_.get("textKey", ""), 13)
+        pl_ = x_.get("place")
+        if pl_ != "any":
+            if not isinstance(pl_, dict) or not ({"nearZone", "adjacentTileFlag", "adjacentTileKind", "nearTileKind"} & set(pl_)):
+                err(f"social.notes.phrases.{x_.get('id')}: place = any 또는 장소 조건")
+            elif pl_.get("nearZone") and pl_["nearZone"] not in _zone_all_:
+                err(f"social.notes.phrases.{x_.get('id')}: 없는 구역 {pl_['nearZone']}")
+    npl_ = N_.get("place", {})
+    if not (1 <= npl_.get("perUserPerRealDay", 0) <= 2) or npl_.get("perUserPerFloor") != 1:
+        err("social.notes.place: 하루 1~2장, 한 층 1장(D-197)")
+    if not {"restroom", "locker_room", "fitness", "gate", "exit"} <= set(npl_.get("forbiddenZones", [])):
+        err("social.notes.place.forbiddenZones: 시설·게이트·출구 포함")
+    nd_ = N_.get("display", {})
+    if not (1 <= nd_.get("maxPerFloor", 0) <= 3) or nd_.get("minSpacingTiles", 0) < 4 or nd_.get("textMaxOnScreen") != 1 or nd_.get("iconPx", 99) > 8:
+        err("social.notes.display: 층당 ≤ 3장, 간격 ≥ 4칸, 글 동시 1개, 아이콘 ≤ 8px(화면 가림 최소)")
+    if not {"leavePhase", "cutin", "qte"} <= set(nd_.get("hideTextDuring", [])):
+        err("social.notes.display.hideTextDuring: 퇴근 단계·컷인·QTE 포함")
+    pk_ = nd_.get("pick", {})
+    if pk_.get("topHelpful", 0) + pk_.get("newest", 0) > nd_.get("maxPerFloor", 0):
+        err("social.notes.display.pick 합 ≤ maxPerFloor")
+    if N_.get("helpful", {}).get("perUserPerNote") != 1 or N_.get("helpful", {}).get("selfVote") is not False:
+        err("social.notes.helpful: 쪽지당 1회, 내 쪽지 금지")
+    if not (1 <= N_.get("limits", {}).get("retentionDays", 0) <= 30):
+        err("social.notes.limits.retentionDays ≤ 30")
+    C_ = SOC_.get("counter", {})
+    cs_ = C_.get("sync", {})
+    if cs_.get("minIntervalSec", 0) < 300 or cs_.get("maxCallsPerUserPerDay", 99) > 6:
+        err("social.counter.sync: 간격 ≥ 300초, 하루 ≤ 6회(D1 쓰기 한도)")
+    if C_.get("display", {}).get("edgeCacheSec", 0) < 60 or C_.get("display", {}).get("clientCacheSec", 0) < 300:
+        err("social.counter.display: 엣지 캐시 ≥ 60초, 기기 캐시 ≥ 300초")
+    for k_ in (C_.get("display", {}).get("textKey"), C_.get("display", {}).get("textKeyRounded")):
+        if "{n}" not in S.get(k_, ""):
+            err(f"strings.{k_}: {{n}} 필요")
+    if not (0 < SOC_.get("server", {}).get("socialWriteCutoffRatio", 1) <= 0.7):
+        err("social.server.socialWriteCutoffRatio: 0~0.7(진행 저장·주문 쓰기 몫 보호)")
+    SOC_REPORT.append(f"소셜 {'켜짐' if SOC_.get('enabled') else '꺼짐'} · 한마디 {len(rx_)} · 쪽지 문구 {len(ph_)} · 고스트 경로 ≤ {rec_.get('maxPathBytes')}B(필요 {need_}) · 최고 속도 차이 {vmax_:.1f}/7")
+for line_ in SOC_REPORT:
+    print("소셜(T-240): " + line_)
 for line_ in FUN_REPORT:
     print("재미(T-198): " + line_)
 
