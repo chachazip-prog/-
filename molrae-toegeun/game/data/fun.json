@@ -409,7 +409,7 @@
     "bubbleSec": 1.8
   },
   "tattle": {
-    "enabled": false,
+    "enabled": true,
     "_note": "T-227(design/tension-spec.md §1, D-190) 🔧 개발 미구현. 기존 INT-03(정의로운 동료 보고 달리기)을 '추격전'으로 강화. enabled=false면 INT-03 그대로",
     "extendsInterrupt": "INT-03",
     "interceptWithoutSnack": {
@@ -446,24 +446,24 @@
     },
     "cooldownSec": 15,
     "tellSec": 0.6,
-    "minRunTiles": 6,
-    "_minRunNote": "동료→팀장 경로가 6칸 미만이면 추격전 생략(따라잡을 시간이 없어 억울함). 📐 동료 1.5칸/초 vs 나 3.0칸/초, 6칸 = 4초"
+    "minRunTiles": 3,
+    "_minRunNote": "T-231: 6 → 3. 지금 층의 동료→팀장 경로가 3칸이라 6이면 발동 0. 3칸 = 전조 0.6 + 2초. 동료 속도 1.0으로 늦추면 위장 봇 칼퇴가 오히려 −4%p(노출 시간 증가)라 1.5 유지"
   },
   "marked": {
-    "enabled": false,
+    "enabled": true,
     "_note": "T-227(tension-spec §2) 🔧 개발 미구현. 그날 의심이 한 번 triggerSuspicion 이상이면 팀장이 '찍음'. 전조 길이·페이크 상한·화면 밖 무판정 불변",
     "triggerSuspicion": 0.6,
     "alsoOnTattleArrival": true,
     "effects": {
-      "leadIdleMul": 0.8,
-      "longLookExtraPerDay": 1,
+      "leadIdleMul": 0.9,
+      "longLookExtraPerDay": 0,
       "walkerGazeMul": 1.0,
-      "_why": "대기만 20% 짧게, 길게 보기 +1회. 전조 시간은 그대로"
+      "_why": "T-231: 대기 ×0.8·길게 보기 +1 → 대기 ×0.9·길게 보기 +0. QA 하니스(v5bal 6시드) 6~15일 위장 봇: 원안 68.3%·적발 8.3%(찍힘 끄면 73.3%·5.0%), 이 값 71.7%·5.0%. 길게 보기 +1이 적발 증가의 주원인. 전조 시간 그대로"
     },
     "recover": {
-      "calmSec": 15,
-      "suspicionBelow": 0.3,
-      "_why": "의심이 0.3 아래이고 15초 동안 의심이 오르지 않으면 풀림"
+      "calmSec": 10,
+      "suspicionBelow": 0.45,
+      "_why": "T-231: 0.3·15초 → 0.45·10초. 감소 0.02/초라 0.6→0.3만 15초가 걸려 풀림 2~3/54회였음 → 32/233회. 찍힘 = 잠깐 조심하면 풀리는 경고"
     },
     "maxPerDay": 2,
     "ui": {
@@ -475,7 +475,7 @@
     }
   },
   "elevatorRush": {
-    "enabled": false,
+    "enabled": true,
     "_note": "T-227(tension-spec §3) 🔧 개발 미구현. 퇴근 시작 때 엘리베이터 출발 시각을 보여 주고 카운트다운. 타면 대기 짧음, 놓치면 다음 엘리베이터까지 대기 + 퇴근하는 팀장이 로비로 옴(적발 없음, 어색한 동승). 게이트 뒤 로비 안전(safeAfterGate) 불변",
     "replacesWaitSecRange": true,
     "departAfterLeaveStart": {
@@ -506,7 +506,7 @@
     }
   },
   "tensionAudio": {
-    "enabled": false,
+    "enabled": true,
     "_note": "T-227(tension-spec §4) 🔧 개발 미구현. 소리·화면 연출만(판정 불변). 소리를 꺼도 같은 정보가 화면으로 나옴(visualCues.alwaysOn)",
     "heartbeat": {
       "sfx": "sfx_suspicion_loop",

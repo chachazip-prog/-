@@ -174,4 +174,6 @@
 | T-228 | mt-client-dev | 긴장 요소 4종 구현(tension-spec.md) | T-225, T-227 | 완료 |
 | T-229 | mt-sound-designer | sfx_heartbeat(약 3KB) | T-227 | 완료 |
 | T-230 | mt-game-designer | 3단계 데이터: ranks.json look·perk, 문구 | T-225 | 완료 |
-| T-231 | mt-game-designer | 긴장 요소 4종 켜고 조정(추격 minRunTiles, 찍힘 풀림 조건, 엘리베이터 탑승률) | T-228 | 진행 |
+| T-231 | mt-game-designer | 긴장 요소 4종 켜고 조정(추격 minRunTiles, 찍힘 풀림 조건, 엘리베이터 탑승률) | T-228 | 완료 |
+| T-232 | mt-qa-tester | v5 3단계·긴장 요소 축소 측정(qa168 시드 확대) | T-231 | 진행 |
+| T-233 | mt-compliance | 성장·긴장 요소 문구 검수 | T-231 | 진행 |
