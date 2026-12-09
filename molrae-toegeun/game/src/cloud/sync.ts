@@ -14,7 +14,7 @@ import { parseRemoteConfig } from './remotePatch';
 
 const STATE_KEY = 'mt.cloud.v1';
 
-interface CloudState { optOut?: boolean; token?: string; exp?: number; pausedUntil?: number; cfgAt?: number; inviteCursor?: number; lastUploadAt?: number }
+interface CloudState { optOut?: boolean; token?: string; exp?: number; pausedUntil?: number; cfgAt?: number; inviteCursor?: number; lastUploadAt?: number; socialPausedUntil?: number }
 
 async function readState(): Promise<CloudState> {
   try { const r = await getPlatform().storage.getItem(STATE_KEY); return r ? JSON.parse(r) as CloudState : {}; } catch { return {}; }
@@ -34,8 +34,17 @@ async function pause(): Promise<void> {
   await writeState({ pausedUntil: nowSec() + Math.round(cloud().pauseHoursOnLimit * 3600) });
 }
 
+/** T-242 소셜 경로: 서버 소셜 쓰기 컷오프(503)는 소셜만 쉬게 한다(진행 저장·주문 복원은 계속). 사용자별 하루 한도(429)는 쉬지 않음 */
+const SOCIAL_PATH = /^\/v1\/(ghost|notes|social)\//;
+
+/** T-242 소셜 기능을 지금 써도 되는가(서버 기록 삭제·무료 한도 쉼이 아니면 true) */
+export async function socialUsable(): Promise<boolean> {
+  const st = await readState();
+  return st.optOut !== true && (st.pausedUntil ?? 0) <= nowSec() && (st.socialPausedUntil ?? 0) <= nowSec();
+}
+
 /** 한 번의 HTTP 호출. 성공 JSON 또는 null(오프라인·시간 초과·오류). 401이면 'auth' */
-async function http<T>(path: string, body: unknown, token: string | null, method: 'GET' | 'POST' = 'POST'): Promise<T | null | 'auth'> {
+export async function http<T>(path: string, body: unknown, token: string | null, method: 'GET' | 'POST' = 'POST'): Promise<T | null | 'auth'> {
   const c = cloud();
   const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = setTimeout(() => ctl?.abort(), c.timeoutMs);
@@ -50,6 +59,10 @@ async function http<T>(path: string, body: unknown, token: string | null, method
     if (res.status === 401) return 'auth';
     if (!res.ok) {
       // 무료 한도·일시 중지(서버 503 paused, 플랫폼 한도 초과 429/5xx)는 한동안 쉬기
+      if (SOCIAL_PATH.test(path)) {
+        if (res.status === 503 || res.status >= 520) await writeState({ socialPausedUntil: nowSec() + Math.round(cloud().pauseHoursOnLimit * 3600) });
+        return (res.status === 409 || res.status === 429 || res.status === 404 || res.status === 410) ? { __error: res.status, ...(await res.json().catch(() => ({})) as object) } as T : null;
+      }
       if (res.status === 503 || (res.status === 429 && path !== '/v1/invites/create') || res.status >= 520) await pause();
       return null;
     }
@@ -69,8 +82,9 @@ async function session(force: boolean): Promise<string | null> {
 }
 
 /** 인증이 필요한 호출(토큰 만료면 한 번 다시 발급). force = 일시 중지여도 시도(삭제 요청) */
-async function call<T>(path: string, body: unknown = {}, force = false): Promise<T | null> {
+export async function call<T>(path: string, body: unknown = {}, force = false): Promise<T | null> {
   if (!force && await paused()) return null;
+  if (!force && SOCIAL_PATH.test(path) && !(await socialUsable())) return null;
   let tok = await session(false);
   if (!tok) return null;
   let r = await http<T>(path, body, tok);
@@ -204,6 +218,8 @@ export async function deleteServerRecords(): Promise<boolean> {
   const s = getPlatform().storage;
   await s.removeItem(STAGED_KEY);
   await s.removeItem(STATE_KEY);
+  // T-242: 소셜 기기 기록(보관함·대기 카운터·회신·내 쪽지)도 지움. 이후 소셜 UI는 optOut으로 숨김(D-186)
+  for (const k of ['social.ghostInbox', 'social.notesToday', 'social.kaltoePending', 'social.todayCount', 'social.reacted', 'social.myNotes']) await s.removeItem(k).catch(() => {});
   await writeState({ optOut: true });
   return true;
 }

@@ -49,6 +49,21 @@ export interface Env {
   /** 주문 기록 보관 일수(기본 1827 = 5년, D-185) */
   ORDER_RETAIN_DAYS?: string;
   CONFIG_CACHE_SEC?: string;
+  // ── T-242 서버 소셜 ──
+  /** 소셜 쓰기 컷오프(하루 쓰기 예산 대비 비율, 기본 0.6) */
+  SOCIAL_WRITE_CUTOFF?: string;
+  /** 도전장 보관 일수(기본 30) / 하루 생성 상한(기본 5) */
+  GHOST_TTL_DAYS?: string;
+  GHOST_CREATE_PER_DAY?: string;
+  /** 쪽지 보관 일수(기본 14) / 하루 장수(기본 2) / 층당 저장 상한(기본 60) / 하루 '도움됐어요' 상한(기본 10) */
+  NOTE_TTL_DAYS?: string;
+  NOTE_PER_DAY?: string;
+  NOTE_FLOOR_MAX?: string;
+  NOTE_VOTES_PER_DAY?: string;
+  /** 동기화 최소 간격(초, 가명 id·IP 단위 메모리 레이트리밋. 기본 600 — 기기 규칙 900초보다 느슨하게) */
+  SOCIAL_SYNC_MIN_SEC?: string;
+  /** 소셜 조회 엣지 캐시(초, 기본 300) */
+  SOCIAL_CACHE_SEC?: string;
   TOSS_API_BASE?: string;
   TOSS_ANON_VERIFY_PATH?: string;
   TOSS_ORDER_STATUS_PATH?: string;

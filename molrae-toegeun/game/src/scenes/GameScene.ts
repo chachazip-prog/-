@@ -41,6 +41,9 @@ import { openPicker } from '../ui/v4ui';
 import type { CompanySceneData } from './CompanyScene';
 import type { StageSelectData } from './StageSelectScene';
 import type { PrepSceneData } from './PrepScene';
+import { armGhostRun, social, takeGhostRun, type GhostRun } from '../social';
+import type { SocialFx } from '../social/fx';
+import { tk } from '../ui/v4ui';
 
 /** v4 결과 화면을 쓰는가(출근부·랭킹·회사 이름·아이템·동료 중 하나라도 켜짐). 모두 꺼져 있으면 지금 결과 화면 그대로 */
 function v4ResultOn(): boolean { const f = v4().flags; return f.stages || f.leaderboard || f.company || f.items || f.helper; }
@@ -198,6 +201,14 @@ export class GameScene extends Phaser.Scene {
   private lastPanel: Phaser.GameObjects.Rectangle | null = null;
   /** T-205 F8 추궁 제한 시간 막대(가득 = 남은 시간 전부) */
   private excuseBar: { bar: Phaser.GameObjects.Rectangle; w: number } | null = null;
+  // ── T-242 서버 소셜(기능이 꺼져 있으면 모두 null = 지금과 같음) ──
+  /** 받은 도전장으로 하는 판(체험 판 포함) */
+  private ghostRun: GhostRun | null = null;
+  /** 고스트 재생·경로 기록·바닥 쪽지(동적 import) */
+  private socialFx: SocialFx | null = null;
+  private socialCounted = false;
+  /** D-198 체험 판: 진행·별·월급·랭킹·도감·칭호·미션 기록·카운터 반영 없음, 이어하기·전면광고 없음 */
+  private get practice(): boolean { return this.ghostRun?.practice === true; }
 
   constructor() { super(SceneKey.Game); }
 
@@ -232,7 +243,11 @@ export class GameScene extends Phaser.Scene {
   create(): void {
     const str = getStrings();
     const content = loadDayContent(this.day, this.variant);
-    const v4opts = gameV4Init(this.day, this.v4data);
+    this.ghostRun = takeGhostRun(this.day);
+    this.socialFx?.destroy();
+    this.socialFx = null;
+    this.socialCounted = false;
+    const v4opts = gameV4Init(this.day, this.ghostRun?.practice ? {} : this.v4data);
     const qe = urlParam('qaEnd');
     this.qaEnd = getPlatform().name === 'mock' && (qe === 'overtime' || qe === 'caught' || qe === 'leave') ? { outcome: qe, sec: Number(urlParam('qaEndSec')) || 2 } : null;
     this.sim = new DaySim(content, { view: cameraViewNow(), skipCeoVisit: this.skipCeo, seenHints: this.seenHints, ...v4opts }, urlParam('seed') ?? content.seed);
@@ -359,7 +374,8 @@ export class GameScene extends Phaser.Scene {
     this.banner = addPixelText(this, 0, 0, '', { role: 'body', color: color('outline'), align: 'center', lineSpacing: 3 }).setScrollFactor(0).setDepth(11001);
     const weekday = str.t(`day.weekday.${content.weekday}`);
     const title = str.variants(content.titleKey) > 1 ? str.t(content.titleKey, undefined, content.day) : str.t(content.titleKey);
-    setPixelText(this.banner, `${str.t('day.intro', { n: content.day, weekday })}\n${title}`);
+    const practiceLine = this.practice ? `\n${tk(str, social().ghost.practiceLabelKey)}\n${tk(str, social().ghost.practiceNoteKey)}` : '';
+    setPixelText(this.banner, `${str.t('day.intro', { n: content.day, weekday })}\n${title}${practiceLine}`);
     // T-212: 층 안내도가 뜨면 날짜 배너는 안내도 아래로
     const gb = this.v5fx?.guideBottom ?? null;
     placeText(this.banner, LOGICAL_WIDTH / 2, gb !== null ? Math.max(LOGICAL_HEIGHT * 0.42, gb + 24) : LOGICAL_HEIGHT * 0.42, 0.5, 0.5);
@@ -381,7 +397,22 @@ export class GameScene extends Phaser.Scene {
     if (import.meta.env.DEV) (window as unknown as { __mtDay?: DaySim; __mtScene?: GameScene }).__mtDay = this.sim;
     if (import.meta.env.DEV) (window as unknown as { __mtScene?: GameScene }).__mtScene = this;
     this.events.emit('v4-ready');
+    this.startSocialFx();
     this.syncView(0);
+  }
+
+  /** T-242: 고스트 재생·경로 기록·쪽지 표시. 도전 판이 아니고 고스트·쪽지가 모두 꺼져 있으면 아무것도 안 함 */
+  private startSocialFx(): void {
+    const S = social();
+    if (!this.ghostRun && !S.ghost.on && !S.notes.on) return;
+    const sim = this.sim;
+    void import('../social/fx').then((m) => {
+      if (this.sim !== sim || !this.scene.isActive()) return;
+      this.socialFx = new m.SocialFx({
+        scene: this, sim, toWorld: (x, y) => this.toWorld(x, y), textY: this.deck.layout.top - 4,
+        overlayBusy: () => this.overlay !== 'none', toast: (t, sec) => this.showToast(t, sec),
+      }, this.ghostRun);
+    }).catch(() => { /* 소셜 표시 없이 진행 */ });
   }
 
   private img(x: number, y: number, frame: string): Phaser.GameObjects.Image {
@@ -431,6 +462,7 @@ export class GameScene extends Phaser.Scene {
     if (this.modal) { this.modal.hit(pointer.x, pointer.y); return; }
     // T-212 층 안내도: 톡 = 건너뛰기
     if (this.v5fx?.guideHit()) return;
+    if (this.socialFx?.hit(pointer.x, pointer.y)) return;
     if (this.overlay !== 'none') {
       // 오버레이 버튼만 받음. 결과·제안 화면이 뜬 직후 보호 시간(rules.input.resultInputGuardSec, BUG-006)
       if (this.overlay === 'cutin' || this.overlay === 'busy' || this.overlayAge < sim.content.resultInputGuardSec) return;
@@ -550,6 +582,7 @@ export class GameScene extends Phaser.Scene {
     if (this.qaEnd && this.sim.phase === 'day' && this.sim.dayTime >= this.qaEnd.sec) { this.sim.forceEnd(this.qaEnd.outcome); this.qaEnd = null; }
     for (const e of this.sim.drainEvents()) this.onDayEvent(e);
     for (const e of this.sim.drainFloorEvents()) this.onFloorEvent(e);
+    this.socialFx?.update(dt);
     if (this.result) this.resultAge += dt;
     this.overlayAge += dt;
     if (this.overlay === 'cutin') { this.cutinLeft -= dt; if (this.cutinLeft <= 0) void this.afterCutin(); }
@@ -1319,6 +1352,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private saveSeenHints(): void {
+    if (this.practice) return;
     const st = getPlatform().storage;
     const keys = [...this.seenHints];
     void loadProgress(st).then((p) => saveProgress(st, { ...p, seenHints: keys }));
@@ -1384,8 +1418,8 @@ export class GameScene extends Phaser.Scene {
     const sim = this.sim;
     // ⑥ 광고 미지원·하루 상한이면 제안 화면을 건너뜀(누를 수 없는 버튼 금지)
     // T-175(D-138): 광고 제거 권리자는 광고 없이 '바로 이어하기'(하루 한도는 이어하기 자리와 공유)
-    const free = sim.canContinue && (await removeAdsEntitled());
-    const can = sim.canContinue && (free ? await this.ads.canFreeContinue() : await this.ads.canOffer('continue'));
+    const free = !this.practice && sim.canContinue && (await removeAdsEntitled());
+    const can = !this.practice && sim.canContinue && (free ? await this.ads.canFreeContinue() : await this.ads.canOffer('continue'));
     if (!this.scene.isActive()) return;
     this.clearOverlay();
     if (can) this.showContinueOffer(free); else this.showResult();
@@ -1515,6 +1549,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private showResult(): void {
+    if (this.practice) { this.showPracticeResult(); return; }
     if (v4ResultOn()) { this.showResultV4(); return; }
     const r = this.sim.result;
     if (!r) return;
@@ -1560,6 +1595,7 @@ export class GameScene extends Phaser.Scene {
       this.addButton(y, str.t(pl?.labelKey ?? 'ad.salary_double'), () => { void this.watchSalaryDouble(); });
     })();
     void next;
+    this.mountSocial();
     // '오늘 광고 끝'(D-031·D-066): 하루 보상형 상한이면 보상형 버튼은 canOffer에서 숨겨지고, 안내 토스트는 하루 1회
     void this.notifyDailyCap();
     y += 0;
@@ -1642,6 +1678,7 @@ export class GameScene extends Phaser.Scene {
         this.addButtonAt(22, ry, half, str.t('result.replay'), () => { void this.finishDay('replay'); });
         this.addButtonAt(22 + half + 6, ry, half, str.t('result.to_select'), () => { void this.finishDay('select'); });
       } else this.addButton(nav, str.t(r.stars >= 1 ? 'ui.next_day' : 'ui.retry'), () => { void this.finishDay(r.stars >= 1 ? 'next' : 'replay'); });
+      this.mountSocial();
       // 보상형 버튼은 하나만: 야근 결과 = 야식(아이템 해금 뒤), 아니면 월급 2배. 팝업 자동 제안 없음(버튼만)
       const snack = r.outcome === 'overtime' && V.flags.items && this.day >= V.items.unlockDay && (await this.canNightSnack());
       if (!this.scene.isActive() || this.overlay !== 'result') return;
@@ -1651,6 +1688,54 @@ export class GameScene extends Phaser.Scene {
       }
       void this.notifyDailyCap();
     });
+  }
+
+  /**
+   * T-242 체험 판 결과(D-198): 기록을 남기지 않음 — 진행·별·월급·랭킹·칭호 저장, 리더보드 제출, 전면광고 판정 모두 건너뜀.
+   * 도전 비교·한마디 회신은 평소와 같음(소셜 묶음). 버튼: 다시 도전 / 돌아가기
+   */
+  private showPracticeResult(): void {
+    const r = this.sim.result;
+    if (!r) return;
+    const str = getStrings();
+    this.overlay = 'result';
+    this.overlayAge = 0;
+    this.result = this.result ?? addPixelText(this, -100, -100, '', { role: 'label' }).setVisible(false);
+    this.resultAge = 0;
+    const lines = [tk(str, social().ghost.practiceLabelKey), str.t(r.titleKey), str.t('result.play_time', { n: r.timeSec.toFixed(1) })];
+    const bottom = this.panel(lines.join('\n'), LOGICAL_HEIGHT * 0.3, 40);
+    const half = Math.floor((LOGICAL_WIDTH - 44 - 6) / 2);
+    const run = this.ghostRun;
+    this.addButtonAt(22, bottom + 14, half, str.t('result.replay'), () => {
+      if (!run) return;
+      armGhostRun(run);
+      this.scene.restart({ day: this.day, playerVariant: this.variant, seenHints: [...(this.v4data.seenHints ?? [])] } satisfies GameSceneData);
+    });
+    this.addButtonAt(22 + half + 6, bottom + 14, half, tk(str, 'settings.back'), () => { this.scene.start(SceneKey.Title, {}); });
+    this.mountSocial();
+  }
+
+  /** T-242 결과 화면 소셜 묶음(도전 비교·회신·도전장·쪽지·카운터). 꺼져 있으면 아무것도 안 함 */
+  private mountSocial(): void {
+    const r = this.sim.result;
+    const S = social();
+    if (!r || (!this.ghostRun && !S.ghost.on && !S.notes.on && !S.counter.on)) return;
+    this.socialFx?.endRun();
+    const count = !this.socialCounted;
+    this.socialCounted = true;
+    void import('../social/resultUi').then((m) => {
+      if (!this.scene.isActive() || this.sim.result !== r) return;
+      const ui = new m.ResultSocial({
+        scene: this, day: this.day, result: r, practice: this.practice, run: this.ghostRun, fx: this.socialFx, depth: OV,
+        addButtonAt: (x, y, w, t, a) => this.addButtonAt(x, y, w, t, a),
+        addObject: (o) => { this.ovObjects.push(o); },
+        bottomY: () => Math.max(0, ...this.buttons.filter((b) => b.b.bg.visible).map((b) => b.b.y + b.b.h)),
+        toast: (t) => this.showOverlayToast(t),
+        setModal: (md) => { this.modal = md; },
+        active: () => this.scene.isActive() && (this.overlay === 'result' || this.overlay === 'busy') && this.sim.result === r,
+      });
+      void ui.mount(count);
+    }).catch(() => { /* 소셜 없이 결과 화면 */ });
   }
 
   private addButtonAt(x: number, y: number, w: number, text: string, act: () => void): UiButton {

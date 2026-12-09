@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { cleanup, handle } from '../src/index';
 import type { Env } from '../src/env';
 import { parseOrder, parseVerify } from '../src/toss';
+import { resetRateLimits } from '../src/routes/social';
 import { fakeD1, fakeKV } from './fakes';
 
 let failures = 0;
@@ -176,6 +177,137 @@ async function main(): Promise<void> {
     check('주문 5년 안에는 보관', (await env.DB.prepare('SELECT COUNT(*) AS n FROM orders').first<{ n: number }>())?.n === 1);
     await cleanup(env, T0 + 1828 * 86400);
     check('주문 5년 지나면 삭제', (await env.DB.prepare('SELECT COUNT(*) AS n FROM orders').first<{ n: number }>())?.n === 0);
+  }
+
+  // ── T-242 서버 소셜: 고스트 도전장
+  const FK = 'd5-g3-0123abcd';
+  const PATH = btoa(String.fromCharCode(1, 0, 136, 10, 20, 0x11, 0x10, 0x01));
+  {
+    resetRateLimits();
+    const env = mkEnv();
+    const a = await session(env, 'ghost-owner-01');
+    const b = await session(env, 'ghost-recv-002');
+    const c = await session(env, 'ghost-recv-003');
+    const cr = await call(env, '/v1/ghost/create', { floorKey: FK, day: 5, timeDs: 612, boost: 0, path: PATH, look: 2, nick: 7 }, a);
+    const id = cr.j['id'] as string;
+    check('도전장 id 8자(무작위)', cr.status === 200 && /^[a-z2-9]{8}$/.test(id ?? ''));
+    const g = await call(env, `/v1/ghost/${id}`, undefined, undefined, T0 + 10, 'GET');
+    const gj = g.j['ghost'] as Record<string, unknown>;
+    check('도전장 공개 조회(로그인 없이)', g.status === 200 && gj['timeDs'] === 612 && gj['look'] === 2 && gj['nick'] === 7 && gj['path'] === PATH);
+    check('조회 응답에 가명 id 없음', !JSON.stringify(g.j).includes('owner') && !/[0-9a-f]{32}/.test(JSON.stringify(g.j)));
+    check('고스트 엣지 캐시 1일', (g.h.get('Cache-Control') ?? '').includes('max-age=86400'));
+    check('없는 도전장 404', (await call(env, '/v1/ghost/zzzzzzzz', undefined, undefined, T0, 'GET')).status === 404);
+    check('내 도전장 회신 = 409', (await call(env, '/v1/ghost/react', { ghostId: id, react: 'respect', success: 1 }, a)).status === 409);
+    check('회신 = ok', (await call(env, '/v1/ghost/react', { ghostId: id, react: 'won', success: 1 }, b)).j['ok'] === true);
+    check('회신 중복 409', (await call(env, '/v1/ghost/react', { ghostId: id, react: 'again', success: 1 }, b)).status === 409);
+    check('자유 입력 한마디 거절 400', (await call(env, '/v1/ghost/react', { ghostId: id, react: '아무 말', success: 0 }, c)).status === 400);
+    const big = await call(env, '/v1/ghost/create', { floorKey: FK, day: 5, timeDs: 600, boost: 0, path: 'A'.repeat(5000) }, a);
+    check('본문 4KB 초과 413', big.status === 413);
+    for (let i = 0; i < 4; i++) await call(env, '/v1/ghost/create', { floorKey: FK, day: 5, timeDs: 600, boost: 1, path: PATH }, a);
+    check('도전장 하루 5개 초과 429', (await call(env, '/v1/ghost/create', { floorKey: FK, day: 5, timeDs: 600, boost: 1, path: PATH }, a)).status === 429);
+    const sy = await call(env, '/v1/social/sync', { add: 0, votes: [], since: 0 }, a);
+    const reps = sy.j['replies'] as { react: string; success: number; nick: number }[];
+    check('보낸 사람 동기화로 답장 받음(별명 번호·성공·한마디)', reps.length === 1 && reps[0]?.react === 'won' && reps[0]?.success === 1 && typeof reps[0]?.nick === 'number');
+    check('답장에 가명 id 없음', !/[0-9a-f]{32}/.test(JSON.stringify(sy.j)));
+    check('만료 도전장(30일) 410', (await call(env, `/v1/ghost/${id}`, undefined, undefined, T0 + 31 * 86400, 'GET')).status === 410);
+    await cleanup(env, T0 + 31 * 86400);
+    const left = await env.DB.prepare('SELECT (SELECT COUNT(*) FROM ghosts) + (SELECT COUNT(*) FROM ghost_reacts) AS n').first<{ n: number }>();
+    check('30일 정리: 도전장·회신 함께 삭제', left?.n === 0);
+  }
+  // ── T-242 사무실 쪽지
+  {
+    resetRateLimits();
+    const env = mkEnv();
+    const u = await Promise.all(['note-user-0001', 'note-user-0002', 'note-user-0003', 'note-user-0004', 'note-user-0005'].map((k) => session(env, k)));
+    const p1 = await call(env, '/v1/notes/put', { floorKey: FK, x: 5, y: 10, phrase: 'hang_in' }, u[0]);
+    check('쪽지 붙이기', p1.status === 200 && p1.j['replaced'] === false && typeof p1.j['id'] === 'number');
+    const p1b = await call(env, '/v1/notes/put', { floorKey: FK, x: 6, y: 12, phrase: 'almost' }, u[0], T0 + 5);
+    check('같은 층 다시 붙이면 교체', p1b.j['replaced'] === true && p1b.j['id'] === p1.j['id']);
+    check('쪽지 하루 2장 초과 429', (await call(env, '/v1/notes/put', { floorKey: 'd6-g3-0123abcd', x: 1, y: 1, phrase: 'wish' }, u[0], T0 + 6)).status === 429);
+    await call(env, '/v1/notes/put', { floorKey: FK, x: 7, y: 12, phrase: 'wish' }, u[1]);
+    await call(env, '/v1/notes/put', { floorKey: FK, x: 6, y: 13, phrase: 'thanks' }, u[2]);
+    check('반경 2칸에 3장이면 409', (await call(env, '/v1/notes/put', { floorKey: FK, x: 6, y: 11, phrase: 'breath' }, u[3])).status === 409);
+    check('자유 입력 문구 거절 400', (await call(env, '/v1/notes/put', { floorKey: FK, x: 30, y: 30, phrase: '커피 여기' }, u[3])).status === 400);
+    const l = await call(env, `/v1/notes?floor=${FK}`, undefined, undefined, T0 + 10, 'GET');
+    const notes = l.j['notes'] as { id: number; helpful: number }[];
+    check('쪽지 공개 조회(작성자 id 없음, 엣지 캐시 300초)', notes.length === 3 && !JSON.stringify(l.j).includes('user') && (l.h.get('Cache-Control') ?? '').includes('max-age=300'));
+    const mine = p1.j['id'] as number;
+    await call(env, '/v1/social/sync', { add: 0, votes: [mine], since: 0 }, u[0]);
+    await call(env, '/v1/social/sync', { add: 0, votes: [mine], since: 0 }, u[3]);
+    const h1 = await env.DB.prepare('SELECT helpful FROM notes WHERE id = ?1').bind(mine).first<{ helpful: number }>();
+    check('도움됐어요: 내 쪽지는 안 셈, 다른 사람은 1', h1?.helpful === 1);
+    const helped = (await call(env, '/v1/social/sync', { add: 0, votes: [], since: 0 }, u[0], T0 + 700)).j['helped'];
+    check('내 쪽지 도움 수 받음', helped === 1);
+    // 삭제: 내가 누른 도움 표시는 helpful에서 빼고 지움(PM 결정)
+    await call(env, '/v1/me/delete', {}, u[3]);
+    const h2 = await env.DB.prepare('SELECT helpful FROM notes WHERE id = ?1').bind(mine).first<{ helpful: number }>();
+    check('삭제 요청 → 내가 누른 도움 표시 차감', h2?.helpful === 0);
+    await call(env, '/v1/me/delete', {}, u[0]);
+    check('삭제 요청 → 내 쪽지 삭제', (await env.DB.prepare('SELECT COUNT(*) AS n FROM notes WHERE id = ?1').bind(mine).first<{ n: number }>())?.n === 0);
+    await cleanup(env, T0 + 15 * 86400);
+    check('14일 정리: 쪽지 삭제', (await env.DB.prepare('SELECT COUNT(*) AS n FROM notes').first<{ n: number }>())?.n === 0);
+    // 층당 60장 상한
+    resetRateLimits();
+    const env2 = mkEnv({ NOTE_FLOOR_MAX: '3' });
+    for (let i = 0; i < 5; i++) { const t = await session(env2, `floor-cap-user-${i}`); await call(env2, '/v1/notes/put', { floorKey: FK, x: i * 10, y: 0, phrase: 'wish' }, t, T0 + i); }
+    check('층당 저장 상한 넘으면 오래된 것부터 삭제', (await env2.DB.prepare('SELECT COUNT(*) AS n FROM notes').first<{ n: number }>())?.n === 3);
+  }
+  // ── T-242 칼퇴 카운터·레이트리밋·컷오프·삭제
+  {
+    resetRateLimits();
+    const env = mkEnv();
+    const a = await session(env, 'counter-user-01');
+    const b = await session(env, 'counter-user-02');
+    const s1 = await call(env, '/v1/social/sync', { add: 30, votes: [], since: 0 }, a);
+    check('1회 상한 12로 잘라냄', s1.j['today'] === 12);
+    const s2 = await call(env, '/v1/social/sync', { add: 5, votes: [], since: 0 }, a, T0 + 30);
+    check('짧은 간격 재동기화는 반영 안 함(메모리 레이트리밋, 쓰기 0)', s2.j['limited'] === true && s2.j['today'] === 12);
+    await call(env, '/v1/social/sync', { add: 3, votes: [], since: 0 }, b);
+    const td = await call(env, '/v1/social/today', undefined, undefined, T0 + 40, 'GET');
+    check('오늘 합계 조회(공개, 엣지 캐시)', td.j['today'] === 15 && (td.h.get('Cache-Control') ?? '').includes('max-age=300'));
+    check('사용자별 동기화 횟수 기록 테이블 없음', (await env.DB.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name LIKE '%sync%'").first<{ n: number }>())?.n === 0);
+    const ipRes = await (async () => { let st = 0; for (let i = 0; i < 70; i++) { const r = await handle(new Request('https://api.example/v1/social/sync', { method: 'POST', headers: { Origin: ORIGIN, 'Content-Type': 'application/json', Authorization: `Bearer ${a}`, 'CF-Connecting-IP': '203.0.113.9' }, body: '{}' }), env, T0 + 50); st = r.status; } return st; })();
+    check('IP 단위 레이트리밋 429', ipRes === 429);
+    await cleanup(env, T0 + 15 * 86400);
+    check('카운터 14일 정리', (await env.DB.prepare('SELECT COUNT(*) AS n FROM kaltoe_daily').first<{ n: number }>())?.n === 0);
+  }
+  {
+    resetRateLimits();
+    const env = mkEnv({ DAILY_WRITE_BUDGET: '10' });
+    const a = await session(env, 'cutoff-user-001');
+    let last = 0;
+    for (let i = 0; i < 7; i++) last = (await call(env, '/v1/notes/put', { floorKey: `d${i + 2}-g3-0123abcd`, x: 20, y: 20, phrase: 'wish' }, a, T0 + i)).status;
+    const env2 = mkEnv({ DAILY_WRITE_BUDGET: '10', NOTE_PER_DAY: '99' });
+    const a2 = await session(env2, 'cutoff-user-001');
+    const sts: number[] = [];
+    for (let i = 0; i < 8; i++) sts.push((await call(env2, '/v1/notes/put', { floorKey: `d${i + 2}-g3-0123abcd`, x: 20, y: 20, phrase: 'wish' }, a2, T0 + i)).status);
+    check('소셜 쓰기는 예산 60%에서 503', sts.slice(0, 6).every((x) => x === 200) && sts[6] === 503, sts.join(','));
+    check('컷오프 뒤에도 진행 저장은 계속', (await call(env2, '/v1/save/put', { score: 1, body: {} }, a2)).status === 200);
+    check('컷오프 뒤에도 읽기는 계속', (await call(env2, `/v1/notes?floor=d2-g3-0123abcd`, undefined, undefined, T0, 'GET')).status === 200);
+    void last;
+  }
+  {
+    resetRateLimits();
+    const env = mkEnv();
+    const a = await session(env, 'delete-user-001');
+    const b = await session(env, 'delete-user-002');
+    const ga = (await call(env, '/v1/ghost/create', { floorKey: FK, day: 5, timeDs: 600, boost: 0, path: PATH }, a)).j['id'] as string;
+    const gb = (await call(env, '/v1/ghost/create', { floorKey: FK, day: 5, timeDs: 600, boost: 0, path: PATH }, b)).j['id'] as string;
+    await call(env, '/v1/ghost/react', { ghostId: gb, react: 'respect', success: 0 }, a);
+    await call(env, '/v1/ghost/react', { ghostId: ga, react: 'respect', success: 0 }, b);
+    const nb = (await call(env, '/v1/notes/put', { floorKey: FK, x: 30, y: 30, phrase: 'wish' }, b)).j['id'] as number;
+    await call(env, '/v1/notes/put', { floorKey: FK, x: 10, y: 30, phrase: 'wish' }, a);
+    await call(env, '/v1/social/sync', { add: 2, votes: [nb], since: 0 }, a);
+    await call(env, '/v1/me/delete', {}, a);
+    const uid = (await env.DB.prepare('SELECT owner_id AS u FROM ghosts WHERE id = ?1').bind(gb).first<{ u: string }>())?.u ?? '';
+    const rows = await env.DB.prepare(
+      `SELECT (SELECT COUNT(*) FROM ghosts WHERE owner_id != ?1) + (SELECT COUNT(*) FROM ghost_reacts WHERE user_id != ?1)
+        + (SELECT COUNT(*) FROM notes WHERE user_id != ?1) + (SELECT COUNT(*) FROM note_votes WHERE user_id != ?1) AS n`,
+    ).bind(uid).first<{ n: number }>();
+    check('삭제 요청 뒤 새 테이블에 내 행 0개(도전장·회신·쪽지·도움)', rows?.n === 0);
+    check('내 도전장에 달린 회신도 삭제', (await env.DB.prepare('SELECT COUNT(*) AS n FROM ghost_reacts WHERE ghost_id = ?1').bind(ga).first<{ n: number }>())?.n === 0);
+    check('다른 사람 도전장의 회신 수 차감', (await env.DB.prepare('SELECT react_count AS n FROM ghosts WHERE id = ?1').bind(gb).first<{ n: number }>())?.n === 0);
+    check('카운터 합계는 남음(개인 연결 없음)', ((await call(env, '/v1/social/today', undefined, undefined, T0, 'GET')).j['today']) === 2);
   }
   // ── 토스 응답 파서(추정 모양)
   check('검증 응답 파싱', parseVerify(true) && parseVerify({ success: true }) && parseVerify({ success: { valid: true } }) && !parseVerify({ success: false }));

@@ -11,4 +11,6 @@ export const SceneKey = {
   Settings: 'Settings',
   Invite: 'Invite',
   Shop: 'Shop',
+  // T-242 받은 도전장 창
+  Ghost: 'Ghost',
 } as const;

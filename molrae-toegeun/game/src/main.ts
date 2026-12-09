@@ -15,6 +15,7 @@ import { CompanyScene } from './scenes/CompanyScene';
 import { SettingsScene } from './scenes/SettingsScene';
 import { InviteScene } from './scenes/InviteScene';
 import { ShopScene } from './scenes/ShopScene';
+import { GhostScene } from './scenes/GhostScene';
 import { intakeInviteLink, startupIap } from './state/services';
 import { refreshCompanyName } from './state/v4';
 import { patchTouchCancel } from './input/touchCancelPatch';
@@ -63,7 +64,7 @@ async function start(): Promise<void> {
       autoCenter: Phaser.Scale.CENTER_BOTH,
       zoom: integerZoomFor(parent.clientWidth || window.innerWidth, parent.clientHeight || window.innerHeight),
     },
-    scene: [BootScene, AudioScene, TitleScene, CharSelectScene, PrepScene, GameScene, StageSelectScene, CompanyScene, SettingsScene, InviteScene, ShopScene],
+    scene: [BootScene, AudioScene, TitleScene, CharSelectScene, PrepScene, GameScene, StageSelectScene, CompanyScene, SettingsScene, InviteScene, ShopScene, GhostScene],
   });
   // 소리 설정(꺼도 시각 신호는 그대로, rules.visualCues.alwaysOn)
   void loadProgress(platform.storage).then((p) => audio.setMuted(!p.soundOn || new URLSearchParams(location.search).get('sound') === 'off'));

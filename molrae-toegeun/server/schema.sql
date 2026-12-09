@@ -41,3 +41,64 @@ CREATE TABLE IF NOT EXISTS usage (
   day    TEXT PRIMARY KEY,              -- YYYY-MM-DD(UTC)
   writes INTEGER NOT NULL
 );
+
+-- ── T-242(REQ-039, D-197·D-198) 서버 소셜: 고스트 도전장·사무실 쪽지·전국 칼퇴 카운터 ──
+-- 모든 user_id·owner_id = 가명 id(HMAC). 다른 이용자에게 내려주는 응답에는 넣지 않는다. 보상 관련 열 없음.
+
+CREATE TABLE IF NOT EXISTS ghosts (
+  id          TEXT PRIMARY KEY,         -- 무작위 8자(base32 소문자, 링크에 실림. 사람 식별 정보 없음)
+  owner_id    TEXT NOT NULL,
+  floor_key   TEXT NOT NULL,            -- d{day}-g{gen}-{hash8}
+  day         INTEGER NOT NULL,
+  time_ds     INTEGER NOT NULL,         -- 판 시간(0.1초)
+  boost       INTEGER NOT NULL,         -- 아이템·동료 사용(0/1, 표시용)
+  look        INTEGER NOT NULL,         -- 보낸 사람 모습 번호(프리셋)
+  nick        INTEGER NOT NULL,         -- 보낸 사람 프리셋 별명 번호
+  path        TEXT NOT NULL,            -- 위치 기록(base64)
+  react_count INTEGER NOT NULL DEFAULT 0, -- 받은 회신 수(50개 넘는 회신은 행 없이 수만)
+  created_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ghosts_owner ON ghosts(owner_id, created_at);
+CREATE INDEX IF NOT EXISTS ghosts_created ON ghosts(created_at);
+
+CREATE TABLE IF NOT EXISTS ghost_reacts (
+  ghost_id   TEXT NOT NULL,
+  user_id    TEXT NOT NULL,
+  react      TEXT NOT NULL,             -- 정해진 한마디 id(자유 입력 없음)
+  success    INTEGER NOT NULL,          -- 도전 성공(0/1)
+  look       INTEGER NOT NULL,          -- 회신한 사람 모습·별명 번호(프리셋)
+  nick       INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (ghost_id, user_id)       -- 도전장 1개에 1회
+);
+CREATE INDEX IF NOT EXISTS reacts_created ON ghost_reacts(created_at);
+CREATE INDEX IF NOT EXISTS reacts_user ON ghost_reacts(user_id);
+
+CREATE TABLE IF NOT EXISTS notes (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  floor_key  TEXT NOT NULL,
+  user_id    TEXT NOT NULL,
+  x          INTEGER NOT NULL,
+  y          INTEGER NOT NULL,
+  phrase     TEXT NOT NULL,             -- 정해진 문구 id(자유 입력 없음)
+  helpful    INTEGER NOT NULL DEFAULT 0,
+  puts       INTEGER NOT NULL DEFAULT 1, -- 오늘 이 행에 붙인 횟수(교체도 하루 횟수 소모, 추가 쓰기 없이 셈)
+  created_at INTEGER NOT NULL,
+  UNIQUE (floor_key, user_id)           -- 한 층 1장(다시 붙이면 교체)
+);
+CREATE INDEX IF NOT EXISTS notes_floor ON notes(floor_key, helpful, created_at);
+CREATE INDEX IF NOT EXISTS notes_user ON notes(user_id, created_at);
+CREATE INDEX IF NOT EXISTS notes_created ON notes(created_at);
+
+CREATE TABLE IF NOT EXISTS note_votes (
+  note_id    INTEGER NOT NULL,
+  user_id    TEXT NOT NULL,
+  created_at INTEGER NOT NULL,          -- 하루 '도움됐어요' 상한 계산용
+  PRIMARY KEY (note_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS votes_user ON note_votes(user_id, created_at);
+
+CREATE TABLE IF NOT EXISTS kaltoe_daily (
+  day   TEXT PRIMARY KEY,               -- YYYY-MM-DD(KST). 합계만, 개인과 연결 없음
+  count INTEGER NOT NULL
+);
