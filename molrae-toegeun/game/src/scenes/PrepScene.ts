@@ -130,7 +130,8 @@ export class PrepScene extends Phaser.Scene {
           } else {
             // T-136: 중도 종료·실패 = 중립 안내, 순시는 그대로. onNotEarned 'keep_visit_button_reenabled'면 버튼 다시 누를 수 있음(하루 상한 안)
             const p = flow.placement('ceo_pass');
-            if (p?.onNotEarned === 'keep_visit_button_reenabled') pb.setEnabled(true);
+            // A-08: 로드 실패·미지원(unavailable)이면 버튼 숨김
+            if (r !== 'unavailable' && p?.onNotEarned === 'keep_visit_button_reenabled') pb.setEnabled(true);
             else { pb.setVisible(false); passDesc?.setVisible(false); pass = null; }
             const key = r === 'not_completed' ? p?.notCompletedKey : p?.unavailableKey;
             if (key && str.has(key)) this.showToast(str.t(key));

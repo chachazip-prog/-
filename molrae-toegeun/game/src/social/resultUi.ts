@@ -56,6 +56,8 @@ export class ResultSocial {
   private outcome: ChallengeOutcome | null;
   private done = new Set<string>();
   private counterLine = '';
+  /** T-260 공유 문구용 카운터 값(서버 꺼짐·미달·실패면 null → 공유 문구에 줄 없음) */
+  private counterN: number | null = null;
 
   constructor(private readonly h: ResultHost) {
     this.outcome = h.run ? compareChallenge(escapedOf(h.result), h.result.timeSec, h.run.timeDs) : null;
@@ -69,7 +71,7 @@ export class ResultSocial {
     const synced = (countRun && S.counter.on && !this.h.practice && (r.outcome === 'leave' || r.outcome === 'leave_short') ? net.countRun() : net.trySync()).catch(() => {});
     if (S.counter.on && !this.h.practice && (await net.reachable())) {
       const ct = counterText(S.counter, await net.todayCount().catch(() => null));
-      if (ct) this.counterLine = getStrings().t(ct.key, { n: ct.n.toLocaleString('ko-KR') });
+      if (ct) { this.counterLine = getStrings().t(ct.key, { n: ct.n.toLocaleString('ko-KR') }); this.counterN = ct.n; }
     }
     await this.render();
     await synced;
@@ -190,7 +192,10 @@ export class ResultSocial {
     const link = await share.createLink(`?${S.ghost.linkParam}=${res.id}`);
     if (!link) { failed(); return; }
     const text = tk(str, S.ghost.shareTextKey, { n: h.day, sec: r.timeSec.toFixed(1) });
-    const ok = await share.shareText(`${text}\n${link}`);
+    // T-260: 칼퇴 카운터 줄('오늘 전국 칼퇴 {n}번 중 하나') — 카운터 값이 있고 이번 판이 칼퇴(야근 제외)일 때만. 키 없으면 줄 생략
+    const kaltoe = r.outcome === 'leave' || r.outcome === 'leave_short';
+    const cline = this.counterN !== null && kaltoe && str.has('counter.share_line') ? `\n${str.t('counter.share_line', { n: this.counterN.toLocaleString('ko-KR') })}` : '';
+    const ok = await share.shareText(`${text}${cline}\n${link}`);
     if (!h.active()) return;
     if (!ok) { failed(); return; }
     h.toast(tk(str, 'ghost.note', { max: S.ghost.retentionDays }));

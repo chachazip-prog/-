@@ -1320,3 +1320,17 @@ D-180 ③. 개발 T-225 키(`src/content/growthRules.ts`)에 맞춰 `ranks.ranks
 - 장소 문구 `place`는 `any` 또는 `{nearZone|nearTileKind, withinTiles}`(걷는 칸 수 BFS)·`{adjacentTileKind|adjacentTileFlag}`(4방향 이웃 칸)입니다. 붙이는 쪽과 보는 쪽 클라이언트가 모두 검사합니다.
 - 검사기: T-240 블록을 추가했습니다(플래그 꺼짐, 보상·확률·자유 입력 필드 금지, 고스트 판정 무관, 경로 크기·4비트 범위, 문구 수·13자·금칙어, 쪽지 한도, 카운터 간격).
 - D-198 후속: `ghost.receiverDayRule` `unlockedOnly` → `practiceIfLocked`, 새 블록 `ghost.practice`(기록·아이템·광고 플래그 전부 false). `notes.place.where` `pause_menu_current_tile` → `result_screen_visited_tiles`, 새 키 `visitedSource`·`candidateMax`(8)·`fromPractice`(false). `notes.limits.retentionDays` 30 → 14. 검사기에 세 규칙을 추가했습니다.
+
+## 26. T-259 출시 플래그·등급 표시 (schemaVersion 2 유지, 2026-12-10)
+
+| 대상 | 변경 | 비고 |
+|---|---|---|
+| `layout.json` | `enabled`·`genderFacilities.enabled` false → true | 출시 플래그 |
+| `missions.json`·`items.json` | `enabled` false → true | 아이템은 광고(`ads.rewarded.placements.item_grant`)로만 획득. `items.iap.enabledUntilBusinessApproved`·`ads.iap.remove_ads.enabledUntilBusinessApproved`는 false 유지 |
+| `days.json` | `stages.enabled` false → true | |
+| `rules.json` | `leaderboard`·`companyName`·`helper`의 `enabled` false → true | |
+| `rules.json` 새 블록 `rating` | `enabled`(bool, 기본 false)·`grade`(''·all·12·15·adult)·`number`(등급분류번호 원문 문자열)·`contentInfo`(sexual·violence·fear·language·drug·crime·gambling 배열)·`showSec`(3~5, 기본 3) | 접속 화면(브릿지 뷰) 등급 표시, R-02·R-03. showSec 3은 [추정]이라 컴플라이언스 확인 필요 |
+| 유지 | `server.json`(enabled·features 전부 false)·`social.json` 전부 false·결제 경로 false | D-200 |
+
+- 검사기 T-259 블록을 추가했습니다. ① 서버 `enabled`·`features`는 전부 false. ② 소셜을 켜려면 서버가 켜져 있어야 함. ③ 광고 제거 결제는 false. ④ 아이템을 켜면 광고 획득 경로가 있고 결제는 false. ⑤ 성별 시설을 켜려면 생성 맵이 켜져 있어야 함. ⑥ `rating`의 형식을 봅니다. 켬 상태인데 `grade`·`number`가 비면 오류, 끔 상태면 WARN으로 출시 전 켜기를 알림. 실행하면 켬·끔 요약 한 줄을 출력합니다.
+- 🔧 개발: `rules.rating`으로 접속 화면을 구현합니다. 부팅 로딩과 겹쳐 띄우고, 로딩이 먼저 끝나도 `showSec`까지 유지하며 건너뛰기는 없습니다. `contentInfo`가 빈 배열이면 내용정보 줄은 그리지 않습니다.

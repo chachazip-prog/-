@@ -10,6 +10,8 @@ import {
   canOfferRewarded, decideInterstitial, onGameFinished, onInterstitialShown, onRewardedShown, parseInterstitialRules, parseRewardedRules, rollDay,
   type RewardedPlacement,
 } from './interstitialPolicy';
+import { canTryLoad, freshRetry, onLoadResult, parseLoadRetry, withLoadTimeout, type LoadRetryState } from './loadRetry';
+import type { AdKind } from '../platform/types';
 
 export type RewardedOutcome = 'rewarded' | 'not_completed' | 'unavailable';
 
@@ -21,7 +23,21 @@ export class AdFlow {
   static sessionPlaySec = 0;
   private readonly rewarded = parseRewardedRules(getAdsTable());
   private readonly interstitial = parseInterstitialRules(getAdsTable());
+  private readonly loadRetry = parseLoadRetry(getAdsTable());
+  /** T-260(A-08) 종류별 로드 실패 간격(앱 실행 동안, 저장하지 않음) */
+  static retry: Record<AdKind, LoadRetryState> = { rewarded: freshRetry, interstitial: freshRetry };
   constructor(private readonly platform: Platform) {}
+
+  /** 로드(이미 로드돼 있으면 그대로). 실패·시간 초과면 재시도 간격 시작, 간격 중이면 시도하지 않음 */
+  private async ensureLoaded(kind: AdKind): Promise<boolean> {
+    const ads = this.platform.ads;
+    if (ads.isLoaded(kind)) return true;
+    if (!canTryLoad(AdFlow.retry[kind], Date.now())) return false;
+    const ok = await withLoadTimeout(ads.preload(kind), this.loadRetry.timeoutSec);
+    AdFlow.retry[kind] = onLoadResult(this.loadRetry, AdFlow.retry[kind], ok, Date.now());
+    if (!ok) console.info(`[ads] ${kind} 로드 실패(연속 ${AdFlow.retry[kind].fails}회) — 간격 동안 버튼 숨김`);
+    return ok;
+  }
 
   placement(id: string): RewardedPlacement | undefined { return this.rewarded.placements[id]; }
 
@@ -29,6 +45,8 @@ export class AdFlow {
   async canOffer(placementId: string): Promise<boolean> {
     if (!this.platform.ads.isSupported()) return false;
     const now = Date.now();
+    // A-08: 로드 실패 간격 중이면 버튼을 보이지 않음(이미 로드된 광고가 있으면 예외)
+    if (!this.platform.ads.isLoaded('rewarded') && !canTryLoad(AdFlow.retry.rewarded, now)) return false;
     return canOfferRewarded(this.rewarded, await loadAdCounters(this.platform.storage, now), placementId, now).ok;
   }
 
@@ -76,7 +94,7 @@ export class AdFlow {
   async showRewarded(placementId: string): Promise<RewardedOutcome> {
     if (!(await this.canOffer(placementId))) return 'unavailable';
     const ads = this.platform.ads;
-    if (!ads.isLoaded('rewarded') && !(await ads.preload('rewarded'))) return 'unavailable';
+    if (!(await this.ensureLoaded('rewarded'))) return 'unavailable';
     const r = await ads.show('rewarded');
     if (r.status === 'rewarded') {
       const now = Date.now();
@@ -98,7 +116,7 @@ export class AdFlow {
     if (this.platform.ads.isSupported()) {
       const d = decideInterstitial(this.interstitial, c, now, { iapRemoveAds, duringPlay: false, rewardedWatchedThisGame, sessionPlaySec: AdFlow.sessionPlaySec });
       if (d.show) {
-        const loaded = this.platform.ads.isLoaded('interstitial') || (await this.platform.ads.preload('interstitial'));
+        const loaded = await this.ensureLoaded('interstitial');
         if (loaded) {
           await notice(this.interstitial.noticeKey, this.interstitial.noticeSec);
           const r = await this.platform.ads.show('interstitial');

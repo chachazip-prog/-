@@ -1865,10 +1865,11 @@ export class GameScene extends Phaser.Scene {
       if (btn) { btn.b.setVisible(false); btn.b.enabled = false; }
       void this.notifyDailyCap();
       if (this.salaryText) { setPixelText(this.salaryText, str.t('result.salary', { n: this.salaryNow() })); placeText(this.salaryText, LOGICAL_WIDTH / 2, this.salaryText.y + 6, 0.5, 0.5); }
-    } else {
-      btn?.b.setEnabled(true);
-      if (r === 'unavailable') this.showOverlayToast(str.t('ad.continue_unavailable'));
-    }
+    } else if (r === 'unavailable') {
+      // A-08: 로드 실패·미지원 = 버튼 숨김(재시도 간격 동안 다시 제안하지 않음), 보상 없음
+      if (btn) { btn.b.setVisible(false); btn.b.enabled = false; }
+      this.showOverlayToast(str.t('ad.continue_unavailable'));
+    } else btn?.b.setEnabled(true);
   }
 
   /** D-066: 하루 보상형 상한 도달 안내(ads.rewarded.dailyCapReachedKey). 같은 날 1회 */

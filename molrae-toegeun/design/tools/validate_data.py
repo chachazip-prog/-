@@ -2132,6 +2132,49 @@ if SOC_:
     if not (0 < SOC_.get("server", {}).get("socialWriteCutoffRatio", 1) <= 0.7):
         err("social.server.socialWriteCutoffRatio: 0~0.7(진행 저장·주문 쓰기 몫 보호)")
     SOC_REPORT.append(f"소셜 {'켜짐' if SOC_.get('enabled') else '꺼짐'} · 한마디 {len(rx_)} · 쪽지 문구 {len(ph_)} · 고스트 경로 ≤ {rec_.get('maxPathBytes')}B(필요 {need_}) · 최고 속도 차이 {vmax_:.1f}/7")
+# ── T-259 출시 플래그(켬 상태 전제) + 등급 표시 ──
+LAUNCH_REPORT = []
+SRV_ = T.get("server", {})
+if SRV_.get("enabled") is not False or any(v_ is not False for v_ in SRV_.get("features", {}).values()):
+    err("server: enabled·features 전부 false(출시 빌드 서버 끔, D-200)")
+if SOC_.get("enabled") and not SRV_.get("enabled"):
+    err("social.enabled true인데 server.enabled false(소셜은 서버 필요)")
+RAD_ = T["ads"].get("iap", {}).get("remove_ads", {})
+if RAD_.get("enabledUntilBusinessApproved") is not False:
+    err("ads.iap.remove_ads.enabledUntilBusinessApproved: false 필요(결제 꺼짐, D-028)")
+if IT_ and IT_.get("enabled"):
+    # 아이템 켬 = 광고로만 획득: item_grant 보상형 자리 존재·플래그 items, 결제 경로 꺼짐
+    ig_ = T["ads"].get("rewarded", {}).get("placements", [])
+    ig_ = {p_.get("id"): p_ for p_ in ig_} if isinstance(ig_, list) else ig_
+    if "item_grant" not in ig_ or ig_["item_grant"].get("featureFlag") != "items":
+        err("items.enabled true: ads.rewarded.placements.item_grant(featureFlag items) 필요(광고 획득 경로)")
+    if IT_.get("iap", {}).get("enabledUntilBusinessApproved") is not False:
+        err("items.enabled true: items.iap 결제 경로는 false 유지")
+    if (IT_.get("limits", {}).get("adGrantPerTypePerDay") or 0) < 1:
+        err("items.enabled true: limits.adGrantPerTypePerDay ≥ 1(광고 외 획득 경로 없음)")
+for p_, on_ in (("layout", T["layout"].get("enabled")), ("layout.genderFacilities", T["layout"].get("genderFacilities", {}).get("enabled")),
+                ("missions", T["missions"].get("enabled")), ("items", (IT_ or {}).get("enabled")),
+                ("days.stages", (T["days"].get("stages") or {}).get("enabled")), ("rules.leaderboard", (LB_ or {}).get("enabled")),
+                ("rules.companyName", CN_.get("enabled")), ("rules.helper", (HP_ or {}).get("enabled"))):
+    LAUNCH_REPORT.append(f"{p_} {'켬' if on_ else '끔'}")
+if T["layout"].get("genderFacilities", {}).get("enabled") and not T["layout"].get("enabled"):
+    err("layout.genderFacilities 켬은 layout.enabled(생성 맵) 켬 전제(groupReplace는 생성기 안에서만)")
+RT_ = rules.get("rating")
+if not isinstance(RT_, dict):
+    err("rules.rating 없음(T-259 브릿지 뷰 등급 표시, R-02)")
+else:
+    if not isinstance(RT_.get("showSec"), (int, float)) or not (3 <= RT_["showSec"] <= 5):
+        err("rules.rating.showSec: 3~5초(R-03 [추정])")
+    if not isinstance(RT_.get("contentInfo"), list) or set(RT_["contentInfo"]) - {"sexual", "violence", "fear", "language", "drug", "crime", "gambling"}:
+        err("rules.rating.contentInfo: 배열, 허용값 sexual·violence·fear·language·drug·crime·gambling")
+    if RT_.get("grade") not in ("", "all", "12", "15", "adult") or not isinstance(RT_.get("number"), str):
+        err("rules.rating.grade: ''·all·12·15·adult, number 문자열")
+    if RT_.get("enabled") and (not RT_.get("grade") or not RT_.get("number").strip()):
+        err("rules.rating.enabled true: grade·number 필수(등급분류번호 받은 뒤 켬)")
+    if not RT_.get("enabled"):
+        warns.append("rules.rating.enabled false: 출시 빌드 전에 등급분류번호 입력 후 켜야 함(R-02 차단)")
+    LAUNCH_REPORT.append(f"등급 표시 {'켬' if RT_.get('enabled') else '끔'} {RT_.get('showSec')}초")
+print("출시 플래그(T-259): " + " · ".join(LAUNCH_REPORT) + f" · 서버 {'켬' if SRV_.get('enabled') else '끔'} · 결제 끔")
 for line_ in SOC_REPORT:
     print("소셜(T-240): " + line_)
 for line_ in FUN_REPORT:

@@ -74,7 +74,7 @@ export function createPrepV4(scene: Phaser.Scene, day: number, variant: PlayerVa
           busy = false;
           if (!scene.scene.isActive()) return;
           if (r === 'rewarded') { skipCeo = true; pass.setVisible(false); setPixelText(ceoLine, str.t('prep.ceo_none')); }
-          else { pass.setEnabled(p?.onNotEarned === 'keep_visit_button_reenabled'); const k = r === 'not_completed' ? p?.notCompletedKey : p?.unavailableKey; if (k && str.has(k)) toast.show(str.t(k)); }
+          else { if (r === 'unavailable') pass.setVisible(false); else pass.setEnabled(p?.onNotEarned === 'keep_visit_button_reenabled'); const k = r === 'not_completed' ? p?.notCompletedKey : p?.unavailableKey; if (k && str.has(k)) toast.show(str.t(k)); }
         });
       } });
     });
