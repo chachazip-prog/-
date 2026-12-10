@@ -850,6 +850,21 @@
     "counter.today": "오늘 전국 칼퇴 {n}번",
     "counter.today_plus": "오늘 전국 칼퇴 {n}번 넘게",
     "counter.share_line": "오늘 전국 칼퇴 {n}번 중 하나",
+    "rating.grade.all": "전체이용가",
+    "rating.grade.12": "12세이용가",
+    "rating.grade.15": "15세이용가",
+    "rating.grade.adult": "청소년이용불가",
+    "rating.number": "등급분류번호 {n}",
+    "rating.content": "내용정보 {list}",
+    "rating.content.sexual": "선정성",
+    "rating.content.violence": "폭력성",
+    "rating.content.fear": "공포",
+    "rating.content.language": "언어",
+    "rating.content.drug": "약물",
+    "rating.content.crime": "범죄",
+    "rating.content.gambling": "사행성",
+    "share.result.leave": "{n}일차 칼퇴 성공! 별 {stars}개, 칭호는 '{title}'. 오늘도 몰래 퇴근했어요",
+    "share.result.overtime": "{n}일차 야근 확정… 별 {stars}개, 칭호는 '{title}'. 그래도 내일이 있어요",
     "ghost.saved_note": "도전장은 보관함에 넣어 뒀어요",
     "ghost.practice_label": "체험 판",
     "ghost.practice_note": "체험 판은 기록이 남지 않고 아이템도 쓸 수 없어요",
@@ -1032,7 +1047,9 @@
     "shareText": {
       "keys": [
         "invite.share_text",
-        "ghost.share_text"
+        "ghost.share_text",
+        "share.result.leave",
+        "share.result.overtime"
       ],
       "forbiddenWords": [
         "지급",

@@ -119,6 +119,7 @@
       "_t180Note": "D-148: 광고 제거 청약철회 기본안 = 7일 안 취소 가능, 취소 시 광고 복귀(결제를 켜기 전 오너 확정, 제한하려면 전문가 확인). 복원은 광고 제거만(아이템은 기기 저장이라 복원 대상 아님)",
       "_t177Note": "D-138·D-145: 전면광고 + 이어하기 광고 제거, 가격 2,900원 유지(오너). keepsRewarded(true)는 개발 호환용으로 그대로 두고, 남는 보상형 자리 목록은 새 키 keepsRewardedPlacements(스키마 2 유지, 키 교체 없음). 이어하기는 광고 없이 '바로 이어하기'로 남음(continue.freeWhenEntitled). 결제는 사업자 확정 후(D-028)" }
   },
+  "loadRetry": { "baseSec": 30, "maxSec": 300, "timeoutSec": 8, "_why": "T-264: 광고 불러오기 실패 시 재시도 간격(baseSec에서 시작해 2배씩, maxSec 상한)과 불러오기 제한 시간. 플레이 중에는 재시도·표시 없음(neverDuringPlay), 실패하면 해당 자리 버튼 숨김(onAdUnavailable). 간격 수치는 개발 구현 기준, 값만 여기서 조정" },
   "counters": {
     "persist": ["installDate", "gamesPlayedLifetime", "gamesSinceLastInterstitial", "interstitialShownToday", "lastInterstitialAt", "rewardedShownToday", "rewardedByPlacementToday"],
     "storage": "apps_in_toss_storage"

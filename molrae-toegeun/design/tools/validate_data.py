@@ -2159,6 +2159,11 @@ for p_, on_ in (("layout", T["layout"].get("enabled")), ("layout.genderFacilitie
     LAUNCH_REPORT.append(f"{p_} {'켬' if on_ else '끔'}")
 if T["layout"].get("genderFacilities", {}).get("enabled") and not T["layout"].get("enabled"):
     err("layout.genderFacilities 켬은 layout.enabled(생성 맵) 켬 전제(groupReplace는 생성기 안에서만)")
+LR_ = T["ads"].get("loadRetry")
+if not isinstance(LR_, dict) or not all(isinstance(LR_.get(k_), (int, float)) and not isinstance(LR_.get(k_), bool) for k_ in ("baseSec", "maxSec", "timeoutSec")):
+    err("ads.loadRetry: baseSec·maxSec·timeoutSec 숫자 필요(T-264)")
+elif not (5 <= LR_["baseSec"] <= LR_["maxSec"] <= 600 and 3 <= LR_["timeoutSec"] <= 15):
+    err("ads.loadRetry: 5 <= baseSec <= maxSec <= 600, 3 <= timeoutSec <= 15(T-264)")
 RT_ = rules.get("rating")
 if not isinstance(RT_, dict):
     err("rules.rating 없음(T-259 브릿지 뷰 등급 표시, R-02)")
