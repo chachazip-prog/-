@@ -1,7 +1,7 @@
 {
   "schemaVersion": 3,
   "_comment": "데일리 미션 풀 × 변형(modifier) (REQ-015, D-076, T-142). 규칙서 design/gdd-v3-procedural.md §5, 스키마 design/data-schema-v3-draft.md §5. 개발 T-144 MissionModifier·parseModifiers 형식에 맞춤. 🔶 모든 보상 배수는 행동 결과에 대해 결정적. 변형 추첨은 날짜 시드 난도 연출 확률(보상 확률 아님)",
-  "enabled": false,
+  "enabled": true,
   "_enabledNote": "개발 연동 전까지 false. true가 되면 poolByRank·combination·authoredOverlays가 days 계획에 반영됨",
   "appliesFromDay": 6,
   "missionPool": {

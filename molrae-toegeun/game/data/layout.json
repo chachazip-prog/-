@@ -1,7 +1,7 @@
 {
   "schemaVersion": 3,
   "_comment": "모듈 조립형 사무실 생성기 입력(D-074·D-076·D-080, REQ-013·014, T-142). 규칙서 design/gdd-v3-procedural.md, 스키마 design/data-schema-v3-draft.md. 개발 T-144(layoutGen·levelProvider·devTour)의 이름·형식에 맞춤. 프로토 검증: 3~200일 198일 중 197일 생성 통과(폴백 3일 원인은 missions.json 조합 규칙으로 차단), 시도 평균 1.5~4.8회",
-  "enabled": false,
+  "enabled": true,
   "_enabledNote": "개발 연동 전까지 false. 지금 개발 levelProvider는 enabled=true를 보면 임시 모듈(DEV_LAYOUT_MODULES)로 생성을 켬 → 이 파일 모듈을 읽도록 연동(T-144 후속)한 뒤 PM이 true로 전환",
   "authoredMapDays": 2,
   "sourceMapId": "office_floor_1",
@@ -3560,7 +3560,7 @@
     }
   },
   "genderFacilities": {
-    "enabled": false,
+    "enabled": true,
     "_enabledNote": "개발 연동(T-145 이후) + QA 측정(§6) 뒤 PM이 layout.enabled와 함께 결정(D-086). false면 기존 mid_rest_meet(화장실 1곳) 그대로이고 새 모듈·변형·방해 필드는 모두 무시",
     "resolve": "player_relative",
     "fromDay": 3,

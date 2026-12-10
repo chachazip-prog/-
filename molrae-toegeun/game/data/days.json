@@ -1025,7 +1025,7 @@
     }
   },
   "stages": {
-    "enabled": false,
+    "enabled": true,
     "_enabledNote": "T-177 기능 플래그. false면 지금처럼 타이틀 '{n}일차 출근'만(출근부·HUD 일차 표시 없음). 판 안 동작과 무관",
     "careerTotalDays": 64,
     "_careerTotalNote": "D-146 Q1 A: 승진 구간 인턴~부장 = max(ranks[*].dayRange[1]). 검사기가 ranks와 대조. 65일차부터 임원 엔드리스(따로 표기)",
