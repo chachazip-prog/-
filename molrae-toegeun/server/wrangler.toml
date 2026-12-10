@@ -1,0 +1,48 @@
+# 몰래퇴근 서버(B안, D-182). 계정은 반드시 Workers Free 플랜 유지(한도 초과 시 요금 대신 요청 실패).
+# 배포 절차·비밀값은 README.md 참고. 아래 id 값은 오너가 생성 후 채운다.
+name = "molrae-toegeun-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+MODE = "mock"                 # 인증서 확보 후 "toss"
+ALLOWED_ORIGINS = ""          # 미니앱 Origin(앱인토스 문서의 SDK 3.x 기준 값) 쉼표 구분
+DAILY_WRITE_BUDGET = "40000"  # D1 무료 쓰기 한도(일 10만 행)의 절반 이하
+MAX_SAVE_BYTES = "16384"
+SESSION_TTL_SEC = "2592000"
+INVITE_CREATE_PER_DAY = "10"
+INVITE_MAX_ACCEPTS = "20"
+INVITE_TTL_DAYS = "30"
+SAVE_TTL_DAYS = "400"
+SOCIAL_WRITE_CUTOFF = "0.6"   # T-242 소셜 쓰기는 하루 예산의 60%까지(넘으면 소셜만 503)
+GHOST_TTL_DAYS = "30"
+GHOST_CREATE_PER_DAY = "5"
+NOTE_TTL_DAYS = "14"
+NOTE_PER_DAY = "2"
+NOTE_FLOOR_MAX = "60"
+NOTE_VOTES_PER_DAY = "10"
+SOCIAL_SYNC_MIN_SEC = "600"
+SOCIAL_CACHE_SEC = "300"
+ORDER_RETAIN_DAYS = "1827"   # 주문 기록 5년(전자상거래법 시행령 제6조, D-185)
+CONFIG_CACHE_SEC = "300"
+TOSS_API_BASE = "https://apps-in-toss-api.toss.im"
+TOSS_ORDER_STATUS_PATH = ""   # [추정] 주문 상태 조회 경로, 문서 확인 후 기입
+PAUSED = "0"                  # "1"이면 전체 일시 중지
+
+[[d1_databases]]
+binding = "DB"
+database_name = "molrae-db"
+database_id = "REPLACE_AFTER_CREATE"
+
+[[kv_namespaces]]
+binding = "CONFIG"
+id = "REPLACE_AFTER_CREATE"
+
+# 인증서 확보 후 주석 해제: npx wrangler mtls-certificate upload --cert cert.pem --key key.pem --name toss-partner
+# [[mtls_certificates]]
+# binding = "TOSS_MTLS"
+# certificate_id = "REPLACE_AFTER_UPLOAD"
+
+[triggers]
+crons = ["17 18 * * *"]       # 매일 03:17 KST 정리

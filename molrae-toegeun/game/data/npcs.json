@@ -1,0 +1,634 @@
+{
+  "schemaVersion": 2,
+  "_comment": "NPC 4종(탑다운 v2). sim 블록은 개발 NpcDef 필드명. 경로는 patrols.json, 방해 행동 규칙은 interrupts.json. D-037 사원증 줄: 경비 검정, 정의로운 동료 파랑, 공범 초록, 인사팀 보라(빨강·주황 금지). 근거: design/gdd.md §8.",
+  "npcs": [
+    {
+      "id": "security_guard",
+      "spriteKey": "guard",
+      "variants": [{"id": "m", "gender": "male", "spriteKey": "guard_m"}, {"id": "f", "gender": "female", "spriteKey": "guard_f"}],
+      "casting": {"mode": "rotate", "rule": "relation_block2", "_why": "경비팀 교대 근무 설정. 게이트 역할만 있고 성별 무관 메카닉 없음"},
+      "nameKey": "npc.security_guard.name",
+      "codexKey": "codex.npc.security_guard",
+      "role": "gate",
+      "renderRole": "guard",
+      "mvp": true,
+      "unlockRank": "intern",
+      "firstDay": 1,
+      "props": [
+        "lanyard_black",
+        "cap",
+        "radio"
+      ],
+      "defaultPatrol": "p_guard_gatehall",
+      "sim": {
+        "cone": {
+          "range": 4,
+          "halfAngleDeg": 35
+        },
+        "speedTilesPerSec": 1.2,
+        "gazeMultiplier": 0.6,
+        "tellSec": 0.5,
+        "tellSecRange": [
+          0.5,
+          0.5
+        ],
+        "lookSec": 1.2,
+        "lookSecRange": [
+          1.2,
+          1.2
+        ],
+        "lookChance": 0.5,
+        "walkTellSfx": {
+          "lookAround": "sfx_look_swish",
+          "glanceBack": "sfx_look_swish",
+          "cornerTurn": "sfx_look_swish",
+          "stopLook": "sfx_look_swish",
+          "onScreenOnly": true
+        },
+        "glanceBackChancePerTile": 0.04,
+        "coneActiveIn": [
+          "walk",
+          "wait",
+          "tell",
+          "look"
+        ],
+        "talk": {
+          "radius": 1.5,
+          "noticeRadius": 1.7,
+          "_t183TalkNote": "T-183(QA T-168 §5, 목표 gdd-v3 §3-6): radius 1.1 → 1.5, noticeRadius 2.0 → 1.7, catchRadius 1.6 → 2.0. 무반응(직진 봇) 성립 56.7%의 취소 원인은 '그냥 지나감(missed)' 27%: 게이트 접근 경로가 경비 옆 1.1칸 안을 안 지나는 날이 많았음. 전조를 조금 더 가까이서 시작(1.7)하고 붙잡는 반경을 넓혀 경로가 경비 옆을 스치기만 해도 성립. 실험(1~13일 INT-07 날 × 30시드, 맵 불변): 직진 봇 성립 59.3 → 77.5%(missed 35 → 5건), 위장 봇(반응 0.38초) 취소 73 → 54%(기준 ≥ 35% 유지), 칼퇴율 변화 ±1%p. radius < catchRadius ≤ radius × 2(1.5 < 2.0 ≤ 3.0) 충족. 남은 취소는 대부분 'disguised'(게이트 한 칸 앞 정지·사용 보정, 코드·봇 동작)로 데이터 범위 밖. 🧪 QA: 18시 전 접근 무반응 성립률 ≥ 75%, 0.3초 반응 회피 취소율 ≥ 35%",
+          "tellSec": 0.5,
+          "durationSec": 1.5,
+          "cooldownSec": 6,
+          "nodShortenSec": 0.0,
+          "minDurationSec": 1.5,
+          "onlyWhen": "leave_phase_before_1800",
+          "enabledBy": "INT-07",
+          "skipIfPlayerDisguised": true,
+          "approachMotion": true,
+          "warnSec": 0.5,
+          "catchRadius": 2.0,
+          "releaseSec": 1.0,
+          "warnLineKey": "int.guard_early_question.tell",
+          "dodgedLineKey": "talk.dodged_guard",
+          "zone": {
+            "type": "gate_approach",
+            "pathTilesToGateUse": [1, 6],
+            "startOnlyInZone": true,
+            "noStartWhileAtGate": true,
+            "tellSurvivesGateArrival": true,
+            "gateStageHoldWhileTalk": true,
+            "_t156Note": "T-156 규칙 결정(경비 말걸기 = 게이트 '앞 접근 구간' 전용). ① 시작 조건: 플레이어가 현재 이동 경로상 gate_use까지 남은 칸 1~6칸(4방향 A*, gate_use 칸 제외) 안에서 움직이는 중 + 경비가 noticeRadius 안. 그 밖에서는 경비 말걸기 전조를 시작하지 않음 ② 게이트 대기(gate_use에 서서 막대를 보는 중 = 위장, BUG-012)에는 새 전조를 시작하지 않음 — 게이트 타이밍 미니게임과 말걸기가 겹치면 두 입력이 충돌해 불공정 ③ 접근 구간에서 시작한 전조는 플레이어가 전조 중 gate_use에 도착해도 취소하지 않고 기존 전조 끝 판정(rules.talk._resolveRule)을 그대로 함. 이때 위장 판정은 '게이트 도착 = 위장'을 쓰지 않고 도착 전 마지막 이동 상태로 봄(전조를 보고도 그냥 걸어 들어온 것이므로) ④ 성립하면 게이트 단계(막대 시작·시도 횟수)는 말걸기가 끝날 때까지 보류, 시도 횟수 소모 없음. 📐 6칸 = 3.0타일/초로 2.0초. 전조 0.5초가 끝나기 전에 게이트에 닿지 않으려면 전조 시작 시 남은 거리 ≥ 1.5칸이 필요하고, noticeRadius 2.0 안에서 경비가 알아챌 시간 1.5초를 더한 값. V10 ②(게이트 2~5타일 안 엄폐 칸)와 겹쳐서 '엄폐 칸에서 멈추면 안 붙잡힘(skipIfPlayerDisguised)'이 그대로 대응 수단. 🧪 QA: 18시 전 접근 무반응 성립률 ≥ 75%(rules.talk.catchRadiusRule), 0.3초 반응 회피 취소율 ≥ 35%, 게이트 대기 중 경비 전조 시작 0회"
+          }
+        }
+      },
+      "gate": {
+        "useSpot": "gate_use",
+        "markerCycleSec": 1.2,
+        "windowRatio": 0.22,
+        "maxAttempts": 3,
+        "beepSuspicion": 0.1,
+        "beepAttractsGuardLook": true,
+        "failSfx": "sfx_gate_beep",
+        "okSfx": "sfx_gate_ok",
+        "failVisual": "gate_fail_flash",
+        "failVisualSec": 0.6,
+        "failShowsAttemptsLeftKey": "hud.gate_attempts_left",
+        "okVisual": "gate_pass_flash",
+        "okTextKey": "hud.gate_ok",
+        "firstTryWindowMultiplierOnDay1": 2.0,
+        "windowCenter": 0.5,
+        "markerMotion": "ping_pong",
+        "waitingCountsAsDisguised": true,
+        "_t134Note": "T-134 확정: 판정 창은 막대 가운데(0.5) 고정, 마커는 0→1→0 왕복(markerCycleSec 한 주기). 랜덤 위치는 실력이 아닌 운이 되므로 쓰지 않음. 게이트 사용 칸에 서서 막대를 보는 동안은 멈춘 상태 = 위장(anyStopIsDisguised)이고, 위장 정체 규칙(콘 안 3초 초과 0.03×배율, 경비 0.6 → 0.018/초)은 그대로 적용 → 오래 머뭇거리면 조금씩 오름. 이 단계의 탭은 전부 게이트 시도(이동 아님)."
+      },
+      "frozenByCeo": true,
+      "reactionKeys": [
+        "react.security_guard.gate_fail",
+        "react.security_guard.early"
+      ],
+      "rankScaling": {
+        "manager": {
+          "start": {
+            "gate.windowRatio": 0.215
+          },
+          "end": {
+            "gate.windowRatio": 0.205
+          }
+        },
+        "deputy_general_manager": {
+          "start": {
+            "gate.windowRatio": 0.205
+          },
+          "end": {
+            "gate.windowRatio": 0.195
+          }
+        },
+        "general_manager": {
+          "start": {
+            "gate.windowRatio": 0.195
+          },
+          "end": {
+            "gate.windowRatio": 0.185
+          }
+        },
+        "executive": {
+          "start": {
+            "gate.windowRatio": 0.185
+          },
+          "end": {
+            "gate.windowRatio": 0.185
+          }
+        }
+      },
+      "_t165GateNote": "T-165(D-125): 과장 이상 보간값 모두 +0.015(0.20→0.215 … 0.17→0.185). T-141 31일 이후 칼퇴 약 31%, 야근 원인의 60%가 게이트 3회 실패(676판). 직급 보간이 직급 단위 선형이라 '31일부터'를 정확히 자를 수 없어 과장 첫날(28일)부터 적용(28~30일 3일 포함). 인턴·사원·대리 0.22는 그대로라 1~10일 칼퇴 72.0%(합격선 2)는 영향 없음. 🧪 QA: 31~60·61~200일 칼퇴율, 게이트 3회 실패 판 수",
+      "_t139GateNote": "T-139(QA 제안 ③): 기본 windowRatio 0.22(인턴·사원·대리)는 유지, 과장 이상 보간만 완화(0.18→0.16 … 0.14 → 0.20→0.19 … 0.17). 0.28 안은 T-140 코드에서 1~10일 칼퇴 88%(목표 70~80 초과), 0.24·0.25도 85%로 초과. 0.22 유지 시 77%. 생성일(31~60일) 게이트 3회 실패가 야근의 큰 원인이라 높은 직급만 완화. 🧪 QA: 직급별 게이트 3회 실패율, 합격선 2",
+      "_toneNote": "유능하고 친절한 프로. 놀림·무시 연출 금지. 시선 배율 0.6: '퇴근하시나 보다' 정도로 덜 무서움.",
+      "_designNote": "PM 공지 4) 출구 앞을 순찰하며 게이트 사용 칸을 콘으로 덮음 → 게이트 태그 직전에 멈춤·위장 타이밍을 요구. 18시 전에 다가가면 '벌써 퇴근하세요?'(INT-07)."
+    },
+    {
+      "id": "snitch",
+      "spriteKey": "snitch",
+      "variants": [{"id": "m", "gender": "male", "spriteKey": "snitch_m"}, {"id": "f", "gender": "female", "spriteKey": "snitch_f"}],
+      "casting": {"mode": "rotate", "rule": "relation_block2", "_why": "T-183(D-152, D-090 중 이 역할 고정 지정 대체): 같은 팀 동료(매일 등장, 화면 노출 약 25%)라 고정 남성이면 G8(화면 노출 가중 여성 비율 0.45~0.55)이 0.36에 묶임(BUG-029). 회전으로 바꿔 남녀 각 50%. '고자질 = 특정 성별' 연상은 회전이라 어느 쪽에도 쌓이지 않음(톤 가이드: 눈치 없는 정의파, 악역 아님). 남녀 시트는 D-112로 이미 있음. 메카닉 차이 없음", "_t090Note": "옛 값: fixed m(D-090)"},
+      "nameKey": "npc.snitch.name",
+      "codexKey": "codex.npc.snitch",
+      "role": "obstruct",
+      "renderRole": "snitch",
+      "mvp": true,
+      "unlockRank": "staff",
+      "firstDay": 8,
+      "ambientFromDay": 1,
+      "props": [
+        "lanyard_blue",
+        "clipboard_small",
+        "glasses_round"
+      ],
+      "defaultPatrol": "p_snitch_seat",
+      "sim": {
+        "cone": {
+          "range": 3,
+          "halfAngleDeg": 45
+        },
+        "speedTilesPerSec": 1.5,
+        "gazeMultiplier": 0.0,
+        "tellSec": 0.5,
+        "tellSecRange": [
+          0.5,
+          0.5
+        ],
+        "lookSec": 1.5,
+        "lookSecRange": [
+          1.5,
+          1.5
+        ],
+        "lookChance": 1.0,
+        "glanceBackChancePerTile": 0.0,
+        "idleSecRange": [
+          5.0,
+          8.0
+        ],
+        "coneActiveIn": [
+          "look"
+        ],
+        "spot": {
+          "dwellSec": 0.4,
+          "triggerStates": [
+            "activity",
+            "leaving_with_bag"
+          ],
+          "startsInterrupt": "INT-03"
+        }
+      },
+      "frozenByCeo": true,
+      "reactionKeys": [
+        "react.snitch.reported",
+        "react.snitch.snack",
+        "react.snitch.doubt"
+      ],
+      "rankScaling": {
+        "staff": {
+          "start": {
+            "sim.idleSecRange": [
+              6.0,
+              9.0
+            ]
+          },
+          "end": {
+            "sim.idleSecRange": [
+              5.5,
+              8.5
+            ]
+          }
+        },
+        "assistant_manager": {
+          "start": {
+            "sim.idleSecRange": [
+              5.0,
+              8.0
+            ]
+          },
+          "end": {
+            "sim.idleSecRange": [
+              5.0,
+              8.0
+            ]
+          }
+        },
+        "manager": {
+          "start": {
+            "sim.idleSecRange": [
+              4.5,
+              7.5
+            ],
+            "sim.speedTilesPerSec": 1.6
+          },
+          "end": {
+            "sim.idleSecRange": [
+              4.5,
+              7.0
+            ],
+            "sim.speedTilesPerSec": 1.7
+          }
+        },
+        "deputy_general_manager": {
+          "start": {
+            "sim.idleSecRange": [
+              4.5,
+              7.0
+            ],
+            "sim.speedTilesPerSec": 1.7
+          },
+          "end": {
+            "sim.idleSecRange": [
+              4.0,
+              7.0
+            ],
+            "sim.speedTilesPerSec": 1.7
+          }
+        },
+        "general_manager": {
+          "start": {
+            "sim.idleSecRange": [
+              4.0,
+              7.0
+            ],
+            "sim.speedTilesPerSec": 1.7
+          },
+          "end": {
+            "sim.idleSecRange": [
+              4.0,
+              6.5
+            ],
+            "sim.speedTilesPerSec": 1.7
+          }
+        },
+        "executive": {
+          "start": {
+            "sim.idleSecRange": [
+              4.0,
+              6.5
+            ],
+            "sim.speedTilesPerSec": 1.7
+          },
+          "end": {
+            "sim.idleSecRange": [
+              4.0,
+              6.5
+            ],
+            "sim.speedTilesPerSec": 1.7
+          }
+        }
+      },
+      "_toneNote": "악역이 아니라 '눈치 없는 정의파'. 간식을 받으면 금방 풀리는 허당. 따돌림·괴롭힘 연출 금지. 화면 표시명은 '정의로운 동료', snitch는 내부 ID만.",
+      "_designNote": "1~7일차는 자리에 앉아만 있는 배경 동료(ambient, 상호작용 없음) → 처음부터 사무실이 붐벼 보이게. 콘은 의심을 올리지 않고 '보고 달리기' 트리거만."
+    },
+    {
+      "id": "accomplice",
+      "spriteKey": "accomplice",
+      "variants": [{"id": "m", "gender": "male", "spriteKey": "accomplice_m"}, {"id": "f", "gender": "female", "spriteKey": "accomplice_f"}],
+      "casting": {"mode": "fixed", "variant": "m", "_why": "같은 팀 커피 메이트(매일). 고정", "_t183Note": "T-183(D-152 적용 중 PM 확인 요청): 정의로운 동료와 함께 회전하면 G8(화면 노출 가중 여성 비율, 3~60일 × 2시드, T-182 코드) 0.602로 상한 0.55 초과, 검사기 전체 출연 여성 비율 0.5504로 상한 초과. 팀장 1번(여, 노출 28%)이 이미 크게 기여하기 때문. 정의로운 동료만 회전하면 G8 0.48~0.49 예상이라 이 역할은 남성 고정 유지. 공범도 회전하려면 팀장 배정을 같이 손봐야 함(보고서 참조)"},
+      "nameKey": "npc.accomplice.name",
+      "codexKey": "codex.npc.accomplice",
+      "role": "assist",
+      "renderRole": "accomplice",
+      "mvp": true,
+      "unlockRank": "staff",
+      "firstDay": 7,
+      "ambientFromDay": 1,
+      "props": [
+        "lanyard_green",
+        "tumbler",
+        "headphones_neck"
+      ],
+      "defaultPatrol": "p_accomplice_seat",
+      "sim": {
+        "cone": {
+          "range": 0,
+          "halfAngleDeg": 0
+        },
+        "speedTilesPerSec": 3.0,
+        "gazeMultiplier": 0.0,
+        "tellSec": 0.5,
+        "lookSec": 0.0,
+        "lookChance": 0.0,
+        "glanceBackChancePerTile": 0.0,
+        "coneActiveIn": []
+      },
+      "offer": {
+        "eventIds": [
+          "coffee",
+          "snack"
+        ],
+        "offerProb": 0.6,
+        "authoredDaysScriptedOnly": true,
+        "offerRollStream": "npc",
+        "_offerNote": "1~15일차(수작업 날)는 offerProb를 굴리지 않고 days.authoredDays[].scripted의 accomplice_offer만 사용(모두 같은 날 같은 제안, 컴플라이언스 T-132). 16일차부터는 시드 day-{day}-npc 스트림으로 판정 → 같은 날은 모든 플레이어가 같은 결과. 제안 여부는 연출일 뿐 보상은 결정적",
+        "offerSec": 2.5,
+        "maxPerDay": 1,
+        "acceptInput": "tap_bubble",
+        "trigger": {
+          "coffee": "leave_seat",
+          "snack": "start_activity",
+          "forced": "unlock",
+          "_note": "T-171(D-131, control-dpad.md §4-5): 칩 톡이 더는 이동이 아니라서 제안 시점을 옮김. coffee = 커피가 열린 뒤 자리에서 처음 일어날 때, snack = 간식을 시작할 때(첫 입 전까지만 받음, T-136 ①), forced(7·10·12·14일차 수작업 강제 제안) = 그 미션이 열리는 순간부터 확정 때까지. 수락은 말풍선 톡 또는 행동 버튼(action.accept, 우선순위 6). 제안 여부·효과는 결정적(offerRollStream)"
+        },
+        "startsInterrupt": "INT-12",
+      "forcedHoldsUntil": "mission_commit",
+      "endsAtMissionCommit": true,
+      "missionCommit": {
+        "awayFromDesk": "activity_start",
+        "atDesk": "first_input"
+      },
+      "_t136Note": "T-136 확정: 제안은 '미션 확정(commit)' 순간 끝남. 원정 미션(커피)은 장소에 도착해 활동이 시작될 때, 자리 미션(간식)은 첫 입(첫 탭)을 할 때. forced(수작업 날 scripted)는 시간 제한 없이 commit까지 유지, 일반 제안은 offerSec 2.5초와 commit 중 먼저 오는 쪽. 간식은 칩 탭 즉시 활동이 시작되므로 '활동 시작'을 기준으로 하면 제안이 활동 중에도 남아 첫 입 전후가 모호해짐 → 첫 입 전까지만 수락 가능하게 해서 events.snack.accompliceEffect(한 입 수 ×1.5)를 수락 순간 남은 입 수에 깔끔히 적용(첫 입 전이라 bites 0). 수락하면 그 미션의 accompliceEffect를 수락 시점에 적용"
+      },
+      "effects": {
+        "rewardMultiplier": 2.0,
+        "suspicionGainMultiplier": 1.25,
+        "hitboxIncludesAccomplice": true,
+        "lookoutCoughLeadSec": 0.3,
+        "lookoutRadiusTiles": 6
+      },
+      "frozenByCeo": true,
+      "reactionKeys": [
+        "react.accomplice.caught_together"
+      ],
+      "rankScaling": {},
+      "_designNote": "합류하면 1타일 뒤를 따라와 '맞는 면적'이 2배(공범이 콘에 걸려도 내가 걸린 것으로 계산, ×1.25). 대신 반경 6타일 안 상사 전조 0.3초 전에 헛기침으로 미리 알려 줌. 확률은 제안 여부(연출)일 뿐 보상은 결정적."
+    },
+    {
+      "id": "hr_inspector",
+      "spriteKey": "hr",
+      "variants": [{"id": "m", "gender": "male", "spriteKey": "hr_m"}, {"id": "f", "gender": "female", "spriteKey": "hr_f"}],
+      "casting": {"mode": "rotate", "rule": "relation_block2", "_why": "인사팀 점검 담당 교대. '인사팀 = 여성' 편향을 피하려고 회전"},
+      "nameKey": "npc.hr_inspector.name",
+      "codexKey": "codex.npc.hr_inspector",
+      "role": "inspect",
+      "renderRole": "hr",
+      "mvp": true,
+      "unlockRank": "staff",
+      "firstDay": 10,
+      "props": [
+        "lanyard_purple",
+        "clipboard_large",
+        "badge_reader"
+      ],
+      "defaultPatrol": null,
+      "sim": {
+        "cone": {
+          "range": 3,
+          "halfAngleDeg": 35
+        },
+        "speedTilesPerSec": 2.6,
+        "gazeMultiplier": 1.1,
+        "tellSec": 0.6,
+        "tellSecRange": [
+          0.6,
+          0.6
+        ],
+        "lookSec": 2.5,
+        "lookSecRange": [
+          2.5,
+          2.5
+        ],
+        "lookChance": 1.0,
+        "walkTellSfx": {
+          "lookAround": "sfx_look_swish",
+          "glanceBack": "sfx_look_swish",
+          "cornerTurn": "sfx_look_swish",
+          "stopLook": "sfx_look_swish",
+          "onScreenOnly": true
+        },
+        "glanceBackChancePerTile": 0.03,
+        "coneActiveIn": [
+          "walk",
+          "wait",
+          "tell",
+          "look"
+        ],
+        "talk": {
+          "radius": 1.1,
+          "noticeRadius": 2.0,
+          "tellSec": 0.6,
+          "durationSec": 1.5,
+          "cooldownSec": 10,
+          "nodShortenSec": 0.0,
+          "minDurationSec": 1.5,
+          "onlyWhilePlayerAway": true,
+          "enabledBy": "INT-06",
+          "skipIfPlayerDisguised": true,
+          "approachMotion": true,
+          "warnSec": 0.6,
+          "catchRadius": 1.5,
+          "releaseSec": 1.1,
+          "warnLineKey": "int.hr_badge_check.warn",
+          "dodgedLineKey": "talk.dodged_hr"
+        }
+      },
+      "inspection": {
+        "patrolId": "p_hr_attendance",
+        "countdownSec": "eta_to_stop_inspect",
+        "countdownMinSec": 6.0,
+        "inspectSec": 5.0,
+        "mustBeSeated": true,
+        "absentSuspicion": 0.25,
+        "activitySeenUsesCone": true
+      },
+      "frozenByCeo": true,
+      "reactionKeys": [
+        "react.hr_inspector.absent",
+        "react.hr_inspector.caught",
+        "react.hr_inspector.badge"
+      ],
+      "rankScaling": {
+        "staff": {
+          "start": {
+            "spawn.dayChance": 0.4
+          },
+          "end": {
+            "spawn.dayChance": 0.45
+          }
+        },
+        "assistant_manager": {
+          "start": {
+            "spawn.dayChance": 0.6
+          },
+          "end": {
+            "spawn.dayChance": 0.6
+          }
+        },
+        "manager": {
+          "start": {
+            "spawn.dayChance": 0.7
+          },
+          "end": {
+            "spawn.dayChance": 0.7
+          }
+        },
+        "deputy_general_manager": {
+          "start": {
+            "spawn.dayChance": 0.7
+          },
+          "end": {
+            "spawn.dayChance": 0.7
+          }
+        },
+        "general_manager": {
+          "start": {
+            "spawn.dayChance": 0.7
+          },
+          "end": {
+            "spawn.dayChance": 0.7
+          }
+        },
+        "executive": {
+          "start": {
+            "spawn.dayChance": 0.7
+          },
+          "end": {
+            "spawn.dayChance": 0.7
+          }
+        }
+      },
+      "spawn": {
+        "dayChance": 0.4,
+        "maxPerDay": 1,
+        "notDuringCeo": true,
+        "minDayTimeSec": 12
+      },
+      "_toneNote": "규칙을 지키는 깔끔한 프로. 위협·징계 묘사 금지('기록만 남길게요' 수준).",
+      "_designNote": "엘리베이터에서 내려 팀까지 걸어오는 실제 시간(36타일 ÷ 2.6 ≈ 13.8초)이 곧 '자리 복귀 카운트다운' → 숫자와 화면 속 이동이 일치. 화장실(17타일, 5.7초)에서도 넉넉히 돌아올 수 있음."
+    }
+  ],
+  "background": [
+    {
+      "id": "bg_next_team_a",
+      "kind": "ambient_coworker",
+      "renderRole": "background",
+      "sprite": "bg_a",
+      "variants": [{"id": "m", "gender": "male", "spriteKey": "bg_a_m"}, {"id": "f", "gender": "female", "spriteKey": "bg_a_f"}],
+      "casting": {"mode": "rotate", "rule": "relation_block2", "_why": "배경 동료(메카닉 없음). 회전"},
+      "props": ["lanyard_gray"],
+      "fromDay": 1,
+      "untilRank": "manager",
+      "behavior": "sit",
+      "seat": { "x": 2, "y": 15, "facing": "up" },
+      "idleAnims": ["sit_type_0", "sit_stretch_0"],
+      "_artRequest": "있으면 좋음(필수 아님): 기지개·머그 한 모금 앉은 프레임. 없으면 sit_type 2프레임 반복",
+      "idleAnimEverySecRange": [4.0, 8.0],
+      "mechanics": { "cone": false, "talk": false, "suspicion": false, "blocksPlayer": false, "offscreenArrow": false },
+      "frozenByCeo": true,
+      "_designNote": "D-049 배경 동료. 옆 팀 왼쪽 자리에서 타자만 침. 퇴근 동선(x=5 복도) 옆이라 지나갈 때 '사람 많은 사무실' 느낌. 의자 'h'는 원래 점유로 계산하므로 경로 실측(maps.measuredPathsTiles) 변화 없음. untilRank manager: 차장부터는 옆 팀에 팀장 2(tl2_seat)·본부장 동선이 겹쳐 화면 안 8명을 넘을 수 있어 빠짐(검사기 계산 9명) → 그 자리는 빈 의자"
+    },
+    {
+      "id": "bg_pantry_phone",
+      "kind": "ambient_coworker",
+      "renderRole": "background",
+      "sprite": "bg_b",
+      "variants": [{"id": "m", "gender": "male", "spriteKey": "bg_b_m"}, {"id": "f", "gender": "female", "spriteKey": "bg_b_f"}],
+      "casting": {"mode": "rotate", "rule": "relation_block2", "_why": "배경 동료(메카닉 없음). 회전"},
+      "props": ["lanyard_gray"],
+      "fromDay": 1,
+      "untilRank": null,
+      "behavior": "stand",
+      "spot": { "x": 9, "y": 44, "facing": "left" },
+      "idleAnims": ["stand_phone_left_0"],
+      "_artRequest": "있으면 좋음(필수 아님): 서서 휴대폰 보기·피식 웃기 프레임. 없으면 왼쪽 걷기 첫 프레임 정지(실제 프레임 이름은 아트 출력 기준으로 개발이 매핑)",
+      "idleAnimEverySecRange": [5.0, 9.0],
+      "mechanics": { "cone": false, "talk": false, "suspicion": false, "blocksPlayer": false, "offscreenArrow": false },
+      "frozenByCeo": true,
+      "_designNote": "D-049 배경 동료. 탕비실 구석(카운터 옆)에 서서 휴대폰 보며 혼자 피식 웃음 → '다들 조금씩 땡땡이친다'는 공감. 커피 자리(2,43)와 떨어져 있고 겹쳐 지나갈 수 있음. 앞을 보지만 시선 콘 없음"
+    },
+    {
+      "id": "bg_pantry_walker",
+      "kind": "ambient_coworker",
+      "renderRole": "background",
+      "sprite": "bg_c",
+      "variants": [{"id": "m", "gender": "male", "spriteKey": "bg_c_m"}, {"id": "f", "gender": "female", "spriteKey": "bg_c_f"}],
+      "casting": {"mode": "rotate", "rule": "relation_block2", "_why": "배경 동료(메카닉 없음). 회전"},
+      "props": ["lanyard_gray"],
+      "fromDay": 2,
+      "untilRank": null,
+      "behavior": "walk",
+      "speedTilesPerSec": 1.6,
+      "loop": true,
+      "waypoints": [
+        { "x": 3, "y": 41, "waitSec": 2.0 },
+        { "x": 7, "y": 41, "waitSec": 0.0 },
+        { "x": 7, "y": 43, "waitSec": 1.5 },
+        { "x": 3, "y": 43, "waitSec": 0.0 }
+      ],
+      "mechanics": { "cone": false, "talk": false, "suspicion": false, "blocksPlayer": false, "offscreenArrow": false },
+      "frozenByCeo": true,
+      "_designNote": "D-049 배경 동료. 탕비실 안에서만 천천히 맴돎(플레이어 3.0의 절반 남짓 → 위협 NPC와 속도로도 구분). 플레이어와 겹쳐 지나감(blocksPlayer false)이라 커피·간식 동선을 막지 않음. 1일차는 튜토리얼 집중을 위해 앉은 2명만"
+    }
+  ],
+  "walkerV5": {
+    "enabled": true,
+    "_t213Note": "T-213(D-180) 켬. gazeMultiplier 0.5 유지(0.4~1.0 사이에서 6~15일 지표 변화가 잡음 수준 — 사원 걷는 동료는 탕비실 쪽이라 플레이어와 잘 안 만남. 긴장 주 손잡이는 bosses.team_lead.sim.longLook). 🧪 QA 하니스는 걷는 동료 화살표(GameScene lanyard 'walker')를 아직 '화살표'로 세지 않아 선행 미달이 6~15일 24시드에서 6건으로 잡힘 → 하니스 반영 후 재측정 필요",
+    "_note": "T-211(v5 §1-2, D-180, REQ-029·030) 🔧 신규(개발 미구현, enabled=false면 동작 불변 · 기존 background 항목·웨이포인트·mechanics 그대로). 켜면 배경 동료 중 converts 목록을 '걷는 동료'로 바꿈(인원 불변 → V11 8/12 불변, 단 경로 y 범위는 V11에 반영). 걷는 동안 약한 진행 방향 콘, 정지점에서 힐끔(전조 0.5초), 내 자리 뒤 지나가기 엿보기. 의심 = 기존 상태별 값 × gazeMultiplier(멈춤·위장 0/초 불변). 화면 밖 무판정·화살표 선행 0.4초 불변. 6일차부터(인턴 1~5일 불변).",
+    "fromDay": 11,
+    "_t224FromDayNote": "T-224: 6 → 11. QA 하니스가 걷는 동료 화살표에 반응(멈춤)하도록 바뀐 뒤 6~10일 위장 봇 칼퇴 72.5 → 60.0%·적발 5.8 → 10.8%(24시드). 사원 초반(팀장·공범·형태·선물을 배우는 구간)에서 빼고 11일부터",
+    "countByRank": { "staff": 1, "assistant_manager": 2, "manager": 2, "deputy_general_manager": 2, "general_manager": 3, "executive": 3 },
+    "_countNote": "background 인원 안에서 변환만 함(차장~ 배경 2명이면 2명까지). 부장·임원 3은 옆 팀 지나가는 사람(crossCorridor) 포함 상한",
+    "converts": ["bg_pantry_walker", "bg_next_team_a"],
+    "route": { "fromSeatOrSpot": true, "destinations": ["tour_copier", "tour_printer", "tour_pantry", "tour_water"], "sitSecRange": [6.0, 12.0], "stopSecRange": [2.0, 4.0], "speedTilesPerSec": 1.6, "seed": "day-{day}-walker", "fallbackDestinations": ["coffee_use", "meeting_door_w"], "_fallbackNote": "T-213 확정(개발 T-212 제안): tour_* 스팟이 없는 층(수작업 맵 1~2일·layout off)에서 쓸 목적지. 탕비실 커피 자리·회의실 서쪽 문. 둘 다 없으면 변환 안 함(경고)" },
+    "cone": { "range": 2, "halfAngleDeg": 25, "activeIn": ["walk", "glance"], "gazeMultiplier": 0.5, "_t220Note": "T-220: range 3 → 2. 16~30일 위장 봇 적발의 주원인이 걷는 동료(단독 켬 10%, 6시드)였고 range 2면 7.8%·선행 미달 6 → 0. 배율 0.2~0.3도 7.8%지만 선행 미달은 남음" },
+    "glance": { "atStops": true, "tellSec": 0.5, "lookSec": 0.8, "tellVisual": "head_turn", "tellSfx": "sfx_look_swish", "fake": false },
+    "peekBehindSeat": { "enabled": true, "radiusTiles": 2, "warnSec": 0.5, "warnVisual": "shadow_footsteps", "onlyWhileSlackMission": true, "safeIfToggledOrStopped": true, "gazeMultiplier": 0.5 },
+    "crossCorridor": { "fromRank": "assistant_manager", "actor": "bg_next_team_a", "periodSecRange": [15, 25] },
+    "offscreenArrow": { "enabled": true, "lanyard": "gray", "minLeadSec": 0.4 },
+    "tutorialKey": "tutorial.tut_walker",
+    "_why": "📐 팀장 idle 2배로 사원 팀장 시선(약 1.15 × 0.15)이 줄어든 몫을 '어디서 올지 모르는 작은 시선'으로 채움. 배율 0.5면 콘 1회 통과(약 0.6초)로 의심 약 +0.1 → 단독 적발 원인보다 누적 원인. 🧪 v5-spec §1-3(대충 봇 6~15일 적발 20~30%, 위장 봇 칼퇴 70~80%·적발 ≤ 5%)"
+  },
+  "_backgroundComment": "D-049: 메카닉 없는 배경 동료(시선 콘·말걸기·의심·길막·화면 밖 화살표 모두 없음). 사원증 줄은 역할 없음 = 회색(lanyard_gray), 빨강·주황 소품 금지(D-037). 층 전체 ≤ rules.characters.maxOnFloor(12)·화면 안 ≤ maxOnScreen(8) 인원에 포함(검사기). 인원: 1일차 2명, 2일차~과장 3명, 차장~ 2명(탕비실 2명만). behavior: sit(seat = 다른 사람 의자 h) | stand(spot) | walk(waypoints 순환). untilRank = 마지막으로 나오는 직급(null = 끝까지). 대표님 순시 중에는 다른 직원처럼 얼음(연출).",
+  "buddy": {
+    "id": "buddy",
+    "kind": "ambient_coworker",
+    "renderRole": "background",
+    "sprite": "bg_buddy",
+    "variants": [
+      {
+        "id": "m",
+        "gender": "male",
+        "spriteKey": "bg_buddy_m"
+      },
+      {
+        "id": "f",
+        "gender": "female",
+        "spriteKey": "bg_buddy_f"
+      }
+    ],
+    "casting": {
+      "mode": "rotate",
+      "rule": "relation_block2",
+      "_why": "T-152(D-090·G-01): 고정 여성 → 성별 회전. '수다 미션 상대 = 여성' 연상을 막음. 회전이어도 남녀 두 사람이 정해져 번갈아 나오므로 '그 동기'로 알아볼 수 있음(슬롯 id buddy). 대사는 예능 얘기 등 성별 무관 소재만, 남녀 변형 같은 문장"
+    },
+    "props": [
+      "lanyard_gray"
+    ],
+    "seatSpot": "buddy_seat",
+    "fromDay": 19,
+    "_note": "T-148: 옆 팀 동기의 남녀 변형·배치만 정의(필드 추가). 등장·자리·수다 규칙은 missions.json chat·layout 모듈 buddy_seat 그대로. npcs.background 인원 셈(D-049)에는 넣지 않음(수다 미션 대상, gdd-v3 §5)"
+  },
+  "_t148Note": "T-148: variants·casting 의미는 bosses.json _t148Note와 같음. 규칙서 design/gender-design.md §2"
+}

@@ -1,0 +1,3828 @@
+{
+  "schemaVersion": 3,
+  "_comment": "모듈 조립형 사무실 생성기 입력(D-074·D-076·D-080, REQ-013·014, T-142). 규칙서 design/gdd-v3-procedural.md, 스키마 design/data-schema-v3-draft.md. 개발 T-144(layoutGen·levelProvider·devTour)의 이름·형식에 맞춤. 프로토 검증: 3~200일 198일 중 197일 생성 통과(폴백 3일 원인은 missions.json 조합 규칙으로 차단), 시도 평균 1.5~4.8회",
+  "enabled": false,
+  "_enabledNote": "개발 연동 전까지 false. 지금 개발 levelProvider는 enabled=true를 보면 임시 모듈(DEV_LAYOUT_MODULES)로 생성을 켬 → 이 파일 모듈을 읽도록 연동(T-144 후속)한 뒤 PM이 true로 전환",
+  "authoredMapDays": 2,
+  "sourceMapId": "office_floor_1",
+  "generatorVersion": 1,
+  "_versionNote": "generatorVersion·모듈·규칙이 바뀌면 같은 일차의 맵이 바뀜(날짜별 리더보드 기록 단절). 출시 뒤 변경은 PM 결정 + 변경 이력 기록. QA는 3~200일 맵 해시 스냅샷으로 의도치 않은 변경을 잡음",
+  "seed": {
+    "format": "layout-day-{day}",
+    "attemptFormat": "{seed}#r{i}",
+    "rngPrefix": "layout:",
+    "integerOnly": true,
+    "_note": "개발 T-144와 같음(attemptSeed). 생성·검증은 정수 연산만(기기별 부동소수 차이로 맵이 달라지지 않게). 콘 각도 판정은 정수 내적·제곱 비교 권장"
+  },
+  "grid": {
+    "width": 11,
+    "maxHeight": 64,
+    "tileSizePx": 16,
+    "legendBase": "maps.office_floor_1.legend",
+    "_note": "maxHeight 64: 프로토 실측 최대 59 + 여유. 개발 임시 72보다 낮춤(카메라·화면 밖 경고 부하)"
+  },
+  "legendAdd": {
+    "P": {
+      "kind": "partition_full",
+      "walkable": false,
+      "blocksSight": true,
+      "cover": true,
+      "art": "pfull/<mask>",
+      "_note": "D-080: 전높이 칸막이(16×36). 기존 P와 같은 값, 그림만 pfull로 통일(튜토리얼 맵 포함)"
+    },
+    "i": {
+      "kind": "partition_half",
+      "walkable": false,
+      "blocksSight": false,
+      "art": "phalf/<mask>",
+      "_note": "D-080 신규: 반높이 칸막이(허리 높이). 길만 막고 시선은 통과, 엄폐 아님. 반높이·전높이는 서로 이웃으로 치지 않음(각자 끝 조각)"
+    },
+    "O": {
+      "kind": "pillar",
+      "walkable": false,
+      "blocksSight": true,
+      "cover": true,
+      "art": "tall2/pillar"
+    },
+    "H": {
+      "kind": "cabinet_tall",
+      "walkable": false,
+      "blocksSight": true,
+      "cover": true,
+      "art": "tall2/cabinet|tall2/cabinet_open",
+      "_note": "창고 4단 캐비닛 줄"
+    },
+    "L": {
+      "kind": "blocker_low",
+      "walkable": false,
+      "blocksSight": false,
+      "art": "furn2/box_low|furn2/sign_wet|furn2/sign_work|furn2/cone|furn2/barrier",
+      "_note": "낮은 막힘(박스·청소 중·공사 중 표지·고깔·차단봉, 그림은 시드로 고름). 길만 막고 시선 통과. 막힌 길 생성용"
+    },
+    "Z": {
+      "kind": "blocker_tall",
+      "walkable": false,
+      "blocksSight": true,
+      "cover": true,
+      "art": "tall2/box_stack",
+      "_note": "키보다 높은 상자 더미. 막힌 길 + 엄폐"
+    },
+    "R": {
+      "kind": "printer",
+      "walkable": false,
+      "blocksSight": true,
+      "cover": true,
+      "disguiseSpot": true,
+      "art": "wide24/mfp",
+      "footprint": [
+        2,
+        1
+      ],
+      "_note": "대형 복합기 2×1. 옆 칸에서 멈추면 copying 위장"
+    },
+    "Q": {
+      "kind": "parcel_locker",
+      "walkable": false,
+      "blocksSight": true,
+      "cover": true,
+      "art": "wide24/locker",
+      "footprint": [
+        2,
+        1
+      ]
+    },
+    "V": {
+      "kind": "vending",
+      "walkable": false,
+      "blocksSight": true,
+      "cover": true,
+      "art": "tall2/vending_drink|tall2/vending_snack"
+    },
+    "k": {
+      "kind": "cafe_counter",
+      "walkable": false,
+      "blocksSight": false,
+      "art": "wide24/cafe_counter",
+      "footprint": [
+        2,
+        1
+      ],
+      "_note": "무인 카페 카운터(직원 캐릭터 없음 → 인원 상한 영향 없음). 기존 K와 같은 낮은 카운터 규칙"
+    },
+    "F": {
+      "kind": "sofa",
+      "walkable": false,
+      "blocksSight": false,
+      "art": "wide2/sofa_lounge",
+      "footprint": [
+        2,
+        1
+      ]
+    },
+    "w": {
+      "kind": "floor",
+      "walkable": true,
+      "blocksSight": false,
+      "zone": "window",
+      "art": "tile2/floor_lounge + 오른쪽 벽 tile2/wall_blind_up",
+      "_note": "창가 바닥. 창가 바람 쐬기 장소"
+    },
+    "U": {
+      "kind": "cubicle_high",
+      "walkable": false,
+      "blocksSight": true,
+      "cover": true,
+      "art": "cube52/cubicle_high(위 2칸)",
+      "_note": "전높이 큐비클 위 2칸. 아래 2칸은 좌석 h"
+    },
+    "u": {
+      "kind": "cubicle_low",
+      "walkable": false,
+      "blocksSight": false,
+      "art": "isle32/cubicle_low(위 2칸)",
+      "_note": "반높이 큐비클 위 2칸(시선 통과)"
+    },
+    "Y": {
+      "kind": "door_busy",
+      "walkable": false,
+      "blocksSight": true,
+      "art": "tile2/wall_door_busy",
+      "_note": "사용 중인 회의실 문(노랑 등). 벽과 같음. 이음 행에서 열리지 않은 문 포트를 이것으로 그림('저 문은 오늘 못 써요'가 보임)"
+    },
+    "J": {
+      "kind": "stairs_deco",
+      "walkable": false,
+      "blocksSight": false,
+      "art": "tile2/floor_stairs_l|tile2/floor_stairs_r",
+      "_note": "계단 출입구. MVP는 장식(통행 불가). 출구 후보는 백로그 BL-20"
+    },
+    "=": {
+      "kind": "door",
+      "walkable": true,
+      "blocksSight": false,
+      "art": "tile2/wall_door_free(회의실) | 기존 문",
+      "_note": "기존 값 그대로. 회의실 포트의 열린 문은 wall_door_free로 그림"
+    },
+    "+": {
+      "kind": "door_screened",
+      "walkable": true,
+      "blocksSight": true,
+      "art": "tile2/wall_door_restroom_<sign>",
+      "facilityDoor": true,
+      "_note": "T-148: 가림막이 있는 화장실·탈의실 문. 통행 가능·시선 차단(밖에서 안이 안 보임). 표지 그림(<sign>)은 그날 이 문이 플레이어 쪽(mine)인지로 정함. 다른 쪽(other) 문은 플레이어 경로 계산에서 벽으로 취급"
+    },
+    "W": {
+      "kind": "shower_stall",
+      "walkable": true,
+      "blocksSight": true,
+      "safeZone": true,
+      "zone": "restroom_stall",
+      "art": "tile2/shower_stall",
+      "_note": "T-148: 헬스장 탈의실 샤워 칸. 화장실 칸 S와 같은 판정(칸 안 = 안전 구역). zone을 restroom_stall로 둬 화장실 미션 로직을 그대로 씀",
+      "occupiedDisplay": "closed_door_in_use",
+      "inUseLabelKey": "facility.in_use",
+      "steamIcon": false,
+      "drawOccupantInside": false,
+      "_t152Note": "T-152(S-02): 닫힌 문 + '사용 중' 표시만. 김(증기) 아이콘·물줄기·인물 그림 없음. 화면 문구에서는 '샤워 칸' 대신 '구석 칸'으로 부름. 아트 T-149 그림과 맞춤: 비어 있으면 tile2/shower_stall(표시창 회색), 플레이어가 안에 있으면 tile2/shower_stall_hiding(표시창 하늘색). inUseLabelKey 글자는 접근성·툴팁용 선택",
+      "occupiedArt": "tile2/shower_stall_hiding"
+    },
+    "l": {
+      "kind": "locker_floor",
+      "walkable": true,
+      "blocksSight": false,
+      "zone": "locker_room",
+      "art": "tile2/floor_locker + 벽 tile2/wall_locker",
+      "_note": "T-148: 탈의실 바닥(사물함 벽 그림). 화장실 바닥 r과 같은 규칙"
+    }
+  },
+  "wildcards": {
+    "?": [
+      {
+        "ch": "P",
+        "weight": [
+          0.45,
+          0.2
+        ]
+      },
+      {
+        "ch": "T",
+        "weight": [
+          0.4,
+          0.15
+        ]
+      },
+      {
+        "ch": "i",
+        "weight": [
+          0.0,
+          0.25
+        ]
+      },
+      {
+        "ch": ".",
+        "weight": [
+          0.15,
+          0.4
+        ]
+      }
+    ],
+    "o": [
+      {
+        "ch": "O",
+        "weight": [
+          0.0,
+          0.65
+        ]
+      },
+      {
+        "ch": ".",
+        "weight": [
+          1.0,
+          0.35
+        ]
+      }
+    ],
+    "!": [
+      {
+        "ch": "L",
+        "weight": [
+          0.0,
+          0.45
+        ]
+      },
+      {
+        "ch": "Z",
+        "weight": [
+          0.0,
+          0.25
+        ]
+      },
+      {
+        "ch": ".",
+        "weight": [
+          1.0,
+          0.3
+        ]
+      }
+    ]
+  },
+  "_wildcardNotes": {
+    "?": "엄폐 후보 칸(개발 T-144와 같은 문자). 복잡도가 오를수록 진짜 엄폐(P 전높이·T 화분)는 줄고, 반높이 칸막이 i(엄폐처럼 보여도 시선 통과)와 빈칸이 늘어남",
+    "o": "기둥 후보 칸",
+    "!": "통로 막기 후보 칸(개발 T-144와 같은 문자, 막힌 길 생성). L = 낮은 막힘(시선 통과), Z = 높은 상자 더미(시선 차단·엄폐)"
+  },
+  "seam": {
+    "wallChar": "#",
+    "openChars": [
+      {
+        "ch": ".",
+        "weight": [
+          0.8,
+          0.6
+        ]
+      },
+      {
+        "ch": "=",
+        "weight": [
+          0.2,
+          0.4
+        ]
+      }
+    ],
+    "closedDoorPortChar": "Y",
+    "openings": [
+      1,
+      2
+    ],
+    "openingsAtMax": [
+      2,
+      3
+    ],
+    "minGapBetweenOpenings": 2,
+    "spineCols": [
+      5
+    ],
+    "spineBonus": [
+      6.0,
+      1.0
+    ],
+    "_spineNote": "개구부 열 추첨 가중치 = 1 + spineBonus(복잡도 보간) × (그 열이 spineCols 또는 바로 위 이음 행 개구부와 같은 열이면 1). 저직급은 수작업 맵처럼 가운데 줄이 곧게 이어지고, 고직급은 개구부가 엇갈려 지그재그·분기가 늘어남",
+    "wideOpening": {
+      "chance": [
+        0.5,
+        0.2
+      ],
+      "width": [
+        2,
+        3
+      ],
+      "_note": "한 개구부를 폭 2~3으로 넓힐 확률(로비 병목 같은 넓은 입구). 개구부 수에는 1로 셈"
+    },
+    "topSeamOverride": {
+      "openings": [
+        1,
+        1
+      ],
+      "openingsAtMax": [
+        1,
+        2
+      ],
+      "wideOpening": {
+        "chance": [
+          1.0,
+          0.6
+        ],
+        "width": [
+          3,
+          3
+        ]
+      },
+      "_note": "게이트 홀 바로 아래 이음 행. 수작업 맵 로비 병목(폭 3)을 기본으로, 고직급은 폭 1짜리 두 번째 입구가 생길 수 있음"
+    },
+    "_designNote": "모듈 사이 1행 벽. 위 모듈 bottom 포트와 아래 모듈 top 포트가 모두 통행 가능한 열에만 뚫음. 개구부 수는 복잡도 보간 후 시드 추첨. 회의실 포트(doorCols)는 '='로 고정"
+  },
+  "modules": [
+    {
+      "id": "top_gate_center",
+      "group": "lobby_exit",
+      "tags": [
+        "top"
+      ],
+      "rows": [
+        "###########",
+        "#T..EEE..T#",
+        "#...eee...#",
+        "#.........#",
+        "####GGG####",
+        "#BB.......#",
+        "#T.....QQT#"
+      ],
+      "ports": {
+        "bottom": [
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      "mirrorable": true,
+      "provides": [
+        "exit",
+        "gate",
+        "parcel_locker"
+      ],
+      "spots": {
+        "elevator_main_use": {
+          "tile": [
+            5,
+            2
+          ],
+          "facing": "up"
+        },
+        "ceo_lift_stop": {
+          "tile": [
+            6,
+            2
+          ],
+          "facing": "down"
+        },
+        "gate_use": {
+          "tile": [
+            5,
+            5
+          ],
+          "facing": "up",
+          "type": "use",
+          "target": "gate"
+        },
+        "guard_post": {
+          "tile": [
+            3,
+            5
+          ],
+          "facing": "right"
+        },
+        "parcel_use": {
+          "tile": [
+            7,
+            5
+          ],
+          "facing": "down",
+          "type": "use",
+          "target": "parcel_locker"
+        }
+      },
+      "routeNodes": {
+        "n_lobby": [
+          5,
+          6
+        ],
+        "n_guard_a": [
+          3,
+          5
+        ],
+        "n_guard_b": [
+          8,
+          5
+        ],
+        "n_guard_c": [
+          2,
+          6
+        ]
+      },
+      "zones": [
+        {
+          "id": "lobby",
+          "nameKey": "zone.lobby",
+          "rect": [
+            1,
+            1,
+            9,
+            3
+          ],
+          "outsideOffice": true
+        },
+        {
+          "id": "gate_hall",
+          "nameKey": "zone.gate_hall",
+          "rect": [
+            1,
+            5,
+            9,
+            2
+          ]
+        }
+      ],
+      "_designNote": "수작업 맵 0~6행과 같음 + 택배 보관함(QQ = wide24/locker 2×1, 게이트 홀 오른쪽 아래). 엘리베이터 E는 항상 x4~6(아트 §12-3 규칙). 게이트 사용 칸 (5,5)는 경비 순찰 n_guard_a↔b 사이"
+    },
+    {
+      "id": "top_gate_side",
+      "group": "lobby_exit",
+      "tags": [
+        "top"
+      ],
+      "rows": [
+        "###########",
+        "#T..EEE..T#",
+        "#...eee...#",
+        "#.........#",
+        "##GGG######",
+        "#.......BB#",
+        "#QQ......T#"
+      ],
+      "ports": {
+        "bottom": [
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ]
+      },
+      "mirrorable": true,
+      "weightByComplexity": [
+        0.4,
+        1.0
+      ],
+      "provides": [
+        "exit",
+        "gate",
+        "parcel_locker"
+      ],
+      "spots": {
+        "elevator_main_use": {
+          "tile": [
+            5,
+            2
+          ],
+          "facing": "up"
+        },
+        "ceo_lift_stop": {
+          "tile": [
+            6,
+            2
+          ],
+          "facing": "down"
+        },
+        "gate_use": {
+          "tile": [
+            3,
+            5
+          ],
+          "facing": "up",
+          "type": "use",
+          "target": "gate"
+        },
+        "guard_post": {
+          "tile": [
+            7,
+            5
+          ],
+          "facing": "left"
+        },
+        "parcel_use": {
+          "tile": [
+            1,
+            5
+          ],
+          "facing": "down",
+          "type": "use",
+          "target": "parcel_locker"
+        }
+      },
+      "routeNodes": {
+        "n_lobby": [
+          4,
+          6
+        ],
+        "n_guard_a": [
+          7,
+          6
+        ],
+        "n_guard_b": [
+          2,
+          5
+        ],
+        "n_guard_c": [
+          6,
+          5
+        ]
+      },
+      "zones": [
+        {
+          "id": "lobby",
+          "nameKey": "zone.lobby",
+          "rect": [
+            1,
+            1,
+            9,
+            3
+          ],
+          "outsideOffice": true
+        },
+        {
+          "id": "gate_hall",
+          "nameKey": "zone.gate_hall",
+          "rect": [
+            1,
+            5,
+            9,
+            2
+          ]
+        }
+      ],
+      "_designNote": "게이트가 한쪽으로 치우친 변형(좌우 반전으로 오른쪽도 나옴). 엘리베이터는 가운데 고정이라 게이트→엘리베이터 대각 이동 2~3타일이 늘어남. 택배 보관함이 게이트 바로 옆이라 '경비 코앞에서 택배' 긴장"
+    },
+    {
+      "id": "mid_exec",
+      "group": "exec",
+      "tags": [
+        "exec"
+      ],
+      "rows": [
+        "#...#.....#",
+        "#.X.#..C..#",
+        "#.h.=.....#",
+        "#...#..o..#"
+      ],
+      "ports": {
+        "top": [
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "bottom": [
+          5,
+          6,
+          7,
+          8,
+          9
+        ]
+      },
+      "mirrorable": true,
+      "provides": [
+        "exec_office",
+        "copier"
+      ],
+      "spots": {
+        "exec_seat": {
+          "tile": [
+            2,
+            2
+          ],
+          "facing": "up"
+        },
+        "exec_door": {
+          "tile": [
+            4,
+            2
+          ],
+          "type": "door"
+        },
+        "tour_exec_report": {
+          "tile": [
+            5,
+            2
+          ],
+          "facing": "left",
+          "stopId": "stop_tl_report"
+        }
+      },
+      "routeNodes": {
+        "n_b_hall": [
+          6,
+          2
+        ]
+      },
+      "zones": [
+        {
+          "id": "exec_wing",
+          "nameKey": "zone.exec_wing",
+          "rect": [
+            1,
+            0,
+            9,
+            4
+          ]
+        },
+        {
+          "id": "exec_office",
+          "nameKey": "zone.exec_office",
+          "rect": [
+            1,
+            0,
+            3,
+            4
+          ],
+          "parent": "exec_wing"
+        }
+      ],
+      "_designNote": "수작업 맵 8~11행. 왼쪽 방 = 본부장실(문 '=' 하나). o = 기둥 후보(복잡도에 따라)"
+    },
+    {
+      "id": "mid_next_team_islands",
+      "group": "next_team",
+      "tags": [
+        "middle"
+      ],
+      "rows": [
+        "#....D....#",
+        "#....h....#",
+        "#.DD...DD.#",
+        "#.hh.?.hh.#",
+        "#.........#",
+        "#.DD.o.DD.#",
+        "#.hh...hh.#",
+        "#.........#",
+        "#?.......?#"
+      ],
+      "mirrorable": true,
+      "provides": [
+        "next_team",
+        "tl2_seat",
+        "buddy"
+      ],
+      "spots": {
+        "tl2_seat": {
+          "tile": [
+            5,
+            1
+          ],
+          "facing": "up",
+          "lookDirs": [
+            "down"
+          ]
+        },
+        "bg_next_team_seat": {
+          "tile": [
+            2,
+            3
+          ],
+          "facing": "up"
+        },
+        "buddy_seat": {
+          "tile": [
+            7,
+            3
+          ],
+          "facing": "up"
+        },
+        "chat_use": {
+          "tile": [
+            7,
+            4
+          ],
+          "facing": "up",
+          "type": "use",
+          "target": "buddy"
+        },
+        "tour_next_team": {
+          "tile": [
+            4,
+            1
+          ],
+          "facing": "right",
+          "stopId": "stop_tl_next_team"
+        }
+      },
+      "routeNodes": {
+        "n_c_top": [
+          5,
+          2
+        ],
+        "n_c_mid": [
+          5,
+          4
+        ],
+        "n_c_bot": [
+          5,
+          7
+        ],
+        "n_c_left": [
+          1,
+          4
+        ],
+        "n_c_right": [
+          9,
+          4
+        ]
+      },
+      "zones": [
+        {
+          "id": "next_team",
+          "nameKey": "zone.next_team",
+          "rect": [
+            1,
+            0,
+            9,
+            9
+          ]
+        }
+      ],
+      "_designNote": "수작업 맵 12~21행 정리판. 가운데 화분 p(엄폐 후보)·기둥 o"
+    },
+    {
+      "id": "mid_next_team_rows",
+      "group": "next_team",
+      "tags": [
+        "middle"
+      ],
+      "rows": [
+        "#.........#",
+        "#.DDD.DDD.#",
+        "#.hhh.hhh.#",
+        "#!.?...?.!#",
+        "#.DDD.DDD.#",
+        "#.hhh.hhh.#",
+        "#....D....#",
+        "#....h....#"
+      ],
+      "mirrorable": true,
+      "weightByComplexity": [
+        0.3,
+        1.0
+      ],
+      "minComplexity": 0.1,
+      "provides": [
+        "next_team",
+        "tl2_seat",
+        "buddy"
+      ],
+      "spots": {
+        "tl2_seat": {
+          "tile": [
+            5,
+            7
+          ],
+          "facing": "up",
+          "lookDirs": [
+            "down"
+          ]
+        },
+        "bg_next_team_seat": {
+          "tile": [
+            2,
+            2
+          ],
+          "facing": "up"
+        },
+        "buddy_seat": {
+          "tile": [
+            7,
+            5
+          ],
+          "facing": "up"
+        },
+        "chat_use": {
+          "tile": [
+            7,
+            6
+          ],
+          "facing": "up",
+          "type": "use",
+          "target": "buddy"
+        },
+        "tour_next_team": {
+          "tile": [
+            4,
+            7
+          ],
+          "facing": "right",
+          "stopId": "stop_tl_next_team"
+        }
+      },
+      "routeNodes": {
+        "n_c_top": [
+          5,
+          0
+        ],
+        "n_c_mid": [
+          5,
+          3
+        ],
+        "n_c_bot": [
+          6,
+          7
+        ],
+        "n_c_left": [
+          1,
+          3
+        ],
+        "n_c_right": [
+          9,
+          3
+        ]
+      },
+      "zones": [
+        {
+          "id": "next_team",
+          "nameKey": "zone.next_team",
+          "rect": [
+            1,
+            0,
+            9,
+            8
+          ]
+        }
+      ],
+      "_designNote": "긴 책상 줄형. 양옆 통로 x1·x9가 x(적재 박스 후보)로 막히면 막힌 길(주머니)이 생김. 옆 팀 팀장 자리가 아래쪽이라 돌아보기 콘이 아래 이음 행·다음 구역을 덮음"
+    },
+    {
+      "id": "mid_next_team_cubes",
+      "group": "next_team",
+      "tags": [
+        "middle"
+      ],
+      "rows": [
+        "#.........#",
+        "#.UU.?.UU.#",
+        "#.hh...hh.#",
+        "#.........#",
+        "#.uu.o.uu.#",
+        "#.hh...hh.#",
+        "#....D....#",
+        "#....h....#"
+      ],
+      "mirrorable": true,
+      "weightByComplexity": [
+        0.0,
+        1.0
+      ],
+      "minComplexity": 0.45,
+      "provides": [
+        "next_team",
+        "tl2_seat",
+        "buddy"
+      ],
+      "spots": {
+        "tl2_seat": {
+          "tile": [
+            5,
+            7
+          ],
+          "facing": "up",
+          "lookDirs": [
+            "down"
+          ]
+        },
+        "bg_next_team_seat": {
+          "tile": [
+            2,
+            2
+          ],
+          "facing": "up"
+        },
+        "buddy_seat": {
+          "tile": [
+            7,
+            5
+          ],
+          "facing": "up"
+        },
+        "chat_use": {
+          "tile": [
+            7,
+            6
+          ],
+          "facing": "up",
+          "type": "use",
+          "target": "buddy"
+        },
+        "tour_next_team": {
+          "tile": [
+            4,
+            7
+          ],
+          "facing": "right",
+          "stopId": "stop_tl_next_team"
+        }
+      },
+      "routeNodes": {
+        "n_c_top": [
+          5,
+          0
+        ],
+        "n_c_mid": [
+          5,
+          3
+        ],
+        "n_c_bot": [
+          6,
+          7
+        ],
+        "n_c_left": [
+          1,
+          3
+        ],
+        "n_c_right": [
+          9,
+          3
+        ]
+      },
+      "zones": [
+        {
+          "id": "next_team",
+          "nameKey": "zone.next_team",
+          "rect": [
+            1,
+            0,
+            9,
+            8
+          ]
+        }
+      ],
+      "_designNote": "큐비클형(아트 §13-4). 윗줄 UU = cube52/cubicle_high(위 2칸 시선 차단·엄폐), 아랫줄 uu = isle32/cubicle_low(시선 통과). 같은 모양의 큐비클인데 윗줄만 숨을 수 있음 → 그림 높이로 구분('보이는 것 = 판정')"
+    },
+    {
+      "id": "mid_rest_meet",
+      "group": "rest_meet",
+      "tags": [
+        "middle"
+      ],
+      "rows": [
+        "#SSr#.g...#",
+        "#rrr=.g.MM#",
+        "#SSr#.=.MM#",
+        "#rrr#.gh..#"
+      ],
+      "ports": {
+        "top": [
+          5,
+          8
+        ],
+        "bottom": [
+          5,
+          8
+        ],
+        "required": {
+          "top": [
+            5
+          ],
+          "bottom": [
+            5
+          ]
+        },
+        "doorCols": [
+          8
+        ],
+        "doorOpenChance": [
+          1.0,
+          0.6
+        ]
+      },
+      "mirrorable": true,
+      "provides": [
+        "restroom",
+        "meeting_room",
+        "choke_corridor"
+      ],
+      "spots": {
+        "restroom_stall": {
+          "tile": [
+            1,
+            0
+          ],
+          "facing": "up",
+          "type": "use",
+          "target": "stall"
+        },
+        "restroom_door": {
+          "tile": [
+            4,
+            1
+          ],
+          "type": "door"
+        },
+        "meeting_door_w": {
+          "tile": [
+            6,
+            2
+          ],
+          "type": "door"
+        },
+        "nap_chair": {
+          "tile": [
+            7,
+            3
+          ],
+          "facing": "up",
+          "type": "use",
+          "target": "meeting_chair"
+        },
+        "meeting_inside": {
+          "tile": [
+            9,
+            0
+          ],
+          "facing": "down",
+          "stopId": "stop_in_meeting"
+        },
+        "tour_meeting": {
+          "tile": [
+            9,
+            0
+          ],
+          "facing": "down",
+          "stopId": "stop_in_meeting"
+        },
+        "gossip_a": {
+          "tile": [
+            5,
+            0
+          ],
+          "facing": "down"
+        },
+        "gossip_b": {
+          "tile": [
+            5,
+            1
+          ],
+          "facing": "up"
+        }
+      },
+      "routeNodes": {
+        "n_d_top": [
+          5,
+          0
+        ],
+        "n_d_mid": [
+          5,
+          2
+        ],
+        "n_d_bot": [
+          5,
+          3
+        ]
+      },
+      "zones": [
+        {
+          "id": "restroom",
+          "nameKey": "zone.restroom",
+          "rect": [
+            1,
+            0,
+            3,
+            4
+          ]
+        },
+        {
+          "id": "meeting_room",
+          "nameKey": "zone.meeting_room",
+          "rect": [
+            7,
+            0,
+            3,
+            4
+          ]
+        },
+        {
+          "id": "corridor_mid",
+          "nameKey": "zone.corridor_mid",
+          "rect": [
+            5,
+            0,
+            1,
+            4
+          ]
+        }
+      ],
+      "chokepoints": [
+        {
+          "id": "choke_mid",
+          "tiles": [
+            [
+              5,
+              0
+            ],
+            [
+              5,
+              1
+            ],
+            [
+              5,
+              2
+            ],
+            [
+              5,
+              3
+            ]
+          ],
+          "includeSeamAbove": true,
+          "includeSeamBelow": true,
+          "bypass": "meeting_room"
+        }
+      ],
+      "_designNote": "수작업 맵 22~27행. 회의 테이블 M을 오른쪽 벽으로 붙여 서문(6,2)→회의실 안 통로를 열었음(수작업 맵은 서문 바로 옆이 테이블이라 서문이 사실상 막다른 칸이었음 → 개발 확인 요청). 가운데 복도 폭 1 = INT-04 수다 길막 무대, 우회 = 회의실(유리벽 노출)"
+    },
+    {
+      "id": "team_front",
+      "group": "team",
+      "tags": [
+        "team"
+      ],
+      "rows": [
+        "#.........#",
+        "#....D....#",
+        "#....h....#",
+        "#.........#",
+        "#.PDD.DDP.#",
+        "#.Ph@.hhP.#",
+        "#.........#",
+        "#.PDD.DDP.#",
+        "#.Phh.hhP.#",
+        "#.........#",
+        "#?..C.C..?#",
+        "#.........#"
+      ],
+      "mirrorable": true,
+      "provides": [
+        "team",
+        "copier"
+      ],
+      "spots": {
+        "tl_seat": {
+          "tile": [
+            5,
+            2
+          ],
+          "facing": "up",
+          "lookDirs": [
+            "down"
+          ]
+        },
+        "tl_greet_spot": {
+          "tile": [
+            4,
+            3
+          ],
+          "facing": "down"
+        },
+        "ceo_talk_spot": {
+          "tile": [
+            5,
+            3
+          ],
+          "facing": "up"
+        },
+        "player_seat": {
+          "tile": [
+            4,
+            5
+          ],
+          "facing": "up"
+        },
+        "snitch_seat": {
+          "tile": [
+            6,
+            5
+          ],
+          "facing": "up",
+          "glanceDir": "left"
+        },
+        "accomplice_seat": {
+          "tile": [
+            7,
+            8
+          ],
+          "facing": "up"
+        },
+        "hr_inspect_spot": {
+          "tile": [
+            5,
+            6
+          ],
+          "facing": "left",
+          "stopId": "stop_inspect"
+        },
+        "ceo_greet_spot": {
+          "tile": [
+            5,
+            6
+          ],
+          "facing": "left",
+          "stopId": "stop_ceo_greet"
+        },
+        "snitch_report_spot": {
+          "tile": [
+            6,
+            3
+          ],
+          "facing": "left",
+          "stopId": "stop_report"
+        },
+        "copier_use": {
+          "tile": [
+            5,
+            10
+          ],
+          "facing": "up",
+          "type": "use",
+          "target": "copier"
+        },
+        "tour_copier": {
+          "tile": [
+            5,
+            11
+          ],
+          "facing": "up",
+          "stopId": "stop_tl_copier"
+        },
+        "tour_whiteboard": {
+          "tile": [
+            1,
+            4
+          ],
+          "facing": "left",
+          "_note": "T-165(D-120): 팀 화이트보드(바깥 벽 # 위 장식 tile2/wall_whiteboard_side). 스팟 칸은 기존 바닥 '.'. tl_seat에서 편도 6(V09 하한 6 충족, 제안서 4~6 중 6으로 확정)"
+        },
+        "tour_water": {
+          "tile": [
+            9,
+            4
+          ],
+          "facing": "right",
+          "_note": "T-165(D-120): 정수기(바깥 벽 # 위 장식 tile2/wall_water_side, 통행 영향 없음). 팀장이 자기 물을 받음. 편도 6"
+        },
+        "tour_desk_memo": {
+          "tile": [
+            5,
+            8
+          ],
+          "facing": "left",
+          "memoDesk": [
+            4,
+            7
+          ],
+          "_note": "T-165(D-120): 빈 팀원 자리(4,8) 의자 옆 통로. 내 자리·정의로운 동료·공범 자리 아님. 편도 6, 내 자리(4,5) 옆 통로(5,5~5,7)를 지남",
+          "_t171Note": "T-171(개발 T-164 요청): memoDesk [4,8]은 의자(h) 칸이었음 → 그 자리의 책상(D) [4,7]. 스팟(5,8)은 그대로(위로 옮기면 편도 5 < V09 하한 6). 메모는 의자 위 책상에 붙음(렌더 보정 memoFix 없이 바로 맞음)"
+        }
+      },
+      "routeNodes": {
+        "n_e_head": [
+          5,
+          0
+        ],
+        "n_e_aisle1": [
+          5,
+          4
+        ],
+        "n_e_aisle2": [
+          5,
+          6
+        ],
+        "n_e_aisle3": [
+          5,
+          9
+        ],
+        "n_e_left_top": [
+          1,
+          0
+        ],
+        "n_e_left_bot": [
+          1,
+          9
+        ],
+        "n_e_win_top": [
+          9,
+          0
+        ],
+        "n_e_win_bot": [
+          9,
+          9
+        ]
+      },
+      "zones": [
+        {
+          "id": "team",
+          "nameKey": "zone.team",
+          "rect": [
+            1,
+            0,
+            9,
+            12
+          ]
+        }
+      ],
+      "_designNote": "수작업 맵 28~39행(팀장이 위에서 팀을 내려다봄). 칸막이 P는 고정(내 자리 주변 엄폐는 매일 보장), 아래 화분만 p 후보"
+    },
+    {
+      "id": "team_back",
+      "group": "team",
+      "tags": [
+        "team"
+      ],
+      "rows": [
+        "#.........#",
+        "#.PDD.DDP.#",
+        "#.Phh.@hP.#",
+        "#.........#",
+        "#.PDD.DDP.#",
+        "#.Phh.hhP.#",
+        "#....h....#",
+        "#....D....#",
+        "#.........#",
+        "#?..C.C..?#",
+        "#.........#"
+      ],
+      "mirrorable": true,
+      "weightByComplexity": [
+        0.0,
+        1.0
+      ],
+      "minComplexity": 0.15,
+      "provides": [
+        "team",
+        "copier"
+      ],
+      "spots": {
+        "tl_seat": {
+          "tile": [
+            5,
+            6
+          ],
+          "facing": "down",
+          "lookDirs": [
+            "up"
+          ]
+        },
+        "tl_greet_spot": {
+          "tile": [
+            4,
+            6
+          ],
+          "facing": "up"
+        },
+        "ceo_talk_spot": {
+          "tile": [
+            5,
+            8
+          ],
+          "facing": "up"
+        },
+        "player_seat": {
+          "tile": [
+            6,
+            2
+          ],
+          "facing": "up"
+        },
+        "snitch_seat": {
+          "tile": [
+            7,
+            2
+          ],
+          "facing": "up",
+          "glanceDir": "left"
+        },
+        "accomplice_seat": {
+          "tile": [
+            3,
+            5
+          ],
+          "facing": "up"
+        },
+        "hr_inspect_spot": {
+          "tile": [
+            6,
+            3
+          ],
+          "facing": "up",
+          "stopId": "stop_inspect"
+        },
+        "ceo_greet_spot": {
+          "tile": [
+            6,
+            3
+          ],
+          "facing": "up",
+          "stopId": "stop_ceo_greet"
+        },
+        "snitch_report_spot": {
+          "tile": [
+            6,
+            6
+          ],
+          "facing": "left",
+          "stopId": "stop_report"
+        },
+        "copier_use": {
+          "tile": [
+            5,
+            9
+          ],
+          "facing": "up",
+          "type": "use",
+          "target": "copier"
+        },
+        "tour_copier": {
+          "tile": [
+            5,
+            10
+          ],
+          "facing": "up",
+          "stopId": "stop_tl_copier"
+        },
+        "tour_whiteboard": {
+          "tile": [
+            1,
+            4
+          ],
+          "facing": "left",
+          "_note": "T-165(D-120): 팀 화이트보드(바깥 벽 # 위 장식 tile2/wall_whiteboard_side). 스팟 칸은 기존 바닥 '.'. tl_seat에서 편도 6(V09 하한 6 충족, 제안서 4~6 중 6으로 확정)"
+        },
+        "tour_water": {
+          "tile": [
+            9,
+            4
+          ],
+          "facing": "right",
+          "_note": "T-165(D-120): 정수기(바깥 벽 # 위 장식 tile2/wall_water_side, 통행 영향 없음). 팀장이 자기 물을 받음. 편도 6"
+        },
+        "tour_desk_memo": {
+          "tile": [
+            4,
+            0
+          ],
+          "facing": "down",
+          "memoDesk": [
+            4,
+            1
+          ],
+          "_note": "T-165(D-120): 빈 팀원 자리(의자 4,2) 책상 (4,1) 칸막이에 메모. 제안서 (4,3)은 편도 4라 V09(편도 6~22)에서 늘 빠져 위쪽 통로 (4,0)으로 옮김(편도 7). 경로가 내 자리(6,2) 바로 옆 (5,2)를 지남"
+        }
+      },
+      "routeNodes": {
+        "n_e_head": [
+          5,
+          0
+        ],
+        "n_e_aisle1": [
+          5,
+          3
+        ],
+        "n_e_aisle2": [
+          4,
+          6
+        ],
+        "n_e_aisle3": [
+          5,
+          8
+        ],
+        "n_e_left_top": [
+          1,
+          0
+        ],
+        "n_e_left_bot": [
+          1,
+          8
+        ],
+        "n_e_win_top": [
+          9,
+          0
+        ],
+        "n_e_win_bot": [
+          9,
+          8
+        ]
+      },
+      "zones": [
+        {
+          "id": "team",
+          "nameKey": "zone.team",
+          "rect": [
+            1,
+            0,
+            9,
+            11
+          ]
+        }
+      ],
+      "_designNote": "팀장 자리가 팀 아래쪽이고 모니터가 남쪽(앉은 정면 프레임 필요 → 아트 요청). 돌아보기 = 위쪽(내 자리·팀 머리) 콘. 퇴근 동선이 팀장 콘 '앞'이 아니라 '등 뒤 반대편'으로 나가는 구조라 수작업 맵과 위험 위치가 뒤집힘"
+    },
+    {
+      "id": "mid_lounge",
+      "group": "lounge",
+      "tags": [
+        "middle",
+        "lower"
+      ],
+      "rows": [
+        "#.kk....?.#",
+        "#....o...w#",
+        "#.FF...FF.#",
+        "#T..V....w#"
+      ],
+      "mirrorable": true,
+      "weightByComplexity": [
+        0.0,
+        1.0
+      ],
+      "minComplexity": 0.3,
+      "provides": [
+        "lounge",
+        "cafe_counter",
+        "window",
+        "sofa"
+      ],
+      "spots": {
+        "cafe_use": {
+          "tile": [
+            2,
+            1
+          ],
+          "facing": "up",
+          "type": "use",
+          "target": "cafe_counter"
+        },
+        "window_use": {
+          "tile": [
+            9,
+            1
+          ],
+          "facing": "right",
+          "type": "use",
+          "target": "window"
+        },
+        "window_use_alt": {
+          "tile": [
+            9,
+            3
+          ],
+          "facing": "right",
+          "type": "use",
+          "target": "window"
+        },
+        "lounge_nap": {
+          "tile": [
+            2,
+            1
+          ],
+          "facing": "down",
+          "type": "use",
+          "target": "sofa",
+          "pose": "nap_on_sofa"
+        }
+      },
+      "routeNodes": {
+        "n_l_mid": [
+          5,
+          1
+        ],
+        "n_l_bot": [
+          5,
+          3
+        ]
+      },
+      "zones": [
+        {
+          "id": "lounge",
+          "nameKey": "zone.lounge",
+          "rect": [
+            1,
+            0,
+            9,
+            4
+          ]
+        }
+      ],
+      "_designNote": "휴게 라운지: 무인 카페 카운터 k(낮음, 시선 통과), 소파 FF(wide2/sofa_lounge, 낮음·시선 통과, 낮잠 변형은 소파 북쪽 칸에서 소파에 기대는 포즈), 자판기 V(엄폐), 창가 w(오른쪽 벽). 시선을 거의 안 가리는 '넓고 밝은 위험 지대'"
+    },
+    {
+      "id": "mid_printer",
+      "group": "printer",
+      "tags": [
+        "middle",
+        "lower"
+      ],
+      "rows": [
+        "#HH.RR..HH#",
+        "#.........#",
+        "#.HH.o.HH.#",
+        "#.H!...!H.#"
+      ],
+      "ports": {
+        "top": [
+          3,
+          6,
+          7
+        ]
+      },
+      "mirrorable": true,
+      "weightByComplexity": [
+        0.2,
+        1.0
+      ],
+      "minComplexity": 0.1,
+      "provides": [
+        "printer",
+        "storage"
+      ],
+      "spots": {
+        "printer_use": {
+          "tile": [
+            4,
+            1
+          ],
+          "facing": "up",
+          "type": "use",
+          "target": "printer"
+        },
+        "tour_printer": {
+          "tile": [
+            6,
+            1
+          ],
+          "facing": "left",
+          "stopId": "stop_tl_printer",
+          "floorMark": true
+        },
+        "storage_corner_use": {
+          "tile": [
+            1,
+            3
+          ],
+          "facing": "left",
+          "type": "use",
+          "target": "storage_corner",
+          "_note": "T-152(D-100): 창고 선반(H) 뒤 구석. 공과금 변형(relocate.bank_stall) 목적지. 시설 밖이라 성별 무관, 안전 구역 아님(선반이 옆 시선만 가림)"
+        }
+      },
+      "routeNodes": {
+        "n_p_mid": [
+          5,
+          1
+        ],
+        "n_p_bot": [
+          5,
+          3
+        ]
+      },
+      "zones": [
+        {
+          "id": "printer_room",
+          "nameKey": "zone.printer_room",
+          "rect": [
+            1,
+            0,
+            9,
+            4
+          ]
+        }
+      ],
+      "_designNote": "프린터·창고: 키 큰 선반 H(시선 차단·엄폐)가 좁은 통로와 막힌 길을 만듦. x(박스) 후보가 막히면 주머니가 생김"
+    },
+    {
+      "id": "mid_pantry",
+      "group": "pantry",
+      "tags": [
+        "middle",
+        "lower"
+      ],
+      "rows": [
+        "#.........#",
+        "#KK..o..T.#",
+        "#.........#",
+        "#.KK...KK.#"
+      ],
+      "mirrorable": true,
+      "weightByComplexity": [
+        0.0,
+        0.6
+      ],
+      "minComplexity": 0.3,
+      "provides": [
+        "pantry",
+        "coffee_machine"
+      ],
+      "spots": {
+        "coffee_use": {
+          "tile": [
+            2,
+            2
+          ],
+          "facing": "up",
+          "type": "use",
+          "target": "coffee_machine"
+        },
+        "tour_pantry": {
+          "tile": [
+            4,
+            2
+          ],
+          "facing": "left",
+          "stopId": "stop_tl_pantry"
+        },
+        "bg_pantry_phone_spot": {
+          "tile": [
+            9,
+            3
+          ],
+          "facing": "left"
+        }
+      },
+      "routeNodes": {
+        "n_pantry": [
+          5,
+          0
+        ]
+      },
+      "zones": [
+        {
+          "id": "pantry",
+          "nameKey": "zone.pantry",
+          "rect": [
+            1,
+            0,
+            9,
+            4
+          ]
+        }
+      ],
+      "_designNote": "층 중간 탕비실(맨 아래가 창고일 때 커피 장소)."
+    },
+    {
+      "id": "mid_junction_pillars",
+      "group": "junction",
+      "tags": [
+        "middle",
+        "lower"
+      ],
+      "rows": [
+        "#.o..?..o.#",
+        "#.........#"
+      ],
+      "mirrorable": true,
+      "weightByComplexity": [
+        0.3,
+        1.0
+      ],
+      "minComplexity": 0.1,
+      "repeatable": true,
+      "provides": [],
+      "spots": {},
+      "routeNodes": {
+        "n_j_mid": [
+          5,
+          1
+        ]
+      },
+      "_designNote": "복도 연결부(기둥 후보 2 + 엄폐 후보 1). 층 길이를 1~3행 늘리고 이음 행을 하나 더 만들어 분기를 늘림"
+    },
+    {
+      "id": "mid_junction_lanes",
+      "group": "junction",
+      "tags": [
+        "middle"
+      ],
+      "rows": [
+        "#...P.P...#",
+        "#.o.P.P.o.#",
+        "#...P.P...#"
+      ],
+      "mirrorable": true,
+      "weightByComplexity": [
+        0.0,
+        1.0
+      ],
+      "minComplexity": 0.4,
+      "repeatable": true,
+      "provides": [],
+      "spots": {},
+      "routeNodes": {
+        "n_j_mid": [
+          5,
+          1
+        ]
+      },
+      "_designNote": "칸막이 2줄로 통로 3개(왼쪽·가운데 폭 1·오른쪽). 가운데는 짧은 지름길이지만 양옆이 안 보임"
+    },
+    {
+      "id": "bottom_pantry",
+      "group": "service_end",
+      "tags": [
+        "bottom"
+      ],
+      "rows": [
+        "#.........#",
+        "#KK.....T.#",
+        "#.........#",
+        "#.KK...KK.#",
+        "#.........#",
+        "####EEE####"
+      ],
+      "mirrorable": true,
+      "weightByComplexity": [
+        1.0,
+        0.6
+      ],
+      "provides": [
+        "pantry",
+        "coffee_machine",
+        "freight_elevator"
+      ],
+      "spots": {
+        "coffee_use": {
+          "tile": [
+            2,
+            2
+          ],
+          "facing": "up",
+          "type": "use",
+          "target": "coffee_machine"
+        },
+        "tour_pantry": {
+          "tile": [
+            4,
+            2
+          ],
+          "facing": "left",
+          "stopId": "stop_tl_pantry"
+        },
+        "elevator_service_spawn": {
+          "tile": [
+            5,
+            4
+          ],
+          "facing": "up",
+          "type": "spawn"
+        },
+        "bg_pantry_phone_spot": {
+          "tile": [
+            9,
+            4
+          ],
+          "facing": "left"
+        }
+      },
+      "routeNodes": {
+        "n_pantry": [
+          5,
+          0
+        ],
+        "n_bg_walk_a": [
+          3,
+          0
+        ],
+        "n_bg_walk_b": [
+          7,
+          0
+        ],
+        "n_bg_walk_c": [
+          7,
+          2
+        ],
+        "n_bg_walk_d": [
+          3,
+          2
+        ]
+      },
+      "zones": [
+        {
+          "id": "pantry",
+          "nameKey": "zone.pantry",
+          "rect": [
+            1,
+            0,
+            9,
+            5
+          ]
+        }
+      ],
+      "_designNote": "수작업 맵 41~46행. 화물 엘리베이터 E는 항상 x4~6 맨 아래 행(아트 §12-3)"
+    },
+    {
+      "id": "bottom_storage",
+      "group": "service_end",
+      "tags": [
+        "bottom"
+      ],
+      "rows": [
+        "#H..RR...H#",
+        "#.........#",
+        "#.H.!.!.H.#",
+        "#.H.....H.#",
+        "#.........#",
+        "####EEE####"
+      ],
+      "ports": {
+        "top": [
+          2,
+          3,
+          6,
+          7,
+          8
+        ]
+      },
+      "mirrorable": true,
+      "weightByComplexity": [
+        0.0,
+        0.5
+      ],
+      "minComplexity": 0.3,
+      "provides": [
+        "printer",
+        "storage",
+        "freight_elevator"
+      ],
+      "spots": {
+        "printer_use": {
+          "tile": [
+            4,
+            1
+          ],
+          "facing": "up",
+          "type": "use",
+          "target": "printer"
+        },
+        "tour_printer": {
+          "tile": [
+            6,
+            1
+          ],
+          "facing": "left",
+          "stopId": "stop_tl_printer",
+          "floorMark": true
+        },
+        "elevator_service_spawn": {
+          "tile": [
+            5,
+            4
+          ],
+          "facing": "up",
+          "type": "spawn"
+        },
+        "storage_corner_use": {
+          "tile": [
+            1,
+            3
+          ],
+          "facing": "left",
+          "type": "use",
+          "target": "storage_corner",
+          "_note": "T-152(D-100): 창고 선반(H) 뒤 구석. 공과금 변형(relocate.bank_stall) 목적지. 시설 밖이라 성별 무관, 안전 구역 아님(선반이 옆 시선만 가림)"
+        }
+      },
+      "routeNodes": {
+        "n_s_mid": [
+          5,
+          1
+        ],
+        "n_pantry": [
+          5,
+          3
+        ]
+      },
+      "zones": [
+        {
+          "id": "storage",
+          "nameKey": "zone.storage",
+          "rect": [
+            1,
+            0,
+            9,
+            5
+          ]
+        }
+      ],
+      "requiresGroup": "pantry",
+      "_designNote": "맨 아래가 창고·프린터인 변형. 이때 탕비실(mid_pantry)이 반드시 중간에 들어감(requiresGroup). n_pantry는 본부장 정지 이름 호환용"
+    },
+    {
+      "id": "mid_rest_meet_g",
+      "group": "rest_meet_g",
+      "tags": [
+        "middle"
+      ],
+      "rows": [
+        "#Srr+.g...#",
+        "#####.g.MM#",
+        "#####.=.MM#",
+        "#Srr+.gh..#"
+      ],
+      "ports": {
+        "top": [
+          5,
+          8
+        ],
+        "bottom": [
+          5,
+          8
+        ],
+        "required": {
+          "top": [
+            5
+          ],
+          "bottom": [
+            5
+          ]
+        },
+        "doorCols": [
+          8
+        ],
+        "doorOpenChance": [
+          1.0,
+          1.0
+        ]
+      },
+      "mirrorable": true,
+      "provides": [
+        "restroom",
+        "meeting_room",
+        "choke_corridor",
+        "restroom_pair"
+      ],
+      "genderFacility": {
+        "type": "restroom",
+        "sides": {
+          "a": {
+            "stall": "restroom_a_stall",
+            "sink": "restroom_a_sink",
+            "door": "restroom_a_door",
+            "zone": "restroom_a"
+          },
+          "b": {
+            "stall": "restroom_b_stall",
+            "sink": "restroom_b_sink",
+            "door": "restroom_b_door",
+            "zone": "restroom_b"
+          }
+        },
+        "mirrorAxis": "horizontal_row_1.5",
+        "_note": "a = 위 칸(0행), b = 아래 칸(3행). 두 칸은 1.5행 축으로 위아래 대칭(크기·칸 수·문 위치 같음). 좌우 반전(mirrorable)과 무관하게 a/b 이름 유지"
+      },
+      "spotAliases": {
+        "restroom_stall": "restroom_{mine}_stall",
+        "restroom_door": "restroom_{mine}_door"
+      },
+      "zoneAliases": {
+        "restroom": "restroom_{mine}"
+      },
+      "spots": {
+        "restroom_a_stall": {
+          "tile": [
+            1,
+            0
+          ],
+          "facing": "up",
+          "type": "use",
+          "target": "stall"
+        },
+        "restroom_a_sink": {
+          "tile": [
+            2,
+            0
+          ],
+          "facing": "right",
+          "type": "stand",
+          "target": "sink"
+        },
+        "restroom_a_door": {
+          "tile": [
+            4,
+            0
+          ],
+          "type": "door"
+        },
+        "restroom_b_stall": {
+          "tile": [
+            1,
+            3
+          ],
+          "facing": "down",
+          "type": "use",
+          "target": "stall"
+        },
+        "restroom_b_sink": {
+          "tile": [
+            2,
+            3
+          ],
+          "facing": "right",
+          "type": "stand",
+          "target": "sink"
+        },
+        "restroom_b_door": {
+          "tile": [
+            4,
+            3
+          ],
+          "type": "door"
+        },
+        "meeting_door_w": {
+          "tile": [
+            6,
+            2
+          ],
+          "type": "door"
+        },
+        "nap_chair": {
+          "tile": [
+            7,
+            3
+          ],
+          "facing": "up",
+          "type": "use",
+          "target": "meeting_chair"
+        },
+        "meeting_inside": {
+          "tile": [
+            9,
+            0
+          ],
+          "facing": "down",
+          "stopId": "stop_in_meeting"
+        },
+        "tour_meeting": {
+          "tile": [
+            9,
+            0
+          ],
+          "facing": "down",
+          "stopId": "stop_in_meeting"
+        },
+        "gossip_a": {
+          "tile": [
+            5,
+            0
+          ],
+          "facing": "down"
+        },
+        "gossip_b": {
+          "tile": [
+            5,
+            1
+          ],
+          "facing": "up"
+        }
+      },
+      "routeNodes": {
+        "n_d_top": [
+          5,
+          0
+        ],
+        "n_d_mid": [
+          5,
+          2
+        ],
+        "n_d_bot": [
+          5,
+          3
+        ]
+      },
+      "zones": [
+        {
+          "id": "restroom_a",
+          "nameKey": "zone.restroom",
+          "rect": [
+            1,
+            0,
+            3,
+            1
+          ],
+          "facility": "restroom",
+          "side": "a"
+        },
+        {
+          "id": "restroom_b",
+          "nameKey": "zone.restroom",
+          "rect": [
+            1,
+            3,
+            3,
+            1
+          ],
+          "facility": "restroom",
+          "side": "b"
+        },
+        {
+          "id": "meeting_room",
+          "nameKey": "zone.meeting_room",
+          "rect": [
+            7,
+            0,
+            3,
+            4
+          ]
+        },
+        {
+          "id": "corridor_mid",
+          "nameKey": "zone.corridor_mid",
+          "rect": [
+            5,
+            0,
+            1,
+            4
+          ]
+        }
+      ],
+      "chokepoints": [
+        {
+          "id": "choke_mid",
+          "tiles": [
+            [
+              5,
+              0
+            ],
+            [
+              5,
+              1
+            ],
+            [
+              5,
+              2
+            ],
+            [
+              5,
+              3
+            ]
+          ],
+          "includeSeamAbove": true,
+          "includeSeamBelow": true,
+          "bypass": "meeting_room"
+        }
+      ],
+      "_designNote": "T-148 성별 화장실 쌍. mid_rest_meet과 같은 높이(4행)·포트·회의실·가운데 복도(폭 1, INT-04 길막 무대)를 유지하고 화장실만 위(a)·아래(b) 두 칸으로 나눔. 각 칸 = 칸 S 1 + 세면대 1 + 바닥 1 + 가림막 문(+). 문은 둘 다 가운데 복도에 붙어 있어 복도 기준 거리 차는 최대 3타일. 어느 쪽이 '내 화장실'인지는 genderFacilities.mineSide(플레이어 기준 회전). genderFacilities.enabled일 때만 rest_meet 그룹을 이 모듈로 대체(groupReplace)",
+      "_t157Note": "T-157: ① 세면대 스폿 facing up/down → right(문 쪽, 좌우 반전 시 left로 같이 뒤집힘). 세면대는 본부장 들름(INT-10 facilityStop) 전용 스폿이라 플레이어 동작에는 영향 없음. 벽을 보면 시설 안 판정이 출입 순간에만 걸려 C3가 체감되지 않았음 → 손 씻고 돌아서 문 쪽을 보는 자세로 3초. 칸 S는 세면대 뒤쪽(시선 반대편)이고 판정에서도 제외라 칸 안 안전은 그대로. ② doorOpenChance [1.0, 0.6] → [1.0, 1.0]: 화장실 쌍은 왼쪽(x1~4)이 위아래로 완전히 막혀(시설 칸은 수리 개구부 금지, repair.protectFacilityTiles) 기존 mid_rest_meet보다 길이 하나 적음 → 회의실 문 포트(8열)를 항상 열어 대체 경로 하나를 보장(V03·V04 실패 감소)"
+    },
+    {
+      "id": "mid_fitness",
+      "group": "fitness",
+      "tags": [
+        "middle",
+        "lower"
+      ],
+      "rows": [
+        "#Wll+.+llW#",
+        "#####.#####",
+        "#.V.....V.#",
+        "#.........#"
+      ],
+      "ports": {
+        "top": [
+          5
+        ],
+        "bottom": [
+          2,
+          5,
+          8
+        ],
+        "required": {
+          "top": [
+            5
+          ],
+          "bottom": [
+            5
+          ]
+        }
+      },
+      "mirrorable": true,
+      "provides": [
+        "locker_room",
+        "shower",
+        "fitness"
+      ],
+      "genderFacility": {
+        "type": "locker_room",
+        "sides": {
+          "a": {
+            "stall": "locker_a_stall",
+            "sink": "locker_a_bench",
+            "door": "locker_a_door",
+            "zone": "locker_a"
+          },
+          "b": {
+            "stall": "locker_b_stall",
+            "sink": "locker_b_bench",
+            "door": "locker_b_door",
+            "zone": "locker_b"
+          }
+        },
+        "mirrorAxis": "vertical_col_5",
+        "_note": "a = 왼쪽, b = 오른쪽(반전 전 기준). 5열 축 좌우 대칭이라 복도 기준 거리 차 0. 반전되면 a/b 그림 위치만 바뀌고 이름은 유지"
+      },
+      "spots": {
+        "locker_a_stall": {
+          "tile": [
+            1,
+            0
+          ],
+          "facing": "left",
+          "type": "use",
+          "target": "shower_stall"
+        },
+        "locker_a_bench": {
+          "tile": [
+            2,
+            0
+          ],
+          "facing": "up",
+          "type": "stand",
+          "target": "locker"
+        },
+        "locker_a_door": {
+          "tile": [
+            4,
+            0
+          ],
+          "type": "door"
+        },
+        "locker_b_stall": {
+          "tile": [
+            9,
+            0
+          ],
+          "facing": "right",
+          "type": "use",
+          "target": "shower_stall"
+        },
+        "locker_b_bench": {
+          "tile": [
+            8,
+            0
+          ],
+          "facing": "up",
+          "type": "stand",
+          "target": "locker"
+        },
+        "locker_b_door": {
+          "tile": [
+            6,
+            0
+          ],
+          "type": "door"
+        }
+      },
+      "routeNodes": {
+        "n_f_top": [
+          5,
+          0
+        ],
+        "n_f_mid": [
+          5,
+          2
+        ],
+        "n_f_bot": [
+          5,
+          3
+        ]
+      },
+      "zones": [
+        {
+          "id": "locker_a",
+          "nameKey": "zone.locker_room",
+          "rect": [
+            1,
+            0,
+            3,
+            1
+          ],
+          "facility": "locker_room",
+          "side": "a"
+        },
+        {
+          "id": "locker_b",
+          "nameKey": "zone.locker_room",
+          "rect": [
+            7,
+            0,
+            3,
+            1
+          ],
+          "facility": "locker_room",
+          "side": "b"
+        },
+        {
+          "id": "fitness",
+          "nameKey": "zone.fitness",
+          "rect": [
+            1,
+            2,
+            9,
+            2
+          ]
+        }
+      ],
+      "_designNote": "T-148 사내 헬스장(과장~ 선택 모듈). 위쪽 = 남녀 탈의실(사물함 벽 l·샤워 칸 W·가림막 문 +)이 5열 축으로 좌우 대칭, 아래쪽 = 운동 공간(정수기 V 2개 = 엄폐). 탈의실 안은 화장실과 같은 안전 규칙. 탈의실 사이 폭 1 통로 2행(V06 ≤ 6). 운동 기구 그림은 바닥 장식(통행·시선 영향 없음)"
+    }
+  ],
+  "assembly": {
+    "order": [
+      "top",
+      "exec",
+      "above_team",
+      "team",
+      "below_team",
+      "bottom"
+    ],
+    "requiredGroups": [
+      "lobby_exit",
+      "exec",
+      "next_team",
+      "rest_meet",
+      "team",
+      "service_end"
+    ],
+    "aboveTeamRequired": [
+      "next_team"
+    ],
+    "optionalPool": [
+      "junction",
+      "printer",
+      "lounge",
+      "pantry"
+    ],
+    "belowTeamAllowedGroups": [
+      "rest_meet",
+      "junction",
+      "pantry",
+      "printer",
+      "lounge"
+    ],
+    "restMeetBelowChance": [
+      0.0,
+      0.5
+    ],
+    "maxNonRequiredOptionalAboveTeam": 1,
+    "ceoDay": {
+      "optionalModules": 0,
+      "lowerModules": 0,
+      "_note": "미션이 요구한 모듈만 넣음. 대표님 입장 거리·퇴근 길이(시간 예산)를 지키기 위함"
+    },
+    "missionRequiresProvides": {
+      "coffee": "coffee_machine",
+      "restroom": "restroom",
+      "nap": "meeting_room",
+      "parcel": "parcel_locker",
+      "print": "printer|copier",
+      "chat": "buddy",
+      "cafe": "cafe_counter",
+      "window": "window"
+    },
+    "rules": [
+      "1) 위→아래: top 1 → exec 1 → 팀 위쪽(next_team 필수 + rest_meet(아래로 안 갔으면) + 선택 모듈) → team 1 → 팀 아래(lowerModules) → bottom 1",
+      "2) 개수: optionalModules·lowerModules 범위에서 시드 추첨. 대표님 날은 assembly.ceoDay 값",
+      "3) 그날 미션이 요구한 provides가 없으면 그 그룹을 선택 모듈로 강제 포함(선택 수와 별개)",
+      "4) bottom이 bottom_storage면 pantry 그룹 필수(requiresGroup)",
+      "5) rest_meet은 lowerModules가 1 이상이고 restMeetBelowChance(복잡도 보간)에 걸리면 팀 아래로",
+      "6) 선택 모듈 배치: 팀 위쪽 행 수(exec부터 team 위 이음 행까지, 이음 행 포함) + 모듈 높이 + 1 ≤ aboveTeamMaxRows이고 '미션이 요구하지 않은 선택 모듈'이 위쪽에 아직 maxNonRequiredOptionalAboveTeam개 미만이면 위쪽. 아니면 belowTeamAllowedGroups이고 팀 아래 행 합 + 높이 + 1 ≤ belowTeamMaxRows이면 아래쪽. 둘 다 아니면 뺌(미션이 요구한 모듈은 위쪽에 강제). 📐 수작업 맵 팀 위쪽 21행 = 자리→게이트 33타일. 1행 ≈ +1타일 ≈ +0.33초",
+      "7) 순서: orderPolicy가 authored_order(인턴)면 팀 위쪽 = next_team → rest_meet → 선택. 그 외는 팀 위쪽 목록을 시드로 섞음, 팀 아래 목록도 섞음",
+      "8) 변형: 그룹 안에서 weightByComplexity [c=0, c=1] 선형 보간 가중치로 추첨(minComplexity 미만 제외). mirrorable이면 50% 좌우 반전. 반전 후 위 모듈과 맞는 포트 열이 없으면 반전을 되돌림",
+      "9) 인접 포트 호환: 위 모듈 bottom 포트와 아래 모듈 top 포트(반전 고려)가 하나도 겹치지 않으면 사이에 mid_junction_pillars를 끼움(행 예산에 포함, 넘치면 그 시도 실패 row_budget)",
+      "10) 와일드카드: 모듈 맨 위·맨 아래 행의 와일드카드는 '.'(포트 보호, top·bottom 그룹 제외). 나머지는 wildcards 가중치 보간으로 채움",
+      "11) 모듈 내부 연결성 보호: 채운 뒤 모듈 안 통행 칸(앉은 사람 의자 제외)이 한 덩어리가 아니면 '!' → '?' → 'o' 순서로 원래 칸을 하나씩 '.'로 되돌리며 다시 확인(시드 소비 없음)",
+      "12) 이음 행 생성(seam) → 전역 좌표 변환(spots·routeNodes·zones·chokepoints) → 수리(repair) → 검증(validators)"
+    ],
+    "_designNote": "개발 T-144 generate.ts의 '태그 슬롯 + 이음 행' 엔진을 확장하는 규칙. 슬롯 태그만으로는 ① 미션이 요구한 모듈 강제 ② 팀 위·아래 행 예산 ③ 필수 포트 ④ 수리 단계를 표현할 수 없어 assembly로 따로 둠(data-schema-v3-draft §3 🔧)"
+  },
+  "repair": {
+    "enabled": true,
+    "maxOpenings": 3,
+    "targets": [
+      "seatToGate > hard.seatToGateTiles[1](대표님 날 40)",
+      "자리 밖 미션 편도 > 미션 거리 상한",
+      "대표님 날 화물 엘리베이터→ceo_greet_spot > 20"
+    ],
+    "rule": "초과량 합이 0이 될 때까지, 이음 행의 아직 막힌 열 중(양옆 통행 가능, 기존 개구부와 2칸 이상 떨어짐) 열었을 때 초과량 합을 가장 많이 줄이는 칸 하나를 '.'로 엶. 동률이면 가운데(x5)에 가까운 열 → 위쪽 이음 행. 최대 maxOpenings번. 시드 소비 없음(결정적)",
+    "_designNote": "거리 초과를 버리지 않고 고치면 시도당 통과율이 크게 오름(프로토: 사원 11% → 51%). 열린 개구부 = 분기 증가라 복잡도 의도와도 맞음",
+    "protectFacilityTiles": true,
+    "_t157Note": "T-157: 수리 개구부는 위·아래 칸 중 하나라도 시설 칸(legend kind restroom_floor·restroom_stall·locker_floor·shower_stall·door_screened, 또는 facilityDoor true)이면 열지 않음. 지금 구현은 화장실·탈의실 바로 위아래 이음 행을 열어 '시설 안을 지나는 지름길'을 만들고, 그 시도가 V15(시설 안 통과·편도 차 7~11)로 버려졌음. 금지하면 수리가 다른 열을 고름. genderFacilities.enabled false일 때도 적용해도 됨(기존 mid_rest_meet 화장실 관통 지름길도 막음 — 단 그러면 생성 off 맵이 바뀌므로 개발은 enabled일 때만 적용 권장)"
+  },
+  "complexityByRank": [
+    {
+      "rankId": "intern",
+      "tier": 0,
+      "days": "3~5",
+      "complexity": [
+        0.0,
+        0.05
+      ],
+      "optionalModules": [
+        0,
+        0
+      ],
+      "lowerModules": [
+        0,
+        0
+      ],
+      "aboveTeamMaxRows": 22,
+      "belowTeamMaxRows": 0,
+      "hard": {
+        "seatToGateTiles": [
+          31,
+          37
+        ],
+        "maxUncoveredStraightTiles": 20
+      },
+      "target": {
+        "heightTiles": [
+          47,
+          47
+        ],
+        "seatToGateTiles": [
+          33,
+          37
+        ],
+        "branchPointsOnLeave": [
+          2,
+          3
+        ],
+        "deadEnds": [
+          0,
+          1
+        ],
+        "pillars": [
+          0,
+          0
+        ],
+        "uncoveredStraight": [
+          19,
+          20
+        ]
+      },
+      "orderPolicy": "authored_order",
+      "_designNote": "수작업 맵과 같은 5구역·같은 순서. 바뀌는 것은 모듈 변형·좌우 반전·이음 행 개구부뿐(3~5일차 T-139 보정 보호). 미션 편도 = 수작업 +4타일 이내"
+    },
+    {
+      "rankId": "staff",
+      "tier": 1,
+      "days": "6~15",
+      "complexity": [
+        0.1,
+        0.25
+      ],
+      "optionalModules": [
+        0,
+        1
+      ],
+      "lowerModules": [
+        0,
+        1
+      ],
+      "aboveTeamMaxRows": 24,
+      "belowTeamMaxRows": 5,
+      "hard": {
+        "seatToGateTiles": [
+          31,
+          39
+        ],
+        "maxUncoveredStraightTiles": 20
+      },
+      "target": {
+        "heightTiles": [
+          47,
+          51
+        ],
+        "seatToGateTiles": [
+          33,
+          39
+        ],
+        "branchPointsOnLeave": [
+          1,
+          4
+        ],
+        "deadEnds": [
+          0,
+          3
+        ],
+        "pillars": [
+          0,
+          1
+        ],
+        "uncoveredStraight": [
+          15,
+          20
+        ]
+      },
+      "_designNote": "연결부·프린터실이 가끔 끼고, 회의실·화장실이 팀 아래로 내려가는 날이 생김. 저작일 미션 목록(days.json)은 그대로"
+    },
+    {
+      "rankId": "assistant_manager",
+      "tier": 2,
+      "days": "16~27",
+      "complexity": [
+        0.3,
+        0.45
+      ],
+      "optionalModules": [
+        1,
+        1
+      ],
+      "lowerModules": [
+        0,
+        1
+      ],
+      "aboveTeamMaxRows": 25,
+      "belowTeamMaxRows": 5,
+      "hard": {
+        "seatToGateTiles": [
+          32,
+          42
+        ],
+        "maxUncoveredStraightTiles": 18
+      },
+      "target": {
+        "heightTiles": [
+          51,
+          56
+        ],
+        "seatToGateTiles": [
+          33,
+          42
+        ],
+        "branchPointsOnLeave": [
+          1,
+          4
+        ],
+        "deadEnds": [
+          1,
+          4
+        ],
+        "pillars": [
+          0,
+          1
+        ],
+        "uncoveredStraight": [
+          12,
+          18
+        ]
+      },
+      "_designNote": "라운지·중간 탕비실·창고 바닥·팀 배치 2종이 모두 등장. 본부장 순찰 시작과 겹쳐 '길이 여러 개'가 의미를 가짐"
+    },
+    {
+      "rankId": "manager",
+      "tier": 3,
+      "days": "28~40",
+      "complexity": [
+        0.5,
+        0.65
+      ],
+      "optionalModules": [
+        1,
+        2
+      ],
+      "lowerModules": [
+        1,
+        1
+      ],
+      "aboveTeamMaxRows": 26,
+      "belowTeamMaxRows": 5,
+      "hard": {
+        "seatToGateTiles": [
+          32,
+          43
+        ],
+        "maxUncoveredStraightTiles": 17
+      },
+      "target": {
+        "heightTiles": [
+          50,
+          57
+        ],
+        "seatToGateTiles": [
+          33,
+          43
+        ],
+        "branchPointsOnLeave": [
+          2,
+          4
+        ],
+        "deadEnds": [
+          1,
+          5
+        ],
+        "pillars": [
+          0,
+          2
+        ],
+        "uncoveredStraight": [
+          11,
+          17
+        ]
+      },
+      "_designNote": "대표님 날은 선택·아래 모듈 0개('대표님 오시는 날이라 사무실 정리')로 퇴근 길이를 줄임"
+    },
+    {
+      "rankId": "deputy_general_manager",
+      "tier": 4,
+      "days": "41~52",
+      "complexity": [
+        0.65,
+        0.8
+      ],
+      "optionalModules": [
+        2,
+        2
+      ],
+      "lowerModules": [
+        1,
+        1
+      ],
+      "aboveTeamMaxRows": 26,
+      "belowTeamMaxRows": 5,
+      "hard": {
+        "seatToGateTiles": [
+          32,
+          43
+        ],
+        "maxUncoveredStraightTiles": 17
+      },
+      "target": {
+        "heightTiles": [
+          46,
+          57
+        ],
+        "seatToGateTiles": [
+          34,
+          42
+        ],
+        "branchPointsOnLeave": [
+          2,
+          4
+        ],
+        "deadEnds": [
+          0,
+          4
+        ],
+        "pillars": [
+          0,
+          2
+        ],
+        "uncoveredStraight": [
+          12,
+          17
+        ]
+      },
+      "_designNote": "큐비클형 옆 팀 등장(0.45~). 높이 46은 대표님 날"
+    },
+    {
+      "rankId": "general_manager",
+      "tier": 5,
+      "days": "53~64",
+      "complexity": [
+        0.8,
+        0.95
+      ],
+      "optionalModules": [
+        2,
+        2
+      ],
+      "lowerModules": [
+        1,
+        2
+      ],
+      "aboveTeamMaxRows": 25,
+      "belowTeamMaxRows": 5,
+      "hard": {
+        "seatToGateTiles": [
+          32,
+          43
+        ],
+        "maxUncoveredStraightTiles": 16
+      },
+      "target": {
+        "heightTiles": [
+          46,
+          57
+        ],
+        "seatToGateTiles": [
+          32,
+          43
+        ],
+        "branchPointsOnLeave": [
+          2,
+          4
+        ],
+        "deadEnds": [
+          0,
+          5
+        ],
+        "pillars": [
+          0,
+          3
+        ],
+        "uncoveredStraight": [
+          10,
+          16
+        ]
+      }
+    },
+    {
+      "rankId": "executive",
+      "tier": 6,
+      "days": "65~",
+      "complexity": [
+        1.0,
+        1.0
+      ],
+      "optionalModules": [
+        2,
+        2
+      ],
+      "lowerModules": [
+        1,
+        2
+      ],
+      "aboveTeamMaxRows": 25,
+      "belowTeamMaxRows": 5,
+      "hard": {
+        "seatToGateTiles": [
+          32,
+          43
+        ],
+        "maxUncoveredStraightTiles": 16
+      },
+      "target": {
+        "heightTiles": [
+          45,
+          59
+        ],
+        "seatToGateTiles": [
+          32,
+          43
+        ],
+        "branchPointsOnLeave": [
+          1,
+          5
+        ],
+        "deadEnds": [
+          0,
+          6
+        ],
+        "pillars": [
+          0,
+          3
+        ],
+        "uncoveredStraight": [
+          9,
+          16
+        ]
+      },
+      "_designNote": "엔드리스. 난도는 고정, 구조만 매일 바뀜(BL-09 중첩 상승은 백로그)"
+    }
+  ],
+  "complexityFormula": "c = lerp(complexity[0], complexity[1], t). t = (day − dayRange[0]) / (dayRange[1] − dayRange[0]), 인턴은 (day − 3) / 2, 엔드리스 t = 0. 개발 임시 (직급 순서 + 진행도) / 직급 수를 대체",
+  "missionRefOneWayTiles": {
+    "coffee": 14,
+    "restroom": 17,
+    "nap": 12,
+    "parcel": 35,
+    "print": 16,
+    "chat": 14,
+    "cafe": 16,
+    "window": 16,
+    "_note": "budgetModel.missionExpectedSec가 가정한 편도(수작업 맵 §7-2 실측). 새 미션은 프로토 생성 맵 중앙값 근처. 생성 맵 예상 시간 = expectedSec + 2 × (실측 편도 − 기준) ÷ 3.0 → budgetCheck에 사용"
+  },
+  "validators": {
+    "_designNote": "하드 검증 = 공정성만. 복잡도 지표(층 길이·막힌 길 수·기둥 수 등)는 complexityByRank.target으로 QA가 분포를 확인(벗어나면 가중치 조정). 실패하면 다음 시드(layout-day-{n}#r{i})로 재생성. 모든 거리는 4방향 A*, 다른 사람이 앉은 의자는 통과 불가. 실패 코드는 개발 GenFailCode에 추가",
+    "maxAttempts": 40,
+    "onExhausted": "authored_map",
+    "list": [
+      {
+        "id": "V01_reach",
+        "code": "unreachable_spot",
+        "hard": true,
+        "rule": "player_seat에서 그날 미션 장소 스폿·gate_use·exit 구역·순찰 재매핑 웨이포인트·팀장 순회 목적지(tour_*) 전부 도달. elevator_main_use·elevator_service_spawn에서 hr_inspect_spot·ceo_greet_spot 도달",
+        "prototyped": true
+      },
+      {
+        "id": "V02_orphan",
+        "code": "orphan_floor",
+        "hard": false,
+        "rule": "player_seat에서 닿지 않는 통행 칸은 'L'(낮은 막힘)로 바꾸고 계속. 그 안에 스폿이 있으면 실패"
+      },
+      {
+        "id": "V03_distance",
+        "code": "distance_out_of_band",
+        "hard": true,
+        "prototyped": true,
+        "rule": "seatToGate ∈ complexityByRank.hard.seatToGateTiles(대표님 날 상한 40). 자리 밖 미션 편도: 인턴은 missionRefOneWayTiles + 4 이하, 그 외 ≤ 28(택배는 게이트 옆이라 제외). 대표님 날만 elevator_service_spawn → ceo_greet_spot ≤ 20",
+        "missionOneWayCap": 28,
+        "internSlackTiles": 4,
+        "ceoDaySeatToGateMax": 40,
+        "ceoWalkMaxTiles": 20,
+        "parcelOneWayCapTiles": 38,
+        "parcelOverCap": "drop_mission",
+        "_t165ParcelNote": "T-165(D-125) 🔧 개발 반영 필요: 지금 코드(missionCap)는 택배를 상한 없음(9999)으로 고정. 택배 편도(player_seat → parcel_use, 4방향 A*)가 parcelOneWayCapTiles(38)를 넘으면 맵을 다시 만들지 않고(폴백 위험, G17) 그날 미션 계획에서 택배를 빼고 같은 직급 후보 미션으로 바꿈(drop_mission, soft). 38 = (제한 36 − 꺼내기 1.5 − 여유 9) × 3.0 ÷ 2. T-141 기준 택배가 뽑힌 날 47일 중 편도 39~44칸 약 20일이 대상",
+        "restroomTimeByDistance": {
+          "enabled": true,
+          "refOneWayTiles": "missionRefOneWayTiles.restroom",
+          "secPerExtraTile": 0.67,
+          "rule": "화장실 피신 제한 시간 += max(0, 2 × (그날 내 쪽 편도 − 기준 17) ÷ 3.0) (0.1초 올림). 급해(×0.8)는 이 보정 뒤에 곱함",
+          "_note": "T-165(BUG-022) 🔧 개발 반영 필요: 제한 26초는 편도 17칸(수작업 맵) 기준인데 생성 맵의 내 쪽 화장실 편도가 21~32칸인 날이 약 48일(T-141 facility.json). G2 same 37%·G4 b 73.9%는 성별·쪽 차이가 아니라 이런 '먼 날'(20·44·52일, 편도 23칸, 성공 0~26%)이 same·b에 몰린 표본 편중. 남녀·a/b 모두 같은 식이라 대칭(D-087)"
+        }
+      },
+      {
+        "id": "V04_shortcut_detour",
+        "code": "no_alternative_route",
+        "hard": true,
+        "prototyped": true,
+        "rule": "자리→게이트, 자리→자리 밖 미션 각각: 최단 S, S 칸(양끝 3칸 제외)에 sharePenalty를 준 대안 A. 게이트: len(A) ≤ len(S)×1.6 그리고 +16 이하, 공유 ≤ 0.75. 미션: ×2.0·+16·0.75(수작업 맵 화장실 우회가 +16). 그리고 게이트 경로는 '지름길이 위험': S가 위험 범주(tl_cone 팀장 돌아보기 콘 / tl_talk 팀장 자리 2.5타일 / choke 폭 1 통로) 중 하나 이상을 지나고, A가 그중 하나 이상을 피하거나 A가 엄폐 칸을 S보다 많이 지남",
+        "gate": {
+          "maxDetourRatio": 1.6,
+          "maxDetourExtraTiles": 16,
+          "maxSharedRatio": 0.75
+        },
+        "mission": {
+          "maxDetourRatio": 2.0,
+          "maxDetourExtraTiles": 16,
+          "maxSharedRatio": 0.75
+        },
+        "sharePenalty": 6,
+        "riskCategories": [
+          "tl_cone",
+          "tl_talk",
+          "choke"
+        ],
+        "exemptMissions": [
+          "shopping",
+          "snack",
+          "bank"
+        ]
+      },
+      {
+        "id": "V05_uncovered_straight",
+        "code": "clear_sight_too_long",
+        "hard": true,
+        "prototyped": true,
+        "rule": "가로·세로 직선 위에서, 시선 차단 칸이나 '엄폐 칸'(엄폐물에 4방향으로 닿는 통행 칸)을 만나기 전까지 이어지는 통행 칸 수(시선이 통과하는 낮은 가구는 끊지 않고 건너뜀)의 최댓값 ≤ complexityByRank.hard.maxUncoveredStraightTiles",
+        "_designNote": "개발 임시 '투명 직선 18칸'은 수작업 맵이 30칸이라 기준이 될 수 없음(PM 질문 ③). 문제는 '숨을 데 없이 길게 노출되는 줄'이라 엄폐 칸에서 끊어 셈. 수작업 맵 = 20(가운데 통로 17~37행) → 인턴·사원 상한 20, 고직급일수록 엄격(18→16). 단순 투명 직선은 metrics로만 기록"
+      },
+      {
+        "id": "V06_corridor_width",
+        "code": "choke_too_long",
+        "hard": true,
+        "rule": "폭 1 통로(좌우가 통행 불가인 통행 칸, 게이트 행 제외)의 세로 연속 ≤ 6. 자리→게이트·자리→미션 최단 경로 위 폭 1 구간마다 그 구간을 피하는 우회 ≤ 최단 + 16"
+      },
+      {
+        "id": "V07_placement",
+        "code": "pillar_misplaced",
+        "hard": false,
+        "rule": "기둥 O·막힘 L/Z가 문(=)·이음 행 개구부·스폿 칸의 8방향 이웃이면 '.'로 되돌림(실패 아님). 반높이 i와 전높이 P가 4방향으로 맞닿으면 i를 '.'로(아트 §13-1: 이음 조각 없음)"
+      },
+      {
+        "id": "V08_dead_end",
+        "code": "dead_end_trap",
+        "hard": true,
+        "prototyped": true,
+        "rule": "막힌 길 = 스폿이 아닌 통행 칸 중 이웃 1개인 칸에서 시작해 분기(이웃 3+)까지 이어진 칸 묶음. 길이 5 이상은 실패(함정). 개수는 target(소프트)"
+      },
+      {
+        "id": "V09_lead_watch",
+        "code": "lead_cannot_see_seat",
+        "hard": true,
+        "prototyped": true,
+        "rule": "tl_seat의 lookDirs 콘(5타일·30°, 가림 반영)이 player_seat를 덮음. 순회 목적지마다 tl_seat에서 편도 6~22타일, 그 경로가 player_seat 칸을 지나지 않음",
+        "tourOneWayTiles": [
+          6,
+          22
+        ],
+        "_t171Note": "T-171(개발 T-165 선택 7): 편도 범위 [하한, 상한] 데이터화, 값은 기존 코드 고정값 6~22 그대로(맵 해시 변화 없음). 하한 6 = 팀 안 짧은 목적지가 '공짜 시간'이 되지 않게, 상한 22 = 사원 awayMaxSec 22초 안에 왕복이 들어가게"
+      },
+      {
+        "id": "V10_gate",
+        "code": "gate_unfair",
+        "hard": true,
+        "prototyped": "partial",
+        "rule": "① 경비 순찰 노드(n_guard_*) 사이 경로가 gate_use 열 ±1을 지남 ② gate_use에서 맨해튼 2~5타일 안에 엄폐 칸 1개 이상(게이트 앞에서 숨어 타이밍을 볼 곳) ③ 게이트 홀 아래 이음 행 개구부 ≥ 1"
+      },
+      {
+        "id": "V11_crowd",
+        "code": "too_crowded",
+        "hard": true,
+        "rule": "세로 20행 창을 1행씩 밀며, 창과 '있을 수 있는 y 범위'가 겹치는 캐릭터 수 ≤ rules.characters.maxOnScreen(8). y 범위: 앉은 사람 = 자리 1행, 순찰·방해 = 재매핑된 웨이포인트를 잇는 실제 경로의 y 최소~최대, 팀장 = 자리 ∪ 그날 순회 경로(같은 사람이므로 1명), 배경 동료 = 자리·경로. 그날 계획(dayInterrupts·leaveInterrupts·대표님)에 실제로 있는 사람만. 같은 시각에 공존할 수 없는 쌍(H7: 대표님↔본부장·인사팀)은 둘 중 많은 쪽만 셈. 층 전체 ≤ maxOnFloor(12)",
+        "_designNote": "검사기 §4-1(수작업 맵)과 같은 보수적 계산. 생성 층은 그날 계획을 알므로 '직급별 최악 조합' 대신 그날 구성으로 셈"
+      },
+      {
+        "id": "V12_time_budget",
+        "code": "over_time_budget",
+        "hard": true,
+        "prototyped": true,
+        "rule": "T-139 예산 모델과 같은 식에 거리 보정만 더함. leaveSec = budgetModel.leaveBaseSec + (seatToGate − 33) ÷ 3.0 + 그날 퇴근 방해 수 × perLeaveInterruptSec + detourSec. 예측 = introSec + 그날 dayPhaseSec(대표님 날 감소 적용) (+ ceoVisitPausedSec) + leaveSec. 상한: 일반 84.0초, 대표님 날 80.5초. 초과분 ≤ trimMaxSec면 실패 대신 그날 근무 구간을 초과분만큼 줄임(0.1초 단위 올림) → 그 뒤 days.generator.missions.budgetCheck가 필수 수를 조정. 초과분 > trimMaxSec면 실패",
+        "normalDayMaxPredictedSec": 84.0,
+        "ceoDayMaxPredictedSec": 80.5,
+        "trimMaxSec": 3.0,
+        "refSeatToGateTiles": 33,
+        "playerSpeedTilesPerSec": 3.0,
+        "_designNote": "84.0 = 현재 일반 날 최대 예측 81.4초 + 2.6초(T-139 실측: 평균 82.6초 구간 최댓값 < 95). 80.5 = 대표님 날 예측 79.2초에서 실측 최댓값 93.3초 → 95초까지 1.7초 중 1.3초만 사용. 프로토 실측: 트림 발생 날은 과장 이상 일부, 최대 1.0초"
+      },
+      {
+        "id": "V13_variety",
+        "code": "same_as_yesterday",
+        "hard": true,
+        "prototyped": "partial",
+        "rule": "어제(day−1 생성 결과)와 ① 모듈 순서 ② 변형·반전 ③ 이음 행 개구부 열 중 2가지 이상 달라야 함. 3일차는 수작업 맵과 비교(변형 또는 반전 1개 이상 다름). 어제 결과는 같은 생성기로 다시 계산(캐시 권장)"
+      },
+      {
+        "id": "V14_patrol_remap",
+        "code": "patrol_unmappable",
+        "hard": true,
+        "rule": "그날 필요한 순찰(출연·방해)이 개발 재매핑(스팟 이름 → 길목 노드 이름 → 구역 상대 위치)으로 모두 옮겨지고 웨이포인트 사이 경로가 있음(개발 extraCheck와 같음). 재매핑이 안 되는 순찰만 patrolTemplates(노드 이름 목록)로 다시 시도"
+      }
+    ],
+    "metricsOnly": [
+      "rawClearSightTiles(개발 longestClearSight)",
+      "coverTiles",
+      "deadEnds",
+      "pillars",
+      "branchPointsOnLeave",
+      "heightTiles",
+      "repairsUsed",
+      "trimSec"
+    ],
+    "_t157MaxAttemptsNote": "T-157: 24 → 32. 성별 시설을 켜면 시도당 통과율이 낮아짐(3~300일 평균 시도 3.6 → 4.6). 이미 24회 안에 통과하던 날의 맵은 시도 시드가 같아 그대로이고, 꼬리(폴백)만 줄임. 하루 조립 시간 상한은 개발 확인 필요(시도당 수 ms)",
+    "_t165MaxAttemptsNote": "T-165: 32 → 40. 팀 모듈 순회 스팟·목적지 3종(D-120)을 넣자 175일(임원·대표님 날)이 32회 모두 V03·V04·V05에 걸려 수작업 맵으로 폴백(G17 위반). 40이면 3~200일 폴백 0(스크래치 확인, 같은 날 재생성 동일). 맵 해시 변경은 D-120 승인 범위. 시도당 수 ms라 조립 시간 영향 작음"
+  },
+  "patrolTemplates": {
+    "_designNote": "보조 수단. 개발 T-144는 수작업 맵 순찰 웨이포인트를 '같은 이름 스팟 → 같은 이름 길목 노드 → 같은 구역 상대 위치'로 재매핑함(이 방식이 기본). 모듈의 스팟·노드 이름을 수작업 맵과 같게 맞췄으므로 대부분 그대로 옮겨짐. 재매핑이 실패한 순찰만 아래 '노드 이름 목록'으로 경로를 만듦(노드 사이는 4방향 A*, 꺾이는 칸만 웨이포인트로)",
+    "p_director_walkdown": {
+      "nodes": [
+        "exec_seat",
+        "exec_door",
+        "n_b_hall",
+        {
+          "node": "n_c_mid",
+          "stopId": "stop_next_team"
+        },
+        {
+          "node": "n_d_mid",
+          "stopId": "stop_meeting_glass"
+        },
+        {
+          "node": "n_e_aisle1",
+          "stopId": "stop_team_aisle"
+        },
+        {
+          "node": "n_pantry",
+          "stopId": "stop_pantry_coffee",
+          "optional": true
+        },
+        "elevator_service_spawn"
+      ],
+      "_note": "목록 순서대로 걸음. 회의실이 팀 아래로 가면 되돌아 걷는 구간이 생김(본부장이 층을 훑음) → 허용"
+    },
+    "p_director_walkup": {
+      "reverseOf": "p_director_walkdown"
+    },
+    "p_hr_attendance": {
+      "nodes": [
+        "elevator_main_use",
+        "n_lobby",
+        {
+          "node": "hr_inspect_spot",
+          "stopId": "stop_inspect"
+        },
+        "elevator_service_spawn"
+      ]
+    },
+    "p_hr_corridor": {
+      "nodes": [
+        "elevator_main_use",
+        "n_lobby",
+        {
+          "node": "n_c_mid",
+          "stopId": "stop_hr_next_team"
+        },
+        {
+          "node": "n_d_mid",
+          "stopId": "stop_hr_mid"
+        },
+        "n_lobby",
+        "elevator_main_use"
+      ]
+    },
+    "p_ceo_visit": {
+      "nodes": [
+        "elevator_service_spawn",
+        {
+          "node": "ceo_greet_spot",
+          "stopId": "stop_ceo_greet"
+        },
+        {
+          "node": "ceo_talk_spot",
+          "stopId": "stop_ceo_talk"
+        },
+        "elevator_service_spawn"
+      ],
+      "entranceSpeedFit": {
+        "targetSec": 4.6,
+        "minSpeed": 2.4,
+        "maxSpeed": 4.4,
+        "_note": "얼음 입장 시간을 수작업 맵(11타일 ÷ 2.4 = 4.6초)과 같게: 속도 = clamp(경로 ÷ 4.6, 2.4, 4.4). V03이 대표님 날 경로 ≤ 20 보장. 얼음 중엔 아무도 못 움직이므로 빨라도 불공정하지 않음(성큼성큼 연출)"
+      }
+    },
+    "p_guard_gatehall": {
+      "nodes": [
+        "n_guard_a",
+        "n_guard_b",
+        "n_guard_c"
+      ],
+      "loop": true
+    },
+    "p_gossip_snitch": {
+      "nodes": [
+        "snitch_seat",
+        {
+          "node": "gossip_a",
+          "stopId": "stop_gossip"
+        },
+        "snitch_seat"
+      ]
+    },
+    "p_gossip_accomplice": {
+      "nodes": [
+        "accomplice_seat",
+        {
+          "node": "gossip_b",
+          "stopId": "stop_gossip"
+        },
+        "accomplice_seat"
+      ]
+    },
+    "p_snitch_report": {
+      "nodes": [
+        "snitch_seat",
+        {
+          "node": "snitch_report_spot",
+          "stopId": "stop_report"
+        },
+        "snitch_seat"
+      ]
+    },
+    "seatedFromSpot": {
+      "p_tl_seat": "tl_seat",
+      "p_senior_seat": "tl_seat",
+      "p_tl2_seat": "tl2_seat",
+      "p_snitch_seat": "snitch_seat",
+      "p_accomplice_seat": "accomplice_seat",
+      "_note": "앉은 순찰은 웨이포인트 1개를 스팟 좌표로, facing·lookDirs도 스팟 값으로 덮어씀(team_back은 팀장이 남쪽을 보고 앉아 위쪽을 돌아봄)"
+    },
+    "background": {
+      "bg_next_team_a": "bg_next_team_seat",
+      "bg_pantry_phone": "bg_pantry_phone_spot",
+      "_note": "bg_pantry_walker는 n_pantry 기준 ±2칸 사각 순환(탕비실이 어디 있든)"
+    }
+  },
+  "leadRoaming": {
+    "_designNote": "D-075·REQ-014. 개발 BossTourDef(T-144 devTour.ts)에 맞춘 값. 팀장은 평소 자리(p_tl_seat), 하루 2~4회 순회 후 복귀. 자리 비움 = 기회, 순회 경로 = 움직이는 위험 지대. 근무 구간 INT-08(회의)은 목적지 meeting으로 흡수, 퇴근 구간 INT-08은 그대로",
+    "enabled": true,
+    "appliesFromDay": 6,
+    "actorId": "team_lead",
+    "seatPatrolId": "p_tl_seat",
+    "seed": "day-{day}-tour",
+    "schedule": {
+      "firstAtFrac": 0.1,
+      "lastAtFrac": 0.7,
+      "latestStartFrac": 0.85,
+      "minGapSec": 3,
+      "mustBeSeatedBeforeLeaveSec": 4,
+      "rule": "근무 구간 × [firstAtFrac, lastAtFrac]를 회차 수로 등분, 각 칸 안 10~60% 지점에서 출발(시드). 앞 회차 복귀 + minGapSec(직급 값 우선) 전이면 뒤로 밀고, 대표님 날은 ceoClearance로 밀고, fitToWindow로 마감 안에 들게 줄인 뒤에도 latestStartFrac를 넘기면 취소. 퇴근 시작 4초 전에 목적지에 있으면 체류를 줄이고 바로 복귀",
+      "_designNote": "T-156 개정. 15%→10%: 첫 칩이 열리는 3초보다 뒤(50초 근무 기준 5초)라 '공짜 시간' 우려는 유지된 채, 회차를 넣을 창이 넓어짐. lastAtFrac 0.8→0.7: 회차가 밀리는 것이 기본이라 마지막 칸을 앞당겨 마감 직전에 몰리지 않게. minGapSec 8→3: 복귀 직후 첫 돌아보기는 정상 전조 고정(firstLookPlain)이라 짧아도 불공정하지 않음, 8초는 4회 일정을 구조적으로 막았음(T-145 실측 과장~ 1.1~1.5회의 주원인). 85% 취소 = 57초 근무 기준 48.5초. 물리 상한: 실제 회차 ≈ 1 + (latest − first − 첫 지터) ÷ (평균 자리 비움 + 간격) → 임원 일반 날 1 + (48.5 − 5.7 − 3) ÷ (13 + 2.5) ≈ 3.6",
+      "ceoClearance": {
+        "returnBeforeSec": 2.0,
+        "departAfterSec": 3.0,
+        "_note": "T-156 🔧 신규(개발 코드의 ±20초 상수를 대체). 순회가 [출발, 출발+자리 비움 추정]에서 대표님 예정 시각 −returnBeforeSec까지 끝나지 않으면 출발을 '대표님 예정 시각 + departAfterSec'로 민다. 대표님 순시 중에는 근무 시계가 멈추므로(ceoVisitPausedSec) ±20초 근무 시계 완충은 필요 없음. 팀장이 늦으면 기존 ceoWaitsForSeat가 받쳐 줌. 실측: 대표님 날 실제 출발 0.0~0.4회 → 1.7~2.0회"
+      },
+      "fitToWindow": {
+        "enabled": true,
+        "_note": "T-156 🔧 신규. 회차를 정한 뒤 '실제 밀기 규칙(앞 회차 복귀 + minGapSec, ceoClearance)'으로 출발 시각을 계산해 latestStartFrac를 넘는 회차가 있으면 ① 가장 긴 회차(근무 INT-08 회의 제외)를 '가장 가까운 목적지 1곳(meeting·exec_report 제외, 직전 회차 첫 목적지와 다르게) + 최소 대기'로 줄이고 ② 더 줄일 회차가 없으면 마지막 회차(INT-08 아님)를 계획에서 뺀다. 줄일 때마다 다시 계산. 목적: 계획 회차 = 실제 출발 회차(예정만 있고 못 나가는 '유령 회차' 0). 회차 수 기반 판단(during_tour 자격, longTourCount)이 실제와 일치"
+      }
+    },
+    "standTell": {
+      "sec": 1.0,
+      "minSec": 0.8,
+      "visual": "teamlead/rise_up(아트 0.75초) + 0.25초 정지",
+      "sfxNew": "sfx_chair_push",
+      "sfxFallback": "sfx_look_swish",
+      "bubble": "destination_icon",
+      "_note": "일어나기 + 의자 미는 소리 + 머리 위 목적지 아이콘(프린터·컵·회의·대화·서류). 이 동안 시선 없음. 목적지를 미리 보여 줘서 동선을 짤 수 있음. 화면 밖이면 가장자리 빨강 화살표 깜빡임"
+    },
+    "sitSec": 0.5,
+    "cornerTellShare": 0.25,
+    "_t161EstimateNote": "T-161(개발 T-155 임시값 → 데이터). sitSec = 자리 도착 후 앉기(콘 없음, GDD v3 §3-1 '앉기 0.5초'), 자리 비움 추정과 런타임 복귀 모두에 씀. cornerTellShare = 모퉁이 중 실제로 조건부 전조(D-044, 0.5초)가 나는 비율의 추정치. 0.25 = 경로 모퉁이 4개 중 1개꼴로 새 방향 콘에 플레이어가 있음(근무 중 플레이어는 대부분 자리·미션 장소라 낮음). 🧪 QA: 런타임 자리 비움 − 추정이 평균 +2초를 넘으면(T-161 측정: 직급별 평균 +0.6~+3.2초) 이 값을 0.5까지 올려 추정을 보정",
+    "coneActiveIn": [
+      "walk",
+      "look"
+    ],
+    "coneNote": "걷는 동안 진행 방향 콘(5타일·30°, 배율 1.0) 항상 켜짐. 모퉁이 회전은 D-044 조건부 전조. 목적지 대기(wait)는 콘 없음, 목적지에서 둘러보기(look)는 전조 0.5초 + 점선 콘 뒤에만. 전조(tell) 중 콘 없음",
+    "walk": {
+      "glanceBackChancePerTile": 0.08,
+      "talkEnabled": true,
+      "avoidTiles": [
+        "player_seat"
+      ],
+      "pathTieBreak": "같은 거리면 자리→게이트 최단 경로와 겹치는 칸이 많은 쪽",
+      "_note": "걷는 중에도 INT-01 말걸기(전조 말풍선 그대로). 목적지 대기 중엔 말걸기 OFF"
+    },
+    "destinations": [
+      {
+        "id": "printer",
+        "spots": [
+          "tour_copier",
+          "tour_printer"
+        ],
+        "_t161Note": "T-161: 스팟 순서 tour_printer → tour_copier를 거꾸로(팀 복사기 우선, 없으면 프린터실). 실측(6~200일): 이 층에서 가장 가까운 목적지의 자리 비움 추정 p90 사원 22.9→19.9초, 대리 22.8→21.7초, 과장 17.5→12.6초, 임원 19.7→10.9초. 대리 최단 목적지 중앙값 19.3→14.0초라 상한 초과의 주원인(프린터실이 팀에서 멂)을 없앰. 팀 복사기는 팀 구역이라 순회 콘이 내 자리 근처를 지나 '공짜 시간'도 아님. V09·인원 검사가 첫 스팟을 쓰므로 생성 맵 195개 중 1개가 바뀜(D-109 범위). 프린터 몰래 출력 미션(printer_use)과의 '사건'은 프린터실만 있는 층과 복사기 대체 층(copier_use)에서 유지",
+        "waitSecRange": [
+          3.0,
+          4.0
+        ],
+        "lookChance": 0.0,
+        "weight": 1.2,
+        "minDay": 6,
+        "bubbleIcon": "icon_tour_printer",
+        "lineKey": "tour.tl.printer",
+        "pose": "teamlead/wait_up",
+        "floorMark": "tile2/floor_print_mark",
+        "_note": "출력물 가지러. 프린터실이 있으면 거기, 없으면 팀 복사기. 짧고 잦은 기회. 프린터 몰래 출력 미션과 충돌 가능(그날의 사건)",
+        "poseByFacing": {
+          "up": "teamlead/wait_up",
+          "left": "teamlead/wait_side_left",
+          "right": "teamlead/wait_side_right"
+        },
+        "_t171PoseNote": "T-171: 팀 복사기(tour_copier, facing up)는 wait_up(뒷모습 서류 대기)이 맞지만 프린터실(tour_printer, facing left)은 옆을 보는데 wait_up이 나옴. 🔧 개발: poseByFacing[스팟 facing(반전 반영)]이 있으면 pose보다 우선, 없는 방향은 pose. 반영 전까지는 pose(wait_up) 그대로"
+      },
+      {
+        "id": "pantry",
+        "spots": [
+          "tour_pantry"
+        ],
+        "waitSecRange": [
+          4.0,
+          5.0
+        ],
+        "lookChance": 0.5,
+        "weight": 1.0,
+        "minDay": 6,
+        "bubbleIcon": "icon_tour_cup",
+        "lineKey": "tour.tl.pantry",
+        "_note": "커피 타면서 한 번 둘러볼 수 있음(전조 0.5초 + 점선 콘). 커피 미션 장소와 겹침"
+      },
+      {
+        "id": "meeting",
+        "spots": [
+          "tour_meeting",
+          "meeting_inside"
+        ],
+        "waitSecRange": [
+          6.0,
+          8.0
+        ],
+        "lookChance": 0.0,
+        "weight": 0.9,
+        "minDay": 9,
+        "bubbleIcon": "icon_tour_meeting",
+        "lineKey": "tour.tl.meeting",
+        "locksMissions": [
+          "nap"
+        ],
+        "endTell": {
+          "sec": 1.0,
+          "sfx": "sfx_meeting_end",
+          "lineKey": "int.tl_meeting.letout"
+        },
+        "meetingRoomDoor": "busy_while_inside",
+        "_note": "기존 INT-08 근무판과 같음(9일차 데뷔 유지). 회의 중 낮잠 잠김, 회의실 문 표시 '사용 중'(tile2/wall_door_busy 그림, 통행은 유지)",
+        "_t156Note": "T-156: 8~10초 → 6~8초. 근무 INT-08 흡수 회차는 awayMax 검사를 받지 않아 최대 약 34초(근무 구간의 60%)까지 비었음. 회의 중 낮잠 잠김도 그만큼 짧아져 낮잠 미션과의 충돌이 줄어듦"
+      },
+      {
+        "id": "next_team",
+        "spots": [
+          "tour_next_team"
+        ],
+        "waitSecRange": [
+          4.0,
+          6.0
+        ],
+        "lookChance": 0.3,
+        "weight": 0.9,
+        "minDay": 11,
+        "bubbleIcon": "icon_tour_talk",
+        "lineKey": "tour.tl.next_team",
+        "_note": "옆 팀에 업무 협의. 차장~ 옆 팀 팀장은 이 대화 중 시선 OFF(두 팀장이 수다 = 옆 팀 통로가 잠깐 안전)"
+      },
+      {
+        "id": "exec_report",
+        "spots": [
+          "tour_exec_report"
+        ],
+        "waitSecRange": [
+          6.0,
+          8.0
+        ],
+        "lookChance": 0.0,
+        "weight": 0.7,
+        "minDay": 16,
+        "bubbleIcon": "icon_tour_report",
+        "lineKey": "tour.tl.exec_report",
+        "endTell": {
+          "sec": 1.0,
+          "sfxNew": "sfx_door_close",
+          "sfxFallback": "sfx_meeting_end",
+          "lineKey": "tour.tl.exec_report_end"
+        },
+        "_note": "본부장실 보고(대리~). 가장 길게 비지만 돌아오는 길이 퇴근 동선(위쪽)을 거꾸로 훑음. 본부장 순찰 ±10초엔 제외"
+      },
+      {
+        "id": "whiteboard",
+        "spots": [
+          "tour_whiteboard"
+        ],
+        "waitSecRange": [
+          4.0,
+          5.0
+        ],
+        "lookChance": 0.0,
+        "weight": 0.8,
+        "minDay": 28,
+        "bubbleIcon": "icon_tour_board",
+        "lineKey": "tour.tl.whiteboard",
+        "pose": "teamlead/wait_side_left",
+        "teamShort": true,
+        "_note": "T-165(D-120): 팀 옆 벽 주간 일정판을 보며 마커로 한 줄 고침. 등이 팀 쪽. 대기 4~5초(읽고 쓰는 동작). 일정판 글씨는 장식(읽히는 글자 없음)",
+        "_poseNote": "T-165: 아트 T-166 키(wait_side_left/right, 남녀 변형 _m/_f 있음). 값은 반전하지 않은 모듈의 스팟 facing 기준. 🔧 개발: 반전 모듈(facing이 바뀜)에서는 _left↔_right를 스팟 facing에 맞춰 바꿔 씀"
+      },
+      {
+        "id": "water",
+        "spots": [
+          "tour_water"
+        ],
+        "waitSecRange": [
+          3.0,
+          4.0
+        ],
+        "lookChance": 0.3,
+        "weight": 0.7,
+        "minDay": 28,
+        "bubbleIcon": "icon_tour_water",
+        "lineKey": "tour.tl.water",
+        "pose": "teamlead/wait_side_right",
+        "teamShort": true,
+        "_note": "T-165(D-120): 팀장이 자기 물을 받아 마심(누구에게 떠다 주는 연출 금지). 둘러보기 0.3 = next_team과 같은 값, 전조 0.5초 + 점선 콘. 탕비실(컵)과 아이콘·대사를 다르게",
+        "_poseNote": "T-165: 아트 T-166 키(wait_side_left/right, 남녀 변형 _m/_f 있음). 값은 반전하지 않은 모듈의 스팟 facing 기준. 🔧 개발: 반전 모듈(facing이 바뀜)에서는 _left↔_right를 스팟 facing에 맞춰 바꿔 씀"
+      },
+      {
+        "id": "desk_memo",
+        "spots": [
+          "tour_desk_memo"
+        ],
+        "waitSecRange": [
+          3.0,
+          4.0
+        ],
+        "lookChance": 0.0,
+        "weight": 0.6,
+        "minDay": 28,
+        "bubbleIcon": "icon_tour_memo",
+        "lineKey": "tour.tl.desk_memo",
+        "teamShort": true,
+        "_note": "T-165(D-120): 외근 중인 팀원 빈 책상에 메모지를 붙이고 돌아옴. 사람을 추가로 세우지 않음(V11·H6). 메모 내용은 보이지 않음. 대기 3~4초(제안서 4~5초에서 낮춤: team_back 스팟이 편도 7이 되어 임원 상한 11초 여유 확보)",
+        "_poseNote": "T-171(개발 T-164 확인 요청): 의도 = 빈 책상 옆에 서서 메모를 붙이는 옆모습. pose 'teamlead/wait_side'는 아트 키가 없어 개발 poseAnim이 스팟 facing 접미를 붙여 찾음 → team_front(facing left) wait_side_left, 반전 모듈(right) wait_side_right, team_back(facing down, 책상이 바로 아래) 대기 애니가 없어 idle_down(정면 서기). 코드 변경 없이 동작. 이전 값(pose 없음 = idle)은 대기 리듬이 없어 '서 있기만 함'으로 보였음",
+        "pose": "teamlead/wait_side"
+      }
+    ],
+    "byRank": {
+      "staff": {
+        "countRange": [
+          2,
+          2
+        ],
+        "stopsPerTour": [
+          1,
+          1
+        ],
+        "speedTilesPerSec": 1.8,
+        "waitMul": 1.0,
+        "awayMaxSec": 22
+      },
+      "assistant_manager": {
+        "countRange": [
+          3,
+          3
+        ],
+        "stopsPerTour": [
+          1,
+          1
+        ],
+        "speedTilesPerSec": 1.9,
+        "waitMul": 1.0,
+        "awayMaxSec": 22
+      },
+      "manager": {
+        "countRange": [
+          3,
+          3
+        ],
+        "stopsPerTour": [
+          1,
+          2
+        ],
+        "speedTilesPerSec": 2.1,
+        "waitMul": 0.8,
+        "awayMaxSec": 15,
+        "ceoDayCountRange": [
+          2,
+          2
+        ]
+      },
+      "deputy_general_manager": {
+        "countRange": [
+          3,
+          3
+        ],
+        "stopsPerTour": [
+          1,
+          2
+        ],
+        "speedTilesPerSec": 2.2,
+        "waitMul": 0.7,
+        "awayMaxSec": 13,
+        "ceoDayCountRange": [
+          2,
+          2
+        ]
+      },
+      "general_manager": {
+        "countRange": [
+          3,
+          3
+        ],
+        "stopsPerTour": [
+          1,
+          2
+        ],
+        "speedTilesPerSec": 2.3,
+        "waitMul": 0.6,
+        "awayMaxSec": 12,
+        "ceoDayCountRange": [
+          2,
+          2
+        ]
+      },
+      "executive": {
+        "countRange": [
+          3,
+          3
+        ],
+        "stopsPerTour": [
+          1,
+          1
+        ],
+        "speedTilesPerSec": 2.4,
+        "waitMul": 0.6,
+        "awayMaxSec": 11,
+        "minGapSec": 2.5,
+        "ceoDayCountRange": [
+          2,
+          2
+        ]
+      },
+      "_note": "속도는 항상 플레이어 3.0보다 느림(최대 2.4 = 80%, 앞질러 피할 수 있음). 과장부터 한 번에 두 곳(예: 프린터 → 탕비실), 임원은 1곳만(두 곳 경유는 자리 비움이 약 2배라 4회가 들어가지 않음). 6일차 첫 순회는 printer 고정 + 튜토리얼 tut_tour",
+      "_t156Note": "T-156: 직급이 오를수록 '드물고 길게' → '잦고 짧게'(사원 2회 × 평균 18초, 임원 3~4회 × 평균 13초). 순회 경로(움직이는 콘)가 자주 지나가 고직급 난도가 오르고, 자리 비움 한 번의 길이는 줄어 '한 번에 크게 땡땡이'는 하위 직급의 맛으로 남김. 🔧 신규 필드(개발 반영 필요): awayMaxSec = 그 직급의 자리 비움 상한(전역 awaySecRange[1] 대신, '가장 먼 목적지 빼고 다시 고르기' 기준), minGapSec = schedule.minGapSec 대체, ceoDayCountRange = 대표님 날 회차 수(min(평소 추첨, 이 범위 추첨)). 기존 필드(speed·waitMul·stopsPerTour·countRange)는 현재 코드가 바로 읽음",
+      "_t161Note": "T-161(D-113): 회차 수를 현 층 크기·속도의 실측 상한 기준으로 재조정. 품질 기준 = 계획 대비 실제 출발 ≥ 90%. 실측(T-155 코드, 6~200일 전수, 자리에 앉아만 있는 봇): 기존 값 계획 사원 2.00 / 대리 2.00 / 과장 2.57 / 차장 2.44 / 부장 2.71 / 임원 2.79회 → 출발 1.80 / 1.92 / 2.14 / 2.33 / 2.29 / 2.56회(과장 83%, 부장 84%). 새 값 계획 2.00 / 2.00 / 2.29 / 2.44 / 2.43 / 2.43 → 출발 1.80 / 1.92 / 2.14 / 2.44 / 2.29 / 2.25회(일반 날 90~100%). countRange: 대리 [2,3]→[2,2](3회차는 fitToWindow가 항상 지웠음), 과장 [3,3]·차장·부장 [3,4]·임원 [4,4]→[2,3](3회는 '앞 회차가 짧은 목적지일 때만' 들어감). ceoDayCountRange: 부장·임원 [2,3]→[2,2](대표님 날 3회 계획은 0건 출발). 과장 대표님 날 [2,2] 유지(100%). 대표님 날 차장·임원 83%는 런타임 문제(계획 시각 대표님 + 3초 뒤 회차가 순시 뒤 근무 시계에서 마감을 넘김)로 개발 확인 요청. 상한: 사원 22(전역값을 명시), 대리 18→22(팀 복사기 우선 뒤에도 최단 목적지 p90 21.7초). '잦고 짧게'는 회차 수 대신 자리 비움 상한(15→11초)과 속도(2.1→2.4)로 유지. 상세 gdd-v3 §3-7",
+      "_t211Note": "T-211(v5 §1-2, D-180, REQ-030): 하루 순회 +1(대리 2→3, 과장~임원 2~3→3). 사원은 2 유지: T-211 소표본(6~15일 × 12시드)에서 사원 +1이면 위장 봇 칼퇴 75.0→60.0%(시간 부족, D-173 재발)라 제외. 사원 긴장 보완은 walkerV5·clockRush(코드 반영 후). 대표님 날(ceoDayCountRange 2)·자리 비움 상한·속도·대기 배수 불변. fitToWindow가 마감에 안 드는 회차를 줄이거나 빼므로 '계획=실제' 유지. 순회 예약 시간 0초라 V12 불변, 생성기는 회차 수를 읽지 않음(맵 해시 불변, levelV3는 목적지만 사용). 📐 팀장 idle 2배로 줄어든 시선을 '움직이는 위험 지대'로 보완"
+    },
+    "selection": "목적지 가중치 추첨, 같은 회차 안 중복 금지, 직전 회차 첫 목적지와 다르게, minDay 미만·스팟 없는 목적지 제외",
+    "awaySecRange": [
+      6,
+      22
+    ],
+    "awayRule": "자리 비움(왕복 + 대기) < 6초면 대기를 늘리고, > 직급 awayMaxSec(없으면 22초)면 가장 먼 목적지를 빼고 다시 고름. 🔧 T-161 요청: 다시 고르기 3회로 후보가 남으면 후보가 다 빠질 때까지 계속, 끝내 넘으면 '허용 후보 중 가장 가까운 곳 + 최소 대기'(지금은 마지막 추첨 결과 + 최소 대기라 먼 곳이 남음). 🔶 PM 결정 대기(gdd-v3 §9 질문 9): '직전 회차 첫 목적지와 다르게'를 지키면 허용 후보가 전부 상한을 넘을 때 같은 목적지 반복 허용(사원·대리 2회차 상한 초과 13/20건의 원인)",
+    "conflicts": [
+      "대표님 순시(INT-09): 대표님 예정 시각 ±20초에 출발 금지. 순시 시작 조건에 '팀장이 자리에 앉아 있음' 추가(순회 중이면 복귀까지 대기)",
+      "본부장 순찰(INT-10, H1): 순회 중 본부장이 우리 팀 구역에 들어오면 팀장은 그 자리에서 인사 포즈(시선·말걸기 OFF, 1.0초 뒤 하던 일 계속). 본부장 순찰 ±10초엔 exec_report 제외",
+      "정의로운 동료 보고(INT-03, H6): 팀장이 자리에 없으면 기존대로 최대 8초 기다리다 포기. 순회 중인 팀장을 쫓아가지 않음",
+      "인사팀 근태 점검(INT-05)·복도 확인(INT-06): 독립(겹쳐도 됨)",
+      "근무 구간 INT-08이 그날 계획에 있으면 그 시각을 meeting 순회 1회로 바꿈(횟수에 포함)"
+    ],
+    "budget": {
+      "dayInterruptReserveSec": 0.0,
+      "meetingUsesReserveOf": "INT-08",
+      "_note": "순회는 플레이어 시간을 빼앗지 않는 '기회'라 예약분 0. meeting은 낮잠 잠김 때문에 budgetModel.dayInterruptReserveSec.INT-08(2.0초)을 씀"
+    },
+    "emptySeatCheck": {
+      "enabled": false,
+      "suspicion": 0.08,
+      "radiusTiles": 2,
+      "_note": "PM 결정 대기: 팀장이 복귀하며 빈 내 자리 2타일 안을 지나면 +0.08('어디 갔지?'). 켜면 '팀장 복귀 전에 돌아와야 한다'는 마감이 생기지만 새 벌점 규칙이라 기본 OFF"
+    },
+    "seatEmptyCue": {
+      "visual": "의자에 걸친 재킷",
+      "hudBadgeKey": "hud.tl_away",
+      "_note": "남은 시간은 보여 주지 않음(읽는 재미)"
+    },
+    "_t165Note": "T-165(D-120·D-126): 팀 모듈 안 짧은 목적지 3종(whiteboard·water·desk_memo, minDay 28 = 과장 첫날). teamShort: true = 검사기 경고 대상(임원 추정 자리 비움 ∈ [8, awayMaxSec]). 스팟은 V09 편도 하한 6을 지키려고 제안서 좌표(편도 4~5)를 편도 6~7로 옮김(design/tour-destinations-proposal.md §9). 순회 로직 변경 없음(목적지 데이터 기반). 생성 맵 해시 변경은 D-120 승인. fitToWindow '가장 가까운 목적지'도 이 3종을 포함(meeting·exec_report만 제외) → 고직급 축소 회차가 복사기 반복 대신 이 3종으로 감",
+    "returnTell": {
+      "sec": 1.0,
+      "lineKey": "tour.tl.return",
+      "_note": "T-171(BUG-018, 개발 T-164 요청): endTell이 없는 목적지에서 대기가 끝나 몸을 돌릴 때의 복귀 전조. sec 1.0 = standTell.sec와 같은 값(GDD v3 §3-1 '복귀 전조 1.0초', 지금 코드 기본값과 같아 길이 변화 없음), tell.minSec 0.4 이상. 대기와 겹침(대기가 더 짧으면 늘어남). lineKey = 혼잣말 말풍선(missions.stringsKo, 1.2초). meeting·exec_report는 각자 endTell 문구를 씀"
+    }
+  },
+  "genderFacilities": {
+    "enabled": false,
+    "_enabledNote": "개발 연동(T-145 이후) + QA 측정(§6) 뒤 PM이 layout.enabled와 함께 결정(D-086). false면 기존 mid_rest_meet(화장실 1곳) 그대로이고 새 모듈·변형·방해 필드는 모두 무시",
+    "resolve": "player_relative",
+    "fromDay": 3,
+    "groupReplace": {
+      "rest_meet": "rest_meet_g"
+    },
+    "fitnessModule": {
+      "group": "fitness",
+      "joinOptionalPool": true,
+      "minRank": "manager",
+      "allowedPlacement": [
+        "above_team",
+        "below_team"
+      ],
+      "_note": "과장(28일차)~ 선택 모듈 풀(assembly.optionalPool)에 합류. 높이 4 + 이음 1 = 5행이라 belowTeamMaxRows 5에 들어감. 그날 미션·변형이 요구할 때(locker_room)만 강제 포함, 그 외는 일반 선택 모듈과 같은 추첨"
+    },
+    "restroomTimeParity": {
+      "enabled": true,
+      "secPerExtraTile": 0.67,
+      "rule": "성별 시설 켠 생성 층의 화장실 피신 제한 시간 보정 기준 편도 = min(missionRefOneWayTiles.restroom(17), 그날 내 쪽 편도, 다른 쪽 편도). 보정 = max(0, secPerExtraTile × (내 쪽 편도 − 기준)), 0.1초 올림. V03_distance.restroomTimeByDistance를 대체(두 편도가 모두 17칸 이상이면 지금과 같은 값). 급해(×0.8)는 이 보정 뒤에 곱함. 편도는 T-182와 같이 다른 쪽 시설 문을 막고 잼",
+      "_t183Note": "T-183(D-155 화장실 a/b 배치 차이 해소안 '17칸 이하에도 거리 보정'): a(위쪽)가 늘 b보다 편도 약 +3칸(평균 2.7, 최대 3)인데 기존 보정은 편도 17칸 초과분만 보태서 17칸 이하 날의 a는 더 먼 길을 같은 26초에 다녀와야 했음(QA T-168 G4: 17칸 이하 a 80.0% vs b 89.3%, 짝 비교 a만 실패 25 vs b만 실패 15). 가까운 쪽 편도를 기준으로 삼으면 a 날에 약 +2초(0.67 × 3)가 붙어 a·b 왕복 여유가 같아짐. b 날과 두 쪽 모두 17칸 이상인 날은 값 불변. 맵을 바꾸지 않는 안이라 채택: 위아래 교대·V15 조정은 생성기 검증 수치(layout.validators)·배치를 바꿔 3~200일 맵이 전부 바뀜(버전 태그 해시 입력). 이 블록은 validators 밖(genderFacilities)이라 버전 태그·맵 해시 불변. 남녀 플레이어 같은 날 같은 쪽·같은 편도라 대칭(D-087). 🔧 개발: buildDay restroomBonusAt의 기준 ref를 위 식으로(genderFacilities.enabled이고 다른 쪽 편도를 잴 수 있을 때만). 🧪 QA: G4 a vs b 성공률 차 ≤ 3%p(17칸 이하 포함), G2 ≤ 8%p, 맵 해시 0일 변경"
+    },
+    "mineSide": {
+      "slot": "restroom_side",
+      "rule": "relation_block2",
+      "map": {
+        "same": "a",
+        "other": "b"
+      },
+      "orderPolicyOverride": {
+        "authored_order": "a"
+      },
+      "lockerFollows": "independent_slot:locker_side",
+      "_note": "'내 화장실' 쪽을 rules.characters.casting.rotation과 같은 방식(2일 블록 균형)으로 정함. 성별이 아니라 플레이어 기준이라 남녀 플레이어가 같은 날 같은 거리. 인턴 3~5일차(authored_order)는 a(위) 고정(수작업 맵 화장실 문 높이와 1행 차이)"
+    },
+    "authoredMap": {
+      "days": [
+        1,
+        2
+      ],
+      "restroomIsMine": true,
+      "signFollowsPlayer": true,
+      "_note": "수작업 맵(1~2일차)은 화장실 1곳 = 항상 내 화장실(표지를 플레이어 성별로 그림). 반대쪽 화장실은 화면 밖으로 간주"
+    },
+    "access": {
+      "playerEnters": "mine_only",
+      "otherDoorForPlayer": "wall_in_pathfinding",
+      "otherDoorTapHintKey": "hint.restroom.not_mine",
+      "fixedActorsEnter": "never",
+      "rotateActorsEnter": "own_side_via_facilityStop_only",
+      "talkCancelAtMineDoor": true,
+      "talkCancelLineKey": "int.talk.cancel_at_door",
+      "sightIntoFacility": "blocked_by_screened_door",
+      "inspectionsInside": "never",
+      "_note": "플레이어는 내 쪽 문만 지남(다른 쪽 문 앞은 그냥 복도). 고정 인물(선배·팀장·대표님·동료·동기)은 성별과 상관없이 시설 안에 들어가지 않음 → 고정 인물의 성별이 메카닉에 영향 없음. 말걸기 전조 중 내 쪽 문을 지나면 누구든 말걸기 취소(D-054 '피할 여지'의 시설 버전). 인사팀 점검·경비는 시설 안을 확인하지 않음(사생활)",
+      "talkCancelNpcBehavior": "stop_in_place",
+      "talkCancelNpcApproachDoor": false,
+      "_t152Note": "T-152(S-05): 말걸기가 시설 문에서 취소되면 말을 걸던 인물은 그 자리에서 멈춘 뒤 원래 경로로 돌아감. 시설 문 쪽으로 걸어오거나 문 앞에서 기다리지 않음(따라가기 연상 금지)",
+      "talkCancelNpcHold": {
+        "mode": "remaining_tell",
+        "minSec": 0.6
+      },
+      "_t157HoldNote": "T-157 확정: 문 취소 시 말 걸던 인물의 제자리 정지 = 남은 전조 시간, 단 최소 0.6초(정지 = max(남은 전조, 0.6)). 남은 전조가 0에 가까우면 멈칫이 안 보여 '아, 이따 얘기해요~'와 그림이 어긋남. 0.6 = rules.tell.minSec 0.4 + 걸음 재개가 읽히는 여유 0.2. 상한은 따로 두지 않음(전조 자체가 0.5~1.0초라 최대 1.0초) — 시설 문 근처에서 오래 서 있지 않게(S-05)"
+    },
+    "missionTargets": {
+      "restroom.mine": {
+        "stall": "restroom_{mine}_stall",
+        "door": "restroom_{mine}_door",
+        "zone": "restroom_{mine}"
+      },
+      "restroom.other": {
+        "stall": "restroom_{other}_stall",
+        "door": "restroom_{other}_door",
+        "sink": "restroom_{other}_sink",
+        "playerTarget": false
+      },
+      "locker.mine": {
+        "stall": "locker_{mine}_stall",
+        "door": "locker_{mine}_door",
+        "zone": "locker_{mine}"
+      }
+    },
+    "cases": [
+      {
+        "id": "C1_route_mine",
+        "fromDay": 3,
+        "summary": "내 화장실이 날마다 위/아래로 바뀜 → 오늘 동선 판단",
+        "mechanic": "mineSide로 내 쪽 결정. 다른 쪽 문은 경로상 벽. 3일차 첫 등장 때 출근 준비 화면·화장실 칩에 '오늘 내 화장실은 위쪽/아래쪽' 표시",
+        "hintKeys": {
+          "a": "hint.restroom.mine_a",
+          "b": "hint.restroom.mine_b"
+        },
+        "tutorialKey": "tutorial.tut_gender_restroom",
+        "symmetry": "플레이어 기준 회전 → 같은 날 남녀 같은 쪽. 거리 차 상한 validators V15"
+      },
+      {
+        "id": "C2_safe_from_other",
+        "fromDay": 18,
+        "summary": "다른 성별 본부장은 내 화장실에 못 들어옴 → 내 화장실이 완전 안전지대, 본부장이 건너편 화장실에 들어간 3초는 복도가 빔",
+        "mechanic": "interrupts INT-10 effect.facilityStop (relation other → restroom.other)",
+        "symmetry": "relation이 플레이어 기준 2일 블록 → 같은 날 남녀 같은 relation"
+      },
+      {
+        "id": "C3_sink_meet_same",
+        "fromDay": 18,
+        "summary": "같은 성별 본부장은 내 화장실에 들어올 수 있음 → 세면대 마주침(전조 1.0초)",
+        "mechanic": "interrupts INT-10 effect.facilityStop (relation same → restroom.mine). 칸 안이면 안전, 세면대·바닥이면 1회 의심 +0.05와 1.2초 인사",
+        "tutorialKey": "tutorial.tut_director_restroom",
+        "symmetry": "C2와 같은 relation. same 날과 other 날은 2일 블록에서 정확히 반반"
+      },
+      {
+        "id": "C4_cleaning_window",
+        "fromDay": 20,
+        "summary": "내 화장실 '청소 중'(12초) → 기다리거나 탈의실로 우회",
+        "mechanic": "missions.json genderModifiers facility.cleaning",
+        "symmetry": "항상 내 쪽에만 걸림. 다른 쪽 화장실로 갈 수는 없음(access)"
+      },
+      {
+        "id": "C5_locker_room",
+        "fromDay": 28,
+        "summary": "사내 헬스장 탈의실·샤워 칸 = 두 번째 내 쪽 안전지대(과장~)",
+        "mechanic": "mid_fitness 모듈 + genderModifiers relocate.restroom_locker + C4 우회 대상",
+        "symmetry": "5열 축 좌우 대칭 모듈, mine/other는 locker_side 슬롯(2일 블록)"
+      }
+    ],
+    "perGenderLedger": {
+      "safeZonesPerGender": [
+        "restroom.mine",
+        "locker.mine"
+      ],
+      "risksPerGender": [
+        "C3 같은 성별 본부장 마주침(same 날)",
+        "C4 청소 시간(내 쪽)"
+      ],
+      "opportunitiesPerGender": [
+        "C2 본부장 건너편 화장실 3초(other 날)"
+      ],
+      "_note": "남녀 각각 같은 목록·같은 수치. 목록이 성별에 따라 달라지면 안 됨(검사기는 cases·facilityStop에 성별 고정 값이 없는지 확인)"
+    },
+    "validators": [
+      {
+        "id": "V15_facility_symmetry",
+        "code": "facility_asymmetric",
+        "hard": true,
+        "rule": "조립된 맵에서 player_seat → restroom_a_stall, → restroom_b_stall 편도 최단 거리 차 ≤ maxOneWayDiffTiles(다른 쪽 문은 벽으로 두고 각자 자기 문으로 계산). 헬스장이 있으면 locker_a/b도 같음. 두 쪽 모두 도달 가능하고, 자리→게이트·자리→다른 미션 최단 경로가 시설 안을 지나지 않음",
+        "maxOneWayDiffTiles": 4,
+        "_why": "4타일 ≈ 1.3초(플레이어 3.0타일/초), 왕복 2.7초 = 화장실 예상 17.5초의 15%. 모듈 안 차이 최대 3 + 이음 행 개구부 위치 1",
+        "_t157Note": "T-157: 실패 22건 대부분이 수리 개구부가 시설 칸 위·아래를 연 경우(시설 안 통과·편도 차 7~11). repair.protectFacilityTiles로 원인 제거. 상한 4는 유지"
+      },
+      {
+        "id": "V16_facility_budget",
+        "code": "facility_over_budget",
+        "hard": true,
+        "rule": "V03·V12의 화장실 편도는 '내 쪽' 거리로 계산. 그리고 mine을 a/b로 바꿔 넣은 두 경우 모두 V03(편도 ≤ 28)·V12(시간 예산)를 통과해야 함 → 어느 쪽이 내 쪽이 되든 같은 맵이 유효"
+      }
+    ],
+    "debuts": [
+      {
+        "day": 3,
+        "case": "C1_route_mine",
+        "tutorialId": "tut_gender_restroom"
+      },
+      {
+        "day": 18,
+        "case": "C3_sink_meet_same",
+        "tutorialId": "tut_director_restroom",
+        "_note": "본부장 데뷔(16) 이틀 뒤. 18일차가 other 블록이면 첫 same 날에 튜토리얼"
+      },
+      {
+        "day": 20,
+        "case": "C4_cleaning_window"
+      },
+      {
+        "day": 28,
+        "case": "C5_locker_room"
+      }
+    ],
+    "_comment": "T-148(REQ-016, D-087·D-088) 성별 시설 케이스. 규칙서 design/gender-design.md §3. 모든 값은 '내 쪽(mine)/다른 쪽(other)', '같은 성별(same)/다른 성별(other)' 같은 플레이어 기준 표현으로만 씀(절대 성별 값 금지 → 남녀 대칭이 구조로 보장됨)",
+    "artRules": {
+      "insideAllowed": [
+        "stall_door",
+        "sink",
+        "mirror",
+        "locker",
+        "bench",
+        "screened_door",
+        "floor"
+      ],
+      "insideForbidden": [
+        "urinal",
+        "toilet",
+        "bathtub",
+        "use_pose",
+        "underwear",
+        "hanging_clothes",
+        "towel_with_clothes",
+        "steam",
+        "water_stream"
+      ],
+      "occupantInStall": "not_drawn_closed_door",
+      "bothSidesIdentical": true,
+      "signPictogram": "public_standard_no_body_lines",
+      "_note": "T-152(S-03·S-08): 시설 안 그림 범위. 두 쪽 시설은 같은 그림(표지만 다름). 칸 안 플레이어는 그리지 않고 닫힌 문으로 표현. 표지는 공공시설 표준 픽토그램 수준, 허리·가슴 신체선·리본 장식 금지. design/gender-design.md §9-1"
+    }
+  },
+  "shapes": {
+    "enabled": true,
+    "fromDay": 8,
+    "maxNonTallShare": 0.5,
+    "noRepeatDays": true,
+    "seed": "day-{day}-shape",
+    "railChar": "g",
+    "floorChar": ".",
+    "sideDoors": [
+      2,
+      3
+    ],
+    "lShiftTiles": 5,
+    "maxRailExposedTiles": 4,
+    "catalog": {
+      "L": {
+        "enabled": true,
+        "fromDay": 8,
+        "shareByRank": {
+          "staff": 0.2,
+          "assistant_manager": 0.15,
+          "manager": 0.15,
+          "deputy_general_manager": 0.15,
+          "general_manager": 0.15,
+          "executive": 0.15
+        }
+      },
+      "U_atrium": {
+        "enabled": true,
+        "fromDay": 16,
+        "shareByRank": {
+          "assistant_manager": 0.1,
+          "manager": 0.1,
+          "deputy_general_manager": 0.1,
+          "general_manager": 0.1,
+          "executive": 0.1
+        }
+      },
+      "wide": {
+        "enabled": true,
+        "fromDay": 28,
+        "shareByRank": {
+          "manager": 0.05,
+          "deputy_general_manager": 0.05,
+          "general_manager": 0.05,
+          "executive": 0.05
+        }
+      }
+    },
+    "stair": {
+      "enabled": false,
+      "group": "stair",
+      "fromDay": 16,
+      "chance": 0.3,
+      "_t217Note": "T-217 끔: 켜면(link_stair 3~5행, chance 0.2~0.3) 3~200일 폴백 3~7일 발생(계단을 끼운 tall이 40회 모두 실패해도 '계단 없이' 재시도가 없음). 개발에 '계단 날 실패 시 계단 없이 한 회전 더' 요청 후 켬. 모듈 link_stair는 3행 엄폐 1칸 버전으로 둠. 모듈 정의는 여기 보관(modules에 넣으면 생성기 RNG 소비가 바뀌어 계단을 끈 상태에서도 3~200일 맵이 모두 바뀜 → 1~7일 해시 불변 조건 위반). 켤 때 layout.modules에 추가: {\"id\": \"link_stair\", \"group\": \"stair\", \"tags\": [\"middle\"], \"rows\": [\"#..o..#####\", \"##.....####\", \"###.....###\"], \"mirrorable\": true, \"weightByComplexity\": [1.0, 1.0], \"minComplexity\": 0.0, \"provides\": [], \"spots\": {}, \"routeNodes\": {\"n_stair_top\": [2, 0], \"n_stair_bot\": [5, 2]}, \"zones\": [{\"id\": \"stair_corridor\", \"nameKey\": \"zone.stair_corridor\", \"rect\": [1, 0, 9, 3]}]}"
+    },
+    "_note": "T-217(v5-spec §2-1, D-183, REQ-033). 개발 T-214 키(src/content/layoutGen/v4shape.ts). 1~7일 tall 고정(fromDay 8), 저작일(authoredMapDays 2 이하) tall. 비기본 합 ≤ 0.5(maxNonTallShare, 넘으면 비례 축소), 같은 형태 이틀 연속 금지. 형태 날 40회 실패 시 같은 시드 순서로 tall(수작업 폴백 대신). railChar 'g' = 기존 유리벽 범례(통행 불가·시선 통과) 재사용 → 새 타일 0B. 거리 예산(V03 31~43)·V12 시간 예산·V11 화면 인원은 모든 형태 동일 적용. shareByRank는 '추첨 비율'이고 실제 출현은 거리 예산 통과율만큼 낮음(실측은 _t217Survey)",
+    "_t217Survey": "T-217 실측(3~200일, contentV3, 시도 = 실패 시드 묶음 수 + 1). 형태 끔: 평균 5.03회, 폴백 1일(기존). 이 설정: 평균 9.30회, 폴백 1일(같은 날), 실제 출현 L 23/25·U 7/13·wide 3/12(추첨 대비 성공 L 92%·U 54%·wide 25%). 형태별 평균 시도 L 14·U 30·wide 37, 실패 사유 1위 distance_out_of_band·no_alternative_route(옆문 sideDoors [3,4]·[4,5]는 결과 변화 0) → U·wide는 비율이 아니라 생성기 배치 개선이 필요(개발). 비율을 올리면(U 0.15·wide 0.1) 평균 10.7회로 늘어 낮춤. 목표 '평균 ≤ 5'는 형태 끔 기준선이 이미 5.03이라 데이터로 불가"
+  }
+}

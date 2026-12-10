@@ -1,0 +1,106 @@
+{
+ "name": "kit-head-guard-f",
+ "kit": true,
+ "note": "T-154 머리 키트(바디 B, 머리 길이 T): 경비 여: 챙 모자 + 목 아래까지 내려오는 포니테일, 정면 귀 옆 옆머리(챙 모자·손전등은 역할 표지). D-101: 남녀가 머리 모양으로 한눈에 갈리게. D-093: 체형·피부·옷·소품·줄 색은 역할 원본과 같음",
+ "stamps": [
+  {
+   "dir": "down",
+   "clear": true,
+   "x": 0,
+   "y": 0,
+   "rows": [
+    "...OOOOOOOOOO...",
+    "..ODDDDYYDDDDO..",
+    ".ODDDDDDDDDDDDO.",
+    ".ODDDDDDDDDDDDO.",
+    "OOOOOOOOOOOOOOOO",
+    ".OHHSSSSSSSSHHO.",
+    ".OHHSSSSSSSSHHO.",
+    ".OHSSOSSSSOSSHO.",
+    ".OHSSOSSSSOSSHO.",
+    ".OHSSSSssSSSSHO.",
+    "..OOOOssssOOOHO."
+   ]
+  },
+  {
+   "frames": [
+    "idle_down",
+    "walk_down_0",
+    "walk_down_1"
+   ],
+   "x": 0,
+   "y": 11,
+   "_note": "머리 아래(11행~) 옆머리·묶음 끝. '.'은 몸·소품 그대로",
+   "rows": [
+    "............ODO.",
+    ".............O.."
+   ]
+  },
+  {
+   "dir": "up",
+   "clear": true,
+   "x": 0,
+   "y": 0,
+   "rows": [
+    "...OOOOOOOOOO...",
+    "..ODDDDDDDDDDO..",
+    ".ODDDDDDDDDDDDO.",
+    ".ODDDDDDDDDDDDO.",
+    ".OOOOOOOOOOOOOO.",
+    ".OHHHHHMMHHHHHO.",
+    ".OHHHHODDOHHHHO.",
+    ".OHHHHODDOHHHHO.",
+    ".OSHHHODDOHHHSO.",
+    ".OHHHHODDOHHHHO.",
+    "..OOOOODDOOOOO.."
+   ]
+  },
+  {
+   "frames": [
+    "idle_up",
+    "walk_up_0",
+    "walk_up_1"
+   ],
+   "x": 0,
+   "y": 11,
+   "_note": "머리 아래(11행~) 옆머리·묶음 끝. '.'은 몸·소품 그대로",
+   "rows": [
+    ".......DD.......",
+    ".......OO......."
+   ]
+  },
+  {
+   "dir": "right",
+   "clear": true,
+   "x": 0,
+   "y": 0,
+   "rows": [
+    "..OOOOOOOOO.....",
+    "..ODDDDDDYDO....",
+    ".ODDDDDDDDDDO...",
+    ".ODDDDDDDDDDDO..",
+    ".OOOOOOOOOOOOOOO",
+    "OMOHHHHHHHHHHO..",
+    "ODOHHHHHHSSSSO..",
+    "ODOHHHHSSSSOSO..",
+    "ODOHHHHsSSSOSO..",
+    "ODOHHHHSSSSSSO..",
+    "ODOOOOOsssOOO..."
+   ]
+  },
+  {
+   "frames": [
+    "idle_right",
+    "walk_right_0",
+    "walk_right_1"
+   ],
+   "x": 0,
+   "y": 11,
+   "_note": "머리 아래(11행~) 옆머리·묶음 끝. '.'은 몸·소품 그대로",
+   "rows": [
+    "ODO.............",
+    ".O.............."
+   ]
+  }
+ ]
+}

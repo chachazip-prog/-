@@ -1,0 +1,2155 @@
+#!/usr/bin/env python3
+"""game/data/*.json v2 정합성 검사 (기획 소유, 표준 라이브러리만 사용).
+
+실행: python3 -I molrae-toegeun/design/tools/validate_data.py
+검사: schemaVersion, 문자열 키 존재, 테이블 간 ID 참조, 전조 ≥ 0.4초, 페이크 상한,
+      맵 크기·legend·스폿/웨이포인트 통행 가능·경로 존재, 층 동시 인원 ≤ 12·화면 안 ≤ 8(D-049),
+      사원증 줄 색(D-037·D-052), 하루 예상 길이 범위,
+      T-132: 말걸기 warnSec·catchRadius·releaseSec(D-043·D-054), 결과 화면 입력 보호,
+      유리벽(D-053), 배경 동료(D-049), 광고 첫 5판 면제 삭제(D-048), 이어하기 수용 기준(D-050·D-056),
+      문자열 이모지(D-047)·내부 ID 노출, 수작업 날 공범 제안 고정,
+      sfx 키 ⊂ 오디오 매니페스트(T-113), 무음 대응 시각 신호,
+      T-134: spriteKey ⊂ 아트 anims.json(idle·walk 4방향).
+      T-136: 이어하기 재개 의심·컷인 길이·alert 임계·H7 간격·대표님 재확인·얼음 안전장치·공범 제안 종료·간식 판정 시점·광고 문구 키.
+      T-139: 생성기 시간 예산 검사(budgetCheck)·예산 모델 키, 인사 QTE 창 하한, 탈출 보너스 시각 범위, ★3 임계 범위, INT-05 퇴근 시 취소.
+      T-148: 남녀 변형(variants 2종·spriteKey 중복 없음, 아트 미반영은 WARN)·casting(fixed|rotate), 플레이어 선택(기본값 없음),
+             직급별·전체 출연 여성 비율, 고정 인물 집합 양성 포함, 성별 시설 모듈 대칭(크기·칸 수·포트 기준 거리 차 ≤ 3·가림막 문·두 시설 분리),
+             절대 성별 값 금지(mine/other·same/other만), facilityStop 회전 인물·벌 상한, 성별 호칭·고정관념 단어.
+      T-152: 동료 집합(고정 + 회전 0.5) 여성 비율 범위(D-095 A안), 옆 팀 동기 회전(D-090), 시설 안 콘 그리지 않음·'!' 전조 ≥ 0.4초,
+             샤워 칸 김 아이콘 금지, 시설 그림 범위, 말걸기 취소 시 NPC 문 접근 금지, player.variant 분석 전송 금지,
+             '몰래'+시설 단어 금지 조합(문자열·시설 미션 칩), 공유 카드 성별 변수·화장실 트리거 금지,
+             고정 인물 명부(명부 밖 새 고정 = 여성만, D-098), 시설 대사 {name} 금지(D-099), 시설 미션 외 변형의 시설 목적지 금지(D-100).
+      T-157: 회전 해시 FNV-1a 32비트(rules.casting.rotation.hash 상수·기준값을 직접 계산해 대조, 슬롯 id 문자 집합, 7일 창 same/other 차 ≤ 1),
+             수리 개구부 시설 칸 보호, 본부장 들름 trigger·scheduleGuard·세면대 자세(문 쪽), 말걸기 문 취소 정지 최소 시간.
+      T-177(v4): 스테이지 총수 = ranks.dayRange(64, 엔드리스 시작·구간 연속·회귀 400일), 아이템 배율 범위(이어폰 1.3~1.75·운동화 1.1~1.3·
+             1칸 < 전조 최소·망토 8~20초·시선 배율 1.0)·판당 종류별 1개·하루 한도 null(D-144)·확률 필드 금지·낱개 상품(D-145),
+             미션 itemBoost(params 숫자 필드·판정 창 금지·퇴근 제외), 광고 상한(보상형 ≤ 12·전면 ≤ 5(D-031)·자리별 ≤ 전체·
+             item_grant = 종류별 3 × 3·야식 1·아이템 광고 + 이어하기 ≤ 전체 − 1·광고 제거 범위/2,900원), 랭킹(이어하기·아이템·동료 판 포함 D-140,
+             '랭킹에 안 올라감' 문구 금지), {company}·{helper}·{item} 뒤 조사, 회사 이름 기본·추천 글자, 동료(링크 숫자 코드·화이트리스트·
+             보상 필드 금지·남녀 대칭·별명 톤·전조 ≥ 0.4초).
+      T-240: social.json(플래그 꺼짐·보상/확률/자유 입력 필드 금지·고스트 판정 무관·경로 크기·한마디/쪽지 문구 수·길이·금칙어·
+             쪽지 하루 2장·층당 표시 ≤ 3·시설 금지 구역·카운터 동기화 간격·공유 문구 등록).
+"""
+import itertools
+import json
+import os
+import re
+import sys
+from collections import deque
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "game", "data"))
+errors, warns = [], []
+TOUR_SHORT_REPORT = []  # T-165
+
+
+def err(msg):
+    errors.append(msg)
+
+
+def load(name):
+    with open(os.path.join(ROOT, name), encoding="utf-8") as f:
+        return json.load(f)
+
+
+T = {n[:-5]: load(n) for n in sorted(os.listdir(ROOT)) if n.endswith(".json")}
+V3_TABLES = {"layout", "missions"}  # T-142: 생성기·미션 풀 새 테이블(schemaVersion 3, design/data-schema-v3-draft.md)
+for name, t in T.items():
+    want = 3 if name in V3_TABLES else 2
+    if t.get("schemaVersion") != want:
+        err(f"{name}: schemaVersion != {want}")
+
+S = T["strings.ko"]["strings"]
+S3 = {}  # T-142: v3 테이블의 병합 대기 문자열(missions.json stringsKo). strings.ko.json 병합 전까지 키 출처로 인정
+for _t in T.values():
+    S3.update(_t.get("stringsKo", {}))
+rules = T["rules"]
+MIN_TELL = rules["tell"]["minSec"]
+FAKE_CAP = rules["fake"]["absoluteCapProb"]
+
+
+def walk_json(o, path=""):
+    if isinstance(o, dict):
+        for k, v in o.items():
+            yield path + "." + k, k, v
+            yield from walk_json(v, path + "." + k)
+    elif isinstance(o, list):
+        for i, v in enumerate(o):
+            yield from walk_json(v, f"{path}[{i}]")
+
+
+# 1) 문자열 키 (spriteKey류는 아트 키라 §T-134에서 따로 검사)
+NON_STRING_KEYS = {"key", "spriteKey", "playerSpriteKey"}
+for name, t in T.items():
+    if name == "strings.ko":
+        continue
+    for p, k, v in walk_json(t):
+        if isinstance(v, str) and (k.endswith("Key") and k not in NON_STRING_KEYS) and v not in S and v not in S3:
+            err(f"{name}{p}: 문자열 키 없음 '{v}'")
+        if k in ("reactionKeys", "failReactionKeys") and isinstance(v, list):
+            for s in v:
+                if s not in S and s not in S3:
+                    err(f"{name}{p}: 리액션 키 없음 '{s}'")
+
+# 2) 전조·페이크
+for name in ("bosses", "npcs", "interrupts"):
+    for p, k, v in walk_json(T[name]):
+        if k in ("tellSec", "secondTellSec", "stopLookTellSec") and isinstance(v, (int, float)) and v < MIN_TELL:
+            err(f"{name}{p}: 전조 {v} < {MIN_TELL}")
+        if k in ("tellSecRange",) and isinstance(v, list) and min(v) < MIN_TELL:
+            err(f"{name}{p}: 전조 범위 {v} 최소 < {MIN_TELL}")
+        if k == "sec" and ".tell" in p and isinstance(v, (int, float)) and v < MIN_TELL:
+            err(f"{name}{p}: 전조 {v} < {MIN_TELL}")
+        if k.endswith("fake.chance") or (k == "chance" and ".fake" in p):
+            if isinstance(v, (int, float)) and v > FAKE_CAP:
+                err(f"{name}{p}: 페이크 {v} > 전역 상한 {FAKE_CAP}")
+        if k == "sim.tellSecRange" and min(v) < MIN_TELL:
+            err(f"{name}{p}: 보간 전조 {v} < {MIN_TELL}")
+for b in T["bosses"]["bosses"]:
+    f = b["sim"]["fake"]
+    if f["chance"] > f["capChance"] or f["capChance"] > FAKE_CAP:
+        err(f"bosses.{b['id']}: fake chance/cap 위반")
+    for r, se in b.get("rankScaling", {}).items():
+        for side in ("start", "end"):
+            c = se[side].get("sim.fake.chance")
+            if c is not None and c > f["capChance"]:
+                err(f"bosses.{b['id']}.{r}.{side}: fake {c} > cap {f['capChance']}")
+            dl = se[side].get("sim.doubleLook.chance")
+            if dl is not None and dl > b["sim"]["doubleLook"]["capChance"]:
+                err(f"bosses.{b['id']}.{r}.{side}: doubleLook {dl} > cap")
+
+# 3) 맵
+m = T["maps"]["maps"][0]
+rows, legend = m["rows"], m["legend"]
+W, H = m["widthTiles"], m["heightTiles"]
+if len(rows) != H or any(len(r) != W for r in rows):
+    err("maps: rows 크기 불일치")
+for y, r in enumerate(rows):
+    for x, c in enumerate(r):
+        if c not in legend:
+            err(f"maps: legend에 없는 문자 {c} ({x},{y})")
+
+
+def walkable(x, y):
+    return 0 <= x < W and 0 <= y < H and legend[rows[y][x]]["walkable"] is True
+
+
+def reach(a, b):
+    q, seen = deque([a]), {a}
+    while q:
+        c = q.popleft()
+        if c == b:
+            return True
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            n = (c[0] + dx, c[1] + dy)
+            if n not in seen and walkable(*n):
+                seen.add(n)
+                q.append(n)
+    return False
+
+
+ps = (m["playerStart"]["x"], m["playerStart"]["y"])
+if not walkable(*ps):
+    err("maps: playerStart 통행 불가")
+for sid, s in m["spots"].items():
+    t = tuple(s["tile"])
+    if not walkable(*t):
+        err(f"maps.spots.{sid}: 통행 불가 {t}")
+    elif not reach(ps, t):
+        err(f"maps.spots.{sid}: 내 자리에서 도달 불가")
+for c in m["coverSpots"]:
+    if not walkable(*c["tile"]):
+        err(f"maps.coverSpots {c['tile']} 통행 불가")
+if not any(legend[ch].get("zone") == m["exitZone"] for ch in set("".join(rows))):
+    err("maps: exitZone 타일 없음")
+
+# 4) 참조
+boss_ids = {b["id"] for b in T["bosses"]["bosses"]}
+npc_ids = {n["id"] for n in T["npcs"]["npcs"]}
+actors = boss_ids | npc_ids
+patrols = {p["id"]: p for p in T["patrols"]["patrols"]}
+ints = {i["id"]: i for i in T["interrupts"]["interrupts"]}
+events = {e["id"] for e in T["events"]["events"]}
+for p in patrols.values():
+    if p["actorId"] not in actors:
+        err(f"patrols.{p['id']}: actor 없음")
+    for w in p["waypoints"]:
+        if not walkable(w["x"], w["y"]):
+            err(f"patrols.{p['id']}: 웨이포인트 통행 불가 ({w['x']},{w['y']})")
+    if p.get("thenPatrol") and p["thenPatrol"] not in patrols:
+        err(f"patrols.{p['id']}: thenPatrol 없음")
+for i in ints.values():
+    for a in i["actors"]:
+        if a not in actors:
+            err(f"interrupts.{i['id']}: actor {a} 없음")
+    eff = i.get("effect", {})
+    for k in ("patrolId", "leaveVariant"):
+        if k in eff and eff[k] not in patrols:
+            err(f"interrupts.{i['id']}: {k} {eff[k]} 없음")
+    for k in ("patrolIds", "patrolVariants"):
+        for pid in eff.get(k, []):
+            if pid not in patrols:
+                err(f"interrupts.{i['id']}: {pid} 없음")
+for r in T["ranks"]["ranks"]:
+    for b in r["cast"]["bosses"]:
+        if b not in boss_ids:
+            err(f"ranks.{r['id']}: boss {b} 없음")
+    for n in r["cast"]["npcs"]:
+        if n not in npc_ids:
+            err(f"ranks.{r['id']}: npc {n} 없음")
+    for e in r["eventPool"]:
+        if e["eventId"] not in events:
+            err(f"ranks.{r['id']}: event 없음")
+    for key in ("dayInterrupts", "leaveInterrupts"):
+        for e in r[key]["pool"]:
+            if e["id"] not in ints:
+                err(f"ranks.{r['id']}.{key}: {e['id']} 없음")
+            elif key == "leaveInterrupts" and "leave" not in ints[e["id"]]["phases"]:
+                err(f"ranks.{r['id']}: {e['id']}은 퇴근 단계 불가")
+CH = rules["characters"]
+MAX_FLOOR, MAX_SCREEN, SCREEN_ROWS = CH["maxOnFloor"], CH["maxOnScreen"], CH["screenRowsTiles"]
+BG = T["npcs"].get("background", [])
+
+
+def patrol_yrange(pid):
+    ys = [w["y"] for w in patrols[pid]["waypoints"]]
+    return (min(ys), max(ys))
+
+
+RANK_ORDER = [r["id"] for r in T["ranks"]["ranks"]]
+
+
+def bg_active(b, rank_id, day=None):
+    """배경 동료 등장 여부: fromDay ≤ day(생성 날은 day=None → 16일차 이후라 항상 참), 직급 ≤ untilRank."""
+    if day is not None and b["fromDay"] > day:
+        return False
+    u = b.get("untilRank")
+    return u is None or RANK_ORDER.index(rank_id) <= RANK_ORDER.index(u)
+
+
+def bg_yrange(b):
+    if b["behavior"] in ("sit", "stand"):
+        p = b["seat"] if b["behavior"] == "sit" else b["spot"]
+        return (p["y"], p["y"])
+    ys = [w["y"] for w in b["waypoints"]]
+    return (min(ys), max(ys))
+
+
+def int_patrols(i):
+    e = i.get("effect", {})
+    return [e[k] for k in ("patrolId", "leaveVariant") if k in e] + e.get("patrolIds", []) + e.get("patrolVariants", [])
+
+
+def presence(cast_pids, int_ids):
+    """캐릭터별로 있을 수 있는 y 범위 목록. 범위를 모르면 빈 목록 = 어디에나 있을 수 있음(보수적)."""
+    A = {}
+    for pid in cast_pids:
+        A.setdefault(patrols[pid]["actorId"] + str(patrols[pid].get("instance", 1)), []).append(patrol_yrange(pid))
+    for iid in int_ids:
+        i = ints[iid]
+        for pid in int_patrols(i):
+            A.setdefault(patrols[pid]["actorId"] + str(patrols[pid].get("instance", 1)), []).append(patrol_yrange(pid))
+        if iid == "INT-09" and "p_ceo_visit" in patrols:
+            A.setdefault("ceo1", []).append(patrol_yrange("p_ceo_visit"))
+        for a2 in i["actors"]:
+            A.setdefault(a2 + "1", [])
+    return A
+
+
+def worst_screen(A, bg_ranges):
+    """세로 SCREEN_ROWS 타일 창을 위아래로 밀며 창 안에 있을 수 있는 최대 인원(플레이어 포함)."""
+    best = (0, 0)
+    for y0 in range(0, max(1, H - SCREEN_ROWS + 1)):
+        y1 = y0 + SCREEN_ROWS - 1
+        hit = lambda r: not (r[1] < y0 or r[0] > y1)
+        n = 1 + sum(1 for rs in A.values() if not rs or any(hit(r) for r in rs)) + sum(1 for r in bg_ranges if hit(r))
+        best = max(best, (n, y0))
+    return best
+
+
+lo, hi = rules["day"]["targetDurationSec"]
+tlo, thi = rules["day"]["tutorialDayDurationSec"]
+for d in T["days"]["authoredDays"]:
+    for pid in d["castPatrols"]:
+        if pid not in patrols:
+            err(f"days.{d['day']}: patrol {pid} 없음")
+    for mm in d["missions"]:
+        if mm["eventId"] not in events:
+            err(f"days.{d['day']}: event 없음")
+    for key in ("dayInterrupts", "leaveInterrupts"):
+        for e in d[key]:
+            i = ints.get(e["id"])
+            if not i:
+                err(f"days.{d['day']}: {e['id']} 없음")
+                continue
+            phase = "day" if key == "dayInterrupts" else "leave"
+            if phase not in i["phases"]:
+                err(f"days.{d['day']}: {e['id']} phase {phase} 불가")
+            if i["unlockDay"] > d["day"] or i.get("lastDay", 999) < d["day"]:
+                err(f"days.{d['day']}: {e['id']} unlockDay 위반")
+            if phase == "leave" and i.get("trigger", {}).get("leaveUnlockDay", 0) > d["day"]:
+                err(f"days.{d['day']}: {e['id']} leaveUnlockDay 위반")
+    if d["missionsRequired"] > len(d["missions"]):
+        err(f"days.{d['day']}: 필수 미션 수 > 미션 수")
+    a, b = (tlo, thi) if d["rankId"] == "intern" else (lo, hi)
+    if not (a <= d["expectedDurationSec"] <= b):
+        err(f"days.{d['day']}: 예상 길이 {d['expectedDurationSec']} 범위 밖 [{a},{b}]")
+    for t in d.get("tutorialIds", []):
+        if "tutorial." + t not in S:
+            err(f"days.{d['day']}: 튜토리얼 문구 없음 {t}")
+    # 인원: 플레이어 + 상주 + 방해 등장 인원(겹칠 수 있는 최대) + 배경 동료(D-049)
+    A = presence(d["castPatrols"], [e["id"] for e in d["dayInterrupts"] + d["leaveInterrupts"]])
+    bgs = [bg_yrange(b) for b in BG if bg_active(b, d["rankId"], d["day"])]
+    if not (2 <= len(bgs) <= 3):
+        err(f"days.{d['day']}: 배경 동료 {len(bgs)}명 (D-049: 2~3명)")
+    if 1 + len(A) + len(bgs) > MAX_FLOOR:
+        err(f"days.{d['day']}: 층 인원 {1 + len(A) + len(bgs)} > {MAX_FLOOR}")
+    n_scr, y0 = worst_screen(A, bgs)
+    if n_scr > MAX_SCREEN:
+        err(f"days.{d['day']}: 화면 안 최대 {n_scr}명 > {MAX_SCREEN} (y {y0}~{y0 + SCREEN_ROWS - 1})")
+    # 수작업 날 공범 제안 고정(T-132): scripted accomplice_offer의 미션이 그날 미션에 있어야 함
+    for sc in d.get("scripted", []):
+        if sc.get("type") == "accomplice_offer" and sc["eventId"] not in [mm["eventId"] for mm in d["missions"]]:
+            err(f"days.{d['day']}: 공범 제안 미션 {sc['eventId']}이 그날 미션에 없음")
+RANK_SCREEN = {}
+gen_cast = re.findall(r"p_\w+", T["days"]["generator"]["castPatrols"])
+for r in T["ranks"]["ranks"]:
+    n = 1 + sum(r["cast"]["bosses"].values()) + len(r["cast"]["npcs"])
+    if "ceo" in r["cast"]["bosses"]:
+        n -= 1  # H7: 대표님 순시 중 본부장·인사팀 없음 → 대표님 대신 둘 중 최대 인원으로 계산
+    rbg = [b for b in BG if bg_active(b, r["id"])]
+    n += len(rbg)  # 생성 날(16일차~): untilRank 안의 배경 동료 전원
+    if not (2 <= len(rbg) <= 3):
+        err(f"ranks.{r['id']}: 배경 동료 {len(rbg)}명 (D-049: 2~3명)")
+    if n > MAX_FLOOR:
+        err(f"ranks.{r['id']}: 층 인원 {n} > {MAX_FLOOR}")
+    # 화면 안: 생성기 상주 순찰 + (근무 방해 countRange 최대 개수 조합) ∪ (퇴근 방해 countRange 최대 개수 조합)의
+    # 모든 경우 중 최악. 한 날 안의 방해는 시각이 달라도 동시에 있다고 가정(보수적). 대표님 순시 날은 H7로
+    # 본부장·인사팀 방해가 없고 INT-09가 추가됨. 근접형(INT-01~03)은 이동 경로를 만들지 않아 상주 인원으로 이미 셈
+    cast = [p for p in gen_cast if p != "p_tl2_seat" or r["cast"]["bosses"].get("team_lead", 0) >= 2]
+    bgr = [bg_yrange(b) for b in rbg]
+    worst = (0, 0, ())
+    for ceo_day in ([False, True] if "ceo" in r["cast"]["bosses"] else [False]):
+        def ok(i):
+            return not (ceo_day and set(ints[i]["actors"]) & {"director", "hr_inspector"})
+        dp = [e["id"] for e in r["dayInterrupts"]["pool"] if ok(e["id"])]
+        lp = [e["id"] for e in r["leaveInterrupts"]["pool"] if ok(e["id"])]
+        kd = min(len(dp), r["dayInterrupts"]["countRange"][1])
+        kl = min(len(lp), r["leaveInterrupts"]["countRange"][1] if not ceo_day else min(2, r["leaveInterrupts"]["countRange"][1]))
+        for cd in itertools.combinations(dp, kd):
+            for cl in itertools.combinations(lp, kl):
+                v = set(cd) | set(cl) | ({"INT-09"} if ceo_day else set())
+                n_scr, y0 = worst_screen(presence(cast, sorted(v)), bgr)
+                if n_scr > worst[0]:
+                    worst = (n_scr, y0, tuple(sorted(v)))
+    if worst[0] > MAX_SCREEN:
+        err(f"ranks.{r['id']}: 화면 안 최대 {worst[0]}명 > {MAX_SCREEN} (y {worst[1]}~{worst[1] + SCREEN_ROWS - 1}, 방해 {worst[2]})")
+    RANK_SCREEN[r["id"]] = worst
+
+# 5) D-037 사원증 줄 색
+for b in T["bosses"]["bosses"]:
+    if "lanyard_red" not in b["props"]:
+        err(f"bosses.{b['id']}: lanyard_red 없음(D-037)")
+want = {"security_guard": "lanyard_black", "snitch": "lanyard_blue", "accomplice": "lanyard_green", "hr_inspector": "lanyard_purple"}
+for n in T["npcs"]["npcs"]:
+    if want[n["id"]] not in n["props"]:
+        err(f"npcs.{n['id']}: {want[n['id']]} 없음(D-037)")
+    if any(re.search(r"red|orange", p) for p in n["props"]):
+        err(f"npcs.{n['id']}: 빨강·주황 소품 금지(D-037)")
+
+if "lanyard_sky" not in CH.get("playerProps", []):
+    err("rules.characters.playerProps: lanyard_sky 없음(D-052)")
+role_lanyards = set(want.values()) | {"lanyard_red"}
+if role_lanyards & set(CH.get("playerProps", [])):
+    err("rules.characters.playerProps: 다른 역할과 같은 줄 색(D-052)")
+
+# 6) T-132 말걸기 (D-043, D-054)
+TALK_MIN = rules["talk"]["tellSecMin"]
+HOLD = rules["movement"]["postTalkHoldSec"]
+for name, key in (("bosses", "bosses"), ("npcs", "npcs")):
+    for a in T[name][key]:
+        t = a["sim"].get("talk")
+        if not t:
+            continue
+        tells = [a["sim"]["tellSec"]] + list(a["sim"].get("tellSecRange", []))
+        for se in a.get("rankScaling", {}).values():
+            for side in ("start", "end"):
+                tells += list(se.get(side, {}).get("sim.tellSecRange", []))
+        for fld in ("warnSec", "catchRadius", "releaseSec", "warnLineKey", "dodgedLineKey"):
+            if fld not in t:
+                err(f"{name}.{a['id']}.sim.talk: {fld} 없음(T-132)")
+        if "warnSec" in t and t["warnSec"] < TALK_MIN:
+            err(f"{name}.{a['id']}.sim.talk.warnSec {t['warnSec']} < {TALK_MIN}")
+        if "catchRadius" in t and not (t["radius"] < t["catchRadius"] <= 2 * t["radius"]):
+            err(f"{name}.{a['id']}.sim.talk.catchRadius {t['catchRadius']}: radius < c ≤ 2×radius 위반")
+        if "releaseSec" in t and "warnSec" in t:
+            need = max([t["warnSec"]] + tells) + HOLD
+            if t["releaseSec"] + 1e-9 < need:
+                err(f"{name}.{a['id']}.sim.talk.releaseSec {t['releaseSec']} < 최대 전조 + 대기 {need:.2f}")
+if rules["suspicion"].get("talkedPerSec", 0) != 0:
+    err("rules.suspicion.talkedPerSec != 0 (D-043 폐지, 0 고정)")
+g = rules["input"].get("resultInputGuardSec")
+if g is None or g < 0.4:
+    err("rules.input.resultInputGuardSec 없음 또는 < 0.4 (BUG-006)")
+
+# 7) D-053 유리벽
+for ch, lg in legend.items():
+    if lg["kind"] == "glass" and (lg["walkable"] is not False or lg["blocksSight"] is not False):
+        err(f"maps.legend.{ch}: 유리벽은 walkable=false, blocksSight=false (D-053)")
+
+# 8) D-049 배경 동료
+seen_bg = set()
+for b in BG:
+    bid = b["id"]
+    if bid in actors or bid in seen_bg:
+        err(f"npcs.background.{bid}: ID 중복")
+    seen_bg.add(bid)
+    if any(v is not False for v in b["mechanics"].values()):
+        err(f"npcs.background.{bid}: 메카닉은 모두 false여야 함(D-049)")
+    if "lanyard_gray" not in b["props"] or any(re.search(r"red|orange", p) for p in b["props"]):
+        err(f"npcs.background.{bid}: 회색 줄 필수·빨강·주황 소품 금지")
+    if role_lanyards & set(b["props"]) or "lanyard_sky" in b["props"]:
+        err(f"npcs.background.{bid}: 역할 줄 색 사용 금지")
+    if b["behavior"] == "sit":
+        st = b["seat"]
+        if rows[st["y"]][st["x"]] != "h":
+            err(f"npcs.background.{bid}: 자리 ({st['x']},{st['y']})가 다른 사람 의자(h)가 아님")
+        for p in patrols.values():
+            if any((w["x"], w["y"]) == (st["x"], st["y"]) for w in p["waypoints"]):
+                err(f"npcs.background.{bid}: 자리가 순찰 {p['id']}와 겹침")
+    elif b["behavior"] == "stand":
+        st = b["spot"]
+        if not walkable(st["x"], st["y"]) or not reach(ps, (st["x"], st["y"])):
+            err(f"npcs.background.{bid}: 서 있는 자리 통행 불가·도달 불가")
+        if any(tuple(sp["tile"]) == (st["x"], st["y"]) for sp in m["spots"].values()):
+            err(f"npcs.background.{bid}: 미션·NPC 스폿과 겹침")
+    elif b["behavior"] == "walk":
+        wps = b["waypoints"]
+        for k, w in enumerate(wps):
+            if not walkable(w["x"], w["y"]):
+                err(f"npcs.background.{bid}: 경유점 통행 불가 ({w['x']},{w['y']})")
+            nxt = wps[(k + 1) % len(wps)]
+            if not reach((w["x"], w["y"]), (nxt["x"], nxt["y"])):
+                err(f"npcs.background.{bid}: 경유점 {k} → 다음 경로 없음")
+        if b["speedTilesPerSec"] >= T["rules"]["playerSpeedTilesPerSec"]:
+            err(f"npcs.background.{bid}: 플레이어보다 빠름")
+    else:
+        err(f"npcs.background.{bid}: behavior는 sit|stand|walk")
+    u = b.get("untilRank")
+    if u is not None and u not in RANK_ORDER:
+        err(f"npcs.background.{bid}: untilRank {u} 없음")
+
+# 9) 광고·이어하기 (D-048, D-050, D-056)
+inter = T["ads"]["interstitial"]
+if "exemptFirstGamesLifetime" in inter:
+    err("ads.interstitial.exemptFirstGamesLifetime 남아 있음(D-048 삭제)")
+cont = next(p for p in T["ads"]["rewarded"]["placements"] if p["id"] == "continue")
+if cont.get("autoCountdown") is not False or cont.get("declineButtonSameSize") is not True:
+    err("ads.continue: 자동 카운트다운 금지·거절 버튼 같은 크기(D-050 ②③)")
+if cont.get("submitScoreToLeaderboard") is not False or rules["continueAd"].get("submitScoreToLeaderboard") is not False:
+    err("이어하기 판 리더보드 제출 금지(D-056)")
+if not T["npcs"]["npcs"][[n["id"] for n in T["npcs"]["npcs"]].index("accomplice")]["offer"].get("authoredDaysScriptedOnly"):
+    err("npcs.accomplice.offer.authoredDaysScriptedOnly 필요(수작업 날 제안 고정)")
+
+# 10) 문자열: 이모지(D-047)·내부 ID 노출
+EMOJI = re.compile("[\U0001F000-\U0001FFFF\u2600-\u2604\u2606-\u27BF\u2B00-\u2BFF\uFE0F\u200D]")  # ★(U+2605)만 허용
+INTERNAL = re.compile(r"\b(" + "|".join(sorted(actors | seen_bg | events)) + r")\b")
+for p, k, v in walk_json(T["strings.ko"]["strings"]):
+    for txt in (v if isinstance(v, list) else [v]):
+        if not isinstance(txt, str):
+            continue
+        if EMOJI.search(txt):
+            err(f"strings{p}: 이모지 포함(D-047)")
+        if INTERNAL.search(txt):
+            err(f"strings{p}: 내부 ID 노출 '{INTERNAL.search(txt).group(0)}'")
+        if re.search(r"\{n\}원", txt):
+            err(f"strings{p}: 실제 화폐 단위 '원' 사용(컴플라이언스 T-132)")
+
+# 11) 사운드 키(T-113 매니페스트, 읽기 전용)·무음 대응 시각 신호
+AUDIO = os.path.join(ROOT, "..", "assets", "audio", "audio-manifest.json")
+if os.path.exists(AUDIO):
+    with open(AUDIO, encoding="utf-8") as fa:
+        am = json.load(fa)
+    akeys = {x["key"] for x in am["sfx"]} | set(am["bgm"])
+    akeys |= {x["key"] for x in am.get("aliases", []) if isinstance(x, dict) and "key" in x}  # T-198: 별칭 키(파일 없이 of를 재생)도 유효
+    for a_, v_ in T.get("fun", {}).get("shrug", {}).get("sfx", {}).items():  # T-198: 갸웃 상사별 소리(값이 딕셔너리라 아래 일반 검사에 안 걸림)
+        if isinstance(v_, str) and v_ not in akeys:
+            err(f"fun.shrug.sfx.{a_}: 오디오 키 없음 '{v_}'")
+    for k_, v_ in (T.get("fun", {}).get("excuse", {}).get("sfx", {}) or {}).items():  # T-206: 추궁 소리(딕셔너리 ask·ok·wrong)
+        if isinstance(v_, str) and v_ not in akeys:
+            err(f"fun.excuse.sfx.{k_}: 오디오 키 없음 '{v_}'(새 파일 금지, 기존 키·별칭만)")
+    for k_ in ("combo", "backPass"):
+        b_ = T.get("fun", {}).get(k_, {}) or {}
+        for sk_ in ("sfx", "breakSfx"):
+            if b_.get("enabled") is not False and sk_ in b_ and b_[sk_] is not None and b_[sk_] not in akeys:
+                err(f"fun.{k_}.{sk_}: 오디오 키 없음 '{b_[sk_]}'(새 파일 금지)")
+    for name, t in T.items():
+        for p, k, v in walk_json(t):
+            if isinstance(v, str) and (k == "sfx" or k.endswith("Sfx") or (".walkTellSfx." in p + "." and k != "onScreenOnly")):
+                if v.startswith("sfx_") and v not in akeys:
+                    err(f"{name}{p}: 오디오 키 없음 '{v}'")
+else:
+    warns.append("audio-manifest.json 없음: sfx 키 검사 생략")
+for name, key, ids in (("bosses", "bosses", ("director", "team_lead")), ("npcs", "npcs", ("security_guard", "hr_inspector"))):
+    for a in T[name][key]:
+        if a["id"] in ids and "walkTellSfx" not in a["sim"]:
+            err(f"{name}.{a['id']}.sim.walkTellSfx 없음(걷는 NPC 전조 소리, tell.mustHaveAudio)")
+gate = next(n for n in T["npcs"]["npcs"] if n["id"] == "security_guard")["gate"]
+for fld in ("failSfx", "okSfx", "failVisual", "okVisual"):
+    if fld not in gate:
+        err(f"npcs.security_guard.gate.{fld} 없음")
+VC = rules.get("visualCues", {})
+for fld in ("gateFail", "gateOk", "tapDestination", "missionChipDone", "suspicionHigh", "dangerBorder"):
+    if fld not in VC:
+        err(f"rules.visualCues.{fld} 없음(무음 대응)")
+if VC:
+    for p, k, v in walk_json(VC):
+        if k == "pulseHz" and v > 3:
+            err(f"rules.visualCues{p}: 깜빡임 {v}Hz > 3 (광과민)")
+    if os.path.exists(AUDIO) and set(am["bgm"]["bgm_office"]["stages"]) - {"_doc"} - set(VC["dangerBorder"]["byStage"]):
+        err("rules.visualCues.dangerBorder.byStage: BGM 단계 누락")
+
+# T-134) spriteKey ⊂ 아트 출력 anims.json (읽기 전용). 캐릭터마다 idle·walk 4방향이 있어야 함
+ANIMS = os.path.join(ROOT, "..", "assets", "sprites", "anims.json")
+if os.path.exists(ANIMS):
+    with open(ANIMS, encoding="utf-8") as fa:
+        anim_keys = {a["key"] for a in json.load(fa)["anims"]}
+    ANIM_NEED = need = [f"{st}_{d}" for st in ("idle", "walk") for d in ("down", "up", "left", "right")]
+    sprite_refs = [("rules.characters.playerSpriteKey", rules["characters"].get("playerSpriteKey"))]
+    for name, key in (("bosses", "bosses"), ("npcs", "npcs")):
+        for a in T[name][key]:
+            sprite_refs.append((f"{name}.{a['id']}.spriteKey", a.get("spriteKey")))
+    for b in T["npcs"].get("background", []):
+        sprite_refs.append((f"npcs.background.{b['id']}.sprite", b.get("sprite")))
+    for where, sk in sprite_refs:
+        if not sk:
+            err(f"{where} 없음(T-134)")
+            continue
+        miss = [n for n in need if f"{sk}/{n}" not in anim_keys]
+        if miss:
+            err(f"{where} '{sk}': anims.json에 없는 애니 {', '.join(miss)}")
+else:
+    warns.append("assets/sprites/anims.json 없음: spriteKey 검사 생략")
+
+# T-136) 개발 임시 상수 → 데이터(필드 추가만)
+ca = rules["continueAd"]
+rs = ca.get("resumeSuspicion")
+if not isinstance(rs, (int, float)) or not (0 < rs < VC.get("suspicionHigh", {}).get("threshold", 1)):
+    err("rules.continueAd.resumeSuspicion 없음 또는 danger 임계 이상(T-136)")
+elif rules["suspicion"].get("continueResetTo", rs) != rs:
+    err("rules.suspicion.continueResetTo != continueAd.resumeSuspicion (T-136, 구 필드와 값 일치)")
+cs = rules.get("caughtCutin", {}).get("durationSec")
+if not isinstance(cs, (int, float)) or not (1.5 <= cs <= 3.0):
+    err("rules.caughtCutin.durationSec 없음 또는 1.5~3.0 밖(T-136)")
+if "caught_cutin" not in T["ads"]["global"]["playStates"]:
+    err("ads.global.playStates에 caught_cutin 없음(컷인 중 광고 금지)")
+am_ = VC.get("dangerBorder", {}).get("alertSuspicionMin")
+hi_ = VC.get("suspicionHigh", {}).get("threshold", 1)
+if not isinstance(am_, (int, float)) or not (rules["suspicion"]["star3PeakBelow"] <= am_ < hi_):
+    err("rules.visualCues.dangerBorder.alertSuspicionMin 없음 또는 star3PeakBelow ≤ x < suspicionHigh.threshold 위반(T-136)")
+elif os.path.exists(AUDIO):
+    mm = re.search(r"의심\s*>=\s*([0-9.]+)", am["bgm"]["bgm_office"]["stages"].get("alert", {}).get("when", ""))
+    if mm and abs(float(mm.group(1)) - am_) > 1e-9:
+        err(f"alertSuspicionMin {am_} != 오디오 매니페스트 alert.when {mm.group(1)}")
+h7 = T["days"]["generator"]["dayInterrupts"].get("h7", {})
+if not isinstance(h7.get("ceoDirectorMinGapSec"), (int, float)) or h7["ceoDirectorMinGapSec"] < 20:
+    err("days.generator.dayInterrupts.h7.ceoDirectorMinGapSec 없음 또는 < 20(순시 전체 ≈20초, T-136)")
+_dig = T["days"]["generator"]["dayInterrupts"].get("minGapSec")
+if not isinstance(_dig, (int, float)) or _dig < 6:
+    err("days.generator.dayInterrupts.minGapSec 없음 또는 < 6(방해 전조를 읽을 간격, T-161)")
+else:
+    for _r in T["ranks"]["ranks"]:
+        _c = _r.get("dayInterrupts", {}).get("countRange", [0, 0])[1]
+        _dp = _r.get("dayPhaseSec")
+        if isinstance(_dp, (int, float)) and _c > 1 and 8 + (_c - 1) * _dig > _dp - 10:
+            warns.append(f"ranks.{_r['id']}: dayInterrupts 상한 {_c}개가 minGapSec {_dig}초 간격으로 [8, dayPhaseSec−10]에 다 안 들어감(T-161)")
+ceo_ = next(b for b in T["bosses"]["bosses"] if b["id"] == "ceo")
+fk = ceo_["sim"].get("fake", {})
+if fk.get("type") == "recheck":
+    if fk.get("asRealLookAtRecheckWaypoint") is not True:
+        err("bosses.ceo.sim.fake: recheck는 asRealLookAtRecheckWaypoint true 필요(T-136)")
+    if fk.get("tellSec", 0) < MIN_TELL:
+        err("bosses.ceo.sim.fake.tellSec < rules.tell.minSec")
+    if not any(w.get("lookIsRecheck") for w in patrols[ceo_["visit"]["patrolId"]]["waypoints"]):
+        err("bosses.ceo 재확인 웨이포인트(lookIsRecheck) 없음")
+fz = ceo_["visit"]["freeze"]
+if not (0 < fz.get("safetyExtraSec", -1) <= 5):
+    err("bosses.ceo.visit.freeze.safetyExtraSec 없음 또는 0~5 밖(T-136)")
+acc_ = next(n for n in T["npcs"]["npcs"] if n["id"] == "accomplice")["offer"]
+if acc_.get("forcedHoldsUntil") != "mission_commit" or set(acc_.get("missionCommit", {})) != {"awayFromDesk", "atDesk"}:
+    err("npcs.accomplice.offer.forcedHoldsUntil·missionCommit 필요(T-136)")
+for e_ in T["events"]["events"]:
+    if e_["mechanic"] == "rhythm_tap" and e_["params"].get("judgeOn") != "release":
+        err(f"events.{e_['id']}.params.judgeOn != release (T-136)")
+for k_ in ("ad.today_done", "ad.ceo_pass_not_completed"):
+    if k_ not in S:
+        err(f"strings: {k_} 없음(T-136)")
+
+# T-139) 밸런스 조정(필드 추가·값 수정만)
+bm_ = T["ranks"]["budgetModel"]
+ev_ids_ = {e["id"] for e in T["events"]["events"] if e["mechanic"] != "leave_sequence"}
+if set(bm_.get("missionExpectedSec", {})) != ev_ids_ or not all(isinstance(v, (int, float)) and v > 0 for v in bm_["missionExpectedSec"].values()):
+    err("ranks.budgetModel.missionExpectedSec: 미션 이벤트 id 전부(퇴근 제외)에 양수 필요(T-139)")
+int_ids_ = {i["id"] for i in T["interrupts"]["interrupts"]}
+for k_, v_ in bm_.get("dayInterruptReserveSec", {}).items():
+    if k_ not in int_ids_ or not (isinstance(v_, (int, float)) and 0 <= v_ <= 10):
+        err(f"ranks.budgetModel.dayInterruptReserveSec.{k_}: 없는 방해 id 또는 0~10 밖(T-139)")
+if not (1.0 <= bm_.get("perLeaveInterruptSec", 0) <= 3.0):
+    err("ranks.budgetModel.perLeaveInterruptSec 1.0~3.0 밖(T-139, QA 실측 1.4~1.7)")
+bc_ = T["days"]["generator"]["missions"].get("budgetCheck")
+if not isinstance(bc_, dict) or bc_.get("enabled") is not True or bc_.get("onOver") != "drop_required" \
+        or not (isinstance(bc_.get("minRequired"), int) and bc_["minRequired"] >= 1) or not (0 <= bc_.get("minSlackSec", -1) <= 10):
+    err("days.generator.missions.budgetCheck: enabled true·onOver drop_required·minRequired ≥ 1·minSlackSec 0~10 필요(T-139)")
+q_min_ = [ceo_["greetingQte"]["windowSec"]] + [v[x]["greetingQte.windowSec"] for v in ceo_["rankScaling"].values() for x in ("start", "end") if "greetingQte.windowSec" in v.get(x, {})]
+if min(q_min_) < 0.4:
+    err(f"bosses.ceo greetingQte.windowSec 최솟값 {min(q_min_)} < 0.4(반응 창 하한, T-139)")
+if not (0 < ceo_["survival"]["maxSuspicionGain"] <= 0.2):
+    err("bosses.ceo.survival.maxSuspicionGain 0~0.2 밖(T-139)")
+if not ceo_["sim"].get("coneActiveIn"):
+    err("bosses.ceo.sim.coneActiveIn 비어 있음(재확인 look 필요, T-139)")
+dy_ = T["rules"]["day"]
+_m = lambda t: int(t.split(":")[0]) * 60 + int(t.split(":")[1])
+if not (_m(dy_["leaveClockStart"]) < _m(dy_["earlyLeaveBefore"]) < _m(dy_["overtimeAt"])):
+    err("rules.day.earlyLeaveBefore가 leaveClockStart~overtimeAt 사이가 아님(T-139)")
+if not (0.1 <= T["rules"]["suspicion"]["star3PeakBelow"] <= 0.3):
+    err("rules.suspicion.star3PeakBelow 0.1~0.3 밖(T-139)")
+i5_ = next(i for i in T["interrupts"]["interrupts"] if i["id"] == "INT-05")
+if i5_["effect"].get("cancelOnLeaveStart") is not True:
+    err("interrupts.INT-05.effect.cancelOnLeaveStart true 필요(D-070)")
+
+# T-142: 생성 맵(layout.json)·미션 풀(missions.json) 기본 검사
+if "layout" in T:
+    LY = T["layout"]
+    LEG3 = dict(T["maps"]["maps"][0]["legend"]); LEG3.update(LY["legendAdd"])
+    W3 = LY["grid"]["width"]
+    WILD3 = set(LY["wildcards"])
+    for ch, opts in LY["wildcards"].items():
+        for o in opts:
+            if o["ch"] not in LEG3:
+                err(f"layout.wildcards['{ch}']: 문자 '{o['ch']}' legend 없음")
+            if len(o["weight"]) != 2 or min(o["weight"]) < 0:
+                err(f"layout.wildcards['{ch}']: weight는 [c0, c1] 0 이상")
+    for e in ("P",):
+        if LEG3[e]["blocksSight"] is not True:
+            err("layout: P(전높이 칸막이)는 blocksSight true(D-080)")
+    if LY["legendAdd"].get("i", {}).get("blocksSight") is not False or LY["legendAdd"].get("i", {}).get("cover"):
+        err("layout: i(반높이 칸막이)는 blocksSight false·cover 없음(D-080)")
+    all_spots = set()
+    for m in LY["modules"]:
+        for y, r in enumerate(m["rows"]):
+            if len(r) != W3:
+                err(f"layout.modules.{m['id']}: {y}행 길이 {len(r)} ≠ {W3}")
+            for x, ch in enumerate(r):
+                if ch not in LEG3 and ch not in WILD3:
+                    err(f"layout.modules.{m['id']}: ({x},{y}) 문자 '{ch}' legend·와일드카드 없음")
+        for k, sp in m["spots"].items():
+            all_spots.add(k)
+            x, y = sp["tile"]
+            ch = m["rows"][y][x] if 0 <= y < len(m["rows"]) and 0 <= x < W3 else "#"
+            ok_ = ch in WILD3 or LEG3.get(ch, {}).get("walkable")
+            if sp.get("type") == "door":
+                ok_ = ok_ or ch == "="
+            if not ok_:
+                err(f"layout.modules.{m['id']}.spots.{k}: ({x},{y}) '{ch}' 통행 불가")
+        for side in ("top", "bottom"):
+            for x in m.get("ports", {}).get(side, []):
+                if not (0 < x < W3 - 1):
+                    err(f"layout.modules.{m['id']}.ports.{side}: 열 {x} 범위 밖")
+    for need in ("player_seat", "gate_use", "tl_seat", "elevator_service_spawn", "ceo_greet_spot", "hr_inspect_spot"):
+        if need not in all_spots:
+            err(f"layout: 필수 스폿 {need}가 어떤 모듈에도 없음")
+    LR = LY["leadRoaming"]
+    if LR["standTell"]["sec"] < MIN_TELL or LR["standTell"]["minSec"] < MIN_TELL:
+        err(f"layout.leadRoaming.standTell < {MIN_TELL}")
+    for d in LR["destinations"]:
+        if not any(sp in all_spots for sp in d["spots"]):
+            err(f"layout.leadRoaming.destinations.{d['id']}: 스폿 {d['spots']} 없음")
+        if "endTell" in d and d["endTell"]["sec"] < MIN_TELL:
+            err(f"layout.leadRoaming.destinations.{d['id']}.endTell < {MIN_TELL}")
+    for rk, v in LR["byRank"].items():
+        if rk.startswith("_"):
+            continue
+        if not (2 <= v["countRange"][0] <= v["countRange"][1] <= 4):
+            err(f"layout.leadRoaming.byRank.{rk}: 하루 2~4회(D-075) 밖")
+        if v["speedTilesPerSec"] >= T["rules"]["playerSpeedTilesPerSec"]:
+            err(f"layout.leadRoaming.byRank.{rk}: 팀장 순회 속도가 플레이어 이상")
+        # T-161: 대표님 날 회차 ≤ 평소, 상한은 전역 범위 안(근무 구간 절반 이하)
+        cdr = v.get("ceoDayCountRange")
+        if cdr and not (1 <= cdr[0] <= cdr[1] <= v["countRange"][1]):
+            err(f"layout.leadRoaming.byRank.{rk}.ceoDayCountRange: 1 ≤ 범위 ≤ countRange 상한 위반(T-161)")
+        amx = v.get("awayMaxSec")
+        if amx is not None and not (LR["awaySecRange"][0] < amx <= LR["awaySecRange"][1]):
+            err(f"layout.leadRoaming.byRank.{rk}.awayMaxSec {amx}: awaySecRange 밖(T-161)")
+    # T-161: 자리 비움 추정 재료
+    if not (0 <= LR.get("sitSec", -1) <= 1.0):
+        err("layout.leadRoaming.sitSec 없음 또는 0~1.0초 밖(T-161, GDD v3 §3-1 앉기 0.5초)")
+    if not (0 <= LR.get("cornerTellShare", -1) <= 1):
+        err("layout.leadRoaming.cornerTellShare 없음 또는 0~1 밖(T-161)")
+    # T-165(D-120): 팀 모듈 짧은 목적지(teamShort) — 임원 추정 자리 비움 ∈ [8, awayMaxSec] (경고), V09 편도 6~22(오류: 벗어나면 그날 후보에서 늘 빠짐)
+    TS_ = [d for d in LR["destinations"] if d.get("teamShort")]
+    if TS_:
+        BX_ = LR["byRank"]["executive"]
+        for m in LY["modules"]:
+            if m.get("group") != "team" or "tl_seat" not in m["spots"]:
+                continue
+            rows_ = m["rows"]; Hm, Wm = len(rows_), len(rows_[0])
+            occ_ = {tuple(m["spots"][k]["tile"]) for k in ("snitch_seat", "accomplice_seat", "player_seat") if k in m["spots"]}
+            def okm(x, y):
+                if not (0 <= x < Wm and 0 <= y < Hm) or (x, y) in occ_:
+                    return False
+                c = rows_[y][x]
+                return c != "?" and LEG3.get(c, {}).get("walkable") is True
+            src = tuple(m["spots"]["tl_seat"]["tile"])
+            dist_, prev_ = {src: 0}, {src: None}
+            q_ = deque([src])
+            while q_:
+                cx, cy = q_.popleft()
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    nb = (cx + dx, cy + dy)
+                    if nb not in dist_ and okm(*nb):
+                        dist_[nb] = dist_[(cx, cy)] + 1; prev_[nb] = (cx, cy); q_.append(nb)
+            for d in TS_:
+                sp_ = next((m["spots"][s_] for s_ in d["spots"] if s_ in m["spots"]), None)
+                if not sp_:
+                    err(f"layout.modules.{m['id']}: teamShort 목적지 {d['id']} 스팟 없음(팀 모듈마다 필요, D-120)")
+                    continue
+                t_ = tuple(sp_["tile"])
+                for k_, o_ in m["spots"].items():
+                    if not k_.startswith("tour_") or k_ in d["spots"]:
+                        continue
+                    if tuple(o_["tile"]) == t_:
+                        err(f"layout.modules.{m['id']}.spots.{d['spots'][0]}: 다른 스팟 {k_}와 같은 칸")
+                for k_ in ("tl_greet_spot", "ceo_talk_spot", "hr_inspect_spot", "ceo_greet_spot", "snitch_report_spot", "copier_use", "player_seat", "snitch_seat", "accomplice_seat"):
+                    if k_ in m["spots"] and tuple(m["spots"][k_]["tile"]) == t_:
+                        err(f"layout.modules.{m['id']}.spots.{d['spots'][0]}: {k_}와 같은 칸(D-120 §4-1)")
+                one = dist_.get(t_)
+                if one is None or not (6 <= one <= 22):
+                    err(f"layout.modules.{m['id']}: teamShort {d['id']} 편도 {one} — V09(편도 6~22) 밖이라 늘 후보에서 빠짐")
+                    continue
+                # 임원 추정(§3-7 awayOf 근사): 전조 + 왕복 ÷ 속도 + 앉기 + 대기 × 배수 + 뒤돌아보기 + 모퉁이 + 둘러보기
+                path_, c_ = [], t_
+                while c_:
+                    path_.append(c_); c_ = prev_[c_]
+                corners_ = sum(1 for i in range(2, len(path_)) if (path_[i][0] - path_[i-1][0], path_[i][1] - path_[i-1][1]) != (path_[i-1][0] - path_[i-2][0], path_[i-1][1] - path_[i-2][1]))
+                look_ = 1.7  # 돌아보기 1회 기대 길이(임원 팀장: 전조 0.5 + 유지·페이크 가중 약 1.2)
+                base_ = LR["standTell"]["sec"] + 2 * one / BX_["speedTilesPerSec"] + LR["sitSec"]
+                base_ += 2 * max(0, one - 1) * LR["walk"]["glanceBackChancePerTile"] * look_ + 2 * corners_ * 0.5 * LR["cornerTellShare"] + d["lookChance"] * look_
+                lo_ = round(base_ + d["waitSecRange"][0] * BX_["waitMul"], 1)
+                hi_ = round(base_ + d["waitSecRange"][1] * BX_["waitMul"], 1)
+                TOUR_SHORT_REPORT.append(f"{m['id']}.{d['id']} 편도 {one} 임원 {lo_}~{hi_}초")
+                if lo_ < 8 or hi_ > BX_["awayMaxSec"]:
+                    warns.append(f"layout.leadRoaming.{d['id']}@{m['id']}: 임원 추정 자리 비움 {lo_}~{hi_}초가 [8, {BX_['awayMaxSec']}] 밖(D-120 §3: 8 미만 = during_tour 자격 경계, 상한 초과 = 다시 고르기)")
+    for tr in LY["complexityByRank"]:
+        c0, c1 = tr["complexity"]
+        if not (0 <= c0 <= c1 <= 1):
+            err(f"layout.complexityByRank.{tr['rankId']}: complexity 범위")
+    V12 = next(v for v in LY["validators"]["list"] if v["id"] == "V12_time_budget")
+    if V12["ceoDayMaxPredictedSec"] > 81.0 or V12["normalDayMaxPredictedSec"] > 85.0:
+        err("layout.validators.V12: 1판 예측 상한이 T-139 여유(95초 최댓값)를 넘음")
+if "missions" in T:
+    MS = T["missions"]
+    ev_ids = {e["id"] for e in T["events"]["events"]}
+    pool_ids = {e["id"] for e in MS["missionPool"]["existing"]} | {e["id"] for e in MS["missionPool"]["new"]}
+    for e in MS["missionPool"]["existing"]:
+        if e["id"] not in ev_ids:
+            err(f"missions.existing.{e['id']}: events.json에 없음")
+    for e in MS["missionPool"]["new"]:
+        if e["id"] in ev_ids:
+            err(f"missions.new.{e['id']}: events.json과 id 중복")
+        if e["timeLimitSec"] < e["expectedDurationSec"] + 4:
+            err(f"missions.new.{e['id']}: timeLimitSec < expectedDurationSec + 4")
+    mod_ids = {m["id"] for m in MS["modifiers"]}
+    cond_ids = {c["id"] for c in MS["conditions"]}
+    for m in MS["modifiers"]:
+        c = m.get("condition")
+        if c and c["id"] not in cond_ids:
+            err(f"missions.modifiers.{m['id']}: 조건 {c['id']} 정의 없음")
+        if "chance" in json.dumps(m) or "Prob" in json.dumps(m):
+            err(f"missions.modifiers.{m['id']}: 확률 필드 금지(보상은 결정적, D-004)")
+        if m.get("rewardMul", 1) <= 0:
+            err(f"missions.modifiers.{m['id']}: rewardMul ≤ 0")
+        for mid in m.get("missions", []):
+            if mid not in pool_ids:
+                err(f"missions.modifiers.{m['id']}: 미션 {mid} 없음")
+    for d, lst in MS["authoredOverlays"]["days"].items():
+        for it in lst:
+            for mid in it["modifiers"]:
+                if mid not in mod_ids:
+                    err(f"missions.authoredOverlays.{d}: 변형 {mid} 없음")
+    for rk, w in MS["missionPool"]["poolByRank"].items():
+        if rk.startswith("_"):
+            continue
+        for mid in w:
+            if mid not in pool_ids:
+                err(f"missions.poolByRank.{rk}: 미션 {mid} 없음")
+
+# T-148) 성별 다양화(REQ-016, D-087·D-088): 변형 키·배치 규칙·등장 비율·시설 대칭·성별 고정 값 금지·문자열
+CAST = rules["characters"].get("casting", {})
+ROT_IDS = {CAST.get("rotation", {}).get("id")}
+GENDERS = {"male", "female"}
+cast_slots = []  # (where, actor dict, kind) — kind: boss | npc | bg | buddy
+for a in T["bosses"]["bosses"]:
+    cast_slots.append((f"bosses.{a['id']}", a, "boss"))
+for a in T["npcs"]["npcs"]:
+    cast_slots.append((f"npcs.{a['id']}", a, "npc"))
+for a in BG:
+    cast_slots.append((f"npcs.background.{a['id']}", a, "bg"))
+if "buddy" in T["npcs"]:
+    cast_slots.append(("npcs.buddy", T["npcs"]["buddy"], "buddy"))
+else:
+    err("npcs.buddy 없음(옆 팀 동기 남녀 변형, T-148)")
+all_variant_sprites = []
+for where, a, kind in cast_slots:
+    vs = a.get("variants")
+    if not isinstance(vs, list) or {v.get("gender") for v in vs} != GENDERS or len(vs) != 2:
+        err(f"{where}.variants: 남녀 변형 2개(gender male·female) 필요(T-148)")
+        continue
+    vids = {v["id"] for v in vs}
+    for v in vs:
+        if not v.get("spriteKey"):
+            err(f"{where}.variants.{v.get('id')}: spriteKey 없음")
+        all_variant_sprites.append((where, v.get("spriteKey")))
+    c = a.get("casting", {})
+    if c.get("mode") == "fixed":
+        picks = list(c.get("byInstance", {}).values()) if "byInstance" in c else [c.get("variant")]
+        if not picks or any(pk not in vids for pk in picks):
+            err(f"{where}.casting: 고정 변형이 variants에 없음")
+        if kind == "boss" and "byInstance" in c:
+            need_n = max(r_["cast"]["bosses"].get(a["id"], 0) for r_ in T["ranks"]["ranks"])
+            if any(str(k_) not in c["byInstance"] for k_ in range(1, need_n + 1)):
+                err(f"{where}.casting.byInstance: 인스턴스 1~{need_n} 전부 필요")
+    elif c.get("mode") == "rotate":
+        if c.get("rule") not in ROT_IDS:
+            err(f"{where}.casting.rule '{c.get('rule')}' 이 rules.characters.casting.rotation에 없음")
+    else:
+        err(f"{where}.casting.mode는 fixed|rotate(T-148)")
+sk_seen = {}
+for where, sk in all_variant_sprites + [("rules.characters.playerVariants", v.get("spriteKey")) for v in rules["characters"].get("playerVariants", [])]:
+    if sk in sk_seen:
+        err(f"{where}: 변형 spriteKey '{sk}'가 {sk_seen[sk]}와 중복")
+    sk_seen[sk] = where
+if os.path.exists(ANIMS):
+    miss_v = sorted(sk for sk in sk_seen if not any(f"{sk}/idle_down" == k for k in anim_keys))
+    if miss_v:
+        warns.append(f"T-148 변형 스프라이트 {len(miss_v)}종이 anims.json에 아직 없음(아트 T-149 대기, 그 전엔 기존 spriteKey로 대체): {', '.join(miss_v[:6])}{' …' if len(miss_v) > 6 else ''}")
+
+# 플레이어 선택(D-088): 남/여 2종, 기본값 없음, 첫 출근 전 필수, 설정에서 변경
+PV = rules["characters"].get("playerVariants", [])
+PSel = rules["characters"].get("playerSelection", {})
+if {v.get("gender") for v in PV} != GENDERS or len(PV) != 2:
+    err("rules.characters.playerVariants: 남녀 2종 필요(D-088)")
+if PSel.get("defaultVariant", "x") is not None or PSel.get("preselected") is not False or PSel.get("requiredBeforeFirstDay") is not True:
+    err("rules.characters.playerSelection: 기본값 없음(null)·미리 선택 없음·첫 출근 전 필수(D-088)")
+if PSel.get("changeableIn") != "settings" or PSel.get("appliesFrom") != "next_run" or PSel.get("sameSizeSameEmphasis") is not True:
+    err("rules.characters.playerSelection: 설정에서 변경·다음 판부터 적용·같은 크기 버튼 필요")
+if set(PSel.get("displayOrder", [])) != {v.get("id") for v in PV}:
+    err("rules.characters.playerSelection.displayOrder ≠ playerVariants id")
+
+# 등장 비율: 직급별 출연(상사 수·NPC·배경 동료·동기) 기준 여성 비율. 고정 = 0/1, 회전 = rotateCountsAs(0.5)
+BAL = CAST.get("balance", {})
+RCA = BAL.get("rotateCountsAs", 0.5)
+
+
+def f_share(a, inst=1):
+    c = a.get("casting", {})
+    if c.get("mode") == "rotate":
+        return RCA
+    pick = c.get("byInstance", {}).get(str(inst)) if "byInstance" in c else c.get("variant")
+    g = next((v["gender"] for v in a.get("variants", []) if v["id"] == pick), None)
+    return 1.0 if g == "female" else 0.0
+
+
+boss_by = {a["id"]: a for a in T["bosses"]["bosses"]}
+npc_by = {a["id"]: a for a in T["npcs"]["npcs"]}
+buddy_ = T["npcs"].get("buddy", {})
+tot_w = tot_f = 0.0
+share_report = []
+for r_ in T["ranks"]["ranks"]:
+    sl = []
+    for bid, n_ in r_["cast"]["bosses"].items():
+        sl += [f_share(boss_by[bid], k_) for k_ in range(1, n_ + 1)]
+    sl += [f_share(npc_by[nid]) for nid in r_["cast"]["npcs"]]
+    sl += [f_share(b) for b in BG if bg_active(b, r_["id"])]
+    d0, d1 = r_["dayRange"]
+    if buddy_ and (d1 is None or d1 >= buddy_.get("fromDay", 999)):
+        sl.append(f_share(buddy_))
+    sh = sum(sl) / len(sl)
+    share_report.append(f"{r_['id']} {sh:.2f}")
+    lo_, hi_ = BAL.get("femaleSharePerRank", [0.35, 0.65])
+    if not (lo_ <= sh <= hi_):
+        err(f"ranks.{r_['id']}: 출연 여성 비율 {sh:.2f} 범위 [{lo_}, {hi_}] 밖(T-148)")
+    days_ = (d1 - d0 + 1) if d1 is not None else BAL.get("endlessRankDaysForWeight", 30)
+    tot_w += days_ * len(sl)
+    tot_f += days_ * sum(sl)
+ov = tot_f / tot_w if tot_w else 0
+lo_, hi_ = BAL.get("femaleShareOverall", [0.45, 0.55])
+if not (lo_ <= ov <= hi_):
+    err(f"전체 출연 여성 비율 {ov:.2f} 범위 [{lo_}, {hi_}] 밖(T-148)")
+for grp, items in (("fixed_bosses", [(a, k_) for a in T["bosses"]["bosses"] if a.get("casting", {}).get("mode") == "fixed"
+                                     for k_ in (range(1, 3) if "byInstance" in a["casting"] else [1])]),
+                   ("fixed_npcs", [(a, 1) for a in T["npcs"]["npcs"] + [buddy_] if a and a.get("casting", {}).get("mode") == "fixed"])):
+    if grp in BAL.get("requireBothGendersIn", []) and {f_share(a, k_) for a, k_ in items} != {0.0, 1.0}:
+        err(f"{grp}: 고정 인물이 한 성별로만 채워짐(역할-성별 연결 금지, T-148)")
+
+# T-152) 동료 집합 여성 비율(D-095 A안): 고정 = 0/1, 회전 = 0.5. 동기는 회전(D-090)
+CW = BAL.get("coworkerSet")
+cw_share = None
+if not CW:
+    err("rules.characters.casting.balance.coworkerSet 없음(T-152, D-095)")
+else:
+    cw_sl = []
+    for mem in CW.get("members", []):
+        if mem == "npcs.background":
+            cw_sl += [f_share(b) for b in BG]
+        elif mem == "npcs.buddy":
+            cw_sl.append(f_share(buddy_))
+        elif mem.startswith("npcs.") and mem[5:] in npc_by:
+            cw_sl.append(f_share(npc_by[mem[5:]]))
+        else:
+            err(f"coworkerSet.members: '{mem}' 없음")
+    cw_share = sum(cw_sl) / len(cw_sl) if cw_sl else 0
+    lo_, hi_ = CW.get("femaleShareRange", [0.3, 0.7])
+    if not (lo_ <= cw_share <= hi_):
+        err(f"동료 집합 여성 비율 {cw_share:.2f} 범위 [{lo_}, {hi_}] 밖(T-152, D-095)")
+# T-152 D-098: 승인된 고정 배정 명부. 명부 밖 새 고정 인물은 여성만
+FR_ = BAL.get("fixedRoster", {})
+if not FR_.get("approved"):
+    err("rules.characters.casting.balance.fixedRoster.approved 없음(D-098)")
+else:
+    need_g = {"female": "f", "male": "m"}.get(FR_.get("newFixedMustBe"), "f")
+    fixed_now = {}
+    for where, a, kind in cast_slots:
+        c = a.get("casting", {})
+        if c.get("mode") != "fixed":
+            continue
+        if "byInstance" in c:
+            for k_, v_ in c["byInstance"].items():
+                fixed_now[f"{where}#{k_}"] = v_
+        else:
+            fixed_now[where] = c.get("variant")
+    for key_, v_ in fixed_now.items():
+        if key_ in FR_["approved"]:
+            if FR_["approved"][key_] != v_:
+                err(f"{key_}: 고정 배정 {v_} ≠ 승인 명부 {FR_['approved'][key_]}(D-090·D-098, PM 결정 필요)")
+        elif v_ != need_g:
+            err(f"{key_}: 명부에 없는 새 고정 인물은 {need_g}만 가능(아니면 rotate, D-098)")
+if buddy_.get("casting", {}).get("mode") != "rotate":
+    err("npcs.buddy.casting.mode는 rotate(D-090: '수다 상대 = 한 성별' 고정 금지)")
+if "fixed_npcs" in BAL.get("requireBothGendersIn", []):
+    err("requireBothGendersIn.fixed_npcs는 coworkerSet으로 대체됨(D-095)")
+PSA = rules["characters"]["playerSelection"].get("analytics", {})
+if PSA.get("sendVariant") is not False or PSA.get("logVariant") is not False:
+    err("rules.characters.playerSelection.analytics: player.variant 분석·로그 전송 금지(B-02, D-095)")
+
+# T-157) 회전 해시(relation_block2): 개발 gender.ts fnv1a32와 같은 알고리즘을 직접 계산해 기준값 대조
+ROT = CAST.get("rotation", {})
+ROT_REPORT = None
+RH = ROT.get("hash", {})
+
+
+def fnv1a32(s_):
+    h_ = int(RH.get("offsetBasis", "0x811c9dc5"), 16)
+    for b_ in s_.encode("ascii"):
+        h_ ^= b_
+        h_ = (h_ * int(RH.get("prime", "0x01000193"), 16)) & 0xFFFFFFFF
+    return h_
+
+
+def fmix32(h_):
+    # T-183(D-155): murmur3 finalizer. 개발 gender.ts fmix32와 같은 식
+    h_ &= 0xFFFFFFFF
+    h_ ^= h_ >> 16
+    h_ = (h_ * 0x85EBCA6B) & 0xFFFFFFFF
+    h_ ^= h_ >> 13
+    h_ = (h_ * 0xC2B2AE35) & 0xFFFFFFFF
+    h_ ^= h_ >> 16
+    return h_
+
+
+def cast_relation(day_, slot_):
+    bd_ = max(1, int(ROT.get("blockDays", 2)))
+    blk_, off_ = (day_ - 1) // bd_, (day_ - 1) % bd_
+    first_same = fmix32(fnv1a32(ROT["seedFormat"].replace("{block}", str(blk_)).replace("{slot}", slot_))) % 2 == 0
+    return "same" if (first_same if off_ % 2 == 0 else not first_same) else "other"
+
+
+if RH.get("id") != "fnv1a32" or RH.get("offsetBasis") != "0x811c9dc5" or RH.get("prime") != "0x01000193" or RH.get("firstDaySameIf") != "fmix32(hash) % 2 == 0":
+    err("rules.characters.casting.rotation.hash: FNV-1a 32비트(0x811c9dc5·0x01000193)·fmix32(hash) % 2 == 0 필요(T-157·T-183 D-155, 개발 gender.ts와 일치)")
+elif "{block}" not in ROT.get("seedFormat", "") or "{slot}" not in ROT.get("seedFormat", ""):
+    err("rules.characters.casting.rotation.seedFormat에 {block}·{slot} 필요")
+else:
+    for tv in RH.get("testVectors", []):
+        got = fnv1a32(tv["seed"])
+        if got != tv["hash"] or (fmix32(got) % 2 == 0) != tv["firstSame"]:
+            err(f"rotation.hash.testVectors '{tv['seed']}': 계산 {got} ≠ 기준 {tv['hash']}")
+    if len(RH.get("testVectors", [])) < 2:
+        err("rotation.hash.testVectors ≥ 2 필요")
+    rot_slots = [a["id"] for _w, a, _k in cast_slots if a.get("casting", {}).get("mode") == "rotate"]
+    gfc = T["layout"].get("genderFacilities", {})
+    rot_slots += [gfc.get("mineSide", {}).get("slot", "restroom_side")]
+    lf_ = gfc.get("mineSide", {}).get("lockerFollows", "")
+    if lf_.startswith("independent_slot:"):
+        rot_slots.append(lf_.split(":", 1)[1])
+    cs_ = re.compile(r"^[a-z0-9_]+$")
+    for sl_ in rot_slots:
+        if not cs_.match(sl_):
+            err(f"회전 슬롯 id '{sl_}': 문자 집합 [a-z0-9_] 밖(해시 입력은 ASCII만, T-157)")
+            continue
+        rel_ = [cast_relation(d_, sl_) for d_ in range(1, 201)]
+        worst_ = max(abs(rel_[i_:i_ + 7].count("same") - rel_[i_:i_ + 7].count("other")) for i_ in range(0, 194))
+        if worst_ > 1:
+            err(f"회전 슬롯 '{sl_}': 7일 창 same/other 차 {worst_} > 1(G10)")
+    d_same = [d_ for d_ in range(18, 61) if cast_relation(d_, "director") == "same"]
+    ROT_REPORT = f"회전 해시 fnv1a32: 슬롯 {len(rot_slots)}개 7일 창 차 ≤ 1, 본부장 same 날(18~60일) {len(d_same)}일·첫 same {d_same[0] if d_same else '-'}일"
+
+# 시설 대칭(layout.genderFacilities): 모듈 안 두 쪽의 크기·칸 수·문→가운데 복도 거리, 플레이어 기준 표현만
+GF = T["layout"].get("genderFacilities")
+if GF:
+    LEG3 = dict(T["maps"]["maps"][0]["legend"]); LEG3.update(T["layout"]["legendAdd"])
+    if GF.get("resolve") != "player_relative":
+        err("layout.genderFacilities.resolve != player_relative")
+    mods = {m_["id"]: m_ for m_ in T["layout"]["modules"]}
+    gf_mods = [m_ for m_ in T["layout"]["modules"] if "genderFacility" in m_]
+    types_ = {m_["genderFacility"]["type"] for m_ in gf_mods}
+    if not {"restroom", "locker_room"} <= types_:
+        err("layout: 성별 화장실·탈의실 모듈 둘 다 필요(T-148)")
+    cap_mod = 3
+    v15 = next((v for v in GF.get("validators", []) if v["id"] == "V15_facility_symmetry"), None)
+    if not v15 or not (1 <= v15.get("maxOneWayDiffTiles", 0) <= 6):
+        err("layout.genderFacilities.validators.V15 maxOneWayDiffTiles 1~6 필요")
+    for m_ in gf_mods:
+        rows_ = m_["rows"]; W_ = len(rows_[0]); H_ = len(rows_)
+        sides = m_["genderFacility"]["sides"]
+        if set(sides) != {"a", "b"}:
+            err(f"layout.modules.{m_['id']}: genderFacility.sides는 a·b")
+            continue
+
+        def walk3(x, y):
+            return 0 <= x < W_ and 0 <= y < H_ and LEG3.get(rows_[y][x], {}).get("walkable") is True
+
+        def bfs3(src, block):
+            dist = {src: 0}; q_ = deque([src])
+            while q_:
+                c_ = q_.popleft()
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    n_ = (c_[0] + dx, c_[1] + dy)
+                    if n_ not in dist and walk3(*n_) and n_ not in block:
+                        dist[n_] = dist[c_] + 1; q_.append(n_)
+            return dist
+        info = {}
+        for sd, ref in sides.items():
+            sp_ = m_["spots"]
+            for f_ in ("stall", "sink", "door"):
+                if ref.get(f_) not in sp_:
+                    err(f"layout.modules.{m_['id']}.{sd}.{f_}: 스폿 {ref.get(f_)} 없음")
+            z_ = next((z for z in m_["zones"] if z["id"] == ref["zone"]), None)
+            if not z_:
+                err(f"layout.modules.{m_['id']}.{sd}: 구역 {ref['zone']} 없음")
+                continue
+            x0, y0, zw, zh = z_["rect"]
+            room = [(x, y) for y in range(y0, y0 + zh) for x in range(x0, x0 + zw) if walk3(x, y)]
+            stalls = [p_ for p_ in room if LEG3[rows_[p_[1]][p_[0]]].get("safeZone")]
+            door = tuple(m_["spots"][ref["door"]]["tile"])
+            if LEG3.get(rows_[door[1]][door[0]], {}).get("kind") != "door_screened":
+                err(f"layout.modules.{m_['id']}.{sd}: 문이 가림막 문(+)이 아님(밖에서 안이 보이면 안 됨)")
+            info[sd] = (len(room), len(stalls), door)
+        if len(info) == 2:
+            if info["a"][0] != info["b"][0] or info["a"][1] != info["b"][1]:
+                err(f"layout.modules.{m_['id']}: 두 쪽 크기·칸 수 다름 {info['a'][:2]} vs {info['b'][:2]}")
+            # 모듈 위·아래 포트에서 각 쪽 칸까지 거리(다른 쪽 문은 벽) 차이
+            for side_ in ("top", "bottom"):
+                for px in m_["ports"].get(side_, []):
+                    src = (px, 0 if side_ == "top" else H_ - 1)
+                    if not walk3(*src):
+                        continue
+                    ds = []
+                    for sd in ("a", "b"):
+                        other = info["b" if sd == "a" else "a"][2]
+                        dd = bfs3(src, {other})
+                        st_ = tuple(m_["spots"][sides[sd]["stall"]]["tile"])
+                        ds.append(dd.get(st_))
+                    if None in ds:
+                        err(f"layout.modules.{m_['id']}: 포트 {side_}{px}에서 한쪽 칸 도달 불가 {ds}")
+                    elif abs(ds[0] - ds[1]) > cap_mod:
+                        err(f"layout.modules.{m_['id']}: 포트 {side_}{px} 기준 두 쪽 거리 차 {abs(ds[0] - ds[1])} > {cap_mod}")
+            # 한쪽 시설 안에서 다른 쪽 시설로 바로 통하면 안 됨(내 쪽 문만 지남)
+            a_room = bfs3(tuple(m_["spots"][sides["a"]["stall"]]["tile"]), {info["a"][2], info["b"][2]})
+            if tuple(m_["spots"][sides["b"]["stall"]]["tile"]) in a_room:
+                err(f"layout.modules.{m_['id']}: 두 시설이 문을 거치지 않고 이어짐")
+    rg = GF.get("groupReplace", {})
+    for g_old, g_new in rg.items():
+        if not any(m_["group"] == g_new for m_ in gf_mods):
+            err(f"layout.genderFacilities.groupReplace: {g_new} 모듈 없음")
+    # 성별 고정 값 금지: 케이스·시설 규칙·본부장 시설 들름은 mine/other·same/other로만
+    i10 = ints.get("INT-10", {}).get("effect", {}).get("facilityStop")
+    for where_, blk in (("layout.genderFacilities", GF), ("interrupts.INT-10.effect.facilityStop", i10 or {}),
+                        ("missions.genderModifiers", T["missions"].get("genderModifiers", []))):
+        for p_, k_, v_ in walk_json(blk):
+            if isinstance(v_, str) and re.search(r"\b(male|female)\b|남자|여자|남성|여성", v_) and not k_.startswith("_"):
+                err(f"{where_}{p_}: 절대 성별 값 '{v_}'(플레이어 기준 mine/other·same/other만, T-148)")
+    if not i10:
+        err("interrupts.INT-10.effect.facilityStop 없음(C2·C3)")
+    else:
+        if boss_by[i10["relationOf"]].get("casting", {}).get("mode") != "rotate":
+            err("facilityStop.relationOf는 회전 인물이어야 함(고정 인물 성별이 메카닉에 쓰이면 비대칭)")
+        if set(i10.get("target", {})) != {"same", "other"}:
+            err("facilityStop.target은 same·other 둘 다 필요")
+        if i10.get("seenInsideEffect", {}).get("suspicionOnce", 1) > T["missions"]["modifiers"][[m_["id"] for m_ in T["missions"]["modifiers"]].index("bonus.clean")]["condition"]["args"]["max"]:
+            err("facilityStop.seenInsideEffect.suspicionOnce > bonus.clean 기준(벌이 너무 큼)")
+    # T-152 S-01: 시설 안 콘은 판정만(그리지 않음), 대신 머리 위 '!' ≥ 0.4초
+    if i10:
+        ic_ = i10.get("insideCone", {})
+        if ic_.get("renderCone") is not False:
+            err("facilityStop.insideCone.renderCone은 false(시설 안 시선 콘 그리지 않음, S-01)")
+        if i10.get("insideCue", {}).get("minSec", 0) < rules["tell"]["minSec"]:
+            err("facilityStop.insideCue.minSec < rules.tell.minSec")
+    # T-157) 본부장 들름 조건·세면대 자세, 수리 개구부 시설 보호, 말걸기 문 취소 정지
+    if not T["layout"].get("repair", {}).get("protectFacilityTiles"):
+        err("layout.repair.protectFacilityTiles는 true(수리 개구부가 시설 칸 위·아래를 열면 시설 관통 지름길, T-157)")
+    if i10:
+        tg_ = i10.get("trigger", {})
+        rm_g = next((m_ for m_ in gf_mods if m_["genderFacility"]["type"] == "restroom"), None)
+        if tg_.get("mode") != "enter_node_tile" or not tg_.get("nodes"):
+            err("facilityStop.trigger: mode enter_node_tile + nodes 필요(T-157)")
+        elif rm_g and any(n_ not in rm_g.get("routeNodes", {}) for n_ in tg_["nodes"]):
+            err(f"facilityStop.trigger.nodes {tg_['nodes']}가 {rm_g['id']}.routeNodes에 없음")
+        sg_ = i10.get("scheduleGuard", {})
+        if sg_.get("enabled") is not True or not (0 <= sg_.get("marginSec", -1) <= 15) or sg_.get("onConflict") != "keep_original":
+            # T-165(BUG-021): 상한 5 → 15. 여유는 길목 앞 정지·둘러보기·인사 hold를 흡수하는 값(12). 15 넘으면 INT-10이 근무 앞쪽에 몰림
+            err("facilityStop.scheduleGuard: enabled true·marginSec 0~15·onConflict keep_original 필요(T-157·T-165)")
+        if i10.get("insideFacing") == "toward_door" and rm_g:
+            DV = {"right": (1, 0), "left": (-1, 0), "down": (0, 1), "up": (0, -1)}
+            for sd, ref in rm_g["genderFacility"]["sides"].items():
+                sk_ = rm_g["spots"][ref["sink"]]; dr_ = rm_g["spots"][ref["door"]]["tile"]
+                v_ = DV.get(sk_.get("facing"))
+                dx_, dy_ = dr_[0] - sk_["tile"][0], dr_[1] - sk_["tile"][1]
+                if not v_ or v_[0] * dx_ + v_[1] * dy_ <= 0:
+                    err(f"layout.modules.{rm_g['id']}.spots.{ref['sink']}: facing이 문 쪽이 아님(facilityStop.insideFacing toward_door)")
+                st_ = rm_g["spots"][ref["stall"]]["tile"]
+                if v_ and v_[0] * (st_[0] - sk_["tile"][0]) + v_[1] * (st_[1] - sk_["tile"][1]) > 0:
+                    err(f"layout.modules.{rm_g['id']}.{sd}: 세면대 자세가 칸 S 쪽을 봄(칸 안 안전 원칙)")
+    hold_ = GF.get("access", {}).get("talkCancelNpcHold", {})
+    if hold_.get("mode") != "remaining_tell" or hold_.get("minSec", 0) < rules["tell"]["minSec"]:
+        err("genderFacilities.access.talkCancelNpcHold: mode remaining_tell, minSec ≥ rules.tell.minSec(T-157)")
+    # T-152 S-02·S-03·S-05
+    W_ = T["layout"]["legendAdd"].get("W", {})
+    if W_.get("steamIcon") is not False or W_.get("drawOccupantInside") is not False or W_.get("occupiedDisplay") != "closed_door_in_use":
+        err("layout.legendAdd.W: 샤워 칸은 닫힌 문 + '사용 중'만(김 아이콘·인물 금지, S-02)")
+    AR_ = GF.get("artRules", {})
+    if AR_.get("bothSidesIdentical") is not True or not {"urinal", "toilet", "use_pose", "steam"} <= set(AR_.get("insideForbidden", [])):
+        err("layout.genderFacilities.artRules: 두 쪽 같은 그림·소변기·변기·사용 포즈·김 금지 필요(S-03)")
+    if GF.get("access", {}).get("talkCancelNpcApproachDoor") is not False:
+        err("layout.genderFacilities.access.talkCancelNpcApproachDoor는 false(S-05)")
+    if len(GF.get("cases", [])) < 5:
+        err("layout.genderFacilities.cases ≥ 5 필요(T-148)")
+    acc_ = GF.get("access", {})
+    if acc_.get("fixedActorsEnter") != "never" or acc_.get("playerEnters") != "mine_only" or acc_.get("inspectionsInside") != "never":
+        err("layout.genderFacilities.access: 고정 인물 출입 never·플레이어 mine_only·시설 안 점검 never 필요")
+    for e_ in T["missions"]["missionPool"]["existing"]:
+        if e_["id"] == "restroom" and e_.get("targetFacility") != "restroom.mine":
+            err("missions.existing.restroom.targetFacility != restroom.mine (T-148)")
+    for gm in T["missions"].get("genderModifiers", []):
+        if "chance" in json.dumps(gm) or "Prob" in json.dumps(gm):
+            err(f"missions.genderModifiers.{gm['id']}: 확률 필드 금지(D-004)")
+        tf = gm.get("closes") or gm.get("targetFacility")
+        if tf and not tf.endswith(".mine"):
+            err(f"missions.genderModifiers.{gm['id']}: 대상은 내 쪽(.mine)만")
+        if gm.get("params", {}).get("otherSideAllowed", False):
+            err(f"missions.genderModifiers.{gm['id']}: 다른 쪽 시설 이용 금지")
+
+# 문자열: 성별 호칭·고정관념 단어(대사는 '○○ 씨'·직함, 성별 무관 문장)
+GENDER_WORDS = re.compile(r"누나|오빠|언니|형님|아저씨|아줌마|아주머니|아가씨|총각|그녀|여직원|남직원|여사원|남사원|미녀|미남|여자가|남자가|여자는|남자는|여자라서|남자라서|여자답|남자답|김여사")
+ALLOW_GENDER_KEYS = {"charsel.option.m", "charsel.option.f"}
+for p_, k_, v_ in walk_json(T["strings.ko"]["strings"]):
+    for txt in (v_ if isinstance(v_, list) else [v_]):
+        if isinstance(txt, str) and GENDER_WORDS.search(txt) and p_.lstrip(".").split("[")[0] not in ALLOW_GENDER_KEYS:
+            err(f"strings{p_}: 성별 호칭·고정관념 단어 '{GENDER_WORDS.search(txt).group(0)}'(T-148 §4)")
+for _t in T.values():
+    for k_, v_ in _t.get("stringsKo", {}).items():
+        if isinstance(v_, str) and GENDER_WORDS.search(v_):
+            err(f"stringsKo.{k_}: 성별 호칭·고정관념 단어 '{GENDER_WORDS.search(v_).group(0)}'")
+# T-152 S-04: '몰래'류 + 시설 단어 금지 조합(한 문자열, 시설 미션 칩 = 미션 이름 + 변형 라벨)
+CR_ = T["strings.ko"].get("copyRules", {})
+FC_ = CR_.get("facilityCombo")
+all_str = {}
+for p_, k_, v_ in walk_json(T["strings.ko"]["strings"]):
+    for txt in (v_ if isinstance(v_, list) else [v_]):
+        if isinstance(txt, str):
+            all_str.setdefault(p_.lstrip(".").split("[")[0], []).append(txt)
+for _t in T.values():
+    for k_, v_ in _t.get("stringsKo", {}).items():
+        if isinstance(v_, str):
+            all_str.setdefault(k_, []).append(v_)
+if not FC_:
+    err("strings.ko.copyRules.facilityCombo 없음(T-152)")
+else:
+    sneaky_ = re.compile("|".join(map(re.escape, FC_["sneakyWords"])))
+    fac_ = re.compile("|".join(map(re.escape, FC_["facilityWords"])))
+
+    def bad_combo(t):
+        t2 = t.replace("몰래퇴근", "")  # 게임명 자체는 조합 판정에서 뺌(시설 문장에 쓰지 않는 건 검토로)
+        return bool(sneaky_.search(t2) and fac_.search(t2))
+    for k_, txts in all_str.items():
+        if k_ in FC_.get("allowKeys", []):
+            continue
+        for txt in txts:
+            if bad_combo(txt):
+                err(f"strings.{k_}: '몰래'류 + 시설 단어 조합 금지 '{txt}'(T-152 S-04)")
+    first_ = lambda k: (all_str.get(k) or [""])[0]
+    mp_ = T["missions"]
+    ev_by_ = {e["id"]: e for e in T["events"]["events"]}
+    fac_missions = [e_ for e_ in mp_["missionPool"]["existing"] if e_.get("targetFacility")]
+    for e_ in fac_missions:
+        ev_ = ev_by_.get(e_["id"], {})
+        nm = first_(ev_.get("nameKey", ""))
+        tags_ = set(e_.get("tags", []))
+        for md in mp_["modifiers"] + mp_.get("genderModifiers", []):
+            if md.get("missions") and e_["id"] not in md["missions"]:
+                continue
+            at_ = md.get("appliesToTags")
+            if at_ and "any" not in at_ and not (set(at_) & tags_):
+                continue
+            lk = md.get("facilityLabelKey") or md.get("labelKey")
+            chip = f"{nm} · {first_(lk)}"
+            if bad_combo(chip):
+                err(f"시설 미션 칩 '{chip}'({e_['id']} + {md['id']}): '몰래'류 + 시설 조합. facilityLabelKey 필요(T-152 S-04)")
+    for md in mp_["modifiers"]:
+        if md.get("facilityLabelKey") and md["facilityLabelKey"] not in all_str:
+            err(f"missions.modifiers.{md['id']}.facilityLabelKey '{md['facilityLabelKey']}' 문자열 없음")
+# T-152 D-099: 시설 장면 문구에 {name} 금지(키 접두사 또는 시설 단어 포함)
+FL_ = CR_.get("facilityLines")
+if not FL_:
+    err("strings.ko.copyRules.facilityLines 없음(D-099)")
+else:
+    fac_w = re.compile("|".join(map(re.escape, (FC_ or {}).get("facilityWords", ["화장실"]))))
+    for k_, txts in all_str.items():
+        is_fac_key = any(k_.startswith(px) for px in FL_["keyPrefixes"])
+        for txt in txts:
+            if (is_fac_key or fac_w.search(txt)) and any(ph in txt for ph in FL_["forbidPlaceholders"]):
+                err(f"strings.{k_}: 시설 장면 문구에 {{name}} 금지 '{txt}'(D-099)")
+# T-152 D-100: 시설 미션이 아닌 미션의 변형은 시설 칸·탈의실을 목적지로 쓰지 않음
+FAC_SPOT = re.compile(r"restroom|locker|shower")
+fac_ids = {e_["id"] for e_ in T["missions"]["missionPool"]["existing"] if e_.get("targetFacility")}
+for md in T["missions"]["modifiers"]:
+    if md.get("spot") and FAC_SPOT.search(md["spot"]) and not set(md.get("missions", [])) <= fac_ids:
+        err(f"missions.modifiers.{md['id']}: 시설 밖 미션의 목적지가 시설 '{md['spot']}'(D-100)")
+for t_ in T["missions"]["modifierTemplates"]:
+    for mid_, sp_ in (t_.get("appliesTo") or {}).items():
+        if isinstance(sp_, str) and FAC_SPOT.search(sp_) and mid_ not in fac_ids:
+            err(f"missions.modifierTemplates.{t_['type']}.appliesTo.{mid_}: 시설 목적지 금지(D-100)")
+# T-152 공유 카드: 성별 변수·성별 라벨 금지, 화장실 미션 트리거 금지
+SC_ = CR_.get("shareCard")
+if not SC_:
+    err("strings.ko.copyRules.shareCard 없음(T-152)")
+else:
+    for k_, txts in all_str.items():
+        if k_.startswith("share."):
+            for txt in txts:
+                if any(fv in txt for fv in SC_["forbiddenVars"]):
+                    err(f"strings.{k_}: 공유 카드에 성별 변수 금지(M-03)")
+    for eid in SC_.get("excludeEventIds", []):
+        sc_ev = next((e for e in T["events"]["events"] if e["id"] == eid), {}).get("shareCard", {})
+        if sc_ev.get("trigger") is not False or sc_ev.get("eventVarAllowed") is not False:
+            err(f"events.{eid}.shareCard: trigger·eventVarAllowed false 필요(T-152)")
+# ── T-171 방향 패드(design/control-dpad.md, data-schema.md §12-6) ──
+INP_ = rules.get("input", {})
+if INP_.get("inputScheme") not in ("tap_to_move", "dpad"):
+    err("rules.input.inputScheme: 'tap_to_move' | 'dpad' 필요(T-171)")
+if INP_.get("inputScheme") == "dpad":
+    DP_ = INP_.get("dpad", {})
+    AC_ = INP_.get("action", {})
+    CH_ = INP_.get("chips", {})
+    for f_ in ("deadZonePx", "axisHysteresisDeg", "releaseSnapMaxSec", "freezeStartHoldSec", "heldResumeAfterTalkSec"):
+        if not isinstance(DP_.get(f_), (int, float)):
+            err(f"rules.input.dpad.{f_}: 숫자 필요(T-171)")
+    if DP_.get("directions") != 4:
+        err("rules.input.dpad.directions: 4 고정(코어 4방향, T-171)")
+    if DP_.get("releaseSnapMaxSec", 1) > rules["suspicion"]["disguiseSettleSec"] + 1e-9:
+        err("rules.input.dpad.releaseSnapMaxSec > suspicion.disguiseSettleSec(칸 중심 붙기는 안착 시간 안, T-171)")
+    if DP_.get("firstTileCommit") and 1.0 / rules["playerSpeedTilesPerSec"] >= MIN_TELL:
+        err(f"첫 칸 보장 1칸 이동 {1.0 / rules['playerSpeedTilesPerSec']:.2f}초 ≥ 전조 최소 {MIN_TELL}초(T-171 §3-3)")
+    if DP_.get("freezeStartHoldSec", 0) < 0.2:
+        err("rules.input.dpad.freezeStartHoldSec < 0.2(스치는 터치와 구분, T-171 §3-4)")
+    if abs(DP_.get("heldResumeAfterTalkSec", 0) - rules["movement"].get("postTalkHoldSec", 0.5)) > 1e-9:
+        err("rules.input.dpad.heldResumeAfterTalkSec != movement.postTalkHoldSec(T-171 §3-1)")
+    if CH_.get("guideTrailTiles", 0) < 1:
+        err("rules.input.chips.guideTrailTiles < 1(T-171)")
+    bad_ctx = set(AC_.get("playfieldTapCountsIn", [])) - {"qte", "talk", "activity", "gate", "pack"}
+    if bad_ctx:
+        err(f"rules.input.action.playfieldTapCountsIn: 모르는 상황 {sorted(bad_ctx)}(T-171)")
+    for ev_ in T["events"]["events"] + T["missions"]["missionPool"]["new"]:
+        if ev_.get("id") == "leave":
+            continue
+        if ev_.get("startBy") not in ("action", "auto_on_stop"):
+            err(f"{ev_.get('id')}.startBy: 'action' | 'auto_on_stop' 필요(T-171)")
+        elif ev_["startBy"] == "auto_on_stop" and ev_.get("mechanic") != "trip_safe_zone":
+            err(f"{ev_.get('id')}.startBy auto_on_stop: 안전 구역 미션만(멈춤 = 안전 반사가 수상한 행동을 시작하면 안 됨, §4-1 ④)")
+LR_ = T["layout"].get("leadRoaming", {})
+if LR_.get("returnTell", {}).get("sec", MIN_TELL) < MIN_TELL:
+    err(f"layout.leadRoaming.returnTell.sec < 전조 최소 {MIN_TELL}(T-171, BUG-018)")
+V09_ = next((v for v in T["layout"]["validators"]["list"] if v["id"] == "V09_lead_watch"), {})
+tw_ = V09_.get("tourOneWayTiles")
+if tw_ is not None and not (isinstance(tw_, list) and len(tw_) == 2 and 1 <= tw_[0] <= tw_[1]):
+    err("layout.validators.V09_lead_watch.tourOneWayTiles: [하한, 상한] 필요(T-171)")
+gh_ = next(b for b in T["bosses"]["bosses"] if b["id"] == "team_lead").get("hierarchy", {}).get("greetHoldMaxSec")
+if gh_ is not None and not (0 < gh_ <= 5):
+    err("bosses.team_lead.hierarchy.greetHoldMaxSec: 0~5초 밖(D-124 = 3초)")
+CR_T171 = T["strings.ko"].get("copyRules", {})
+AL_ = CR_T171.get("actionLabels", {})
+for k_, v_ in S.items():
+    if k_.startswith(AL_.get("keyPrefix", "action.")) and isinstance(v_, str) and len(v_) > AL_.get("maxChars", 3):
+        err(f"strings.{k_}: 행동 버튼 라벨 '{v_}' {len(v_)}자 > {AL_.get('maxChars', 3)}자(T-171)")
+DEP_ = set(CR_T171.get("deprecatedKeys", {}).get("keys", []))
+for k_ in DEP_:
+    if k_ not in S:
+        err(f"copyRules.deprecatedKeys.{k_}: strings에 없음(v3 정리 전까지 남겨 둠)")
+for d_ in T["days"]["authoredDays"]:
+    for tid_ in d_.get("tutorialIds", []):
+        if f"tutorial.{tid_}" in DEP_:
+            err(f"days[{d_['day']}].tutorialIds: 폐지 키 {tid_}(T-171)")
+for p_, k_, v_ in walk_json({n_: t_ for n_, t_ in T.items() if n_ != "strings.ko"}):
+    if k_ == "hintKey" and v_ in DEP_:
+        err(f"{p_}: 폐지 키 {v_}(T-171)")
+# ── T-177 v4 기능(design/features-v4.md, data-schema.md §13): 스테이지·아이템·광고 상한·랭킹·회사 이름·동료 ──
+V4_REPORT = []
+# (1) 스테이지 총수 = ranks.dayRange (D-146 Q1)
+ST_ = T["days"].get("stages")
+RK_ = sorted(T["ranks"]["ranks"], key=lambda r: r["order"])
+if not ST_:
+    err("days.stages 없음(T-177)")
+else:
+    finite_ = [r["dayRange"][1] for r in RK_ if r["dayRange"][1] is not None]
+    open_ = [r for r in RK_ if r["dayRange"][1] is None]
+    if ST_.get("careerTotalDays") != max(finite_):
+        err(f"days.stages.careerTotalDays {ST_.get('careerTotalDays')} != max(ranks.dayRange 끝) {max(finite_)}(D-146 Q1)")
+    if len(open_) != 1 or ST_.get("endlessFromDay") != open_[0]["dayRange"][0]:
+        err("days.stages.endlessFromDay != 끝이 null인 직급(엔드리스)의 시작일, 또는 엔드리스 직급이 1개가 아님")
+    for a_, b_ in zip(RK_, RK_[1:]):
+        if a_["dayRange"][1] is None or a_["dayRange"][1] + 1 != b_["dayRange"][0]:
+            err(f"ranks.dayRange: {a_['id']}→{b_['id']} 구간이 이어지지 않음(스테이지 번호가 끊김)")
+    if RK_[0]["dayRange"][0] != 1:
+        err("ranks.dayRange: 첫 직급이 1일차에서 시작하지 않음")
+    if ST_.get("successMinStars") != rules["stars"]["leaveSuccess"]:
+        err("days.stages.successMinStars != rules.stars.leaveSuccess(출근부 '성공' = 밸런스 성공 정의 ★2)")
+    if not (ST_.get("regressionMaxDay", 0) >= 400 and ST_["regressionMaxDay"] > ST_.get("careerTotalDays", 0)):
+        err("days.stages.regressionMaxDay < 400(D-146 엔드리스 회귀 400일)")
+    if not (1 <= ST_.get("selectUnlockAfterDay", 0) < ST_.get("careerTotalDays", 1)):
+        err("days.stages.selectUnlockAfterDay 범위 밖")
+    V4_REPORT.append(f"스테이지 {ST_.get('careerTotalDays')}일 + 엔드리스 {ST_.get('endlessFromDay')}일~ (ranks 계산 {max(finite_)})")
+
+# (2) 아이템 배율·한도 (D-141·D-144·D-145·D-146 Q3)
+IT_ = T.get("items")
+NO_RANDOM = re.compile(r"(chance|prob|random|weight|gacha)", re.I)
+if not IT_:
+    err("items.json 없음(T-177)")
+else:
+    by_ = {i["id"]: i for i in IT_.get("items", [])}
+    if set(by_) != {"mission_boost", "move_boost", "cloak"}:
+        err(f"items.items: 3종(mission_boost·move_boost·cloak)이어야 함, 지금 {sorted(by_)}")
+    for p_, k_, v_ in walk_json(IT_):
+        if NO_RANDOM.search(k_):
+            err(f"items{p_}: 확률·무작위 필드 금지(D-004, 고정 원칙)")
+    lim_ = IT_.get("limits", {})
+    mb_ = by_.get("mission_boost", {}).get("effect", {})
+    if mb_.get("type") != "mission_progress_mul" or not (1.3 <= mb_.get("mul", 0) <= 1.75):
+        err(f"items.mission_boost.effect.mul {mb_.get('mul')}: 1.3~1.75 밖(×1.3은 체감 약함, ×2는 미션이 무의미, features-v4 §4-3)")
+    mv_ = by_.get("move_boost", {}).get("effect", {})
+    if mv_.get("type") != "player_speed_mul" or not (1.1 <= mv_.get("mul", 0) <= 1.3):
+        err(f"items.move_boost.effect.mul {mv_.get('mul')}: 1.1~1.3 밖(×1.5는 콘을 뚫는 아이템, features-v4 §4-4)")
+    else:
+        sp_ = rules["playerSpeedTilesPerSec"] * mv_["mul"]
+        if 1.0 / sp_ >= MIN_TELL:
+            err(f"아이템 속도 {sp_:.2f}칸/초: 1칸 {1.0 / sp_:.2f}초 ≥ 전조 최소 {MIN_TELL}")
+        if abs(mv_.get("animSpeedMul", mv_["mul"]) - mv_["mul"]) > 1e-9:
+            err("items.move_boost.effect.animSpeedMul != mul(보이는 걸음 = 실제 속도)")
+        lead_tiles = (sp_ + 2.6) * (MIN_TELL + rules.get("input", {}).get("inputGraceSec", 0.12))
+        V4_REPORT.append(f"운동화 {sp_:.2f}칸/초 → 화면 밖 화살표 필요 선행 거리 {lead_tiles:.1f}칸(접근 최악 +2.6칸/초, I-7)")
+    ck_ = by_.get("cloak", {}).get("effect", {})
+    if ck_.get("type") != "suppress_talk" or not (8 <= ck_.get("durationSec", 0) <= 20):
+        err(f"items.cloak.effect.durationSec {ck_.get('durationSec')}: 8~20초 밖")
+    if ck_.get("gazeMultiplier") != 1.0:
+        err("items.cloak.effect.gazeMultiplier != 1.0(D-146 Q3 A: 말걸기만 0, 시선·의심 그대로)")
+    if ck_.get("endBlinkHz", 99) > 3:
+        err("items.cloak.effect.endBlinkHz > 3Hz(visualCues 깜빡임 상한)")
+    if ck_.get("endWarnSec", 0) < MIN_TELL:
+        err(f"items.cloak.effect.endWarnSec < 전조 최소 {MIN_TELL}(끝남 예고)")
+    if ck_.get("returnIfUnused") is not True or by_.get("cloak", {}).get("use") != "equip_prep_activate_in_play":
+        err("items.cloak: 판 중 버튼(equip_prep_activate_in_play)·미사용 반환 필요(D-144·D-146 Q4)")
+    for iid_ in ("mission_boost", "move_boost"):
+        if by_.get(iid_, {}).get("use") != "equip_prep_consume_on_start":
+            err(f"items.{iid_}.use: 판 전 장착(equip_prep_consume_on_start) 필요(D-146 Q4 A, 플레이 중 결제·광고 0 D-023)")
+    if lim_.get("perGamePerType") != 1:
+        err("items.limits.perGamePerType != 1(D-144: 판당 종류별 1개 유지)")
+    if lim_.get("dailyUseCap", "x") is not None:
+        err("items.limits.dailyUseCap: null이어야 함(D-144 오너 결정, 하루 사용 한도 없음)")
+    if not (1 <= lim_.get("inventoryMaxPerType", 0) <= 99):
+        err("items.limits.inventoryMaxPerType 1~99 밖(유실 피해 상한, D-142)")
+    if lim_.get("unlockDay") != T["ranks"]["ranks"][1]["dayRange"][0] or lim_.get("starterGiftOnce", {}).get("day") != lim_.get("unlockDay"):
+        err("items.limits.unlockDay·starterGiftOnce.day != 사원 첫날(D-146 Q12)")
+    for pr_ in IT_.get("iap", {}).get("products", []):
+        g_ = pr_.get("grants", {})
+        if pr_.get("type") != "consumable" or not g_ or set(g_) - set(by_) or any((not isinstance(n_, int)) or n_ <= 0 for n_ in g_.values()):
+            err(f"items.iap.{pr_.get('sku')}: 소모성·고정 수량·알려진 아이템만")
+        if len(g_) != 1:
+            err(f"items.iap.{pr_.get('sku')}: 종류별 낱개 상품이어야 함(D-145)")
+        if max(g_.values() or [0]) > lim_.get("inventoryMaxPerType", 0):
+            err(f"items.iap.{pr_.get('sku')}: 한 번 구매량 > 보유 상한")
+    if IT_.get("iap", {}).get("enabledUntilBusinessApproved") is not False:
+        err("items.iap.enabledUntilBusinessApproved: false 필요(D-028)")
+    V4_REPORT.append(f"아이템 기능 {'켜짐' if IT_.get('enabled') else '꺼짐'} · 이어폰 ×{mb_.get('mul')} · 운동화 ×{mv_.get('mul')} · 망토 {ck_.get('durationSec')}초")
+
+# (3) 미션 itemBoost: 진행 수치만, 판정 창 금지
+JUDGE_FIELDS = {"targetBand", "perfectWindowSec", "pickupWindowSec", "pickupTellSec", "checkoutHoldSec", "minIntervalSec", "maxPressSec", "overflowAt", "insideBonusMaxSec"}
+BOOST_OPS = {"mul", "div", "ceilDiv"}
+for ev_ in T["events"]["events"] + T["missions"]["missionPool"]["new"]:
+    ib_ = ev_.get("itemBoost")
+    if ev_.get("id") == "leave" or ev_.get("isFinale"):
+        if ib_:
+            err(f"{ev_['id']}.itemBoost: 퇴근(피날레)에는 적용 금지(features-v4 §4-3)")
+        continue
+    if not ib_:
+        warns.append(f"{ev_.get('id')}.itemBoost 없음: 초집중 이어폰 효과 0(새 미션이면 의도 확인)")
+        continue
+    prm_ = ev_.get("params", {})
+    for b_ in ib_:
+        pn_ = b_.get("param")
+        if pn_ in JUDGE_FIELDS:
+            err(f"{ev_['id']}.itemBoost.{pn_}: 판정 창 필드는 바꾸지 않음(features-v4 §4-3)")
+        elif not isinstance(prm_.get(pn_), (int, float)) or isinstance(prm_.get(pn_), bool):
+            err(f"{ev_['id']}.itemBoost.{pn_}: params에 숫자 필드 없음")
+        if b_.get("op") not in BOOST_OPS:
+            err(f"{ev_['id']}.itemBoost.op '{b_.get('op')}': mul|div|ceilDiv")
+        if b_.get("belowBandOnly") and "targetBand" not in prm_:
+            err(f"{ev_['id']}.itemBoost.belowBandOnly: targetBand 없는 미션")
+
+# (4) 광고 상한 (D-031·D-138·D-141·D-145)
+ADS_ = T["ads"]
+RW_ = ADS_["rewarded"]
+pl_ = {p["id"]: p for p in RW_["placements"]}
+if RW_.get("maxPerDay", 99) > 12:
+    err(f"ads.rewarded.maxPerDay {RW_.get('maxPerDay')} > 12(D-031, 바꾸려면 오너 승인)")
+if ADS_["interstitial"].get("maxPerDay", 99) > 5:
+    err(f"ads.interstitial.maxPerDay > 5(D-031)")
+for id_, p_ in pl_.items():
+    if p_.get("maxPerDay", 0) > RW_["maxPerDay"]:
+        err(f"ads.{id_}.maxPerDay > 보상형 전체 상한 {RW_['maxPerDay']}")
+for id_ in ("item_grant", "night_snack"):
+    if id_ not in pl_:
+        err(f"ads.rewarded.placements.{id_} 없음(T-177)")
+    elif pl_[id_].get("buttonOnlyNoPopup") is not True or pl_[id_].get("onAdUnavailable") != "hide_button" or pl_[id_].get("effect") != "grant_chosen_item_1":
+        err(f"ads.{id_}: 버튼만(팝업 금지)·미지원 시 숨김·고른 아이템 1개(D-050 ⑥·D-141)")
+if "item_grant" in pl_ and IT_:
+    ig_ = pl_["item_grant"]
+    per_ = IT_["limits"].get("adGrantPerTypePerDay")
+    if ig_.get("screen") != "prep":
+        err("ads.item_grant.screen: 출근 준비 화면에서만(D-141)")
+    if ig_.get("perTypePerDay") != per_ or ig_.get("maxPerDay") != per_ * len(IT_["items"]):
+        err(f"ads.item_grant: perTypePerDay == items.limits.adGrantPerTypePerDay({per_}), maxPerDay == 종류별 × {len(IT_['items'])}(D-141)")
+if "night_snack" in pl_:
+    ns_ = pl_["night_snack"]
+    if ns_.get("maxPerDay") != 1 or "salary_double" not in ns_.get("hidesPlacements", []):
+        err("ads.night_snack: 하루 1회·같은 화면 월급 2배 숨김(D-141·D-146 Q8)")
+item_ads_ = sum(pl_.get(i, {}).get("maxPerDay", 0) for i in ("item_grant", "night_snack", "continue"))
+if item_ads_ > RW_["maxPerDay"] - 1:
+    err(f"아이템 광고 + 이어하기 상한 합 {item_ads_} > 보상형 전체 {RW_['maxPerDay']} − 1(대표님 패스 최소 1회 자리 보장, D-031)")
+RA_ = ADS_["iap"]["remove_ads"]
+if not {"interstitial", "continue_ad"} <= set(RA_.get("removes", [])):
+    err("ads.iap.remove_ads.removes: interstitial·continue_ad(D-138)")
+krp_ = RA_.get("keepsRewardedPlacements", [])
+if set(krp_) - set(pl_) or "continue" in krp_ or set(pl_) - set(krp_) - {"continue"}:
+    err(f"ads.iap.remove_ads.keepsRewardedPlacements {krp_}: continue를 뺀 모든 보상형 자리와 같아야 함(D-138)")
+if RA_.get("priceKrw") != 2900:
+    err("ads.iap.remove_ads.priceKrw != 2900(D-145 오너 결정)")
+if pl_.get("continue", {}).get("freeWhenEntitled") != "remove_ads":
+    err("ads.continue.freeWhenEntitled: remove_ads(D-138 바로 이어하기)")
+V4_REPORT.append("보상형 자리 상한: " + ", ".join(f"{i} {p.get('maxPerDay')}" for i, p in pl_.items()) + f" / 전체 {RW_['maxPerDay']} · 아이템 광고 + 이어하기 {item_ads_}")
+
+# (5) 랭킹 기준 (D-140·D-146 Q2·Q11)
+LB_ = rules.get("leaderboard")
+if not LB_:
+    err("rules.leaderboard 없음(T-177)")
+else:
+    if LB_.get("excludeContinued") is not False:
+        err("rules.leaderboard.excludeContinued: false(D-140, 이어하기 판도 랭킹 포함)")
+    if LB_.get("includeItemGames") is not True or LB_.get("includeHelperGames") is not True:
+        err("rules.leaderboard: 아이템·동료 판 포함(D-135·D-146 Q11)")
+    if LB_.get("metric") != "career_best_slack_sum" or LB_.get("submitOnlyWhenIncreased") is not True:
+        err("rules.leaderboard: 커리어 점수(날짜별 최고 합)·올랐을 때만 제출(D-146 Q2)")
+    nt_ = S.get(LB_.get("noticeKey", ""), "")
+    for w_ in ("아이템", "이어하기") + (("동료",) if rules.get("helper") else ()):
+        if w_ not in nt_:
+            err(f"rules.leaderboard.noticeKey 문구에 '{w_}' 없음(D-140 고지, 동료 판 포함 D-146 Q11·D-148)")
+SUP_ = T["strings.ko"].get("copyRules", {}).get("supersededKeys", {})
+for old_ in ("ad.continue_leaderboard_note", "result.leaderboard_skipped_continue"):
+    if old_ in S and old_ not in SUP_.get("keys", {}):
+        err(f"copyRules.supersededKeys에 {old_} 없음(D-140과 정반대 문구, T-180)")
+for old_, new_ in SUP_.get("keys", {}).items():
+    if old_ not in S or (new_ is not None and new_ not in S):
+        err(f"copyRules.supersededKeys: {old_} → {new_} 키 없음")
+NO_RANK_TXT = re.compile(r"랭킹(에는|에)\s*(안|올라가지 않|올라가지 않아|못)")
+for k_, v_ in S.items():
+    if k_ in SUP_.get("keys", {}):
+        continue
+    for txt in (v_ if isinstance(v_, list) else [v_]):
+        if isinstance(txt, str) and NO_RANK_TXT.search(txt):
+            err(f"strings.{k_}: '랭킹에 안 올라감' 문구 폐지(D-140) '{txt}'")
+
+# (6) 이름 변수 뒤 조사·회사 이름 규칙 (D-136, features-v4 §3-4)
+CN_ = rules.get("companyName", {})
+VP_ = T["strings.ko"].get("copyRules", {}).get("variableParticles", {})
+allowed_p = sorted(VP_.get("allowed", CN_.get("allowedParticlesAfter", [])), key=len, reverse=True)
+var_re = re.compile("(" + "|".join(map(re.escape, VP_.get("vars", ["{company}"]))) + r")['’]?([가-힣]+)")
+fac_w2 = re.compile("|".join(map(re.escape, T["strings.ko"]["copyRules"]["facilityCombo"]["facilityWords"])))
+FLP_ = T["strings.ko"]["copyRules"]["facilityLines"]["keyPrefixes"]
+for k_, v_ in S.items():
+    for txt in (v_ if isinstance(v_, list) else [v_]):
+        if not isinstance(txt, str):
+            continue
+        for m_ in var_re.finditer(txt):
+            if not any(m_.group(2).startswith(p) for p in allowed_p):
+                err(f"strings.{k_}: {m_.group(1)} 뒤 '{m_.group(2)}' — 받침 무관 조사({'·'.join(allowed_p)})만(features-v4 §3-4)")
+        if "{company}" in txt and (any(k_.startswith(px) for px in FLP_) or fac_w2.search(txt)):
+            err(f"strings.{k_}: 시설 문구에 {{company}} 금지(D-136·D-099 취지)")
+
+
+def font_ok(txt):
+    try:
+        txt.encode("euc-kr")  # KS X 1001 완성형 + ASCII = 비트맵 글꼴 서브셋
+        return True
+    except UnicodeEncodeError:
+        return False
+
+
+if CN_:
+    if (CN_.get("minLen"), CN_.get("maxLen")) != (1, 8):
+        err("rules.companyName: 길이 1~8자(간판 폭 96px, features-v4 §3-1)")
+    for key_ in [CN_.get("defaultKey")] + CN_.get("suggestKeys", []):
+        nm_ = S.get(key_, "")
+        if not (1 <= len(nm_) <= CN_.get("maxLen", 8)) or not font_ok(nm_) or not re.fullmatch(r"[가-힣A-Za-z0-9 ]+", nm_):
+            err(f"strings.{key_} '{nm_}': 회사 이름 규칙(길이·글자) 위반")
+    if not {"share", "leaderboard", "eventLog", "invite_link"} <= set(CN_.get("neverExport", [])):
+        err("rules.companyName.neverExport: share·leaderboard·eventLog·invite_link(D-136·D-143)")
+
+# (7) 동료(도우미) — 링크 숫자 코드·등장 조건·프리셋 별명 (D-143·D-146 Q11)
+HP_ = rules.get("helper")
+if not HP_:
+    err("rules.helper 없음(T-177)")
+else:
+    for p_, k_, v_ in walk_json(HP_):
+        if NO_RANDOM.search(k_):
+            err(f"rules.helper{p_}: 확률 필드 금지(등장은 사용자 선택, 시각만 시드)")
+    if HP_.get("arriveTellSec", 0) < MIN_TELL:
+        err(f"rules.helper.arriveTellSec < 전조 최소 {MIN_TELL}")
+    ar_ = HP_.get("appearAtRatio", [0, 0])
+    if not (0 < ar_[0] < ar_[1] < 1):
+        err("rules.helper.appearAtRatio: 0 < a < b < 1")
+    if HP_.get("perGameMax") != 1:
+        err("rules.helper.perGameMax != 1")
+    if "ceo_visit" not in HP_.get("blockedDays", []) or "leave_phase" not in HP_.get("blockedDuring", []):
+        err("rules.helper: 대표님 순시 날·퇴근 구간 차단(피날레·순시 보호)")
+    dm_ = HP_.get("effects", {}).get("do_mission", {})
+    dl_ = HP_.get("effects", {}).get("distract_lead", {})
+    if not (0 < dm_.get("slackPointsMul", 0) <= 0.5):
+        err("rules.helper.effects.do_mission.slackPointsMul: 0 초과 0.5 이하(대신 한 미션 점수 절반, D-146 Q11)")
+    if not (4 <= dl_.get("durationSec", 0) <= 12):
+        err("rules.helper.effects.distract_lead.durationSec: 4~12초 밖")
+    if HP_.get("lanyard") in (role_lanyards | {"lanyard_sky"}) or re.search(r"red|orange", HP_.get("lanyard", "")):
+        err(f"rules.helper.lanyard {HP_.get('lanyard')}: 다른 역할 줄 색·빨강·주황 금지(D-037·D-052)")
+    looks_ = HP_.get("looks", [])
+    if [l["id"] for l in looks_] != list(range(1, len(looks_) + 1)):
+        err("rules.helper.looks.id: 1부터 연속 정수(링크 코드)")
+    fm_ = {v: sorted(l["outfit"] for l in looks_ if l["variant"] == v) for v in ("f", "m")}
+    if fm_["f"] != fm_["m"] or set(l["variant"] for l in looks_) != {"f", "m"}:
+        err("rules.helper.looks: 남녀 같은 수·같은 옷 구성(D-087 대칭)")
+    if os.path.exists(ANIMS):
+        miss_sk = sorted({l["spriteKey"] for l in looks_ if not all(f"{l['spriteKey']}/{n}" in anim_keys for n in ANIM_NEED)})
+        if miss_sk:
+            (err if HP_.get("enabled") else warns.append)(f"rules.helper.looks spriteKey {miss_sk}: anims.json에 idle·walk 4방향 없음(아트 T-178 진행 중이면 정상)")
+        miss_of = sorted({f"{l['spriteKey']}_{l['outfit']}" for l in looks_ if not all(f"{l['spriteKey']}_{l['outfit']}/{n}" in anim_keys for n in ANIM_NEED)})
+        if miss_of:
+            (err if HP_.get("enabled") else warns.append)(f"rules.helper.looks 옷 색 시트 {miss_of}: anims.json에 idle·walk 4방향 없음(T-181)")
+    nk_ = HP_.get("nicknameKeys", [])
+    NN_ = T["strings.ko"].get("copyRules", {}).get("helperNicknames", {})
+    sneaky_ = T["strings.ko"]["copyRules"]["facilityCombo"]["sneakyWords"]
+    seen_nick = set()
+    for i_, key_ in enumerate(nk_, 1):
+        if key_ != f"{NN_.get('keyPrefix', 'helper.nick.')}{i_:02d}":
+            err(f"rules.helper.nicknameKeys[{i_}]: 번호 순서 키 필요({key_})")
+        nm_ = S.get(key_)
+        if not isinstance(nm_, str):
+            err(f"strings.{key_} 없음(동료 별명)")
+            continue
+        if len(nm_) > NN_.get("maxChars", 8) or not font_ok(nm_):
+            err(f"strings.{key_} '{nm_}': 8자 이하·글꼴 글자만")
+        bad_ = [w for w in NN_.get("forbiddenWords", []) + sneaky_ if w in nm_] + ([fac_w2.search(nm_).group(0)] if fac_w2.search(nm_) else [])
+        if bad_:
+            err(f"strings.{key_} '{nm_}': 별명 금지 단어 {bad_}(톤 원칙)")
+        if re.search(r"[김이박최정강조윤장임][가-힣]?(대리|과장|차장|부장|사원|팀장)", nm_):
+            err(f"strings.{key_} '{nm_}': 성+직함 금지(실존 인물처럼 읽힘)")
+        if nm_ in seen_nick:
+            err(f"strings.{key_}: 별명 중복 '{nm_}'")
+        seen_nick.add(nm_)
+    if not (10 <= len(nk_) <= 99):
+        err("rules.helper.nicknameKeys: 10~99개(링크 코드 2자리 이내)")
+    inv_ = HP_.get("invite", {})
+    if inv_.get("payloadFormat") != "{version}.{look}.{nick}" or not re.fullmatch(r"[a-z]{1,8}", inv_.get("queryParam", "")):
+        err("rules.helper.invite: 숫자 코드만(payloadFormat {version}.{look}.{nick}, D-143)")
+    if any(v_ != "ignore_link" for v_ in inv_.get("parse", {}).values()) or not inv_.get("parse"):
+        err("rules.helper.invite.parse: 범위 밖·형식 오류는 링크 무시(화이트리스트)")
+    if inv_.get("autoPrompt") is not False:
+        err("rules.helper.invite.autoPrompt: false(공유 반복 권유 금지)")
+    if inv_.get("senderMustPickLook") is not True:
+        err("rules.helper.invite.senderMustPickLook: true(플레이어 성별 선택값이 링크로 나가지 않게, D-095)")
+    for p_, k_, v_ in walk_json(HP_):
+        if k_ in ("reward", "rewards", "senderReward", "inviteReward"):
+            err(f"rules.helper{p_}: 초대 보상 필드 금지(D-143 보내는 쪽 보상 없음)")
+    SH_ = T["strings.ko"].get("copyRules", {}).get("shareText", {})
+    sh_words = SH_.get("forbiddenWords") or ["지급", "보상", "받아", "선물", "공짜", "무료"]
+    for w_ in ("혜택", "경품"):
+        if w_ not in sh_words:
+            err(f"copyRules.shareText.forbiddenWords에 '{w_}' 없음(T-180)")
+    for key_ in set(SH_.get("keys", [])) | {inv_.get("shareTextKey", "")}:
+        hit_ = [w_ for w_ in sh_words if w_ in S.get(key_, "")]
+        if hit_:
+            err(f"strings.{key_}: 공유 문구 금지어 {hit_}(보상·혜택 약속 금지, D-143·copy-review-v4 §3-1)")
+    V4_REPORT.append(f"동료 기능 {'켜짐' if HP_.get('enabled') else '꺼짐'} · 모습 {len(looks_)} · 별명 {len(nk_)} · 하루 {HP_.get('perRealDayMax')}판")
+
+# (7b) 효과 수치 자리표시자 ↔ 데이터 대조 (T-180, copy-review-v4 RF-1)
+def data_path(path_):
+    cur_ = T
+    for part_ in re.findall(r"[^.\[\]]+|\[[^\]]+\]", path_):
+        if part_.startswith("["):
+            k_, v_ = part_[1:-1].split("=")
+            cur_ = next((x for x in cur_ if isinstance(x, dict) and str(x.get(k_)) == v_), None)
+        else:
+            cur_ = cur_.get(part_) if isinstance(cur_, dict) else None
+        if cur_ is None:
+            return None
+    return cur_
+
+
+def fmt_num(v_):
+    return ("%f" % v_).rstrip("0").rstrip(".") if isinstance(v_, float) else str(v_)
+
+
+DPH_ = T["strings.ko"].get("copyRules", {}).get("dataPlaceholders", {}).get("keys", {})
+if not DPH_:
+    err("strings.ko.copyRules.dataPlaceholders 없음(T-180)")
+dph_report = []
+for key_, phs_ in DPH_.items():
+    txt_ = S.get(key_)
+    if not isinstance(txt_, str):
+        err(f"copyRules.dataPlaceholders.{key_}: 문자열 없음")
+        continue
+    for ph_, path_ in phs_.items():
+        val_ = data_path(path_)
+        if not isinstance(val_, (int, float)) or isinstance(val_, bool):
+            err(f"copyRules.dataPlaceholders.{key_}.{ph_}: 데이터 경로 {path_} 값이 숫자가 아님")
+            continue
+        if ph_ not in txt_:
+            err(f"strings.{key_}: 자리표시자 {ph_} 없음(효과 수치는 데이터에서 채움, T-180)")
+        if re.search(r"(?<![\d.])" + re.escape(fmt_num(val_)) + r"(?![\d.])", txt_):
+            err(f"strings.{key_}: 데이터 값 {fmt_num(val_)}을 숫자로 직접 씀 → {ph_}로(T-180)")
+        dph_report.append(f"{key_} {ph_}={fmt_num(val_)}")
+# 아이템·동료 효과 수치가 다른 문구에 하드코딩됐는지(배·초 단위)
+eff_vals_ = {}
+if IT_:
+    for it_ in IT_.get("items", []):
+        e_ = it_.get("effect", {})
+        if "mul" in e_ and it_["id"] == "mission_boost":
+            eff_vals_[fmt_num(e_["mul"]) + "배"] = "items.mission_boost.mul"
+        if "durationSec" in e_:
+            eff_vals_[fmt_num(e_["durationSec"]) + "초"] = f"items.{it_['id']}.durationSec"
+if HP_:
+    eff_vals_[fmt_num(HP_.get("effects", {}).get("distract_lead", {}).get("durationSec", -1)) + "초"] = "helper.distract_lead.durationSec"
+for k_, v_ in S.items():
+    if not (k_.startswith(("item.", "helper.", "shop.", "ad.item_grant", "ad.night_snack"))) or not isinstance(v_, str):
+        continue
+    for lit_, src_ in eff_vals_.items():
+        if re.search(r"(?<![\d.])" + re.escape(lit_), v_):
+            err(f"strings.{k_}: 효과 수치 '{lit_}' 하드코딩 → 자리표시자 + copyRules.dataPlaceholders({src_}), T-180")
+if "{left}" not in S.get("ad.item_grant", "") or "남은" not in S.get("ad.item_grant", ""):
+    err("strings.ad.item_grant: '남은 횟수' {left}/{max}로 의미 명시(T-180)")
+if dph_report:
+    V4_REPORT.append("문구 수치 자리표시자: " + " · ".join(dph_report))
+
+# (8) 문구 형식
+if len(S.get("item.cloak.button_hint", "")) > 3:
+    err("strings.item.cloak.button_hint > 3자")
+for k_, v_ in S.items():
+    if k_.startswith("shop.") and isinstance(v_, str) and re.search(r"\d[\d,]*\s*원", v_):
+        err(f"strings.{k_}: 가격은 SDK 금액 문자열 {{price}}로(원화 숫자 직접 금지)")
+if "{price}" not in S.get("shop.price", ""):
+    err("strings.shop.price: {price} 필요")
+
+# ── T-198 재미 1차(D-168, design/fun-1st.md, data-schema.md §17) ──
+FUN_REPORT = []
+FUN_ = T.get("fun")
+if FUN_ is None:
+    err("fun.json 없음(T-198 재미 1차, D-168)")
+    FUN_ = {}
+if T.get("rules", {}).get("fun") is not None:
+    err("rules.fun 블록과 fun.json이 함께 있음: 로더는 fun.json을 먼저 읽으므로 한 곳에만 둠(T-199 funRules.ts)")
+_ACTORS_ALL = {b["id"] for b in T["bosses"]["bosses"]} | {n["id"] for n in T["npcs"]["npcs"]}
+# 톤 금칙어(공감 코미디: 비하·나이·성별 고정관념·음주 연상·결과 보상 약속·'실력' 랭킹 표현 금지)
+_FUN_BANNED = ["바보", "멍청", "한심", "늙", "노안", "꼰대", "아줌마", "아저씨", "할머니", "할아버지", "여자", "남자", "언니", "오빠",
+               "소주", "맥주", "회식", "한잔", "건배", "취했", "숙취", "2차", "노래방", "실력", "랭킹", "포인트", "경품", "현금"]
+# T-203(D-171): '술'은 단어로만 잡음(기술·수술·마술·술술 등 앞뒤에 한글이 붙은 경우는 제외, 조사가 붙은 '술이·술을·술집'은 잡음)
+_FUN_SUL = re.compile(r"(?<![가-힣])술(?![술])")
+def _fun_text_ok(key_):
+    v_ = S.get(key_)
+    if v_ is None:
+        err(f"fun: 문구 키 {key_} 없음")
+        return
+    for t_ in (v_ if isinstance(v_, list) else [v_]):
+        for w_ in _FUN_BANNED:
+            if w_ in t_:
+                err(f"strings.{key_}: 금칙어 '{w_}'(T-198 톤 원칙)")
+        if _FUN_SUL.search(t_):
+            err(f"strings.{key_}: 금칙어 '술'(음주 연상, T-203)")
+def _fun_on(b_):
+    return isinstance(b_, dict) and b_.get("enabled") is not False
+# F1 갸웃
+sh_ = FUN_.get("shrug")
+if _fun_on(sh_):
+    if not (isinstance(sh_.get("maxPerActorPerDay"), int) and 1 <= sh_["maxPerActorPerDay"] <= 6):
+        err("fun.shrug.maxPerActorPerDay: 정수 1~6(필수, 화면 소음)")
+    if not (isinstance(sh_.get("maxPerDay"), int) and sh_.get("maxPerActorPerDay", 0) <= sh_["maxPerDay"] <= 8):
+        err("fun.shrug.maxPerDay: maxPerActorPerDay 이상 8 이하(목표 하루 3~6회)")
+    if not (0.2 <= sh_.get("minSeenSec", -1) <= 1.0):
+        err("fun.shrug.minSeenSec: 0.2~1.0초(스친 접촉 제외)")
+    if not (1.0 <= sh_.get("cooldownSec", -1) <= 10):
+        err("fun.shrug.cooldownSec: 1~10초")
+    for a_ in sh_.get("actors", []):
+        if a_ not in _ACTORS_ALL:
+            err(f"fun.shrug.actors: {a_} 없는 액터")
+    lk_ = sh_.get("lineKeys", {})
+    if "default" not in lk_:
+        err("fun.shrug.lineKeys.default 없음")
+    for a_, keys_ in lk_.items():
+        if a_ != "default" and a_ not in _ACTORS_ALL:
+            err(f"fun.shrug.lineKeys.{a_}: 없는 액터")
+        if len(keys_) < 2 or len(set(keys_)) != len(keys_):
+            err(f"fun.shrug.lineKeys.{a_}: 서로 다른 대사 2개 이상(같은 대사 연속 금지)")
+        for k_ in keys_:
+            _fun_text_ok(k_)
+            if isinstance(S.get(k_), list):
+                err(f"strings.{k_}: 갸웃 대사는 문자열 하나(목록 순환은 lineKeys가 함)")
+    for a_ in sh_.get("actors", []):
+        if a_ not in lk_:
+            err(f"fun.shrug.actors.{a_}: lineKeys 없음(default로 떨어짐, 상사별 성격 표현 누락)")
+    FUN_REPORT.append(f"갸웃 액터 {len(sh_.get('actors', []))} · 대사 {sum(len(v) for v in lk_.values())}키 · 상한 {sh_.get('maxPerActorPerDay')}/{sh_.get('maxPerDay')}")
+# F2 세이프
+sf_ = FUN_.get("safe")
+if _fun_on(sf_):
+    if not (0.25 <= sf_.get("slowMoScale", -1) < 1):
+        err("fun.safe.slowMoScale: 0.25~1 미만(너무 느리면 조작감 손상)")
+    if not (0 < sf_.get("slowMoSec", -1) <= 0.4):
+        err("fun.safe.slowMoSec: 0~0.4초(회당 실제 시간 증가 ≤ 0.3초)")
+    if not (0.3 <= sf_.get("stampSec", 0.9) <= 1.5):
+        err("fun.safe.stampSec: 0.3~1.5초")
+    for k_ in (sf_.get("textKey", "hud.safe"), sf_.get("countTextKey", "hud.safe_count")):
+        _fun_text_ok(k_)
+    if "{n}" not in S.get(sf_.get("countTextKey", "hud.safe_count"), ""):
+        err("strings.hud.safe_count: {n} 필요")
+    if rules["disguise"].get("closeCallWindowSec") != [-0.3, 0.12] or rules["disguise"].get("closeCallMaxPerDay") != 3:
+        err("rules.disguise 아슬아슬 판정·점수 상한 변경 감지: F2는 기존 판정 그대로(fun-review §4 F2). 바꾸려면 PM 결정")
+# F3 슬쩍 퇴근
+sn_ = FUN_.get("sneakLeave")
+def _hm(v_):
+    m_ = re.match(r"^(\d{1,2}):(\d{2})$", str(v_))
+    return int(m_.group(1)) * 60 + int(m_.group(2)) if m_ else None
+if _fun_on(sn_):
+    mc_ = _hm(sn_.get("minClock"))
+    lc_ = _hm(rules["day"]["leaveClockStart"])
+    if mc_ is None or lc_ is None or not (lc_ - 120 <= mc_ < lc_):
+        err("fun.sneakLeave.minClock: HH:MM, 정시 퇴근(leaveClockStart) 2시간 전 ~ 직전(최소 근무 + 판 길이 하한)")
+    if not (isinstance(sn_.get("fromDay"), int) and sn_["fromDay"] >= 3):
+        err("fun.sneakLeave.fromDay: 3 이상(1~2일차는 튜토리얼 집중)")
+    if sn_.get("workQuotaRatio", 0) < 1.0 or sn_.get("requireRequiredMissions") is not True or sn_.get("requireAtSeat") is False:
+        err("fun.sneakLeave: 할당량 100%·필수 미션·자리에서 시작 조건은 유지(★2 조건과 같아야 '일찍 끝낸 사람'의 선택)")
+    if not (1.0 < sn_.get("suspicionMulBeforeLeaveClock", 0) <= 2.0):
+        err("fun.sneakLeave.suspicionMulBeforeLeaveClock: 1 초과 2 이하(위험이 있어야 선택이 됨, 위장 0은 배율과 무관하게 0)")
+    if rules["suspicion"].get("disguisedPerSec") != 0.0 or rules["suspicion"].get("anyStopIsDisguised") is not True:
+        err("rules.suspicion: 멈춤 = 위장(0/초) 공정성 장치 변경 감지(D-168 불변)")
+    bm_ = sn_.get("bonusMax")
+    if not (isinstance(sn_.get("bonusPerMin"), (int, float)) and 0 < sn_["bonusPerMin"] <= 5 and isinstance(bm_, (int, float)) and 0 < bm_ <= 150):
+        err("fun.sneakLeave.bonusPerMin(0~5]·bonusMax(0~150]: 게임 점수만, 결정적")
+    if sn_.get("bonusBeforeClock") is not None and _hm(sn_["bonusBeforeClock"]) != _hm(rules["day"]["earlyLeaveBefore"]):
+        err("fun.sneakLeave.bonusBeforeClock은 rules.day.earlyLeaveBefore와 같게(같은 '칼퇴' 기준)")
+    cps_ = sn_.get("clockMinPerSecBeforeLeaveClock")
+    if cps_ is not None and not (isinstance(cps_, (int, float)) and 0 < cps_ <= 5):
+        err("fun.sneakLeave.clockMinPerSecBeforeLeaveClock: null 또는 0~5")
+    for k_ in ("labelKey", "startToastKey", "bonusToastKey", "caughtReactionKey", "caughtTitleKey"):
+        if sn_.get(k_):
+            _fun_text_ok(sn_[k_])
+    if len(S.get(sn_.get("labelKey", "action.sneak_leave"), "")) > 3:
+        err("strings.action.sneak_leave > 3자(행동 버튼 라벨)")
+    FUN_REPORT.append(f"슬쩍 {sn_.get('fromDay')}일~ {sn_.get('minClock')} 이후 · 의심 ×{sn_.get('suspicionMulBeforeLeaveClock')} · 1분 +{sn_.get('bonusPerMin')} 상한 {bm_}")
+# F5 하이라이트·칭호: 통계 이름은 개발 src/core/day/fun.ts statValue와 같아야 함
+_STATS = {"spotted", "endured", "shrugs", "closeCalls", "talkDodged", "talked", "gateFails", "missionsDone", "missionsFailed",
+          "sneak", "sneakBonus", "enduredMax", "outcome", "stars", "peakSuspicionPct", "clockMin", "slackPoints", "timeSec", "eyeContact", "day",
+          # T-206(D-175): 재미 2차 통계(해당 블록이 켜진 날만 값이 있음, 꺼진 날은 조건 불충족)
+          "comboMax", "comboBonus", "backPasses", "backPassPoints", "excuse", "excuseOk", "excuseWrong"}
+_MISSION_IDS = {e["id"] for e in T["events"].get("events", [])} | {m.get("id") for m in T["missions"].get("missionPool", {}).get("new", []) if isinstance(m, dict)}
+_OUTCOMES = {"leave", "leave_short", "overtime", "caught"}
+def _conds_ok(where_, conds_):
+    if not conds_:
+        err(f"{where_}: when 비어 있음")
+    for c_ in conds_:
+        st_ = c_.get("stat", "")
+        head_, _, key_ = st_.partition(".")
+        if key_:
+            if head_ in ("spottedBy", "enduredBy", "backPassesBy"):
+                if key_ not in _ACTORS_ALL:
+                    err(f"{where_}: {st_} 없는 액터")
+            elif head_ == "missionDoneBy":
+                if key_ not in _MISSION_IDS:
+                    err(f"{where_}: {st_} 없는 미션")
+                if key_ == "restroom":
+                    err(f"{where_}: 화장실 피신은 하이라이트·칭호 조건 금지(공유 카드 시설 제외 원칙 S-04)")
+            else:
+                err(f"{where_}: 지원하지 않는 통계 {st_}")
+        elif st_ not in _STATS:
+            err(f"{where_}: 지원하지 않는 통계 {st_}(fun.ts statValue)")
+        if st_ == "outcome":
+            for v_ in ([c_["eq"]] if "eq" in c_ else c_.get("in", [])):
+                if v_ not in _OUTCOMES:
+                    err(f"{where_}: outcome 값 {v_}")
+        if not any(k_ in c_ for k_ in ("gte", "lte", "eq", "in")):
+            err(f"{where_}: 비교(gte/lte/eq/in) 없음")
+        for bad_ in ("item", "cloak", "continued", "ad"):
+            if bad_ in st_.lower().split("."):
+                err(f"{where_}: 아이템·광고·이어하기 조건 금지(구매·광고로 얻는 칭호 없음)")
+hl_ = FUN_.get("highlights")
+if _fun_on(hl_):
+    ids_ = [r_.get("id") for r_ in hl_.get("rules", [])]
+    if len(ids_) != len(set(ids_)):
+        err("fun.highlights.rules: id 중복")
+    for r_ in hl_.get("rules", []):
+        _conds_ok(f"fun.highlights.{r_.get('id')}", r_.get("when", []))
+        _fun_text_ok(r_.get("textKey", ""))
+        txt_ = S.get(r_.get("textKey", ""), "")
+        if "{n}" in txt_ and not (r_.get("nStat") or r_.get("when")):
+            err(f"fun.highlights.{r_.get('id')}: {{n}}을 채울 통계 없음")
+        succ_ = any(c_.get("stat") == "stars" and (c_.get("gte", 0) >= 2 or c_.get("eq", 0) >= 2) for c_ in r_.get("when", []))
+        fail_ = any(c_.get("stat") == "outcome" for c_ in r_.get("when", []))
+        if not (succ_ or fail_):
+            err(f"fun.highlights.{r_.get('id')}: 성공 규칙은 stars ≥ 2, 실패 규칙은 outcome 조건 필요(실패 날 칭찬 방지)")
+        if len(txt_) > 26:
+            err(f"strings.{r_.get('textKey')}: 하이라이트 26자 초과(결과 화면 한 줄)")
+    if hl_.get("fallbackKey"):
+        _fun_text_ok(hl_["fallbackKey"])
+    FUN_REPORT.append(f"하이라이트 {len(ids_)}종")
+ti_ = FUN_.get("titles")
+if _fun_on(ti_):
+    lst_ = ti_.get("list", [])
+    ids_ = [t_.get("id") for t_ in lst_]
+    if len(ids_) != len(set(ids_)):
+        err("fun.titles.list: id 중복")
+    if len(lst_) != 22:
+        err(f"fun.titles.list: {len(lst_)}종(기획 20종 + T-206 2종 = 22종, fun-1st.md §4-2)")
+    for t_ in lst_:
+        _conds_ok(f"fun.titles.{t_.get('id')}", t_.get("when", []))
+        _fun_text_ok(t_.get("nameKey", ""))
+        if t_.get("descKey"):
+            _fun_text_ok(t_["descKey"])
+        # T-203(D-171): 칭호 설명의 숫자는 조건 값과 같아야 함(조건을 바꾸면 설명도 같이)
+        dsc_ = S.get(t_.get("descKey", ""), "")
+        vals_ = {fmt_num(c_[k_]) for c_ in t_.get("when", []) for k_ in ("gte", "lte", "eq") if isinstance(c_.get(k_), (int, float)) and not isinstance(c_.get(k_), bool)}
+        for num_ in re.findall(r"\d+(?:\.\d+)?", dsc_):
+            if num_ not in vals_:
+                err(f"strings.{t_.get('descKey')}: 숫자 {num_}이 칭호 조건 값({sorted(vals_)})에 없음")
+        if t_.get("when") and any(c_.get("stat") == "stars" for c_ in t_["when"]) and t_.get("descKey") and not any(w_ in dsc_ for w_ in ("칼퇴", "별 3개")):
+            err(f"strings.{t_.get('descKey')}: 별 조건이 있는 칭호는 설명에 '칼퇴' 또는 '별 3개' 명시(T-203)")
+        if len(S.get(t_.get("nameKey", ""), "")) > 6:
+            err(f"strings.{t_.get('nameKey')}: 칭호 이름 6자 초과(리본 88px)")
+    FUN_REPORT.append(f"칭호 {len(lst_)}종")
+# ── T-206 재미 2차(D-175·D-176, 개발 T-205 src/content/funRules.ts) ──
+def _fun_from_ok(where_, b_, lo_):
+    if not (isinstance(b_.get("fromDay"), int) and b_["fromDay"] >= lo_):
+        err(f"fun.{where_}.fromDay: 정수 {lo_} 이상")
+cb_ = FUN_.get("combo")
+if _fun_on(cb_):
+    _fun_from_ok("combo", cb_, 1)
+    ml_ = cb_.get("multipliers")
+    if not (isinstance(ml_, list) and ml_ and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in ml_)):
+        err("fun.combo.multipliers: 숫자 목록(필수)")
+    else:
+        if ml_[0] != 1.0 or any(b < a for a, b in zip(ml_, ml_[1:])) or max(ml_) > 1.5:
+            err("fun.combo.multipliers: 첫 값 1.0·오름차순·상한 ×1.5(랭킹 점수 분포 변화 작게, T-206)")
+    if not (isinstance(cb_.get("breakGain"), (int, float)) and 0 <= cb_["breakGain"] <= 0.05):
+        err("fun.combo.breakGain: 0~0.05(들킴 = 의심 상승)")
+    if cb_.get("breakWhen") not in ("moving", "any"):
+        err("fun.combo.breakWhen: moving|any")
+    if cb_.get("breakOnMissionFail") is not True:
+        err("fun.combo.breakOnMissionFail: true(실패한 미션 뒤 연속 유지 금지)")
+    if not (isinstance(cb_.get("showFromStreak"), int) and 2 <= cb_["showFromStreak"] <= 3):
+        err("fun.combo.showFromStreak: 2~3(첫 미션 토스트 소음 방지)")
+    for k_ in ("toastKey", "breakToastKey"):
+        if cb_.get(k_):
+            _fun_text_ok(cb_[k_])
+    if "{n}" not in S.get(cb_.get("toastKey", ""), "") or "{mul}" not in S.get(cb_.get("toastKey", ""), ""):
+        err("strings.toast.combo: {n}·{mul} 필요")
+    FUN_REPORT.append(f"콤보 {cb_.get('fromDay')}일~ 배율 {ml_}")
+bp_ = FUN_.get("backPass")
+if _fun_on(bp_):
+    _fun_from_ok("backPass", bp_, 1)
+    if not (1.0 <= bp_.get("radiusTiles", 0) <= 2.0):
+        err("fun.backPass.radiusTiles: 1~2칸(말걸기 반경과 비슷한 '바로 뒤')")
+    if not (1.0 <= bp_.get("confirmSec", 0) <= 3.0):
+        err("fun.backPass.confirmSec: 1~3초(지나간 뒤 들키면 무효)")
+    if not (90 <= bp_.get("behindMinDeg", 0) <= 180):
+        err("fun.backPass.behindMinDeg: 90~180도(정면에서는 성립 금지)")
+    if bp_.get("requireMoving") is not True:
+        err("fun.backPass.requireMoving: true(멈춤 = 위장, 서 있기로 점수 금지)")
+    if not (isinstance(bp_.get("maxPerActorPerDay"), int) and 1 <= bp_["maxPerActorPerDay"] <= 2 and isinstance(bp_.get("maxPerDay"), int) and bp_["maxPerActorPerDay"] <= bp_["maxPerDay"] <= 3):
+        err("fun.backPass: 액터별 1~2·하루 ≤ 3회(목표 하루 1~3회, fun-review F7)")
+    cc_pts_ = rules["disguise"].get("closeCallBonusPoints", 30)
+    for a_, v_ in bp_.get("points", {}).items():
+        if a_ != "default" and a_ not in _ACTORS_ALL:
+            err(f"fun.backPass.points.{a_}: 없는 액터")
+        if not (isinstance(v_, (int, float)) and 0 <= v_ <= cc_pts_):
+            err(f"fun.backPass.points.{a_}: 0~{cc_pts_}(아슬아슬 점수 이하)")
+    for a_ in bp_.get("actors", []):
+        if a_ not in _ACTORS_ALL:
+            err(f"fun.backPass.actors: {a_} 없는 액터")
+        if not bp_.get("points", {}).get(a_, bp_.get("points", {}).get("default", 0)):
+            err(f"fun.backPass.actors.{a_}: 점수 0(대상인데 점수 없음)")
+    _fun_text_ok(bp_.get("toastKey", "toast.back_pass"))
+    if "{n}" not in S.get(bp_.get("toastKey", "toast.back_pass"), ""):
+        err("strings.toast.back_pass: {n} 필요")
+    FUN_REPORT.append(f"등 뒤 {bp_.get('fromDay')}일~ 반경 {bp_.get('radiusTiles')}칸 · 상한 {bp_.get('maxPerActorPerDay')}/{bp_.get('maxPerDay')}")
+ex_ = FUN_.get("excuse")
+_ZONE_IDS = set()
+def _zones_walk(o_):
+    if isinstance(o_, dict):
+        if isinstance(o_.get("zones"), list):
+            _ZONE_IDS.update(z_["id"] for z_ in o_["zones"] if isinstance(z_, dict) and "id" in z_)
+        for v_ in o_.values():
+            _zones_walk(v_)
+    elif isinstance(o_, list):
+        for v_ in o_:
+            _zones_walk(v_)
+_zones_walk(T.get("maps", {}))
+_zones_walk(T.get("layout", {}))
+_CARRY = {str(m_.get("params", {}).get("carryProp")) for m_ in list(T["events"].get("events", [])) + list(T["missions"].get("missionPool", {}).get("new", [])) if isinstance(m_, dict) and m_.get("params", {}).get("carryProp")}
+if _fun_on(ex_):
+    _fun_from_ok("excuse", ex_, 3)
+    if ex_.get("maxPerDay") != 1 or ex_.get("triggerRatio") != 1.0 or ex_.get("wrongOutcome") != "caught":
+        err("fun.excuse: 하루 1회·triggerRatio 1.0·오답 = 적발(D-176)")
+    if not (4.0 <= ex_.get("timeLimitSec", 0) <= 5.0):
+        err("fun.excuse.timeLimitSec: 4~5초(T-206)")
+    if ex_.get("choices") != 3:
+        err("fun.excuse.choices: 3(보기 읽기 시간 기준)")
+    if not (0 < ex_.get("okSuspicionRelief", 0) <= rules["suspicion"]["max"] - rules["continueAd"]["resumeSuspicion"]):
+        err("fun.excuse.okSuspicionRelief: 0 초과, 이어하기 재개 의심보다 덜 내림(광고 이어하기 가치 유지)")
+    if not set(ex_.get("phases", [])) <= {"day", "leave"}:
+        err("fun.excuse.phases: day|leave")
+    for a_ in ex_.get("actors", []) + [ex_.get("fallbackActor")]:
+        if a_ not in _ACTORS_ALL:
+            err(f"fun.excuse.actors: {a_} 없는 액터")
+    for mk_ in ("askKeys", "okReplyKeys", "wrongReplyKeys"):
+        mp_ = ex_.get(mk_, {})
+        if "default" not in mp_:
+            err(f"fun.excuse.{mk_}.default 없음")
+        for a_, keys_ in mp_.items():
+            if a_ != "default" and a_ not in _ACTORS_ALL:
+                err(f"fun.excuse.{mk_}.{a_}: 없는 액터")
+            for k_ in keys_:
+                _fun_text_ok(k_)
+    for a_ in ex_.get("actors", []):
+        if a_ not in ex_.get("askKeys", {}):
+            err(f"fun.excuse.askKeys.{a_}: 없음(상사별 말투)")
+    for k_ in ("timeoutKey", "titleKey", "caughtReactionKey", "caughtTitleKey"):
+        if ex_.get(k_):
+            _fun_text_ok(ex_[k_])
+    exs_ = ex_.get("excuses", [])
+    exids_ = [e_.get("id") for e_ in exs_]
+    if len(exids_) != len(set(exids_)) or not (10 <= len(exids_) <= 15):
+        err(f"fun.excuse.excuses: id 중복 없이 10~15개(현재 {len(exids_)})")
+    for e_ in exs_:
+        _fun_text_ok(e_.get("textKey", ""))
+        if len(S.get(e_.get("textKey", ""), "")) > 13:
+            err(f"strings.{e_.get('textKey')}: 변명 13자 초과(버튼 136px · 10px 글꼴 한 줄)")
+        if e_.get("wrongReplyKey"):
+            _fun_text_ok(e_["wrongReplyKey"])
+    sits_ = ex_.get("situations", [])
+    sids_ = [x_.get("id") for x_ in sits_]
+    if len(sids_) != len(set(sids_)) or not (6 <= len(sids_) <= 10):
+        err(f"fun.excuse.situations: id 중복 없이 6~10종(현재 {len(sids_)})")
+    answers_ = [x_.get("answer") for x_ in sits_]
+    if len(answers_) != len(set(answers_)):
+        err("fun.excuse.situations: 상황마다 정답 변명이 달라야 함(같은 변명이 두 상황 정답이면 보기에서 헷갈림)")
+    for x_ in sits_:
+        w_ = f"fun.excuse.situations.{x_.get('id')}"
+        if x_.get("answer") not in exids_:
+            err(f"{w_}: 정답 변명 {x_.get('answer')} 없음")
+        for m_ in x_.get("missions", []):
+            if m_ not in _MISSION_IDS:
+                err(f"{w_}: 없는 미션 {m_}")
+            if m_ == "restroom":
+                err(f"{w_}: 화장실 피신은 추궁 상황 조건 금지(시설 단어 금지 원칙, 자리 밖 공통으로 처리)")
+        for z_ in x_.get("zones", []):
+            if z_ not in _ZONE_IDS:
+                err(f"{w_}: 없는 구역 {z_}")
+            if z_.startswith("restroom") or z_.startswith("locker") or z_ == "fitness":
+                err(f"{w_}: 시설 구역 조건 금지")
+        for c_ in x_.get("carry", []):
+            if c_ not in _CARRY:
+                err(f"{w_}: 없는 소품 {c_}")
+        if not set(x_.get("phases", [])) <= set(ex_.get("phases", [])):
+            err(f"{w_}: phases가 excuse.phases 밖")
+    # 마지막 공통 상황(자리/자리 밖 day)이 있어야 근무 중 추궁이 '상황 없음'으로 빠지지 않음
+    cov_ = {(tuple(x_.get("phases", [])), x_.get("atSeat")) for x_ in sits_ if not any(k_ in x_ for k_ in ("missions", "zones", "carry"))}
+    if not ({(("day",), True), (("day",), False)} <= cov_ or ((), None) in cov_):
+        err("fun.excuse.situations: 근무 중 자리/자리 밖 공통 상황 필요(일치 없음 = 추궁 없이 적발)")
+    if not any(x_.get("phases") == ["leave"] and len(x_) == 3 for x_ in sits_):
+        err("fun.excuse.situations: 퇴근 단계 공통 상황 필요")
+    FUN_REPORT.append(f"추궁 {ex_.get('fromDay')}일~ {ex_.get('timeLimitSec')}초 · 상황 {len(sids_)} · 변명 {len(exids_)} · 정답 −{ex_.get('okSuspicionRelief')}")
+# F4 긴장 재조정: 팀장 시선 배율 상한(D-195, 오너 승인): 사원 ≤ 1.5, 대리 이후 ≤ 1.2, 인턴 불변
+_tl_ = next((b_ for b_ in T["bosses"]["bosses"] if b_["id"] == "team_lead"), {})
+for rk_, sc_ in _tl_.get("rankScaling", {}).items():
+    for se_ in ("start", "end"):
+        g_ = sc_.get(se_, {}).get("sim.gazeMultiplier")
+        if g_ is None:
+            continue
+        cap_ = 1.5 if rk_ == "staff" else 1.2
+        if rk_ == "intern":
+            err(f"bosses.team_lead.rankScaling.intern.{se_}.sim.gazeMultiplier: 인턴은 팀장 미등장(불변)")
+        elif not (1.0 <= g_ <= cap_):
+            err(f"bosses.team_lead.rankScaling.{rk_}.{se_}.sim.gazeMultiplier {g_}: 1.0~{cap_}(D-195)")
+        else:
+            FUN_REPORT.append(f"F4 {rk_} 팀장 시선 ×{g_}({se_})")
+if rules["suspicion"].get("graceSec", 0) < 0.12 or MIN_TELL < 0.4 or FAKE_CAP > 0.35:
+    err("공정성 장치(입력 유예 0.12·전조 0.4·페이크 상한 0.35) 변경 감지(D-168 불변)")
+# ── T-240 서버 소셜 1차(REQ-039, D-197, design/server-social-spec.md) ──
+SOC_ = T.get("social")
+SOC_REPORT = []
+if SOC_ is None:
+    err("social.json 없음(T-240)")
+    SOC_ = {}
+if SOC_:
+    if SOC_.get("enabled") is not False or any(SOC_.get(b_, {}).get("enabled") is not False for b_ in ("ghost", "notes", "counter")):
+        err("social: enabled·ghost·notes·counter 기본 false(D-197 플래그 기본 꺼짐)")
+    _soc_banned_ = re.compile(r"reward|prize|point|bonus|gacha|chance|prob|freeText|customText", re.I)
+    for p_, k_, v_ in walk_json(SOC_):
+        if _soc_banned_.search(k_):
+            err(f"social{p_}: 보상·확률·자유 입력 필드 금지(D-197·D-021)")
+    if not re.fullmatch(r"d\{day\}-g\{gen\}-\{hash\}", SOC_.get("floorKey", {}).get("format", "")):
+        err("social.floorKey.format: d{day}-g{gen}-{hash}(같은 시드·층 판별)")
+    _fac_words_ = T["strings.ko"]["copyRules"]["facilityCombo"]["facilityWords"]
+    def _soc_text_(key_, max_):
+        v_ = S.get(key_)
+        if not isinstance(v_, str):
+            err(f"social: 문구 키 {key_} 없음")
+            return
+        if len(v_) > max_ or not font_ok(v_):
+            err(f"strings.{key_}: {max_}자 이내·글꼴 서브셋(현재 {len(v_)}자)")
+        hit_ = [w_ for w_ in _FUN_BANNED + _fac_words_ + ["몰래", "팀장", "상사", "임원", "대표"] if w_ in v_]
+        if hit_ or _FUN_SUL.search(v_):
+            err(f"strings.{key_}: 금칙어 {hit_}(톤·시설 단어·상사 실시간 정보 금지)")
+    G_ = SOC_.get("ghost", {})
+    gr_ = G_.get("rules", {})
+    if any(gr_.get(f_) is not False for f_ in ("affectsJudgement", "interactsWithBosses", "blocksMovement", "visibleToNpcs")):
+        err("social.ghost.rules: 판정·상사·이동·NPC 시야 영향 모두 false")
+    if gr_.get("tie") != "success":
+        err("social.ghost.rules.tie: success(동점은 받는 사람 편)")
+    rec_ = G_.get("recording", {})
+    vmax_ = rules["playerSpeedTilesPerSec"] * 1.75 * 1.3 / rec_.get("sampleHz", 1) / rec_.get("quantTile", 1)
+    if vmax_ >= 7.5:
+        err(f"social.ghost.recording: 최고 속도 차이 {vmax_:.1f}단위가 4비트(−8~7)를 넘음 → sampleHz↑ 또는 quantTile↑")
+    need_ = rec_.get("maxRunSec", 0) * rec_.get("sampleHz", 0)
+    if not (need_ <= rec_.get("maxPathBytes", 0) <= 2048) or rec_.get("maxBodyBytes", 0) > 4096:
+        err(f"social.ghost.recording: 경로 {need_}바이트 ≤ maxPathBytes ≤ 2048, 본문 ≤ 4KB")
+    if rec_.get("maxRunSec", 0) < 95:
+        err("social.ghost.recording.maxRunSec ≥ 95(판 최대 상한)")
+    if not (0.3 <= G_.get("display", {}).get("alpha", 0) <= 0.6) or G_.get("display", {}).get("sound") is not False:
+        err("social.ghost.display: alpha 0.3~0.6, 소리 없음")
+    if "red" in G_.get("display", {}).get("tint", "") or "orange" in G_.get("display", {}).get("tint", ""):
+        err("social.ghost.display.tint: 위험색 금지(D-025)")
+    rx_ = G_.get("reactions", [])
+    if not (4 <= len(rx_) <= 8) or len({r_.get("id") for r_ in rx_}) != len(rx_):
+        err("social.ghost.reactions: id 중복 없이 4~8개")
+    for w_ in ("success", "fail"):
+        if sum(1 for r_ in rx_ if r_.get("when") in ("any", w_)) < 3:
+            err(f"social.ghost.reactions: {w_} 때 고를 수 있는 한마디 ≥ 3")
+    for r_ in rx_:
+        _soc_text_(r_.get("textKey", ""), 13)
+        if not str(r_.get("icon", "")).startswith("ui_icon_") or r_.get("when") not in ("any", "success", "fail"):
+            err(f"social.ghost.reactions.{r_.get('id')}: icon=ui_icon_*(이모지 글자 금지 D-047), when any|success|fail")
+    gl_ = G_.get("limits", {})
+    if gl_.get("reactPerReceiverPerGhost") != 1 or not (1 <= gl_.get("retentionDays", 0) <= 30) or not (1 <= gl_.get("createPerUserPerDay", 0) <= 10):
+        err("social.ghost.limits: 회신 1회, 보관 ≤ 30일, 생성 하루 1~10")
+    if G_.get("shareTextKey") not in T["strings.ko"]["copyRules"]["shareText"]["keys"]:
+        err("social.ghost.shareTextKey: copyRules.shareText.keys에 등록(보상 약속 금지어 검사)")
+    pr_ = G_.get("practice", {})
+    if G_.get("receiverDayRule") != "practiceIfLocked" or not pr_:
+        err("social.ghost: 못 연 일차 = 체험 판(receiverDayRule practiceIfLocked + practice 블록, D-198)")
+    for f_ in ("records", "progress", "stars", "salary", "leaderboard", "codex", "titles", "missionsRecord", "counter", "items", "helper", "continueAd"):
+        if pr_ and pr_.get(f_) is not False:
+            err(f"social.ghost.practice.{f_}: false(체험 판은 기록 없음·유료/광고 아이템 소모 없음, D-198)")
+    N_ = SOC_.get("notes", {})
+    ph_ = N_.get("phrases", [])
+    if not (10 <= len(ph_) <= 16) or len({x_.get("id") for x_ in ph_}) != len(ph_):
+        err(f"social.notes.phrases: id 중복 없이 10~16개(현재 {len(ph_)})")
+    _zone_all_ = set(_ZONE_IDS) | {"locker_room", "fitness", "player_seat", "gate", "exit"}
+    for x_ in ph_:
+        _soc_text_(x_.get("textKey", ""), 13)
+        pl_ = x_.get("place")
+        if pl_ != "any":
+            if not isinstance(pl_, dict) or not ({"nearZone", "adjacentTileFlag", "adjacentTileKind", "nearTileKind"} & set(pl_)):
+                err(f"social.notes.phrases.{x_.get('id')}: place = any 또는 장소 조건")
+            elif pl_.get("nearZone") and pl_["nearZone"] not in _zone_all_:
+                err(f"social.notes.phrases.{x_.get('id')}: 없는 구역 {pl_['nearZone']}")
+    npl_ = N_.get("place", {})
+    if npl_.get("where") != "result_screen_visited_tiles" or npl_.get("fromPractice") is not False:
+        err("social.notes.place: 결과 화면에서 이번 판에 지나간 칸만, 체험 판 불가(D-198)")
+    if not (1 <= npl_.get("perUserPerRealDay", 0) <= 2) or npl_.get("perUserPerFloor") != 1:
+        err("social.notes.place: 하루 1~2장, 한 층 1장(D-197)")
+    if not {"restroom", "locker_room", "fitness", "gate", "exit"} <= set(npl_.get("forbiddenZones", [])):
+        err("social.notes.place.forbiddenZones: 시설·게이트·출구 포함")
+    nd_ = N_.get("display", {})
+    if not (1 <= nd_.get("maxPerFloor", 0) <= 3) or nd_.get("minSpacingTiles", 0) < 4 or nd_.get("textMaxOnScreen") != 1 or nd_.get("iconPx", 99) > 8:
+        err("social.notes.display: 층당 ≤ 3장, 간격 ≥ 4칸, 글 동시 1개, 아이콘 ≤ 8px(화면 가림 최소)")
+    if not {"leavePhase", "cutin", "qte"} <= set(nd_.get("hideTextDuring", [])):
+        err("social.notes.display.hideTextDuring: 퇴근 단계·컷인·QTE 포함")
+    pk_ = nd_.get("pick", {})
+    if pk_.get("topHelpful", 0) + pk_.get("newest", 0) > nd_.get("maxPerFloor", 0):
+        err("social.notes.display.pick 합 ≤ maxPerFloor")
+    if N_.get("helpful", {}).get("perUserPerNote") != 1 or N_.get("helpful", {}).get("selfVote") is not False:
+        err("social.notes.helpful: 쪽지당 1회, 내 쪽지 금지")
+    if N_.get("limits", {}).get("retentionDays") != 14 or gl_.get("retentionDays") != 30:
+        err("social: 보관 쪽지 14일·도전장 30일(D-198)")
+    C_ = SOC_.get("counter", {})
+    cs_ = C_.get("sync", {})
+    if cs_.get("minIntervalSec", 0) < 300 or cs_.get("maxCallsPerUserPerDay", 99) > 6:
+        err("social.counter.sync: 간격 ≥ 300초, 하루 ≤ 6회(D1 쓰기 한도)")
+    if C_.get("display", {}).get("edgeCacheSec", 0) < 60 or C_.get("display", {}).get("clientCacheSec", 0) < 300:
+        err("social.counter.display: 엣지 캐시 ≥ 60초, 기기 캐시 ≥ 300초")
+    for k_ in (C_.get("display", {}).get("textKey"), C_.get("display", {}).get("textKeyRounded")):
+        if "{n}" not in S.get(k_, ""):
+            err(f"strings.{k_}: {{n}} 필요")
+    if not (0 < SOC_.get("server", {}).get("socialWriteCutoffRatio", 1) <= 0.7):
+        err("social.server.socialWriteCutoffRatio: 0~0.7(진행 저장·주문 쓰기 몫 보호)")
+    SOC_REPORT.append(f"소셜 {'켜짐' if SOC_.get('enabled') else '꺼짐'} · 한마디 {len(rx_)} · 쪽지 문구 {len(ph_)} · 고스트 경로 ≤ {rec_.get('maxPathBytes')}B(필요 {need_}) · 최고 속도 차이 {vmax_:.1f}/7")
+for line_ in SOC_REPORT:
+    print("소셜(T-240): " + line_)
+for line_ in FUN_REPORT:
+    print("재미(T-198): " + line_)
+
+if ROT_REPORT:
+    print(ROT_REPORT)
+for line_ in V4_REPORT:
+    print("v4(T-177): " + line_)
+print("출연 여성 비율(직급별, 회전 = 0.5): " + ", ".join(share_report) + f" / 전체 {ov:.2f}" + (f" / 동료 집합 {cw_share:.2f}" if cw_share is not None else ""))
+
+print(f"tables: {', '.join(T)}")
+print("화면 안 최악 인원(직급별, 플레이어 포함): " + ", ".join(f"{k} {v[0]}" for k, v in RANK_SCREEN.items()))
+if TOUR_SHORT_REPORT:
+    print("팀 모듈 짧은 순회 목적지(T-165): " + " · ".join(TOUR_SHORT_REPORT))
+for w in warns:
+    print("WARN", w)
+for e in errors:
+    print("ERROR", e)
+print("OK" if not errors else f"{len(errors)} error(s)")
+sys.exit(1 if errors else 0)
