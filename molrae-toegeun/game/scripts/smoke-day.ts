@@ -32,12 +32,12 @@ function check(name: string, ok: boolean, detail = ''): void {
 }
 
 /** 단순 봇: 미션을 순서대로 하고, 전조·시선이 보이면 멈추고, 끝나면 자리로, 퇴근은 게이트까지 */
-function play(day: number, seed?: string, opts: { continueOnce?: boolean; skipCeo?: boolean } = {}): { sim: DaySim; log: string[] } {
+function play(day: number, seed?: string, opts: { continueOnce?: boolean; skipCeo?: boolean; workBeforeMission?: number } = {}): { sim: DaySim; log: string[] } {
   const warnings: string[] = [];
   const content = buildDayContent(tables as Tables, day, warnings);
   const sim = new DaySim(content, { view: VIEW, ...(opts.skipCeo ? { skipCeoVisit: true } : {}) }, seed);
   const log: string[] = [...warnings.map((w) => `warn ${w}`)];
-  const bot = new PadBot(sim, { workBeforeMission: 0.5 });
+  const bot = new PadBot(sim, { workBeforeMission: opts.workBeforeMission ?? 0.5 });
   for (let i = 0; i < 60 * 260; i++) {
     if (sim.phase === 'ended') {
       if (opts.continueOnce && sim.canContinue) { sim.continueFromCheckpoint(); bot.pilot.stop(); continue; }
@@ -63,13 +63,14 @@ function featureChecks(): void {
   for (let d = 28; d <= 60 && ceoDays.length < 4; d++) if (buildDayContent(tables as Tables, d).ceoVisit) ceoDays.push(d);
   check('대표님 순시 날 생성(28~60일차)', ceoDays.length > 0 && ceoDays[0] === 28, ceoDays.join(','));
   for (const d of ceoDays) {
-    const r = play(d);
+    // T-265: 출시 맵에서 자리 = 미션 시작 칸인 날, 봇이 자리 'shop' 미션을 중단·추궁 응답 못 해 순시 전 적발됨(테스트 봇 한계, 공정성 위반 아님) → 순시 점검은 자리 미션 착수를 막고 실행
+    const r = play(d, undefined, { workBeforeMission: 1 });
     const stages = r.log.filter((l) => l.includes(' ceo ')).map((l) => JSON.parse(l.slice(l.indexOf('{'))).stage as string);
     const qte = r.log.find((l) => l.includes(' qte ') && l.includes('result'));
     // T-213: 봇이 순시 시간대에 한 번도 앉지 않으면 순시가 취소되는 것은 정상 규칙(첫 착석 시 시작)
     check(`${d}일차 순시 진행`, stages.includes('cancelled') || (stages.includes('tell') && stages.includes('freeze') && (stages.includes('done') || r.sim.result?.outcome === 'caught')),
       `${stages.join('>')} ${qte ? qte.slice(qte.indexOf('{')) : 'QTE 없음'} 눈도장=${r.sim.eyeContact} 결과=${r.sim.result?.outcome}`);
-    const again = play(d);
+    const again = play(d, undefined, { workBeforeMission: 1 });
     check(`${d}일차 순시 결정성`, JSON.stringify(again.sim.result) === JSON.stringify(r.sim.result));
     const skip = play(d, undefined, { skipCeo: true });
     check(`${d}일차 CEO 패스`, !skip.log.some((l) => l.includes(' ceo ')) && skip.sim.result?.ceoVisit === 'skipped');

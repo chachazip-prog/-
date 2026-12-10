@@ -5,7 +5,7 @@
 import { cloud } from '../cloud';
 import { getDataTables } from '../data/loader';
 import { getPlatform } from '../platform';
-import { GHOST_ID_RE, compareChallenge, socialConfig, type SocialConfig } from './config';
+import { GHOST_ID_RE, compareChallenge, counterText, socialConfig, type SocialConfig } from './config';
 
 let cached: SocialConfig | null = null;
 
@@ -94,4 +94,15 @@ export function challengeLine(str: { has(k: string): boolean; t(k: string, v?: R
     : o.kind === 'tie' ? ['ghost.result_tie', {}] as const
     : o.kind === 'lose' ? ['ghost.result_lose', { sec: o.diffSec.toFixed(1) }] as const : ['ghost.result_lose_caught', {}] as const;
   return str.has(key) ? str.t(key, vars) : '';
+}
+
+/** T-263 결과 공유 문구용 칼퇴 카운터 값. 카운터 꺼짐(서버 꺼짐 포함)·서버 안 닿음·최소 미만이면 null. 통신 모듈은 켜졌을 때만 동적 import */
+export async function counterShareN(): Promise<number | null> {
+  const S = social();
+  if (!S.counter.on) return null;
+  try {
+    const net = await import('./net');
+    if (!(await net.reachable())) return null;
+    return counterText(S.counter, await net.todayCount())?.n ?? null;
+  } catch { return null; }
 }

@@ -36,25 +36,17 @@ export function ratingConfig(tables: Readonly<Record<string, unknown>>): RatingC
   };
 }
 
-/** 문구 키가 없을 때 쓰는 등급 이름 대체(공식 표기). 키 `rating.grade.{grade}`가 있으면 그쪽 우선 */
-export const GRADE_FALLBACK: Readonly<Record<string, string>> = {
-  all: '전체이용가', '0': '전체이용가', '12': '12세이용가', '15': '15세이용가', '18': '청소년이용불가', '19': '청소년이용불가', adult: '청소년이용불가',
-};
-
-/** 내용정보 대체 표기(데이터가 영문 id로 올 때). 키 `rating.content.{id}`가 있으면 그쪽 우선 */
-export const CONTENT_FALLBACK: Readonly<Record<string, string>> = {
-  sexual: '선정성', violence: '폭력성', fear: '공포', language: '언어의 부적절성', drug: '약물', crime: '범죄', gambling: '사행성',
-};
-
 export interface RatingLines { readonly grade: string; readonly number: string; readonly content: string }
 
 /** 화면에 쓸 글줄(문구 함수 주입: 키가 있으면 데이터 문구 우선) */
 export function ratingLines(c: RatingConfig, str: { has(k: string): boolean; t(k: string, v?: Readonly<Record<string, string | number>>): string }): RatingLines {
+  // T-264 문구 키(rating.*). 키가 없으면 데이터 값 원문(임시 글자 없음)
   const gk = `rating.grade.${c.grade}`;
-  const grade = str.has(gk) ? str.t(gk) : GRADE_FALLBACK[c.grade] ?? c.grade;
-  const number = !c.number ? '' : str.has('rating.number') ? str.t('rating.number', { n: c.number }) : `등급분류번호 ${c.number}`;
-  const items = c.contentInfo.map((x) => (str.has(x) ? str.t(x) : str.has(`rating.content.${x}`) ? str.t(`rating.content.${x}`) : CONTENT_FALLBACK[x] ?? x));
-  const content = items.length === 0 ? '' : str.has('rating.content') ? str.t('rating.content', { list: items.join(' · ') }) : `내용정보: ${items.join(' · ')}`;
+  const grade = str.has(gk) ? str.t(gk) : c.grade;
+  const number = !c.number ? '' : str.has('rating.number') ? str.t('rating.number', { n: c.number }) : c.number;
+  const items = c.contentInfo.map((x) => (str.has(`rating.content.${x}`) ? str.t(`rating.content.${x}`) : str.has(x) ? str.t(x) : x));
+  const list = items.join(' · ');
+  const content = items.length === 0 ? '' : str.has('rating.content') ? str.t('rating.content', { list }) : list;
   return { grade, number, content };
 }
 

@@ -2,7 +2,7 @@
  * T-260(A-08) 광고 로드 실패 재시도 간격 — 순수 함수(헤드리스 검사용).
  * 로드 실패(오류·시간 초과)가 이어지면 그 종류 광고는 간격 동안 제안하지 않는다(버튼 숨김). 성공하면 초기화.
  * 간격 = min(maxSec, baseSec × 2^(연속 실패 − 1)). 자동 재시도는 하지 않음(다음 화면 진입 때 다시 판단).
- * 데이터: ads.json `loadRetry` {baseSec, maxSec, timeoutSec} — [임시] 스키마에 아직 없음(PM 요청), 없으면 아래 기본값.
+ * 데이터: ads.json `loadRetry` {baseSec, maxSec, timeoutSec}(T-264). 아래 기본값은 데이터가 없거나 잘못됐을 때만 쓰는 안전값.
  */
 
 export interface LoadRetryRules { readonly baseSec: number; readonly maxSec: number; readonly timeoutSec: number }

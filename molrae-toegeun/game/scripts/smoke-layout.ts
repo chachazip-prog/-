@@ -158,8 +158,12 @@ const legend = authoredMapBundle(T, DEV_LAYOUT_POLICY.sourceMapId).legend;
     `${c.layout?.source} 시도 ${c.layout?.attempts} 사유 ${c.layout?.failures?.length}`);
   const early = buildDayContent(T, 2, [], { levelProvider: createLevelProvider({ generate: true }) });
   check('1~2일차는 생성 켜도 수작업 맵', early.layout?.source === 'authored' && early.floor.level.id === 'office_floor_1');
-  const def = buildDayContent(T, 20);
-  check('기본(데이터에 layout 없음) = 수작업 맵·순회 없음', def.layout?.source === 'authored' && !def.bossTours);
+  // D-203: 출시 데이터는 layout.enabled true → '끈 상태' 기본 동작은 끈 사본으로 점검
+  const TOff = { ...T, layout: { ...(T as any).layout, enabled: false } } as typeof T;
+  const def = buildDayContent(TOff, 20);
+  check('layout 끔 = 수작업 맵·순회 없음', def.layout?.source === 'authored' && !def.bossTours);
+  const rel = buildDayContent(T, 20);
+  check('출시 데이터(layout 켬) 20일차 = 생성 맵', rel.layout?.source === 'generated', `${rel.layout?.source}`);
 }
 
 // ── 4. 생성 층 하루 시뮬레이션 ──

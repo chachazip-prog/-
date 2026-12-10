@@ -41,7 +41,8 @@ import { openPicker } from '../ui/v4ui';
 import type { CompanySceneData } from './CompanyScene';
 import type { StageSelectData } from './StageSelectScene';
 import type { PrepSceneData } from './PrepScene';
-import { armGhostRun, challengeLine, social, takeGhostRun, type GhostRun } from '../social';
+import { armGhostRun, challengeLine, counterShareN, social, takeGhostRun, type GhostRun } from '../social';
+import { buildResultShare } from '../meta/resultShare';
 import type { SocialFx } from '../social/fx';
 import { tk } from '../ui/v4ui';
 
@@ -1593,7 +1594,9 @@ export class GameScene extends Phaser.Scene {
     // ⑧ 월급 2배는 버튼으로만(팝업 자동 제안 없음). 이어하기를 본 판에도 버튼은 둘 수 있음(전면만 생략)
     const pl = this.ads.placement('salary_double');
     const nextLabel = str.t(r.stars >= 1 ? 'ui.next_day' : 'ui.retry');
-    const next = this.addButton(y + 32, nextLabel, () => { void this.finishDay(); });
+    const half = Math.floor((LOGICAL_WIDTH - 44 - 6) / 2);
+    const next = this.addButtonAt(22, y + 32, half, nextLabel, () => { void this.finishDay(); });
+    this.addShareButton(22 + half + 6, y + 32, half, titleName);
     void (async () => {
       const ok = r.salary > 0 && (await this.ads.canOffer('salary_double'));
       if (!ok || !this.scene.isActive() || this.overlay !== 'result') return;
@@ -1678,12 +1681,20 @@ export class GameScene extends Phaser.Scene {
       const nav = adY + 30;
       const half = Math.floor((LOGICAL_WIDTH - 44 - 6) / 2);
       const nextOk = res.progress.unlockedDay >= this.day + 1;
+      // T-263: 결과 공유(보상 없음)는 첫 줄 오른쪽 절반. 다음 날이 막혀 있으면 [다시 하기][출근부] 아래 줄 전체(줄 수는 그대로 2줄)
       if (V.flags.stages) {
-        if (nextOk) this.addButton(nav, str.t('ui.next_day'), () => { void this.finishDay('next'); });
+        if (nextOk) {
+          this.addButtonAt(22, nav, half, str.t('ui.next_day'), () => { void this.finishDay('next'); });
+          this.addShareButton(22 + half + 6, nav, half, titleName);
+        }
         const ry = nextOk ? nav + 32 : nav;
         this.addButtonAt(22, ry, half, str.t('result.replay'), () => { void this.finishDay('replay'); });
         this.addButtonAt(22 + half + 6, ry, half, str.t('result.to_select'), () => { void this.finishDay('select'); });
-      } else this.addButton(nav, str.t(r.stars >= 1 ? 'ui.next_day' : 'ui.retry'), () => { void this.finishDay(r.stars >= 1 ? 'next' : 'replay'); });
+        if (!nextOk) this.addShareButton(22, nav + 32, LOGICAL_WIDTH - 44, titleName);
+      } else {
+        this.addButtonAt(22, nav, half, str.t(r.stars >= 1 ? 'ui.next_day' : 'ui.retry'), () => { void this.finishDay(r.stars >= 1 ? 'next' : 'replay'); });
+        this.addShareButton(22 + half + 6, nav, half, titleName);
+      }
       this.mountSocial();
       // 보상형 버튼은 하나만: 야근 결과 = 야식(아이템 해금 뒤), 아니면 월급 2배. 팝업 자동 제안 없음(버튼만)
       const snack = r.outcome === 'overtime' && V.flags.items && this.day >= V.items.unlockDay && (await this.canNightSnack());
@@ -1743,6 +1754,31 @@ export class GameScene extends Phaser.Scene {
       });
       void ui.mount(count);
     }).catch(() => { /* 소셜 없이 결과 화면 */ });
+  }
+
+  /**
+   * T-263(D-204, REQ-012) 보상 없는 일반 결과 공유. 일반 공유 어댑터(shareText·createLink)만 씀, 공유 리워드 SDK 없음.
+   * 공유 미지원이면 버튼 없음. 공유해도 아무것도 주지 않음(D-021)
+   */
+  private addShareButton(x: number, y: number, w: number, titleName: string): void {
+    const share = getPlatform().share;
+    const r = this.sim.result;
+    if (!r || !share.isSupported()) return;
+    const str = getStrings();
+    let busy = false;
+    const b = this.addButtonAt(x, y, w, str.t('ui.share'), () => {
+      if (busy) return;
+      busy = true; b.setEnabled(false);
+      void (async () => {
+        const counterN = await counterShareN();
+        const link = await share.createLink('').catch(() => null);
+        const ok = await share.shareText(buildResultShare(str, { day: this.day, titleKey: r.titleKey, outcome: r.outcome, stars: r.stars, titleName: titleName || this.latestTitleName(), counterN }, link)).catch(() => false);
+        busy = false;
+        if (!this.scene.isActive() || this.sim.result !== r) return;
+        b.setEnabled(true);
+        if (!ok) this.showOverlayToast(tk(str, 'share.failed'));
+      })();
+    });
   }
 
   private addButtonAt(x: number, y: number, w: number, text: string, act: () => void): UiButton {
@@ -1811,6 +1847,17 @@ export class GameScene extends Phaser.Scene {
    * 오늘 보여 줄 칭호 이름: 오늘 조건을 만족한 칭호 중 '처음 얻은 것'(mt.titles.v1 대조, 우선순위 1위)만. 없으면 ''.
    * 받은 칭호는 기기에 모아 둠(같은 결과 화면을 다시 그려도 한 번 정한 이름 유지)
    */
+  /** T-263 공유 문구 {title}: 오늘 새 칭호가 없으면 가장 최근에 얻은 칭호 이름 */
+  private latestTitleName(): string {
+    const def = this.sim.content.fun?.titles, str = getStrings();
+    const owned = this.ownedTitles ?? [];
+    for (let i = owned.length - 1; i >= 0; i--) {
+      const t = def?.list.find((x) => x.id === owned[i]);
+      if (t && str.has(t.nameKey)) return str.t(t.nameKey);
+    }
+    return '';
+  }
+
   private todayTitleName(): string {
     if (this.titleShown !== null) return this.titleShown;
     const r = this.sim.result, def = this.sim.content.fun?.titles;
