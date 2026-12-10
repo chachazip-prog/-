@@ -61,6 +61,7 @@ async function openGhostRun(br, gid, anon, extraQ, storage) {
   await d.boot(); await d.step(120); await d.wait(800); await d.step(60);
   await d.tap(90, 170); await d.step(60); await d.wait(500); await d.step(60); await prepToGame(d);
   await playToResult(d);
+  await tapLabel(d, /그냥 결과 보기/); await d.wait(900); await d.step(90); await d.wait(500); await d.step(30);
   R.dResult = await resultOf(d); R.dBtns = (await btns(d)).map((x) => x.t);
   R.dLine = (await texts(d)).filter((t) => /도전|고스트/.test(t));
   await tapLabel(d, /한마디/); await d.wait(400); await d.step(10);
