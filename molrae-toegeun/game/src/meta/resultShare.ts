@@ -2,7 +2,7 @@
  * T-263(D-204, REQ-012) 보상 없는 일반 결과 공유 문구 — 순수 함수(헤드리스 검사용).
  * 줄: share.result.leave/overtime({n}일차·{stars}·{title}) · (서버 켜짐 + 카운터 값 + 칼퇴 판만) counter.share_line · 링크.
  * 회사 이름(D-136)·성별 값(D-091)·대사 인용은 넣지 않음. 보상·혜택 문구 없음(D-021).
- * [임시] 들킴 결과·칭호가 하나도 없을 때는 전용 키가 없어 결과 제목 + 별 줄(기존 문구 키 조합)로 대체.
+ * 들킴 = share.result.caught, 칭호 없는 판 = share.result.no_title 줄 + 결과 줄(T-268).
  */
 
 type Str = { has(k: string): boolean; t(k: string, v?: Readonly<Record<string, string | number>>): string };
@@ -20,18 +20,24 @@ export interface ResultShareInput {
 
 export const isKaltoe = (outcome: string): boolean => outcome === 'leave' || outcome === 'leave_short';
 
-/** 칼퇴(leave·leave_short) = share.result.leave, 야근 = share.result.overtime. 들킴·칭호 없음·키 없음 = 결과 제목 + 별 줄(데이터 문구만) */
-export function resultShareKey(outcome: string): string | null {
-  return isKaltoe(outcome) ? 'share.result.leave' : outcome === 'overtime' ? 'share.result.overtime' : null;
+/** 칼퇴(leave·leave_short) = share.result.leave, 야근 = share.result.overtime, 들킴 = share.result.caught(칭호 없음) */
+export function resultShareKey(outcome: string): string {
+  return isKaltoe(outcome) ? 'share.result.leave' : outcome === 'overtime' ? 'share.result.overtime' : 'share.result.caught';
+}
+
+/** 앞머리 줄. T-268: 칭호가 하나도 없는 칼퇴·야근 판은 {title} 문장 대신 share.result.no_title 줄 + 결과 줄(결과 제목 + 별) */
+function headLines(str: Str, x: ResultShareInput): string[] {
+  const key = resultShareKey(x.outcome);
+  const plain = `${str.t(x.titleKey)} ${str.t('result.stars', { n: x.stars })}`;
+  const vars = { n: x.day, stars: x.stars, title: x.titleName };
+  if (key === 'share.result.caught') return [str.has(key) ? str.t(key, vars) : plain];
+  if (x.titleName && str.has(key)) return [str.t(key, vars)];
+  return [str.has('share.result.no_title') ? str.t('share.result.no_title') : '', plain];
 }
 
 export function buildResultShare(str: Str, x: ResultShareInput, link: string | null): string {
-  const key = resultShareKey(x.outcome);
-  const head = key && x.titleName && str.has(key)
-    ? str.t(key, { n: x.day, stars: x.stars, title: x.titleName })
-    : `${str.has('ui.title') ? `[${str.t('ui.title')}] ` : ''}${str.t(x.titleKey)} ${str.t('result.stars', { n: x.stars })}`;
   const lines = [
-    head,
+    ...headLines(str, x),
     x.counterN !== null && isKaltoe(x.outcome) && str.has('counter.share_line') ? str.t('counter.share_line', { n: x.counterN.toLocaleString('ko-KR') }) : '',
     link ?? '',
   ];

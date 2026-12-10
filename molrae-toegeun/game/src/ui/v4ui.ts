@@ -151,8 +151,6 @@ const PENDING_KEYS: Readonly<Record<string, string>> = {
   'settings.server_delete_yes': '지우기',
   'settings.server_delete_no': '취소',
   'settings.server_delete_done': '서버 기록을 지웠어요. 이 기기는 이제 서버에 저장하지 않아요.',
-  // T-263 결과 공유 실패(기획 문구 추가 전 임시)
-  'share.failed': '지금은 공유할 수 없어요. 잠시 뒤 다시 해 주세요',
   'settings.server_delete_failed': '지금은 지울 수 없어요. 잠시 뒤 다시 해 주세요.',
 };
 export function tk(str: { has(k: string): boolean; t(k: string, v?: Readonly<Record<string, string | number>>): string }, key: string, vars?: Readonly<Record<string, string | number>>): string {
