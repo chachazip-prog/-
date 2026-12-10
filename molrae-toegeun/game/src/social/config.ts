@@ -40,6 +40,8 @@ export interface SocialConfig {
     readonly forbiddenZones: readonly string[];
     readonly forbiddenKinds: readonly string[];
     readonly minFromStart: number;
+    /** BUG-049: 시설 문 반경(칸, 체비셰프) 제외 */
+    readonly facilityDoorExclude: number;
     readonly candidateMax: number;
     readonly maxPerFloor: number;
     readonly minSpacing: number;
@@ -133,6 +135,7 @@ export function socialConfig(tables: Readonly<Record<string, unknown>>, cloudOn:
       forbiddenZones: strs(np['forbiddenZones']),
       forbiddenKinds: strs(np['forbiddenTileKinds']),
       minFromStart: num(np['minTilesFromPlayerStart'], 2),
+      facilityDoorExclude: num(n['facilityDoorExcludeTiles'], 2),
       candidateMax: num(np['candidateMax'], 8),
       maxPerFloor: num(nd['maxPerFloor'], 3),
       minSpacing: num(nd['minSpacingTiles'], 5),

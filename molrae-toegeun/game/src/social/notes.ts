@@ -18,6 +18,8 @@ export interface NoteFloor {
   /** 구역 사각형 [x, y, w, h] */
   readonly rects: readonly { readonly id: string; readonly rect: readonly [number, number, number, number] }[];
   readonly start: { readonly x: number; readonly y: number };
+  /** BUG-049: 시설(화장실·탈의실) 출입문 칸. 없으면 시설 문 반경 제외를 하지 않음 */
+  readonly facilityDoors?: readonly { readonly x: number; readonly y: number }[];
 }
 
 export interface ServerNote { readonly id: number; readonly x: number; readonly y: number; readonly phrase: string; readonly helpful: number; readonly ageSec: number }
@@ -50,6 +52,9 @@ export function spotForbidden(cfg: NotesCfg, f: NoteFloor, x: number, y: number)
   if (!f.walkable[i]) return true;
   if (cfg.forbiddenKinds.includes(f.kinds[i] ?? '')) return true;
   if (zonesAt(f, x, y).some((z) => zoneForbidden(cfg.forbiddenZones, z))) return true;
+  // BUG-049: 시설 문 반경 facilityDoorExclude칸(체비셰프) 안은 쪽지 금지(성별 시설 연상 방지, D-087)
+  const r = cfg.facilityDoorExclude;
+  if (r >= 0 && f.facilityDoors?.some((d) => Math.max(Math.abs(x - d.x), Math.abs(y - d.y)) <= r)) return true;
   return Math.max(Math.abs(x - f.start.x), Math.abs(y - f.start.y)) <= cfg.minFromStart;
 }
 

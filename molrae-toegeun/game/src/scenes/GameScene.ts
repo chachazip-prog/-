@@ -227,6 +227,8 @@ export class GameScene extends Phaser.Scene {
    * 표시 시간 배율(슬로모)을 지키며 1프레임 = 고정 스텝 1개 기준으로 돌림. 재미 이벤트는 콘솔 '[qa] …'로 알림(스크린샷 타이밍용)
    */
   private qaBot: { step: () => void; acc: number } | null = null;
+  /** BUG-051: 봇 모듈을 받는 동안 판을 멈춤. 봇은 i % 6 박자로 움직이므로 붙기 전 진행된 스텝 수(동적 import가 끝나는 프레임)에 따라 걸린 시간이 1프레임씩 흔들렸음 */
+  private qaBotPending = false;
   private qaSneakReady = false;
   /** T-175 v4 확장(아이템·망토·동료·결과 화면). 판 데이터 그대로 보관 */
   private v4data: GameSceneData = {};
@@ -252,16 +254,18 @@ export class GameScene extends Phaser.Scene {
     this.qaEnd = getPlatform().name === 'mock' && (qe === 'overtime' || qe === 'caught' || qe === 'leave') ? { outcome: qe, sec: Number(urlParam('qaEndSec')) || 2 } : null;
     this.sim = new DaySim(content, { view: cameraViewNow(), skipCeoVisit: this.skipCeo, seenHints: this.seenHints, ...v4opts }, urlParam('seed') ?? content.seed);
     this.qaBot = null;
+    this.qaBotPending = false;
     this.qaSneakReady = false;
     this.titleShown = null;
     const qb = urlParam('qaBot');
     if (getPlatform().name === 'mock' && qb) {
       const sim = this.sim;
+      this.qaBotPending = true;
       void import('../dev/padBot').then(({ PadBot }) => {
         const bot = new PadBot(sim, { workBeforeMission: Number(urlParam('qaBotWork') ?? '0.5'), sneakLeave: qb === 'sneak' });
         let i = 0;
-        if (this.sim === sim) this.qaBot = { acc: 0, step: () => { bot.beforeStep(); sim.step(); bot.afterStep(i++); } };
-      });
+        if (this.sim === sim) { this.qaBot = { acc: 0, step: () => { bot.beforeStep(); sim.step(); bot.afterStep(i++); } }; this.qaBotPending = false; }
+      }).catch(() => { if (this.sim === sim) this.qaBotPending = false; });
     }
     this.cues = buildSoundCues(getDataTables());
     // 위험 단계 임계(rules.visualCues: suspicionHigh.threshold·dangerBorder.alertSuspicionMin, T-136). 없으면 경고 후 단계 상승 없음(적발 1.0만)
@@ -576,7 +580,7 @@ export class GameScene extends Phaser.Scene {
     if (run && this.qaBot) {
       this.qaBot.acc += sc;
       while (this.qaBot.acc >= 1 - 1e-9 && this.sim.phase !== 'ended') { this.qaBot.acc -= 1; this.qaBot.step(); }
-    } else if (run) this.sim.advance(dt * sc);
+    } else if (run && !this.qaBotPending) this.sim.advance(dt * sc);
     if (this.excuseBar) { const v = this.sim.excuse; this.excuseBar.bar.width = v ? Math.max(0, Math.round(this.excuseBar.w * v.left / v.limit)) : 0; }
     // QA 훅(로컬 mock 전용): ?qaEnd=overtime|leave|caught&qaEndSec=3 → 근무 시작 뒤 n초에 판을 끝냄(결과 화면 확인용)
     if (this.qaEnd && this.sim.phase === 'day' && this.sim.dayTime >= this.qaEnd.sec) { this.sim.forceEnd(this.qaEnd.outcome); this.qaEnd = null; }
