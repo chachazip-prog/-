@@ -16,6 +16,8 @@ import type { PrepSceneData } from './PrepScene';
 import { v4 } from '../state/v4';
 import { createTitleV4 } from './titleV4';
 import { incomingGhost } from '../social';
+import { ratingConfig, ratingShown } from '../meta/rating';
+import { showRatingSplash } from '../ui/ratingSplash';
 
 export interface TitleSceneData { toastKey?: string | undefined }
 
@@ -30,6 +32,13 @@ export class TitleScene extends Phaser.Scene {
   init(data: TitleSceneData): void { this.toastKey = data?.toastKey; this.ready = false; }
 
   create(): void {
+    // T-260(R-02): 등급 표시가 켜져 있으면 앱 실행당 한 번, 타이틀 전에 등급 화면. 꺼져 있으면(기본) 지금과 같음
+    const rc = ratingConfig(getDataTables());
+    if (rc.on && !ratingShown()) { showRatingSplash(this, rc, () => this.createTitle()); return; }
+    this.createTitle();
+  }
+
+  private createTitle(): void {
     // T-242: 받은 도전장(링크·보관함)이 있으면 도전장 창으로. 기능이 꺼져 있으면 즉시 null(지금과 같음)
     void incomingGhost().then((inc) => { if (inc && this.scene.isActive()) this.scene.start(SceneKey.Ghost, inc); });
     // T-175: v4 기능(출근부·회사 이름·커리어 랭킹·동료)이 하나라도 켜지면 새 타이틀. 모두 꺼져 있으면 지금 타이틀 그대로

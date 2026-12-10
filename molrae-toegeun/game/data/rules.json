@@ -595,6 +595,18 @@
     ],
     "_particleNote": "{company} 바로 뒤 한글은 받침 무관 조사로 시작해야 함(검사기). {helper}·{item}도 같은 규칙"
   },
+  "rating": {
+    "enabled": false,
+    "_enabledNote": "T-259 게임 접속 화면(브릿지 뷰) 등급 표시(compliance/launch-checklist R-02 차단 항목). 등급분류번호를 받은 뒤 grade·number를 채우고 true로 켬. true인데 grade·number가 비면 검사기 오류. false면 표시 화면 없음(등급 받기 전 개발 빌드용)",
+    "grade": "",
+    "_gradeNote": "허용값: all(전체이용가)·12·15·adult(청소년이용불가). 앱인토스 등급 4종과 같음. 아이콘은 아트가 grade별 공식 표시 도안을 그대로 씀(임의 변형 금지)",
+    "number": "",
+    "_numberNote": "등급분류번호 문자열 원문 그대로(예시 형식은 받은 결정서 기준, 임의 가공 금지). 화면에 그대로 표시",
+    "contentInfo": [],
+    "_contentInfoNote": "내용정보 기술어. 허용값: sexual(선정성)·violence(폭력성)·fear(공포)·language(언어)·drug(약물)·crime(범죄)·gambling(사행성). 결정서에 적힌 것만 넣음, 없으면 빈 배열(빈 배열이면 내용정보 줄을 그리지 않음). 이 게임 예상값은 빈 배열이나 D-200 소셜(정해진 문구 교환) 포함 신청이라 결정서 확인 후 확정",
+    "showSec": 3,
+    "_showSecNote": "R-03 표시 시간 [추정, 컴플라이언스 원문 확인 필요]: 국내 게임물 등급 표시 관행(시작 화면 3초 이상)에 맞춘 기본값. 검사기 범위 3~5초. 부팅 로딩과 겹쳐 표시(로딩이 먼저 끝나도 showSec 채울 때까지 유지, 탭으로 건너뛰기 없음). 시작 시간 목표(B-02 < 3초)와 겹치게 띄우므로 체감 지연은 최대 약 1초"
+  },
   "helper": {
     "enabled": true,
     "_enabledNote": "T-177 기능 플래그. false면 동료 링크 읽기·출근 준비 동료 칸·판 중 등장 모두 없음",
