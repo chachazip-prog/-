@@ -11,7 +11,7 @@ import { getPlatform } from '../platform';
 import { color } from '../render/palette';
 import { v4 } from '../state/v4';
 import type { UiButton } from '../ui/button';
-import { addPixelText, placeText, setWrap, type UIText } from '../ui/pixelText';
+import { addPixelText, placeText, setWrap, textBox, type UIText } from '../ui/pixelText';
 import { addArt, modalPanel, tk } from '../ui/v4ui';
 import { counterText } from './config';
 import type { SocialFx } from './fx';
@@ -157,7 +157,11 @@ export class ResultSocial {
     const rows = rep.list.slice(-Math.max(1, rep.unseen)).slice(-8).reverse().map((x, i) => {
       const nk = helperNickKey(V.helper, { look: x.look, nick: x.nick });
       const react = S.ghost.reactions.find((q) => q.id === x.react);
-      const line = `${tk(str, 'ghost.inbox_line', { helper: str.has(nk) ? str.t(nk) : '' })} · ${tk(str, x.success ? 'ghost.inbox_win' : 'ghost.inbox_lose')}\n${react && str.has(react.textKey) ? str.t(react.textKey) : ''}`;
+      // BUG-050: 창 제목이 이미 '답장'이라 행은 '별명 · 성공/실패'(한 줄) + 한마디로 축약
+      const nick = str.has(nk) ? str.t(nk) : '';
+      const head = tk(str, x.success ? 'ghost.inbox_win' : 'ghost.inbox_lose');
+      const said = react && str.has(react.textKey) ? str.t(react.textKey) : '';
+      const line = `${nick ? `${nick} · ${head}` : head}${said ? `\n${said}` : ''}`;
       return { id: String(i), label: line, icon: react?.icon ?? '', enabled: false };
     });
     if (rep.more > 0) rows.push({ id: 'more', label: tk(str, 'ghost.inbox_more', { n: rep.more }), icon: '', enabled: false });
@@ -237,40 +241,85 @@ export class ResultSocial {
 
 interface Row { readonly id: string; readonly label: string; readonly icon: string; readonly enabled: boolean }
 
-/** 글줄 목록 창. 아이콘 스프라이트가 아직 없으면 글만 보임(대체 표시) */
+/**
+ * 글줄 목록 창. 아이콘 스프라이트가 아직 없으면 글만 보임(대체 표시).
+ * BUG-050: 행 높이는 줄바꿈된 글 높이로 잼(겹침 방지). 180×320에 다 안 들어가면 쪽 넘김 줄(< 1/2 >)로 나눠 보여 줌.
+ */
 function listModal(scene: Phaser.Scene, title: string, rows: readonly Row[], onPick: (id: string) => void, closeLabel: string, onClose: () => void, depth: number): Modal {
-  const objs: Phaser.GameObjects.GameObject[] = [];
-  const hits: { x: number; y: number; w: number; h: number; id: string | null }[] = [];
-  const lineH = (r: Row) => (r.label.includes('\n') ? 24 : 16);
-  const height = 30 + rows.reduce((a, r) => a + lineH(r) + 3, 0) + 22;
-  const top = Math.max(4, Math.round((LOGICAL_HEIGHT - height) / 2));
-  objs.push(...modalPanel(scene, top, Math.min(height, LOGICAL_HEIGHT - 8), depth));
-  const tt = addPixelText(scene, 0, 0, title, { role: 'label', color: color('outline'), align: 'center' }).setDepth(depth + 2).setScrollFactor(0);
-  setWrap(tt, LOGICAL_WIDTH - 32); placeText(tt, LOGICAL_WIDTH / 2, top + 6, 0.5, 0); objs.push(tt);
-  let y = top + 28;
-  for (const r of rows) {
-    const hh = lineH(r);
-    const bg = scene.add.rectangle(16, y, LOGICAL_WIDTH - 32, hh, 0xffffff, 1).setOrigin(0, 0).setScrollFactor(0).setDepth(depth + 2).setStrokeStyle(1, color(r.enabled ? 'outline' : 'mid'));
-    objs.push(bg);
-    const ic = r.icon ? addArt(scene, 24, y + hh / 2, [r.icon, `ui/${r.icon}`], depth + 3) : null;
-    if (ic) objs.push(ic);
+  const W = LOGICAL_WIDTH - 32, GAP = 3, BTN = 16, HEAD = 28, FOOT = BTN + 6;
+  const mkText = (r: Row): UIText => {
     const t = addPixelText(scene, 0, 0, r.label, { role: 'label', color: color(r.enabled ? 'outline' : 'dark'), lineSpacing: 2 }).setScrollFactor(0).setDepth(depth + 3);
-    setWrap(t, LOGICAL_WIDTH - (ic ? 56 : 44));
-    placeText(t, ic ? 34 : 22, y + hh / 2, 0, 0.5);
-    objs.push(t);
-    if (r.enabled) hits.push({ x: 16, y, w: LOGICAL_WIDTH - 32, h: hh, id: r.id });
-    y += hh + 3;
-  }
-  const cb = scene.add.rectangle(16, y + 2, LOGICAL_WIDTH - 32, 16, 0xffffff, 1).setOrigin(0, 0).setScrollFactor(0).setDepth(depth + 2).setStrokeStyle(1, color('outline'));
-  const ct = addPixelText(scene, 0, 0, closeLabel, { role: 'label', color: color('outline') }).setScrollFactor(0).setDepth(depth + 3);
-  placeText(ct, LOGICAL_WIDTH / 2, y + 10, 0.5, 0.5);
-  objs.push(cb, ct);
-  hits.push({ x: 16, y: y + 2, w: LOGICAL_WIDTH - 32, h: 16, id: null });
-  const destroy = () => { for (const o of objs) o.destroy(); };
+    setWrap(t, LOGICAL_WIDTH - (r.icon ? 56 : 44));
+    return t;
+  };
+  // 행 높이 미리 재기(글 높이 + 위아래 여백 4)
+  const heights = rows.map((r) => { const t = mkText(r); const h = Math.max(BTN, Math.ceil(textBox(t).h) + 8); t.destroy(); return h; });
+  const maxBody = LOGICAL_HEIGHT - 8 - HEAD - FOOT - 4;
+  const fitsAll = heights.reduce((a, h) => a + h + GAP, 0) <= maxBody;
+  // 쪽 나누기(쪽 넘김 줄 BTN+GAP 자리를 뺀 높이로 욕심껏 채움)
+  const pages: number[][] = [];
+  const room = fitsAll ? maxBody : maxBody - BTN - GAP;
+  let cur: number[] = [], used = 0;
+  heights.forEach((h, i) => {
+    if (cur.length > 0 && used + h + GAP > room) { pages.push(cur); cur = []; used = 0; }
+    cur.push(i); used += h + GAP;
+  });
+  if (cur.length > 0 || pages.length === 0) pages.push(cur);
+  let page = 0;
+  let objs: Phaser.GameObjects.GameObject[] = [];
+  let hits: { x: number; y: number; w: number; h: number; id: string | null | number }[] = [];
+  const destroy = () => { for (const o of objs) o.destroy(); objs = []; hits = []; };
+  const draw = () => {
+    destroy();
+    const idx = pages[page] ?? [];
+    const multi = pages.length > 1;
+    const body = idx.reduce((a, i) => a + heights[i]! + GAP, 0) + (multi ? BTN + GAP : 0);
+    const height = Math.min(HEAD + body + FOOT, LOGICAL_HEIGHT - 8);
+    const top = Math.max(4, Math.round((LOGICAL_HEIGHT - height) / 2));
+    objs.push(...modalPanel(scene, top, height, depth));
+    const tt = addPixelText(scene, 0, 0, title, { role: 'label', color: color('outline'), align: 'center' }).setDepth(depth + 2).setScrollFactor(0);
+    setWrap(tt, LOGICAL_WIDTH - 32); placeText(tt, LOGICAL_WIDTH / 2, top + 6, 0.5, 0); objs.push(tt);
+    let y = top + HEAD;
+    for (const i of idx) {
+      const r = rows[i]!, hh = heights[i]!;
+      const bg = scene.add.rectangle(16, y, W, hh, 0xffffff, 1).setOrigin(0, 0).setScrollFactor(0).setDepth(depth + 2).setStrokeStyle(1, color(r.enabled ? 'outline' : 'mid'));
+      objs.push(bg);
+      const ic = r.icon ? addArt(scene, 24, y + hh / 2, [r.icon, `ui/${r.icon}`], depth + 3) : null;
+      if (ic) objs.push(ic);
+      const t = mkText(r);
+      placeText(t, r.icon ? 34 : 22, y + hh / 2, 0, 0.5);
+      objs.push(t);
+      if (r.enabled) hits.push({ x: 16, y, w: W, h: hh, id: r.id });
+      y += hh + GAP;
+    }
+    if (multi) {
+      const half = Math.floor(W / 3);
+      const mk = (x: number, w: number, label: string, on: boolean) => {
+        const bg = scene.add.rectangle(x, y, w, BTN, 0xffffff, 1).setOrigin(0, 0).setScrollFactor(0).setDepth(depth + 2).setStrokeStyle(1, color(on ? 'outline' : 'mid'));
+        const t = addPixelText(scene, 0, 0, label, { role: 'label', color: color(on ? 'outline' : 'mid') }).setScrollFactor(0).setDepth(depth + 3);
+        placeText(t, x + w / 2, y + BTN / 2, 0.5, 0.5);
+        objs.push(bg, t);
+      };
+      mk(16, half, '<', page > 0);
+      const pt = addPixelText(scene, 0, 0, `${page + 1}/${pages.length}`, { role: 'label', color: color('outline') }).setScrollFactor(0).setDepth(depth + 3);
+      placeText(pt, LOGICAL_WIDTH / 2, y + BTN / 2, 0.5, 0.5); objs.push(pt);
+      mk(16 + W - half, half, '>', page < pages.length - 1);
+      if (page > 0) hits.push({ x: 16, y, w: half, h: BTN, id: -1 });
+      if (page < pages.length - 1) hits.push({ x: 16 + W - half, y, w: half, h: BTN, id: 1 });
+      y += BTN + GAP;
+    }
+    const cb = scene.add.rectangle(16, y + 2, W, BTN, 0xffffff, 1).setOrigin(0, 0).setScrollFactor(0).setDepth(depth + 2).setStrokeStyle(1, color('outline'));
+    const ct = addPixelText(scene, 0, 0, closeLabel, { role: 'label', color: color('outline') }).setScrollFactor(0).setDepth(depth + 3);
+    placeText(ct, LOGICAL_WIDTH / 2, y + 2 + BTN / 2, 0.5, 0.5);
+    objs.push(cb, ct);
+    hits.push({ x: 16, y: y + 2, w: W, h: BTN, id: null });
+  };
+  draw();
   return {
     hit: (px, py) => {
       const hh = hits.find((b) => px >= b.x && px < b.x + b.w && py >= b.y && py < b.y + b.h);
       if (!hh) return true;
+      if (typeof hh.id === 'number') { page = Math.max(0, Math.min(pages.length - 1, page + hh.id)); draw(); return true; }
       destroy();
       if (hh.id === null) onClose(); else onPick(hh.id);
       return true;
