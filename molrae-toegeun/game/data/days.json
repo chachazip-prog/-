@@ -926,7 +926,8 @@
       "_comment": "마지막 미션도 퇴근 22초 전에는 열려서 끝낼 시간이 있음",
       "budgetCheck": {
         "enabled": true,
-        "minRequired": 2,
+        "minRequired": 1,
+        "_t254MinRequiredNote": "T-254: 2→1. 과장 대표님 날(근무 23초, 순시로 12.5초 정지)에 필수 2 + 할당량 5.6초는 예산상 불가능(need ≈ 35초)해 31~40일 위장 칼퇴 2.5%, 별 1 퇴근 60%였음(의도 아님: 과장 승진 별 22/최대 39라 진행이 막힘). 코드가 대표님 날 필수를 최소 2로 올리므로 예산 검사 하한으로만 낮출 수 있음. 16일 이후 예산 초과 날은 필수 1이 됨. 📐 qa168 40시드 위장 칼퇴: 16~30일 36.7→49.5%(적발 5.7→7.7%), 31~40일 2.5→44.2%. 1~15일(수작업 날) 불변. 🧪 QA: 16일 이후 각 날 need ≤ 근무 구간 또는 필수 1",
         "minSlackSec": 0,
         "onOver": "drop_required",
         "expectedSecFrom": "ranks.budgetModel.missionExpectedSec",
