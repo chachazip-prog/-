@@ -296,7 +296,9 @@
       "floorStoreMax": 60,
       "retentionDays": 14,
       "_note": "📐 층마다 60장까지 저장, 넘으면 (도움 수, 최신) 낮은 것부터 삭제. 14일 뒤 cron 삭제(D-198). 도전장 30일보다 짧게: 쪽지는 층에 쌓이는 정보라 오래 두면 새 쪽지가 보일 기회가 줄어듦"
-    }
+    },
+    "facilityDoorExcludeTiles": 2,
+    "_bug049": "BUG-049: 시설(화장실·탈의실) 문 반경 2칸은 쪽지 후보에서 제외(성별 시설 연상 방지, D-087)."
   },
   "counter": {
     "enabled": false,
