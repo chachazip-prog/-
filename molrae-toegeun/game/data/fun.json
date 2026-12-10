@@ -5,7 +5,14 @@
     "enabled": true,
     "fromDay": 1,
     "_designNote": "F1 '갸웃': 상사가 봤지만 위장으로 버팀(시선 구간 내내 손 뗀 상태 + 의심 상승 0) → 상사 '?' + 대사 + 플레이어 땀방울. 목표 하루 3~6회(fun-review §5-3). 📐 T-198 실측(위장 봇): 버팀 원본 1~5일 5.7회(선배 5.5), 6~15일 4.4회(팀장 4.2), 16~30일 4.8회 → 한 상사가 대부분이라 액터 상한이 실제 횟수를 정함. 액터 4 · 하루 6 · 간격 3초면 약 3.5~4.5회. minSeenSec 0.3 = 콘이 스치기만 한 0.1~0.2초 접촉은 '봤다'로 읽히지 않아 제외(리액션이 뜬금없음). 🧪 QA: 위장 봇 하루 shrugs 평균 3~6, 같은 대사 연속 0",
-    "actors": ["senior", "team_lead", "director", "ceo", "hr_inspector", "security_guard"],
+    "actors": [
+      "senior",
+      "team_lead",
+      "director",
+      "ceo",
+      "hr_inspector",
+      "security_guard"
+    ],
     "maxPerActorPerDay": 4,
     "maxPerDay": 6,
     "minSeenSec": 0.3,
@@ -13,13 +20,48 @@
     "bubbleSec": 1.6,
     "markSec": 1.2,
     "lineKeys": {
-      "senior": ["shrug.senior.1", "shrug.senior.2", "shrug.senior.3", "shrug.senior.4", "shrug.senior.5"],
-      "team_lead": ["shrug.team_lead.1", "shrug.team_lead.2", "shrug.team_lead.3", "shrug.team_lead.4", "shrug.team_lead.5"],
-      "director": ["shrug.director.1", "shrug.director.2", "shrug.director.3", "shrug.director.4"],
-      "ceo": ["shrug.ceo.1", "shrug.ceo.2", "shrug.ceo.3", "shrug.ceo.4"],
-      "hr_inspector": ["shrug.hr_inspector.1", "shrug.hr_inspector.2", "shrug.hr_inspector.3", "shrug.hr_inspector.4"],
-      "security_guard": ["shrug.security_guard.1", "shrug.security_guard.2", "shrug.security_guard.3", "shrug.security_guard.4"],
-      "default": ["shrug.default.1", "shrug.default.2"]
+      "senior": [
+        "shrug.senior.1",
+        "shrug.senior.2",
+        "shrug.senior.3",
+        "shrug.senior.4",
+        "shrug.senior.5"
+      ],
+      "team_lead": [
+        "shrug.team_lead.1",
+        "shrug.team_lead.2",
+        "shrug.team_lead.3",
+        "shrug.team_lead.4",
+        "shrug.team_lead.5"
+      ],
+      "director": [
+        "shrug.director.1",
+        "shrug.director.2",
+        "shrug.director.3",
+        "shrug.director.4"
+      ],
+      "ceo": [
+        "shrug.ceo.1",
+        "shrug.ceo.2",
+        "shrug.ceo.3",
+        "shrug.ceo.4"
+      ],
+      "hr_inspector": [
+        "shrug.hr_inspector.1",
+        "shrug.hr_inspector.2",
+        "shrug.hr_inspector.3",
+        "shrug.hr_inspector.4"
+      ],
+      "security_guard": [
+        "shrug.security_guard.1",
+        "shrug.security_guard.2",
+        "shrug.security_guard.3",
+        "shrug.security_guard.4"
+      ],
+      "default": [
+        "shrug.default.1",
+        "shrug.default.2"
+      ]
     },
     "sfx": {
       "senior": "sfx_puzzled_senior",
@@ -72,31 +114,378 @@
     "fromDay": 1,
     "_designNote": "F5 결과 화면 맨 위 한 줄. priority가 가장 큰 규칙 1개(같으면 위쪽). 실패 결과(적발·야근·찝찝)도 웃기게 한 줄. {n} = nStat(없으면 첫 조건 stat). 성공 규칙은 stars ≥ 2를 함께 걸어 실패 날에 칭찬이 뜨지 않게 함. 문턱은 T-198 실측 분포에서 '흔하지 않지만 일주일에 몇 번은 보는' 수준(설계 표 design/fun-1st.md §4-1). 판정·점수 무관",
     "rules": [
-      { "id": "sneak_caught", "textKey": "hl.sneak_caught", "priority": 100, "when": [{ "stat": "outcome", "eq": "caught" }, { "stat": "sneak", "eq": 1 }] },
-      { "id": "excuse_caught", "textKey": "hl.excuse_caught", "priority": 99, "when": [{ "stat": "outcome", "eq": "caught" }, { "stat": "excuseWrong", "eq": 1 }] },
-      { "id": "caught_after_endure", "textKey": "hl.caught_after_endure", "priority": 95, "when": [{ "stat": "outcome", "eq": "caught" }, { "stat": "endured", "gte": 3 }], "nStat": "endured" },
-      { "id": "caught", "textKey": "hl.caught", "priority": 90, "when": [{ "stat": "outcome", "eq": "caught" }] },
-      { "id": "gate_lost", "textKey": "hl.gate_lost", "priority": 89, "when": [{ "stat": "outcome", "eq": "overtime" }, { "stat": "gateFails", "gte": 3 }] },
-      { "id": "overtime", "textKey": "hl.overtime", "priority": 88, "when": [{ "stat": "outcome", "eq": "overtime" }] },
-      { "id": "leave_short", "textKey": "hl.leave_short", "priority": 87, "when": [{ "stat": "outcome", "eq": "leave_short" }], "nStat": "missionsDone" },
-      { "id": "eye_contact", "textKey": "hl.eye_contact", "priority": 80, "when": [{ "stat": "eyeContact", "eq": 1 }, { "stat": "stars", "gte": 2 }] },
-      { "id": "excuse_ok", "textKey": "hl.excuse_ok", "priority": 79, "when": [{ "stat": "excuseOk", "eq": 1 }, { "stat": "stars", "gte": 2 }] },
-      { "id": "sneak_big", "textKey": "hl.sneak_big", "priority": 78, "when": [{ "stat": "sneak", "eq": 1 }, { "stat": "stars", "gte": 2 }, { "stat": "sneakBonus", "gte": 60 }], "nStat": "sneakBonus" },
-      { "id": "safe_master", "textKey": "hl.safe_master", "priority": 75, "when": [{ "stat": "closeCalls", "gte": 3 }, { "stat": "stars", "gte": 2 }] },
-      { "id": "combo", "textKey": "hl.combo", "priority": 72, "when": [{ "stat": "comboMax", "gte": 3 }, { "stat": "stars", "gte": 2 }], "nStat": "comboMax" },
-      { "id": "lead_fooled", "textKey": "hl.lead_fooled", "priority": 70, "when": [{ "stat": "enduredBy.team_lead", "gte": 5 }, { "stat": "stars", "gte": 2 }] },
-      { "id": "senior_fooled", "textKey": "hl.senior_fooled", "priority": 69, "when": [{ "stat": "enduredBy.senior", "gte": 6 }, { "stat": "stars", "gte": 2 }] },
-      { "id": "director_fooled", "textKey": "hl.director_fooled", "priority": 68, "when": [{ "stat": "enduredBy.director", "gte": 2 }, { "stat": "stars", "gte": 2 }] },
-      { "id": "hr_fooled", "textKey": "hl.hr_fooled", "priority": 67, "when": [{ "stat": "enduredBy.hr_inspector", "gte": 2 }, { "stat": "stars", "gte": 2 }] },
-      { "id": "invisible", "textKey": "hl.invisible", "priority": 65, "when": [{ "stat": "peakSuspicionPct", "lte": 5 }, { "stat": "stars", "eq": 3 }, { "stat": "day", "gte": 6 }], "nStat": "peakSuspicionPct" },
-      { "id": "back_pass", "textKey": "hl.back_pass", "priority": 62, "when": [{ "stat": "backPasses", "gte": 2 }, { "stat": "stars", "gte": 2 }], "nStat": "backPasses" },
-      { "id": "talk_dodger", "textKey": "hl.talk_dodger", "priority": 60, "when": [{ "stat": "talkDodged", "gte": 2 }, { "stat": "stars", "gte": 2 }] },
-      { "id": "sneak", "textKey": "hl.sneak", "priority": 58, "when": [{ "stat": "sneak", "eq": 1 }, { "stat": "stars", "gte": 2 }], "nStat": "sneakBonus" },
-      { "id": "busy", "textKey": "hl.busy", "priority": 55, "when": [{ "stat": "missionsDone", "gte": 3 }, { "stat": "stars", "gte": 2 }] },
-      { "id": "safe_once", "textKey": "hl.safe_once", "priority": 50, "when": [{ "stat": "closeCalls", "gte": 1 }, { "stat": "stars", "gte": 2 }] },
-      { "id": "endured", "textKey": "hl.endured", "priority": 45, "when": [{ "stat": "endured", "gte": 3 }, { "stat": "stars", "gte": 2 }] },
-      { "id": "perfect", "textKey": "hl.perfect", "priority": 40, "when": [{ "stat": "stars", "eq": 3 }], "nStat": "peakSuspicionPct" },
-      { "id": "leave", "textKey": "hl.leave", "priority": 10, "when": [{ "stat": "stars", "gte": 2 }], "nStat": "missionsDone" }
+      {
+        "id": "sneak_caught",
+        "textKey": "hl.sneak_caught",
+        "priority": 100,
+        "when": [
+          {
+            "stat": "outcome",
+            "eq": "caught"
+          },
+          {
+            "stat": "sneak",
+            "eq": 1
+          }
+        ]
+      },
+      {
+        "id": "excuse_caught",
+        "textKey": "hl.excuse_caught",
+        "priority": 99,
+        "when": [
+          {
+            "stat": "outcome",
+            "eq": "caught"
+          },
+          {
+            "stat": "excuseWrong",
+            "eq": 1
+          }
+        ]
+      },
+      {
+        "id": "caught_after_endure",
+        "textKey": "hl.caught_after_endure",
+        "priority": 95,
+        "when": [
+          {
+            "stat": "outcome",
+            "eq": "caught"
+          },
+          {
+            "stat": "endured",
+            "gte": 3
+          }
+        ],
+        "nStat": "endured"
+      },
+      {
+        "id": "caught",
+        "textKey": "hl.caught",
+        "priority": 90,
+        "when": [
+          {
+            "stat": "outcome",
+            "eq": "caught"
+          }
+        ]
+      },
+      {
+        "id": "gate_lost",
+        "textKey": "hl.gate_lost",
+        "priority": 89,
+        "when": [
+          {
+            "stat": "outcome",
+            "eq": "overtime"
+          },
+          {
+            "stat": "gateFails",
+            "gte": 3
+          }
+        ]
+      },
+      {
+        "id": "overtime",
+        "textKey": "hl.overtime",
+        "priority": 88,
+        "when": [
+          {
+            "stat": "outcome",
+            "eq": "overtime"
+          }
+        ]
+      },
+      {
+        "id": "leave_short",
+        "textKey": "hl.leave_short",
+        "priority": 87,
+        "when": [
+          {
+            "stat": "outcome",
+            "eq": "leave_short"
+          }
+        ],
+        "nStat": "missionsDone"
+      },
+      {
+        "id": "eye_contact",
+        "textKey": "hl.eye_contact",
+        "priority": 80,
+        "when": [
+          {
+            "stat": "eyeContact",
+            "eq": 1
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ]
+      },
+      {
+        "id": "excuse_ok",
+        "textKey": "hl.excuse_ok",
+        "priority": 79,
+        "when": [
+          {
+            "stat": "excuseOk",
+            "eq": 1
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ]
+      },
+      {
+        "id": "sneak_big",
+        "textKey": "hl.sneak_big",
+        "priority": 78,
+        "when": [
+          {
+            "stat": "sneak",
+            "eq": 1
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          },
+          {
+            "stat": "sneakBonus",
+            "gte": 60
+          }
+        ],
+        "nStat": "sneakBonus"
+      },
+      {
+        "id": "safe_master",
+        "textKey": "hl.safe_master",
+        "priority": 75,
+        "when": [
+          {
+            "stat": "closeCalls",
+            "gte": 3
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ]
+      },
+      {
+        "id": "combo",
+        "textKey": "hl.combo",
+        "priority": 72,
+        "when": [
+          {
+            "stat": "comboMax",
+            "gte": 3
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ],
+        "nStat": "comboMax"
+      },
+      {
+        "id": "lead_fooled",
+        "textKey": "hl.lead_fooled",
+        "priority": 70,
+        "when": [
+          {
+            "stat": "enduredBy.team_lead",
+            "gte": 5
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ]
+      },
+      {
+        "id": "senior_fooled",
+        "textKey": "hl.senior_fooled",
+        "priority": 69,
+        "when": [
+          {
+            "stat": "enduredBy.senior",
+            "gte": 6
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ]
+      },
+      {
+        "id": "director_fooled",
+        "textKey": "hl.director_fooled",
+        "priority": 68,
+        "when": [
+          {
+            "stat": "enduredBy.director",
+            "gte": 2
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ]
+      },
+      {
+        "id": "hr_fooled",
+        "textKey": "hl.hr_fooled",
+        "priority": 67,
+        "when": [
+          {
+            "stat": "enduredBy.hr_inspector",
+            "gte": 2
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ]
+      },
+      {
+        "id": "invisible",
+        "textKey": "hl.invisible",
+        "priority": 65,
+        "when": [
+          {
+            "stat": "peakSuspicionPct",
+            "lte": 5
+          },
+          {
+            "stat": "stars",
+            "eq": 3
+          },
+          {
+            "stat": "day",
+            "gte": 6
+          }
+        ],
+        "nStat": "peakSuspicionPct"
+      },
+      {
+        "id": "back_pass",
+        "textKey": "hl.back_pass",
+        "priority": 62,
+        "when": [
+          {
+            "stat": "backPasses",
+            "gte": 2
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ],
+        "nStat": "backPasses"
+      },
+      {
+        "id": "talk_dodger",
+        "textKey": "hl.talk_dodger",
+        "priority": 60,
+        "when": [
+          {
+            "stat": "talkDodged",
+            "gte": 2
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ]
+      },
+      {
+        "id": "sneak",
+        "textKey": "hl.sneak",
+        "priority": 58,
+        "when": [
+          {
+            "stat": "sneak",
+            "eq": 1
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ],
+        "nStat": "sneakBonus"
+      },
+      {
+        "id": "busy",
+        "textKey": "hl.busy",
+        "priority": 55,
+        "when": [
+          {
+            "stat": "missionsDone",
+            "gte": 3
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ]
+      },
+      {
+        "id": "safe_once",
+        "textKey": "hl.safe_once",
+        "priority": 50,
+        "when": [
+          {
+            "stat": "closeCalls",
+            "gte": 1
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ]
+      },
+      {
+        "id": "endured",
+        "textKey": "hl.endured",
+        "priority": 45,
+        "when": [
+          {
+            "stat": "endured",
+            "gte": 3
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ]
+      },
+      {
+        "id": "perfect",
+        "textKey": "hl.perfect",
+        "priority": 40,
+        "when": [
+          {
+            "stat": "stars",
+            "eq": 3
+          }
+        ],
+        "nStat": "peakSuspicionPct"
+      },
+      {
+        "id": "leave",
+        "textKey": "hl.leave",
+        "priority": 10,
+        "when": [
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ],
+        "nStat": "missionsDone"
+      }
     ],
     "fallbackKey": "hl.default"
   },
@@ -107,28 +496,362 @@
     "maxShown": 1,
     "badgeFrame": "ui/title_ribbon",
     "list": [
-      { "id": "first_leave", "nameKey": "title.first_leave.name", "descKey": "title.first_leave.desc", "priority": 5, "when": [{ "stat": "stars", "gte": 2 }] },
-      { "id": "caught_laugh", "nameKey": "title.caught_laugh.name", "descKey": "title.caught_laugh.desc", "priority": 6, "when": [{ "stat": "outcome", "eq": "caught" }] },
-      { "id": "overtime_memory", "nameKey": "title.overtime_memory.name", "descKey": "title.overtime_memory.desc", "priority": 6, "when": [{ "stat": "outcome", "eq": "overtime" }] },
-      { "id": "safe_debut", "nameKey": "title.safe_debut.name", "descKey": "title.safe_debut.desc", "priority": 10, "when": [{ "stat": "closeCalls", "gte": 1 }, { "stat": "stars", "gte": 2 }] },
-      { "id": "safe_master", "nameKey": "title.safe_master.name", "descKey": "title.safe_master.desc", "priority": 40, "when": [{ "stat": "closeCalls", "gte": 3 }, { "stat": "stars", "gte": 2 }] },
-      { "id": "poker_face", "nameKey": "title.poker_face.name", "descKey": "title.poker_face.desc", "priority": 30, "when": [{ "stat": "endured", "gte": 6 }, { "stat": "stars", "gte": 2 }] },
-      { "id": "lead_expert", "nameKey": "title.lead_expert.name", "descKey": "title.lead_expert.desc", "priority": 35, "when": [{ "stat": "enduredBy.team_lead", "gte": 6 }, { "stat": "stars", "gte": 2 }] },
-      { "id": "senior_pass", "nameKey": "title.senior_pass.name", "descKey": "title.senior_pass.desc", "priority": 20, "when": [{ "stat": "enduredBy.senior", "gte": 7 }, { "stat": "stars", "gte": 2 }] },
-      { "id": "director_calm", "nameKey": "title.director_calm.name", "descKey": "title.director_calm.desc", "priority": 45, "when": [{ "stat": "enduredBy.director", "gte": 2 }, { "stat": "stars", "gte": 2 }] },
-      { "id": "hr_clean", "nameKey": "title.hr_clean.name", "descKey": "title.hr_clean.desc", "priority": 42, "when": [{ "stat": "enduredBy.hr_inspector", "gte": 2 }, { "stat": "stars", "gte": 2 }] },
-      { "id": "invisible", "nameKey": "title.invisible.name", "descKey": "title.invisible.desc", "priority": 50, "when": [{ "stat": "peakSuspicionPct", "lte": 5 }, { "stat": "stars", "eq": 3 }, { "stat": "day", "gte": 6 }] },
-      { "id": "talk_dodger", "nameKey": "title.talk_dodger.name", "descKey": "title.talk_dodger.desc", "priority": 32, "when": [{ "stat": "talkDodged", "gte": 3 }, { "stat": "stars", "gte": 2 }] },
-      { "id": "sneak_debut", "nameKey": "title.sneak_debut.name", "descKey": "title.sneak_debut.desc", "priority": 15, "when": [{ "stat": "sneak", "eq": 1 }, { "stat": "stars", "gte": 2 }] },
-      { "id": "sneak_master", "nameKey": "title.sneak_master.name", "descKey": "title.sneak_master.desc", "priority": 48, "when": [{ "stat": "sneak", "eq": 1 }, { "stat": "sneakBonus", "gte": 72 }, { "stat": "stars", "gte": 2 }] },
-      { "id": "eye_contact", "nameKey": "title.eye_contact.name", "descKey": "title.eye_contact.desc", "priority": 38, "when": [{ "stat": "eyeContact", "eq": 1 }, { "stat": "stars", "gte": 2 }] },
-      { "id": "coffee_ghost", "nameKey": "title.coffee_ghost.name", "descKey": "title.coffee_ghost.desc", "priority": 25, "when": [{ "stat": "missionDoneBy.coffee", "gte": 1 }, { "stat": "peakSuspicionPct", "lte": 10 }, { "stat": "stars", "gte": 2 }] },
-      { "id": "nap_pro", "nameKey": "title.nap_pro.name", "descKey": "title.nap_pro.desc", "priority": 24, "when": [{ "stat": "missionDoneBy.nap", "gte": 1 }, { "stat": "stars", "eq": 3 }] },
-      { "id": "cart_fairy", "nameKey": "title.cart_fairy.name", "descKey": "title.cart_fairy.desc", "priority": 23, "when": [{ "stat": "missionDoneBy.shopping", "gte": 1 }, { "stat": "stars", "eq": 3 }] },
-      { "id": "snack_silent", "nameKey": "title.snack_silent.name", "descKey": "title.snack_silent.desc", "priority": 22, "when": [{ "stat": "missionDoneBy.snack", "gte": 1 }, { "stat": "stars", "eq": 3 }] },
-      { "id": "combo_master", "nameKey": "title.combo_master.name", "descKey": "title.combo_master.desc", "priority": 33, "when": [{ "stat": "comboMax", "gte": 3 }, { "stat": "stars", "gte": 2 }] },
-      { "id": "back_pass", "nameKey": "title.back_pass.name", "descKey": "title.back_pass.desc", "priority": 36, "when": [{ "stat": "backPasses", "gte": 3 }, { "stat": "stars", "gte": 2 }] },
-      { "id": "busy_bee", "nameKey": "title.busy_bee.name", "descKey": "title.busy_bee.desc", "priority": 28, "when": [{ "stat": "missionsDone", "gte": 3 }, { "stat": "missionsFailed", "lte": 0 }, { "stat": "stars", "gte": 2 }] }
+      {
+        "id": "first_leave",
+        "nameKey": "title.first_leave.name",
+        "descKey": "title.first_leave.desc",
+        "priority": 5,
+        "when": [
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ]
+      },
+      {
+        "id": "caught_laugh",
+        "nameKey": "title.caught_laugh.name",
+        "descKey": "title.caught_laugh.desc",
+        "priority": 6,
+        "when": [
+          {
+            "stat": "outcome",
+            "eq": "caught"
+          }
+        ]
+      },
+      {
+        "id": "overtime_memory",
+        "nameKey": "title.overtime_memory.name",
+        "descKey": "title.overtime_memory.desc",
+        "priority": 6,
+        "when": [
+          {
+            "stat": "outcome",
+            "eq": "overtime"
+          }
+        ]
+      },
+      {
+        "id": "safe_debut",
+        "nameKey": "title.safe_debut.name",
+        "descKey": "title.safe_debut.desc",
+        "priority": 10,
+        "when": [
+          {
+            "stat": "closeCalls",
+            "gte": 1
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ]
+      },
+      {
+        "id": "safe_master",
+        "nameKey": "title.safe_master.name",
+        "descKey": "title.safe_master.desc",
+        "priority": 40,
+        "when": [
+          {
+            "stat": "closeCalls",
+            "gte": 3
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ]
+      },
+      {
+        "id": "poker_face",
+        "nameKey": "title.poker_face.name",
+        "descKey": "title.poker_face.desc",
+        "priority": 30,
+        "when": [
+          {
+            "stat": "endured",
+            "gte": 6
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ]
+      },
+      {
+        "id": "lead_expert",
+        "nameKey": "title.lead_expert.name",
+        "descKey": "title.lead_expert.desc",
+        "priority": 35,
+        "when": [
+          {
+            "stat": "enduredBy.team_lead",
+            "gte": 6
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ]
+      },
+      {
+        "id": "senior_pass",
+        "nameKey": "title.senior_pass.name",
+        "descKey": "title.senior_pass.desc",
+        "priority": 20,
+        "when": [
+          {
+            "stat": "enduredBy.senior",
+            "gte": 7
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ]
+      },
+      {
+        "id": "director_calm",
+        "nameKey": "title.director_calm.name",
+        "descKey": "title.director_calm.desc",
+        "priority": 45,
+        "when": [
+          {
+            "stat": "enduredBy.director",
+            "gte": 2
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ]
+      },
+      {
+        "id": "hr_clean",
+        "nameKey": "title.hr_clean.name",
+        "descKey": "title.hr_clean.desc",
+        "priority": 42,
+        "when": [
+          {
+            "stat": "enduredBy.hr_inspector",
+            "gte": 2
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ]
+      },
+      {
+        "id": "invisible",
+        "nameKey": "title.invisible.name",
+        "descKey": "title.invisible.desc",
+        "priority": 50,
+        "when": [
+          {
+            "stat": "peakSuspicionPct",
+            "lte": 5
+          },
+          {
+            "stat": "stars",
+            "eq": 3
+          },
+          {
+            "stat": "day",
+            "gte": 6
+          }
+        ]
+      },
+      {
+        "id": "talk_dodger",
+        "nameKey": "title.talk_dodger.name",
+        "descKey": "title.talk_dodger.desc",
+        "priority": 32,
+        "when": [
+          {
+            "stat": "talkDodged",
+            "gte": 3
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ]
+      },
+      {
+        "id": "sneak_debut",
+        "nameKey": "title.sneak_debut.name",
+        "descKey": "title.sneak_debut.desc",
+        "priority": 15,
+        "when": [
+          {
+            "stat": "sneak",
+            "eq": 1
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ]
+      },
+      {
+        "id": "sneak_master",
+        "nameKey": "title.sneak_master.name",
+        "descKey": "title.sneak_master.desc",
+        "priority": 48,
+        "when": [
+          {
+            "stat": "sneak",
+            "eq": 1
+          },
+          {
+            "stat": "sneakBonus",
+            "gte": 72
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ]
+      },
+      {
+        "id": "eye_contact",
+        "nameKey": "title.eye_contact.name",
+        "descKey": "title.eye_contact.desc",
+        "priority": 38,
+        "when": [
+          {
+            "stat": "eyeContact",
+            "eq": 1
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ]
+      },
+      {
+        "id": "coffee_ghost",
+        "nameKey": "title.coffee_ghost.name",
+        "descKey": "title.coffee_ghost.desc",
+        "priority": 25,
+        "when": [
+          {
+            "stat": "missionDoneBy.coffee",
+            "gte": 1
+          },
+          {
+            "stat": "peakSuspicionPct",
+            "lte": 10
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ]
+      },
+      {
+        "id": "nap_pro",
+        "nameKey": "title.nap_pro.name",
+        "descKey": "title.nap_pro.desc",
+        "priority": 24,
+        "when": [
+          {
+            "stat": "missionDoneBy.nap",
+            "gte": 1
+          },
+          {
+            "stat": "stars",
+            "eq": 3
+          }
+        ]
+      },
+      {
+        "id": "cart_fairy",
+        "nameKey": "title.cart_fairy.name",
+        "descKey": "title.cart_fairy.desc",
+        "priority": 23,
+        "when": [
+          {
+            "stat": "missionDoneBy.shopping",
+            "gte": 1
+          },
+          {
+            "stat": "stars",
+            "eq": 3
+          }
+        ]
+      },
+      {
+        "id": "snack_silent",
+        "nameKey": "title.snack_silent.name",
+        "descKey": "title.snack_silent.desc",
+        "priority": 22,
+        "when": [
+          {
+            "stat": "missionDoneBy.snack",
+            "gte": 1
+          },
+          {
+            "stat": "stars",
+            "eq": 3
+          }
+        ]
+      },
+      {
+        "id": "combo_master",
+        "nameKey": "title.combo_master.name",
+        "descKey": "title.combo_master.desc",
+        "priority": 33,
+        "when": [
+          {
+            "stat": "comboMax",
+            "gte": 3
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ]
+      },
+      {
+        "id": "back_pass",
+        "nameKey": "title.back_pass.name",
+        "descKey": "title.back_pass.desc",
+        "priority": 36,
+        "when": [
+          {
+            "stat": "backPasses",
+            "gte": 3
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ]
+      },
+      {
+        "id": "busy_bee",
+        "nameKey": "title.busy_bee.name",
+        "descKey": "title.busy_bee.desc",
+        "priority": 28,
+        "when": [
+          {
+            "stat": "missionsDone",
+            "gte": 3
+          },
+          {
+            "stat": "missionsFailed",
+            "lte": 0
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ]
+      }
     ]
   },
   "combo": {
@@ -479,7 +1202,36 @@
     "enabled": true,
     "_note": "T-227(tension-spec §3) 🔧 개발 미구현. 퇴근 시작 때 엘리베이터 출발 시각을 보여 주고 카운트다운. 타면 대기 짧음, 놓치면 다음 엘리베이터까지 대기 + 퇴근하는 팀장이 로비로 옴(적발 없음, 어색한 동승). 게이트 뒤 로비 안전(safeAfterGate) 불변",
     "replacesWaitSecRange": true,
-    "departByRank": { "intern": { "pathMul": 1.0, "extraSec": 4.0 }, "staff": { "pathMul": 1.0, "extraSec": 6.0 }, "assistant_manager": { "pathMul": 1.0, "extraSec": 10.0 }, "manager": { "pathMul": 1.0, "extraSec": 8.5 }, "deputy_general_manager": { "pathMul": 1.0, "extraSec": 13.5 }, "general_manager": { "pathMul": 1.0, "extraSec": 13.5 }, "executive": { "pathMul": 1.0, "extraSec": 13.5 } },
+    "departByRank": {
+      "intern": {
+        "pathMul": 1.0,
+        "extraSec": 4.0
+      },
+      "staff": {
+        "pathMul": 1.0,
+        "extraSec": 6.0
+      },
+      "assistant_manager": {
+        "pathMul": 1.0,
+        "extraSec": 10.0
+      },
+      "manager": {
+        "pathMul": 1.0,
+        "extraSec": 8.5
+      },
+      "deputy_general_manager": {
+        "pathMul": 1.0,
+        "extraSec": 13.5
+      },
+      "general_manager": {
+        "pathMul": 1.0,
+        "extraSec": 13.5
+      },
+      "executive": {
+        "pathMul": 1.0,
+        "extraSec": 13.5
+      }
+    },
     "_t239Note": "T-239: 사원 5.0→6.0, 대리 7.5→10.0, 과장 13.5→12.0(차장 이상 13.5 그대로). 놓치면 대기 3.5초·타면 0.8초라 여유를 늘리면 판도 짧아짐. 퇴근 방해·걷기 멈춤이 많은 날(13·19·21·24·25·27일)에 몰리던 놓침을 줄여 일차대 편차 완화. 📐 qa168 40시드 위장 봇 탑승률: 6~10일 71.6→77.3%, 11~15일 51.5→71.0%, 16~20일 76.5→87.2%, 21~25일 44.7→65.8%, 26~30일 85.9→88.2%, 11~30일 63.8→77.8%. 직급 하나에 날별 거리·방해가 섞여 있어 직급값만으로는 이 이상 균일화 불가(남은 편차는 날 구성 차이). 🧪 QA: 일차대별 탑승률 60~90%",
     "_t254Note": "T-254: 인턴 4.5→4.0, 과장 12.0→8.5, 놓침 대기 3.5→3.0초(팀장 도착 2.0초·전조 0.6초 그대로 들어감). 과장 근무 31초·퇴근 방해 1개와 함께 측정. 📐 qa168 40시드 위장 봇 탑승률: 1~5일 81→71.3%, 6~10일 77.3%, 11~15일 71.0%, 16~20일 87.2%, 21~25일 64.9%, 26~30일 88.2→81.3%, 31~40일 91.9→66.4%, 전체 81.2→73.2%. 사원 5.5·대리 9.0도 측정했으나 11~15일 60.9%·21~25일 52.0%로 구간 편차가 커져 기각. 남은 편차는 날마다 고정된 퇴근 방해(있는 날 30~45%, 없는 날 90~100%)에서 오며 직급 값으로는 못 줄임 → 출발 시각에 그날 퇴근 방해 예약분을 더하는 개발 후속 제안. 🧪 QA: 전체 약 70%, 일차대별 60~90%",
     "_departByRankNote": "T-236(판 단축): 인턴 4.5·사원 5.0·대리 7.5·과장 이상 13.5(위장 봇 10시드 기준 구간별 약 65~80%). 이전: T-234 🔧 신규 제안(BUG-045, 코드가 읽기 전엔 departAfterLeaveStart 그대로). 탑승률 차이는 거리가 아니라 직급별 퇴근 방해(대리~)에서 생김 → pathMul·extraSec 공통값으로는 균일화 불가(pathMul 1.0~1.8·extraSec 0~9 실측, 위장 봇 8시드: 1~15일은 늘 85~100%, 21~30일은 21~55%). 직급별 extraSec 추정(pathMul 1.0): 인턴·사원 5~5.5초에서 약 80%, 대리 6초 61%·9초 82% → 8, 과장 이상 9초 55% → 11(미측정 직급은 과장 값). 구현 후 재측정해 70% ±10으로 맞춤",
@@ -508,7 +1260,9 @@
       "countdownKey": "elevator.countdown",
       "warnUnderSec": 5,
       "blinkHz": 2
-    }
+    },
+    "leaveInterruptSec": 0,
+    "_d202": "D-202: 퇴근 방해 시간 가산은 효과 미미(표준편차 22.4→19.6)·전체 탑승률 상승(73→79%)이라 0으로 끔. 일차 편차 주원인은 맵·동선 차이."
   },
   "tensionAudio": {
     "enabled": true,

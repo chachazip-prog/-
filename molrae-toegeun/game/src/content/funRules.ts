@@ -288,9 +288,19 @@ function markedOf(b: O): MarkedDef {
   };
 }
 
-function elevatorRushOf(b: O): ElevatorRushDef {
+function elevatorRushOf(b: O, tables: Readonly<Record<string, unknown>>): ElevatorRushDef {
   const d = obj(b['departAfterLeaveStart']), m = obj(b['missed']), c = obj(b['caught']), h = obj(b['hud']);
+  // T-257: 퇴근 방해 예약분. [임시] 데이터 키 elevatorRush.leaveInterruptSec·leaveInterruptExclude가 없으면 budgetModel 값
+  const perBudget = num(obj(obj(tables['ranks'])['budgetModel'])['perLeaveInterruptSec'], 1.7);
+  const li = b['leaveInterruptSec'];
+  const liObj = typeof li === 'object' && li !== null && !Array.isArray(li) ? obj(li) : null;
+  const liDefault = Math.max(0, typeof li === 'number' ? li : liObj ? num(liObj['default'], perBudget) : perBudget);
+  const liById: Record<string, number> = {};
+  if (liObj) for (const [k, v] of Object.entries(obj(liObj['byId']))) if (typeof v === 'number') liById[k] = Math.max(0, v);
+  const ex = b['leaveInterruptExclude'];
   return {
+    leaveInterruptSecDefault: liDefault, leaveInterruptSecById: liById,
+    leaveInterruptExclude: Array.isArray(ex) ? ex.filter((x): x is string => typeof x === 'string') : ['talk_stop'],
     includePack: d['packSec'] !== false, pathMul: Math.max(1, num(d['pathMul'], 1.35)), extraSec: Math.max(0, num(d['extraSec'], 3)),
     departByRank: Object.fromEntries(Object.entries(obj(b['departByRank'])).map(([k, v]) => {
       const o = obj(v), e: { pathMul?: number; extraSec?: number } = {};
@@ -339,7 +349,7 @@ export function buildFun(tables: Readonly<Record<string, unknown>>, day: number,
   if (on(src['excuse'], day)) { const d = excuseOf(src['excuse'], warn); if (d) out.excuse = d; }
   if (on(src['tattle'], day)) out.tattle = tattleOf(src['tattle']);
   if (on(src['marked'], day)) out.marked = markedOf(src['marked']);
-  if (on(src['elevatorRush'], day)) out.elevatorRush = elevatorRushOf(src['elevatorRush']);
+  if (on(src['elevatorRush'], day)) out.elevatorRush = elevatorRushOf(src['elevatorRush'], tables);
   if (on(src['tensionAudio'], day)) out.tensionAudio = tensionAudioOf(src['tensionAudio']);
   return Object.keys(out).length > 0 ? out : undefined;
 }

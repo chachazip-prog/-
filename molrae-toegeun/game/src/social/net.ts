@@ -176,7 +176,8 @@ export async function voteHelpful(noteId: number): Promise<boolean> {
 export async function countRun(): Promise<void> {
   const p = parsePending(await st().getItem(K.pending).catch(() => null), Date.now());
   await writeJ(K.pending, { ...p, pending: p.pending + 1 });
-  void trySync();
+  // BUG-052: 동기화 완료를 기다릴 수 있게 반환(결과 화면은 응답 뒤 버튼 목록을 다시 계산)
+  await trySync();
 }
 
 export interface Reply { readonly day: number; readonly react: string; readonly success: boolean; readonly look: number; readonly nick: number; readonly at: number }
@@ -185,17 +186,26 @@ interface ReplyStore { cursor: number; list: Reply[]; unseen: number; more: numb
 export async function replies(): Promise<ReplyStore> { return readJ<ReplyStore>(K.replies, { cursor: 0, list: [], unseen: 0, more: 0, helped: 0 }); }
 export async function markRepliesSeen(): Promise<void> { const r = await replies(); await writeJ(K.replies, { ...r, unseen: 0 }); }
 
-let syncing = false;
+let syncing: Promise<void> | null = null;
 
-/** 묶음 전송: 15분에 1번·하루 4번(기기에서만 셈), 칼퇴 수·도움 표시·답장 조회를 한 번에 */
-export async function trySync(): Promise<void> {
+/**
+ * 묶음 전송: 15분에 1번·하루 4번(기기에서만 셈), 칼퇴 수·도움 표시·답장 조회를 한 번에.
+ * BUG-052: 이미 진행 중이면 그 동기화가 끝날 때까지 기다린다(전에는 바로 반환해 결과 화면이 응답 전 답장 수로 버튼을 계산)
+ */
+export function trySync(): Promise<void> {
+  if (syncing) return syncing;
+  const p = syncOnce().finally(() => { if (syncing === p) syncing = null; });
+  syncing = p;
+  return p;
+}
+
+async function syncOnce(): Promise<void> {
   const S = social();
-  if (syncing || !(S.counter.on || S.ghost.on || S.notes.on) || !(await usable())) return;
+  if (!(S.counter.on || S.ghost.on || S.notes.on) || !(await usable())) return;
   const now = Date.now();
   const p = parsePending(await st().getItem(K.pending).catch(() => null), now);
   if (!canSync(S.counter, p, now)) { await writeJ(K.pending, p); return; }
-  syncing = true;
-  try {
+  {
     const sent = batchOf(S.counter, p);
     const rs = await replies();
     const r = await call<{ today?: number; replies?: unknown[]; more?: number; helped?: number; cursor?: number } & ErrBody>('/v1/social/sync', {
@@ -216,7 +226,7 @@ export async function trySync(): Promise<void> {
       cursor: typeof r.cursor === 'number' ? r.cursor : rs.cursor, list: [...rs.list, ...fresh].slice(-50), unseen: rs.unseen + fresh.length,
       more: typeof r.more === 'number' ? r.more : rs.more, helped: typeof r.helped === 'number' ? r.helped : rs.helped,
     } satisfies ReplyStore);
-  } finally { syncing = false; }
+  }
 }
 
 /** 오늘 전국 칼퇴 수(기기 캐시 clientCacheSec, 없으면 조회만 하는 GET). 실패하면 null → 그 줄을 빼고 그림 */

@@ -1866,7 +1866,17 @@ export class DaySim {
     // T-235: 직급별 여유(departByRank)가 있으면 그 값, 없으면 공통값
     const rk = er.departByRank[this.content.rankId];
     const walk = d > 0 ? (d / speed) * (rk?.pathMul ?? er.pathMul) : 0;
-    return this.time + (from === 'pack' && er.includePack ? L.packSec : 0) + walk + L.gate.markerCycleSec + (rk?.extraSec ?? er.extraSec);
+    return this.time + (from === 'pack' && er.includePack ? L.packSec : 0) + walk + L.gate.markerCycleSec + (rk?.extraSec ?? er.extraSec) + this.leaveInterruptReserveSec(er);
+  }
+
+  /** T-257(D-201): 그날 예약된 퇴근 방해(퇴근 단계 방해, exclude id·category 제외) 1건당 여유를 더함. 퇴근 방해가 있는 날 탑승률이 떨어지는 편차 완화 */
+  private leaveInterruptReserveSec(er: NonNullable<NonNullable<DayContent['fun']>['elevatorRush']>): number {
+    let s = 0;
+    for (const int of this.content.interrupts) {
+      if (int.phase !== 'leave' || er.leaveInterruptExclude.includes(int.id) || er.leaveInterruptExclude.includes(int.category)) continue;
+      s += er.leaveInterruptSecById[int.id] ?? er.leaveInterruptSecDefault;
+    }
+    return s;
   }
 
   /** 엘리베이터 출발까지 남은 초(퇴근 중 엘리베이터 단계 전에만, 아니면 null) */

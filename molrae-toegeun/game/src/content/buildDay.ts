@@ -386,6 +386,18 @@ function aboveApproachLanyards(rules: O): readonly string[] {
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : belowApproachLanyards(rules);
 }
 
+/** T-257: 시선 유예 최소 경고 시간(초). offscreenWarning.gazeGraceSec → minLeadSecBeforeGaze → 0.4 */
+function gazeGraceSecOf(rules: O): number {
+  const ow = obj(rules['offscreenWarning']);
+  return num(ow['gazeGraceSec'], num(ow['minLeadSecBeforeGaze'], 0.4));
+}
+
+/** T-257: 화면 밖 화살표가 그려지는 사원증 줄(render/sprites edgeArrowKey와 같은 집합). offscreenWarning.arrowLanyards로 덮어쓰기 */
+function arrowLanyardsOf(rules: O): readonly string[] {
+  const v = obj(rules['offscreenWarning'])['arrowLanyards'];
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : ['boss', 'guard', 'snitch', 'hr'];
+}
+
 function lanyardOf(actor: O): string {
   if (actor['role'] === 'boss') return 'boss';
   const r = str(actor['renderRole'], 'background');
@@ -650,6 +662,9 @@ function buildDayContentBase(tables: Tables, day: number, warn: BuildWarnings = 
     // [임시] 데이터 필드(offscreenWarning.belowApproachExtraTiles)가 아직 없으면 결정문 값 2칸. 0 이하 = 끔
     ...(belowApproachExtra(rules) > 0 ? { belowApproach: { extraRangeTiles: belowApproachExtra(rules), lanyards: belowApproachLanyards(rules), includeTurnTell: includeTurnTellOf(rules), whileStill: edgeWhileStillOf(rules) } } : {}),
     // D-158(BUG-032): 화면 위쪽 대칭. offscreenWarning.aboveApproachExtraTiles·aboveApproachLanyards, 없으면 below 값
+    // T-257(D-201): 전조 ≥ 0.4초 보장(경고 연속 시간 미달 인물의 시선 유예 + 화면 밖에서 이미 보는 중 화살표).
+    // [임시] 데이터 키 offscreenWarning.gazeGraceSec(없으면 minLeadSecBeforeGaze, 그것도 없으면 0.4. 0 = 끔)·arrowLanyards·alreadyGazingArrow(기본 true)
+    ...(gazeGraceSecOf(rules) > 0 ? { gazeGrace: { minLeadSec: gazeGraceSecOf(rules), arrowLanyards: arrowLanyardsOf(rules), alreadyGazingArrow: obj(rules['offscreenWarning'])['alreadyGazingArrow'] !== false } } : {}),
     ...(aboveApproachExtra(rules) > 0 ? { aboveApproach: { extraRangeTiles: aboveApproachExtra(rules), lanyards: aboveApproachLanyards(rules), includeTurnTell: includeTurnTellOf(rules), whileStill: edgeWhileStillOf(rules) } } : {}),
   };
 
@@ -1526,5 +1541,6 @@ function buildFacility(
 /** T-212: 걷는 동료(사원증 줄 'walker')도 화면 밖 가장자리 접근 경고 대상(선행 0.4초 장치 그대로) */
 function withWalkerLanyard(r: FloorRules): FloorRules {
   const add = (e: FloorRules['belowApproach']) => (e ? { ...e, lanyards: e.lanyards.includes('walker') ? e.lanyards : [...e.lanyards, 'walker'] } : e);
-  return { ...r, ...(r.belowApproach ? { belowApproach: add(r.belowApproach)! } : {}), ...(r.aboveApproach ? { aboveApproach: add(r.aboveApproach)! } : {}) };
+  return { ...r, ...(r.belowApproach ? { belowApproach: add(r.belowApproach)! } : {}), ...(r.aboveApproach ? { aboveApproach: add(r.aboveApproach)! } : {}),
+    ...(r.gazeGrace && !r.gazeGrace.arrowLanyards.includes('walker') ? { gazeGrace: { ...r.gazeGrace, arrowLanyards: [...r.gazeGrace.arrowLanyards, 'walker'] } } : {}) };
 }

@@ -276,6 +276,14 @@ export interface ElevatorRushDef {
   readonly countdownKey: string;
   readonly warnUnderSec: number;
   readonly blinkHz: number;
+  /**
+   * T-257(D-201): 출발 시각에 더하는 그날 예약된 퇴근 방해 1건당 초. elevatorRush.leaveInterruptSec
+   * (숫자 = 모든 방해 공통, 객체 = { default, byId })가 없으면 ranks.budgetModel.perLeaveInterruptSec(1.7). 0 = 끔
+   */
+  readonly leaveInterruptSecDefault: number;
+  readonly leaveInterruptSecById: Readonly<Record<string, number>>;
+  /** 세지 않는 퇴근 방해 id 또는 category(기본 ['talk_stop']: 근접 말걸기형은 동선에 따라 안 걸리고 INT-01은 늘 예약돼 직급별 extraSec에 이미 들어 있음) */
+  readonly leaveInterruptExclude: readonly string[];
 }
 
 /** §4 심장소리·발소리(표시·소리 전용, 판정 불변) */

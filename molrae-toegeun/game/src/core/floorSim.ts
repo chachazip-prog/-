@@ -91,6 +91,13 @@ export interface FloorRules {
    * 플레이어가 위로 걷는 중)이 콘 사거리 + extraRangeTiles 안·넓은 콘 각도 안이면 'approaching'. 없으면 위쪽은 기존 동작
    */
   readonly aboveApproach?: { readonly extraRangeTiles: number; readonly lanyards: readonly string[]; /** BUG-034·D-166: 방향 전환 전조(tell) 중이면 돌아볼 방향으로 판정 */ readonly includeTurnTell?: boolean; /** D-166 ②(b): 서로 다가가는 중이 아니어도(인물 정지·플레이어 정지) 콘이 켜진 인물이 사거리 + N칸 안에서 나를 향하면 approaching */ readonly whileStill?: boolean };
+  /**
+   * T-257(D-201, 37일 화면 밖 팀장 선행 미달): '전조 ≥ minLeadSec' 보장 장치.
+   * - minLeadSec: 인물이 화면 안에 있거나 화면 밖 경고 화살표가 떠 있던 연속 시간이 이 값에 못 미치면 그 인물의 시선은 판정에서 유예(의심 상승 없음)
+   * - arrowLanyards: 화면 밖 화살표가 그려지는 사원증 줄(렌더와 같은 집합). 이 줄이 아니면 화면 밖 시간은 경고로 치지 않음
+   * - alreadyGazingArrow: 화면 밖 인물의 실제 콘(가림 반영)이 이미 플레이어를 덮고 있으면 'approaching'(화살표)
+   */
+  readonly gazeGrace?: { readonly minLeadSec: number; readonly arrowLanyards: readonly string[]; readonly alreadyGazingArrow: boolean };
 }
 
 /** DaySim 등 상위 규칙이 FloorSim 판정에 끼어드는 지점 (모두 선택) */
@@ -211,6 +218,10 @@ export class FloorSim {
   private distFieldStep = -1;
   /** T-170 패드 통계(디버그 오버레이·QA): 범프 수, 코너 보정 수 */
   readonly padStats = { bumps: 0, cornerAssists: 0 };
+  /** T-257: 인물별 '경고된(화면 안 또는 화면 밖 화살표)' 연속 시간(초). rules.gazeGrace 판정용 */
+  private warnedSec = new Map<PatrolNpc, number>();
+  /** T-257: 이번 스텝 직전에 빠진 인물(같은 인물이 제거 후 다시 추가될 때 경고 시간 이어받기) */
+  private recentlyRemoved: { npc: PatrolNpc; sec: number }[] = [];
 
   constructor(content: FloorContent, seed: string | number, opts: FloorOptions = {}) {
     this.level = content.level;
@@ -304,6 +315,9 @@ export class FloorSim {
     const n = new PatrolNpc(def, this.map, this.rng);
     this.npcs.push(n);
     this.seeing.push(false);
+    // T-257: 같은 인물(actorId)이 같은 자리에서 다시 생기면(순찰 교체 등) 경고 시간을 이어받음
+    const pre = this.recentlyRemoved.find((r) => r.npc.def.actorId !== undefined && r.npc.def.actorId === def.actorId && Math.hypot(r.npc.x - n.x, r.npc.y - n.y) < 1.01);
+    if (pre) this.warnedSec.set(n, pre.sec);
     return n;
   }
 
@@ -313,6 +327,8 @@ export class FloorSim {
     this.npcs.splice(i, 1);
     this.seeing.splice(i, 1);
     this.pathDist.delete(npc);
+    this.recentlyRemoved.push({ npc, sec: this.warnedSec.get(npc) ?? 0 });
+    this.warnedSec.delete(npc);
     if (this.talkingNpc === npc) this.talkingNpc = null;
   }
 
@@ -324,6 +340,9 @@ export class FloorSim {
     this.npcs[i] = n;
     this.seeing[i] = false;
     this.pathDist.delete(old);
+    // T-257: 같은 자리 교체 = 같은 인물. 경고 시간 이어받음
+    if (Math.hypot(old.x - n.x, old.y - n.y) < 1.01) this.warnedSec.set(n, this.warnedSec.get(old) ?? 0);
+    this.warnedSec.delete(old);
     if (this.talkingNpc === old) this.talkingNpc = null;
     return n;
   }
@@ -437,6 +456,7 @@ export class FloorSim {
     const dt = this.rules.fixedStepSec;
     this.steps++;
     this.time = this.steps * dt;
+    this.recentlyRemoved = [];
     const p = this.player;
     const wasTalked = p.mode === 'talked';
     this.handleBlocking(dt);
@@ -526,6 +546,7 @@ export class FloorSim {
     updateSuspicionRate(this.suspicion, this.rules.suspicion, mult, rate, dt, { decay: p.mode !== 'moving', stale, staleSec: this.stillExposedSec });
 
     this.updatePathDistances();
+    this.updateWarned(dt);
 
     if (this.suspicion.value >= this.rules.suspicion.max) {
       this.outcome = 'caught';
@@ -549,6 +570,7 @@ export class FloorSim {
     if (this.hooks.npcFrozen?.(npc)) return false;
     if (this.hooks.gazeAllowed && !this.hooks.gazeAllowed(npc)) return false;
     if (this.rules.offscreenSourceNoGain && this.camera && !this.camera.isOnScreen(npc.y, npc.x)) return false;
+    if (this.inGazeGrace(npc)) return false;
     return canSee(this.map, npc.pos, npc.facing, npc.cone, target);
   }
 
@@ -563,6 +585,35 @@ export class FloorSim {
     this.gazeNow = 0;
     this.stillExposedSec = 0;
     this.seeing = this.npcs.map(() => false);
+  }
+
+  /**
+   * T-257(D-201): 경고(화면 안·화면 밖 화살표) 연속 시간이 rules.gazeGrace.minLeadSec에 못 미친 인물 = 시선 판정 유예.
+   * 화면 밖에서 이미 보고 있던 상사가 스크롤로 갑자기 화면에 들어오거나, 경고 없이 콘에 들어간 경우에도 전조 ≥ minLeadSec를 보장한다
+   */
+  inGazeGrace(npc: PatrolNpc): boolean {
+    const g = this.rules.gazeGrace;
+    if (!g || g.minLeadSec <= 0) return false;
+    return (this.warnedSec.get(npc) ?? 0) < g.minLeadSec - 1e-6;
+  }
+
+  /** 렌더와 같은 기준의 '화면 밖 경고 화살표가 떠 있음'(사원증 줄이 화살표 대상이고 turning·approaching) */
+  offscreenArrowShown(npc: PatrolNpc): boolean {
+    if (this.isOnScreen(npc)) return false;
+    const g = this.rules.gazeGrace;
+    const lan = this.hooks.lanyardOf?.(npc) ?? '';
+    if (g && !g.arrowLanyards.includes(lan)) return false;
+    const th = this.threatOfNpc(npc);
+    return th === 'turning' || th === 'approaching';
+  }
+
+  /** 스텝 끝: 인물별 경고 연속 시간 갱신(rules.gazeGrace) */
+  private updateWarned(dt: number): void {
+    if (!this.rules.gazeGrace) return;
+    for (const n of this.npcs) {
+      const warned = this.isOnScreen(n) || this.offscreenArrowShown(n);
+      this.warnedSec.set(n, warned ? (this.warnedSec.get(n) ?? 0) + dt : 0);
+    }
   }
 
   /** 화면 안 여부(카메라 없으면 항상 true) */
@@ -729,6 +780,10 @@ export class FloorSim {
         && ea.lanyards.includes(this.hooks.lanyardOf?.(npc) ?? '')
         && inCone(npc.pos, turnTell ? npc.pendingFacing! : npc.facing, { range: npc.cone.range + ea.extraRangeTiles, halfAngleDeg: wide.halfAngleDeg }, pp)) return 'approaching';
     }
+    // T-257(D-201): 화면 밖에서 이미 나를 보고 있는(실제 콘·가림 반영) 경고 대상 = approaching(화살표). 화면에 들어오기 전부터 경고
+    const gg = this.rules.gazeGrace;
+    if (gg?.alreadyGazingArrow && this.camera && !this.isOnScreen(npc) && npc.coneActive && !npc.ignoresPlayer && npc.cone.range > 0
+      && gg.arrowLanyards.includes(this.hooks.lanyardOf?.(npc) ?? '') && canSee(this.map, npc.pos, npc.facing, npc.cone, pp)) return 'approaching';
     if (los && !npc.coneActive && npc.mode !== 'tell' && !npc.coneResumesWalking) return 'none';
     if (inCone(npc.pos, npc.facing, wide, pp) && (!los || hasLineOfSight(this.map, npc.pos, pp))) return 'approaching';
     if (th.approachPathTilesWithin !== undefined && npc.mode === 'walk') {

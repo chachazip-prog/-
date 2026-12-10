@@ -65,13 +65,15 @@ export class ResultSocial {
   async mount(countRun: boolean): Promise<void> {
     const S = social(), r = this.h.result;
     // 칼퇴 카운터: 퇴근 성공 판(야근·체험 판 제외)만 기기에 쌓아 묶어 보냄
-    if (countRun && S.counter.on && !this.h.practice && (r.outcome === 'leave' || r.outcome === 'leave_short')) await net.countRun().catch(() => {});
-    else void net.trySync().catch(() => {});
+    // BUG-052: 동기화(답장 조회)는 기다리지 않고 먼저 그린 뒤, 응답이 오면 버튼 목록을 다시 계산
+    const synced = (countRun && S.counter.on && !this.h.practice && (r.outcome === 'leave' || r.outcome === 'leave_short') ? net.countRun() : net.trySync()).catch(() => {});
     if (S.counter.on && !this.h.practice && (await net.reachable())) {
       const ct = counterText(S.counter, await net.todayCount().catch(() => null));
       if (ct) this.counterLine = getStrings().t(ct.key, { n: ct.n.toLocaleString('ko-KR') });
     }
     await this.render();
+    await synced;
+    if (this.h.active()) await this.render();
   }
 
   private async actions(): Promise<Action[]> {
@@ -92,10 +94,14 @@ export class ResultSocial {
     return out;
   }
 
+  private renderSeq = 0;
+
   private async render(): Promise<void> {
     const h = this.h;
+    const seq = ++this.renderSeq;
     const acts = await this.actions();
-    if (!h.active()) return;
+    // BUG-052: 동기화 뒤 다시 그리기와 겹치면 마지막 호출만 반영
+    if (!h.active() || seq !== this.renderSeq) return;
     for (const b of this.buttons) { b.bg.setVisible(false); b.label.setVisible(false); b.enabled = false; }
     this.buttons = [];
     this.lines?.destroy(); this.lines = null;
