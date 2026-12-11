@@ -14,18 +14,83 @@
     "scope": {
       "actor": "team_lead",
       "allInstances": true,
-      "runKinds": ["record", "ghost_challenge", "ghost_race", "friend_snitch"],
-      "excludeActors": ["senior", "director", "ceo", "hr", "guard"],
+      "runKinds": [
+        "record",
+        "ghost_challenge",
+        "ghost_race",
+        "friend_snitch"
+      ],
+      "excludeActors": [
+        "senior",
+        "director",
+        "ceo",
+        "hr",
+        "guard"
+      ],
       "_note": "변형은 팀장(1·2번)만 바꿈. 대표님 날 생존율(40~60%)과 본부장·인사팀·경비 수치는 그대로. 맵 생성 입력(layout·missions·plan 난수)은 건드리지 않아 같은 일차 = 같은 층(floorKey 불변)"
     },
     "knobs": {
-      "idleMul": {"path": "sim.idleSecRange", "op": "mul", "min": 0.9, "max": 1.15, "combinedMin": 0.9, "combinedMax": 1.15, "_why": "📐 찍힘 ×0.85·시계 가속 ×0.8(위장 칼퇴 미달로 끔)보다 약하게. 찍힘과 겹쳐도 0.9×0.85 = 0.77이 아니라 변형 합산 하한 0.9 뒤에 찍힘이 곱해짐(찍힘은 이미 위험해진 판에만)"},
-      "lookSecAdd": {"path": "sim.lookSecRange", "op": "add", "min": -0.2, "max": 0.2, "clampTo": "rankEnvelope", "_why": "결과는 팀장 직급별 lookSecRange의 전체 최소~최대(1.0~2.0 부근) 안으로 자름 = 기존 데이터 범위 안"},
-      "tellSecAdd": {"path": "sim.tellSecRange", "op": "add", "min": 0.0, "max": 0.1, "_why": "전조는 늘리기만, 줄이기 금지(최소 0.4초 불변 이상으로 보호)"},
-      "fakeChanceAdd": {"path": "sim.fake.chance", "op": "add", "min": -0.05, "max": 0.05, "clampTo": "capChance", "_why": "결과는 0 ~ min(그 직급 fake.capChance, rules.fake.absoluteCapProb 0.35)"},
-      "doubleLookChanceAdd": {"path": "sim.doubleLook.chance", "op": "add", "min": -0.1, "max": 0.1, "clampTo": "capChance", "_why": "결과는 0 ~ doubleLook.capChance(0.25). 두 번째 전조 0.4초 불변"},
-      "longLookExtra": {"path": "longLook.perDayByRank", "op": "add", "min": -1, "max": 1, "combinedMin": -1, "combinedMax": 1, "floor": 0, "_why": "길게 보기는 긴장 주 손잡이. 하루 ±1회만"},
-      "roamingExtra": {"path": "layout.leadRoaming.byRank", "op": "add", "min": 0, "max": 1, "combinedMax": 1, "excludeRanks": ["staff"], "_why": "📐 T-211: 사원 순회 +1은 위장 칼퇴 75 → 60%라 사원 제외. 대리 이후는 fitToWindow가 못 넣는 회차를 빼므로 '계획 = 실제' 유지"}
+      "idleMul": {
+        "path": "sim.idleSecRange",
+        "op": "mul",
+        "min": 0.9,
+        "max": 1.15,
+        "combinedMin": 0.9,
+        "combinedMax": 1.15,
+        "_why": "📐 찍힘 ×0.85·시계 가속 ×0.8(위장 칼퇴 미달로 끔)보다 약하게. 찍힘과 겹쳐도 0.9×0.85 = 0.77이 아니라 변형 합산 하한 0.9 뒤에 찍힘이 곱해짐(찍힘은 이미 위험해진 판에만)"
+      },
+      "lookSecAdd": {
+        "path": "sim.lookSecRange",
+        "op": "add",
+        "min": -0.2,
+        "max": 0.2,
+        "clampTo": "rankEnvelope",
+        "_why": "결과는 팀장 직급별 lookSecRange의 전체 최소~최대(1.0~2.0 부근) 안으로 자름 = 기존 데이터 범위 안"
+      },
+      "tellSecAdd": {
+        "path": "sim.tellSecRange",
+        "op": "add",
+        "min": 0.0,
+        "max": 0.1,
+        "_why": "전조는 늘리기만, 줄이기 금지(최소 0.4초 불변 이상으로 보호)"
+      },
+      "fakeChanceAdd": {
+        "path": "sim.fake.chance",
+        "op": "add",
+        "min": -0.05,
+        "max": 0.05,
+        "clampTo": "capChance",
+        "_why": "결과는 0 ~ min(그 직급 fake.capChance, rules.fake.absoluteCapProb 0.35)"
+      },
+      "doubleLookChanceAdd": {
+        "path": "sim.doubleLook.chance",
+        "op": "add",
+        "min": -0.1,
+        "max": 0.1,
+        "clampTo": "capChance",
+        "_why": "결과는 0 ~ doubleLook.capChance(0.25). 두 번째 전조 0.4초 불변"
+      },
+      "longLookExtra": {
+        "path": "longLook.perDayByRank",
+        "op": "add",
+        "min": -1,
+        "max": 1,
+        "combinedMin": -1,
+        "combinedMax": 1,
+        "floor": 0,
+        "_why": "길게 보기는 긴장 주 손잡이. 하루 ±1회만"
+      },
+      "roamingExtra": {
+        "path": "layout.leadRoaming.byRank",
+        "op": "add",
+        "min": 0,
+        "max": 1,
+        "combinedMax": 1,
+        "excludeRanks": [
+          "staff"
+        ],
+        "_why": "📐 T-211: 사원 순회 +1은 위장 칼퇴 75 → 60%라 사원 제외. 대리 이후는 fitToWindow가 못 넣는 회차를 빼므로 '계획 = 실제' 유지"
+      }
     },
     "_knobsNote": "적용 순서: 직급 rankScaling 보간값 → 감사(audit) → 상사 성격(bossMood) → combined 범위로 자름 → clampTo로 자름 → 찍힘 등 판 안 효과. 전조 최소 0.4초·입력 유예 0.12초·화면 밖 무판정·멈춤 = 위장·페이크 상한 0.35·게이트 뒤 로비 안전은 어떤 변형에도 불변",
     "fairness": {
@@ -51,14 +116,23 @@
       "maxDaysPer7": 3,
       "_capNote": "같은 결과가 3일 연속이면 3일째는 none. 7일 중 감사·캠페인 합 3일까지 = 평소 날이 과반",
       "variants": [
-        {"id": "none", "kind": "normal", "ops": {}, "_note": "평소 날. 이름 줄 없이 상사 성격만 표시"},
+        {
+          "id": "none",
+          "kind": "normal",
+          "ops": {},
+          "_note": "평소 날. 이름 줄 없이 상사 성격만 표시"
+        },
         {
           "id": "audit_week",
           "kind": "hard",
           "nameKey": "live.audit.audit_week.name",
           "lineKey": "live.audit.audit_week.line",
           "icon": "ui_icon_live_audit",
-          "ops": {"longLookExtra": 1, "roamingExtra": 1, "idleMul": 0.95},
+          "ops": {
+            "longLookExtra": 1,
+            "roamingExtra": 1,
+            "idleMul": 0.95
+          },
           "_estimate": "[추정] 6~15일 위장 봇 적발 +2~3%p(찍힘 길게 보기 +1 실측 +3%p, 사원은 순회 제외), 칼퇴 −3~5%p. 🧪 위장 봇 적발 ≤ 8%·칼퇴 ≥ 62%. 넘으면 idleMul부터 1.0으로"
         },
         {
@@ -67,7 +141,11 @@
           "nameKey": "live.audit.on_time_campaign.name",
           "lineKey": "live.audit.on_time_campaign.line",
           "icon": "ui_icon_live_campaign",
-          "ops": {"longLookExtra": -1, "idleMul": 1.1, "fakeChanceAdd": -0.05},
+          "ops": {
+            "longLookExtra": -1,
+            "idleMul": 1.1,
+            "fakeChanceAdd": -0.05
+          },
           "_estimate": "[추정] 위장 봇 칼퇴 +3~5%p, 대충 봇 적발 −4~6%p. 🧪 대충 봇 적발 ≥ 12%(쉬운 날도 긴장 유지)"
         }
       ],
@@ -79,18 +157,95 @@
       "_pickNote": "서버 cron이 날짜 해시로 pool에서 1개를 고름(전날과 같은 id 제외, weight는 돌림 순서의 등장 비율). 모든 사람에게 같은 id. 결과·보상과 무관한 난이도 연출이라 확률형 보상 아님. 감사 hard 날에는 kind hard인 성격을 고르지 않음(겹침 완화)",
       "avoidHardOnAuditHard": true,
       "pool": [
-        {"id": "plain", "kind": "normal", "weight": 2, "nameKey": "live.mood.plain.name", "lineKey": "live.mood.plain.line", "ops": {}},
-        {"id": "caffeinated", "kind": "normal", "weight": 1, "nameKey": "live.mood.caffeinated.name", "lineKey": "live.mood.caffeinated.line", "ops": {"idleMul": 0.95, "lookSecAdd": -0.2}, "_why": "자주 짧게 봄. 볼 때 시간 합은 비슷"},
-        {"id": "sleepy", "kind": "easy", "weight": 1, "nameKey": "live.mood.sleepy.name", "lineKey": "live.mood.sleepy.line", "ops": {"idleMul": 1.1, "lookSecAdd": 0.1}, "_why": "드물게 길게 멍하니 봄"},
-        {"id": "suspicious", "kind": "hard", "weight": 1, "nameKey": "live.mood.suspicious.name", "lineKey": "live.mood.suspicious.line", "ops": {"doubleLookChanceAdd": 0.1, "tellSecAdd": 0.1}, "_why": "한 번 더 보기가 늘지만 전조를 0.1초 길게 줘 억울함 상쇄"},
-        {"id": "coughing", "kind": "hard", "weight": 1, "nameKey": "live.mood.coughing.name", "lineKey": "live.mood.coughing.line", "ops": {"fakeChanceAdd": 0.05}, "_why": "헛기침 페이크 +0.05. 결과는 capChance·0.35 안"},
-        {"id": "stretching", "kind": "normal", "weight": 1, "nameKey": "live.mood.stretching.name", "lineKey": "live.mood.stretching.line", "ops": {"longLookExtra": 1, "idleMul": 1.1}, "_why": "큰 기지개가 한 번 더, 대신 평소엔 조용"},
-        {"id": "meetings", "kind": "normal", "weight": 1, "nameKey": "live.mood.meetings.name", "lineKey": "live.mood.meetings.line", "ops": {"roamingExtra": 1, "idleMul": 1.05}, "_why": "자리 비움이 늘고 돌아다님도 늘어 '움직이는 위험'. 사원은 순회 제외라 사실상 쉬움"}
+        {
+          "id": "plain",
+          "kind": "normal",
+          "weight": 2,
+          "nameKey": "live.mood.plain.name",
+          "lineKey": "live.mood.plain.line",
+          "ops": {}
+        },
+        {
+          "id": "caffeinated",
+          "kind": "normal",
+          "weight": 1,
+          "nameKey": "live.mood.caffeinated.name",
+          "lineKey": "live.mood.caffeinated.line",
+          "ops": {
+            "idleMul": 0.95,
+            "lookSecAdd": -0.2
+          },
+          "_why": "자주 짧게 봄. 볼 때 시간 합은 비슷"
+        },
+        {
+          "id": "sleepy",
+          "kind": "easy",
+          "weight": 1,
+          "nameKey": "live.mood.sleepy.name",
+          "lineKey": "live.mood.sleepy.line",
+          "ops": {
+            "idleMul": 1.1,
+            "lookSecAdd": 0.1
+          },
+          "_why": "드물게 길게 멍하니 봄"
+        },
+        {
+          "id": "suspicious",
+          "kind": "hard",
+          "weight": 1,
+          "nameKey": "live.mood.suspicious.name",
+          "lineKey": "live.mood.suspicious.line",
+          "ops": {
+            "doubleLookChanceAdd": 0.1,
+            "tellSecAdd": 0.1
+          },
+          "_why": "한 번 더 보기가 늘지만 전조를 0.1초 길게 줘 억울함 상쇄"
+        },
+        {
+          "id": "coughing",
+          "kind": "hard",
+          "weight": 1,
+          "nameKey": "live.mood.coughing.name",
+          "lineKey": "live.mood.coughing.line",
+          "ops": {
+            "fakeChanceAdd": 0.05
+          },
+          "_why": "헛기침 페이크 +0.05. 결과는 capChance·0.35 안"
+        },
+        {
+          "id": "stretching",
+          "kind": "normal",
+          "weight": 1,
+          "nameKey": "live.mood.stretching.name",
+          "lineKey": "live.mood.stretching.line",
+          "ops": {
+            "longLookExtra": 1,
+            "idleMul": 1.1
+          },
+          "_why": "큰 기지개가 한 번 더, 대신 평소엔 조용"
+        },
+        {
+          "id": "meetings",
+          "kind": "normal",
+          "weight": 1,
+          "nameKey": "live.mood.meetings.name",
+          "lineKey": "live.mood.meetings.line",
+          "ops": {
+            "roamingExtra": 1,
+            "idleMul": 1.05
+          },
+          "_why": "자리 비움이 늘고 돌아다님도 늘어 '움직이는 위험'. 사원은 순회 제외라 사실상 쉬움"
+        }
       ],
-      "_poolNote": "📐 8번 돌림 중 normal 5·easy 1·hard 2. 🧪 성격별 6~15일·16~30일 위장 봇 적발 ≤ 8%, 위장 칼퇴 변화 −5%p 이내, 대충 봇 적발 ≥ 12%"
+      "_poolNote": "📐 8번 돌림 중 normal 5·easy 1·hard 2. 🧪 성격별 6~15일·16~30일 위장 봇 적발 ≤ 8%, 위장 칼퇴 변화 −5%p 이내, 대충 봇 적발 ≥ 12%",
+      "showWeights": false,
+      "_showWeightsNote": "T-272: 성격 비중(weight)·비율은 화면에 표시하지 않음(확률 오해 방지)"
     },
     "display": {
-      "where": ["day_select_banner", "pre_run_card"],
+      "where": [
+        "day_select_banner",
+        "pre_run_card"
+      ],
       "inRun": false,
       "titleKey": "live.today_title",
       "noneKey": "live.today_none",
@@ -100,7 +255,10 @@
       "stealthCaughtMax": 0.08,
       "stealthLeaveDropMaxPp": 5,
       "sloppyCaughtMin": 0.12,
-      "earlySuccessDays": [1, 5],
+      "earlySuccessDays": [
+        1,
+        5
+      ],
       "_note": "🧪 각 변형(감사 2 + 성격 6) 및 최악 조합(audit_week + suspicious·coughing은 avoidHard로 금지되므로 audit_week + stretching)을 6~15·16~30일 축소 측정. 1~5일은 변형 미적용 확인"
     }
   },
@@ -110,7 +268,10 @@
     "_unlockNote": "생성 맵(16일~)을 한 번 본 사람부터. 오늘의 사무실은 대리급 난도라 사원 이하에겐 가혹",
     "map": {
       "seedFormat": "race-{ymd}",
-      "virtualDayRange": [16, 25],
+      "virtualDayRange": [
+        16,
+        25
+      ],
       "virtualDayRule": "16 + fnv1a32('race-{ymd}') % 10",
       "keyFormat": "r{ymd}-g{gen}-{hash}",
       "_note": "📐 KST 날짜로 전국 같은 층. 생성기는 seed만 바꾸고 직급 수치는 가상 일차(16~25일, 대리 전반) 것을 씀. 키는 social.floorKey와 같은 해시라 층이 바뀌면 고스트가 자연히 분리"
@@ -120,7 +281,10 @@
     "ghosts": {
       "top": 3,
       "friendsMax": 5,
-      "friendSource": ["invite_pairs", "ghost_inbox_senders"],
+      "friendSource": [
+        "invite_pairs",
+        "ghost_inbox_senders"
+      ],
       "maxOnScreen": 8,
       "display": "social.ghost.display",
       "showNameTag": true,
@@ -143,8 +307,16 @@
       "_note": "오늘 내 최고보다 빠를 때만 올림(하루 3번). 경로 형식은 도전장과 같음. 어제·오늘 2일치만 보관"
     },
     "validate": {
-      "server": ["sample_count_matches_time", "max_abs_escapes", "time_range"],
-      "client": ["path_on_walkable_tiles", "ends_at_exit", "time_ge_floor_min"],
+      "server": [
+        "sample_count_matches_time",
+        "max_abs_escapes",
+        "time_range"
+      ],
+      "client": [
+        "path_on_walkable_tiles",
+        "ends_at_exit",
+        "time_ge_floor_min"
+      ],
       "fetchTopN": 10,
       "timeMinSec": 20,
       "timeMaxSec": 120,
@@ -155,6 +327,22 @@
       "friendsPerDay": 1,
       "prefetchOn": "race_entry",
       "_note": "상위 목록은 날짜별 공용(엣지 캐시 300초). 친구 목록은 개인별이라 하루 1번 받고 기기에 보관"
+    },
+    "consent": {
+      "noticeOnFirstEntry": true,
+      "noticeTitleKey": "live.race.notice_title",
+      "noticeBodyKey": "live.race.notice_body",
+      "settingsNoteKey": "live.race.notice_settings",
+      "uploadToggleKey": "live.race.upload_toggle",
+      "uploadDefault": true,
+      "offMeans": "view_only",
+      "_note": "T-272(compliance T1·T2): 첫 레이스 진입 때 1회 고지(저장 2일, 별명·모습·경로 노출, 설정에서 끄기). 끄면 올리지 않고 고스트 보기만 가능. 고지를 닫기 전에는 올리지 않음"
+    },
+    "screenRules": {
+      "noAds": true,
+      "noPurchase": true,
+      "noRetryNudge": true,
+      "_note": "T-272(compliance T12·T13): 순위·칭호·레이스 결과 화면에 광고·결제·상점 버튼과 '다시 도전' 재촉 문구를 두지 않음. 광고는 판 사이 예고형 기존 규칙 그대로"
     }
   },
   "league": {
@@ -162,12 +350,29 @@
     "unlockAfterDay": 5,
     "optIn": true,
     "_optInNote": "처음 한 번 '주간 리그에 참가할까요?'를 묻고 동의한 사람만. 설정에서 언제든 빠짐(다음 주부터 배정 안 함). 경쟁 압박을 원치 않는 사람 보호",
-    "week": {"boundary": "kst_monday_0000", "idFormat": "w{yyyy}{ww}"},
+    "week": {
+      "boundary": "kst_monday_0000",
+      "idFormat": "w{yyyy}{ww}"
+    },
     "group": {
       "size": 30,
       "assign": "first_score_of_week",
       "bracketBy": "career_rank_band",
-      "brackets": [["intern", "staff"], ["assistant_manager", "manager"], ["deputy_general_manager", "general_manager", "executive"]],
+      "brackets": [
+        [
+          "intern",
+          "staff"
+        ],
+        [
+          "assistant_manager",
+          "manager"
+        ],
+        [
+          "deputy_general_manager",
+          "general_manager",
+          "executive"
+        ]
+      ],
       "_note": "그 주 첫 점수가 올라올 때 같은 직급대의 열린 그룹에 차례로 30명씩 채움(주당 쓰기 2행: 순번 1 + 멤버 1). 진행 단계가 비슷한 사람끼리"
     },
     "score": {
@@ -176,29 +381,62 @@
       "bestRunsPerDay": 5,
       "dailyMax": 15,
       "weeklyMax": 105,
-      "excludeRunKinds": ["ghost_challenge_practice", "ghost_race"],
+      "excludeRunKinds": [
+        "ghost_challenge_practice",
+        "ghost_race"
+      ],
       "_note": "📐 판 점수 = 그 판 별(1~3). 하루 상위 5판 합(최대 15) × 7일 = 최대 105. 별은 결정적이고 범위가 작아 서버가 하루 15로 자르기 쉬움(위변조 억제). 하루 5판에서 멈춰 과몰입 유도 없음. 이어하기·아이템·동료 판은 리더보드와 같게 포함(D-140)"
     },
     "standings": {
       "tie": "shared_rank",
       "minMembersForTop": 10,
-      "minMembersForBottom": 20,
+      "minMembersForSteady": 20,
       "zeroScoreRanked": false,
-      "_note": "동점은 같은 등수. 0점(참가만 하고 안 함)은 순위·칭호 없음. 10명 미만 그룹은 칭호 없이 표만, 하위 칭호는 20명 이상일 때만"
+      "_note": "동점은 같은 등수. 0점(참가만 하고 안 함)은 순위·칭호 없음. 10명 미만 그룹은 칭호 없이 표만, 꾸준 칭호는 20명 이상일 때만"
     },
     "titles": [
-      {"id": "top1", "range": "rank_1", "nameKey": "live.league.title.top1", "icon": "ui_icon_league_top"},
-      {"id": "top3", "range": "rank_2_3", "nameKey": "live.league.title.top3", "icon": "ui_icon_league_top"},
-      {"id": "bottom", "range": "last_3_nonzero", "nameKey": "live.league.title.bottom", "icon": "ui_icon_league_steady"}
+      {
+        "id": "top1",
+        "range": "rank_1",
+        "nameKey": "live.league.title.top1",
+        "icon": "ui_icon_league_top"
+      },
+      {
+        "id": "top3",
+        "range": "rank_2_3",
+        "nameKey": "live.league.title.top3",
+        "icon": "ui_icon_league_top"
+      },
+      {
+        "id": "steady",
+        "range": "active_days_ge_5",
+        "scoreBased": false,
+        "nameKey": "live.league.title.steady",
+        "icon": "ui_icon_league_steady"
+      }
     ],
-    "_titlesNote": "칭호는 다음 한 주 동안 리그 화면의 내 줄에만 표시(공유 카드·리더보드·도감 칭호 칸 연결 없음). 하위 칭호는 '회사를 지킨 사람' 톤으로 비하 없음. 결과 보상·포인트·아이템 없음",
+    "_titlesNote": "칭호는 다음 한 주 동안 리그 화면의 내 줄에만 표시(공유 카드·리더보드·도감 칭호 칸 연결 없음). T-272(compliance T4): 하위 3명 칭호 삭제 → 점수 순위와 무관한 참여 칭호 '꾸준히 출근한 분'(그 주 KST 5일 이상 기록 판 칼퇴, 등수와 무관하게 조건만 맞으면 모두). 결과 보상·포인트·아이템 없음",
     "close": {
       "mode": "lazy_on_read",
       "_note": "주간 마감 cron 쓰기 없음. 새 주의 첫 조회 때 지난주 그룹 30행을 읽어 등수 계산 → 응답(엣지 캐시 그룹별 1일). 지난주 행은 2주 뒤 일일 cron에서 삭제"
     },
     "retentionWeeks": 2,
     "sync": "social.counter.sync",
-    "_syncNote": "하루 점수는 기존 social/sync에 실어 보냄(요청 추가 0). 하루 점수가 늘었을 때만 행 갱신, 하루 2회까지"
+    "_syncNote": "하루 점수는 기존 social/sync에 실어 보냄(요청 추가 0). 하루 점수가 늘었을 때만 행 갱신, 하루 2회까지",
+    "joinPrivacyKey": "live.league.join_privacy",
+    "itemsNoteKey": "live.league.items_note",
+    "_t272Note": "T-272(compliance T3·T12): 참가 동의 창에 별명·점수 노출과 2주 보관 고지(join_privacy) + 처리방침 링크. 리그 화면에 아이템 판 포함 고지(items_note)",
+    "activeDays": {
+      "column": "days_mask",
+      "bits": 7,
+      "_note": "리그 행의 7비트 요일 표시(점수 갱신과 같은 쓰기, 추가 쓰기 0)"
+    },
+    "screenRules": {
+      "noAds": true,
+      "noPurchase": true,
+      "noRetryNudge": true,
+      "_note": "T-272(compliance T12·T13): 순위·칭호·레이스 결과 화면에 광고·결제·상점 버튼과 '다시 도전' 재촉 문구를 두지 않음. 광고는 판 사이 예고형 기존 규칙 그대로"
+    }
   },
   "friendSnitch": {
     "enabled": false,
@@ -212,7 +450,10 @@
       "from": "ghost_dwell_points",
       "dwellMinSec": 1.0,
       "maxStops": 6,
-      "stopSecRange": [2.0, 6.0],
+      "stopSecRange": [
+        2.0,
+        6.0
+      ],
       "walkSpeed": "npcs.snitch.sim.speedTilesPerSec",
       "pathfinding": "own_bfs",
       "returnToSeatBeforeLeaveSec": 4,
@@ -221,7 +462,15 @@
       "_note": "📐 친구 경로를 그대로 재생하지 않고 '1초 이상 머문 곳'(들른 곳 목록)만 뽑아, 고자질 동료가 자기 자리에서 출발해 같은 시각에 그곳들을 들름. 이동은 자기 속도 1.5칸/초·자기 길찾기(플레이어 속도 3.0으로 쫓아오지 않음, 벽 통과 없음). 근무 구간 앞 5초는 자리, 퇴근 4초 전엔 자리 복귀(퇴근 단계는 기본 동료와 같음). 자리 비움 합이 근무 구간 절반을 넘으면 뒤쪽 들름을 버림"
     },
     "filters": {
-      "forbiddenZones": ["restroom", "locker_room", "fitness", "exec_office", "lobby", "gate", "exit"],
+      "forbiddenZones": [
+        "restroom",
+        "locker_room",
+        "fitness",
+        "exec_office",
+        "lobby",
+        "gate",
+        "exit"
+      ],
       "minTilesFromPlayerSeat": 3,
       "minTilesFromLeadSeat": 2,
       "noChokeTile": true,
@@ -234,7 +483,9 @@
     "rules": {
       "inheritsInterrupt": "INT-03",
       "inheritsTattle": "fun.tattle",
-      "coneActiveIn": ["look"],
+      "coneActiveIn": [
+        "look"
+      ],
       "offscreenNoJudgement": true,
       "afterTattle": "default_patrol",
       "tattleCapUnchanged": true,
@@ -247,6 +498,9 @@
       "stopsNearSeat": 0,
       "exitBlocked": 0,
       "_note": "🧪 6~15·16~30일 × 시드 축소 측정, 고스트 경로는 위장 봇·대충 봇 성공 판 경로를 재사용"
-    }
+    },
+    "lendNoteKey": "live.snitch.lend_note",
+    "lendRevokeKey": "live.snitch.lend_revoke",
+    "_t272Note": "T-272(compliance T6·T8): 빌려주기 스위치 옆에 설명(쓰이는 것=들른 곳·별명, 보이는 사람=도전장 받은 친구)과 철회 방법(도전장·서버 기록 삭제) 표시. 기본 꺼짐. 이름표는 '{helper}의 동료'(친구=고자질쟁이로 읽히지 않게)"
   }
 }

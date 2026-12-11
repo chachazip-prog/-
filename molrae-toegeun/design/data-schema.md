@@ -1357,3 +1357,21 @@ D-180 ③. 개발 T-225 키(`src/content/growthRules.ts`)에 맞춰 `ranks.ranks
   - 레이스: 판정 무관, 체험 판 규칙, 상위 ≤ 3·친구 ≤ 5, 받는 쪽 검증 3종
   - 리그: 별 점수 상한 일치, 참가 동의, 0점 순위 없음, 지연 마감
   - 고자질 동료: INT-03 해금·전조, 금지 구역, 자리 3칸, 출구 단절점, 자기 속도 ≤ 플레이어 60%, 퇴근 4초 전 복귀
+
+### 27-1. T-272 컴플라이언스 반영 (2026-12-11, `compliance/tension-server-review.md`)
+
+| 대상 | 변경 |
+|---|---|
+| `live.league` | `titles`의 `bottom`(하위 3명)을 삭제하고 `steady`(`range: active_days_ge_5`, `scoreBased: false`)를 추가. `standings.minMembersForBottom` → `minMembersForSteady`. 새 키 `activeDays`(`days_mask` 7비트), `joinPrivacyKey`, `itemsNoteKey`, `screenRules` |
+| `live.ghostRace` | 새 블록 `consent`(첫 진입 고지 키 4개, `uploadDefault`, `offMeans: view_only`), `screenRules` |
+| `live.dailyVariants.bossMood` | `showWeights: false` |
+| `live.friendSnitch` | `lendNoteKey`, `lendRevokeKey` |
+| `strings.ko.json` | 수정: `live.race.note`, `live.snitch.mode_note`, `live.snitch.fallback`, `live.snitch.tag`. 삭제: `live.league.title.bottom`. 추가 9: `live.league.title.steady`, `live.league.join_privacy`, `live.league.items_note`, `live.race.notice_title`, `live.race.notice_body`, `live.race.notice_settings`, `live.race.upload_toggle`, `live.snitch.lend_note`, `live.snitch.lend_revoke`(합계 56키) |
+
+- 검사기에 다음을 추가했습니다.
+  - 하위 순위 칭호 금지, 참여 칭호의 점수 무관
+  - 화면 규칙 3개(광고·결제·재도전 재촉 금지)
+  - 레이스 첫 진입 고지와 끄면 보기만
+  - 고지 문구에 '2일'·'2주' 명시
+  - 비중 비표시
+  - 빌려주기 설명 키

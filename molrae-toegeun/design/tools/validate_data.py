@@ -2289,8 +2289,26 @@ if LIVE_:
     if LG_.get("optIn") is not True or not (20 <= LG_.get("group", {}).get("size", 0) <= 50):
         err("live.league: 참가 동의(optIn) 필수, 그룹 20~50명")
     lst_ = LG_.get("standings", {})
-    if lst_.get("zeroScoreRanked") is not False or lst_.get("minMembersForBottom", 0) < lst_.get("minMembersForTop", 99):
-        err("live.league.standings: 0점 순위 없음, 하위 칭호 최소 인원 ≥ 상위 칭호 최소 인원")
+    if lst_.get("zeroScoreRanked") is not False or lst_.get("minMembersForSteady", 0) < lst_.get("minMembersForTop", 99):
+        err("live.league.standings: 0점 순위 없음, 꾸준 칭호 최소 인원 ≥ 상위 칭호 최소 인원")
+    if any(t_.get("range", "").startswith(("last", "bottom")) for t_ in LG_.get("titles", [])) or any(t_.get("id") == "steady" and t_.get("scoreBased") is not False for t_ in LG_.get("titles", [])):
+        err("live.league.titles: 하위 순위 칭호 금지, 참여 칭호는 점수 무관(T-272 compliance T4)")
+    for b_, nm_ in ((LG_, "league"), (GRc_, "ghostRace")):
+        if not all(b_.get("screenRules", {}).get(f_) is True for f_ in ("noAds", "noPurchase", "noRetryNudge")):
+            err(f"live.{nm_}.screenRules: 순위·칭호·결과 화면 광고·결제·재도전 재촉 금지(T-272 T12·T13)")
+    for k_ in ("joinPrivacyKey", "itemsNoteKey"):
+        _live_text_(LG_.get(k_, ""), 40)
+    gcs_ = GRc_.get("consent", {})
+    if gcs_.get("noticeOnFirstEntry") is not True or gcs_.get("offMeans") != "view_only":
+        err("live.ghostRace.consent: 첫 진입 고지, 끄면 보기만(T-272 T2)")
+    for k_ in ("noticeTitleKey", "noticeBodyKey", "settingsNoteKey", "uploadToggleKey"):
+        _live_text_(gcs_.get(k_, ""), 40)
+    if "2일" not in S.get(gcs_.get("noticeBodyKey", ""), "") or "2일" not in S.get("live.race.note", ""):
+        err("live.race: 고지·안내 문구에 보관 2일 명시(T-272 T1·T2)")
+    if "2주" not in S.get(LG_.get("joinPrivacyKey", ""), ""):
+        err("live.league.joinPrivacyKey: 보관 2주 명시(T-272 T3)")
+    if BM_.get("showWeights") is not False:
+        err("live.dailyVariants.bossMood.showWeights: false(비중 비표시)")
     for t_ in LG_.get("titles", []):
         _live_text_(t_.get("nameKey", ""), 12)
         if not str(t_.get("icon", "")).startswith("ui_icon_"):
@@ -2315,6 +2333,8 @@ if LIVE_:
     sn_ = next((n_ for n_ in T["npcs"]["npcs"] if n_.get("id") == "snitch"), {}) if isinstance(T["npcs"].get("npcs"), list) else {}
     if fro_.get("pathfinding") != "own_bfs" or fro_.get("returnToSeatBeforeLeaveSec", 0) < 4 or sn_.get("sim", {}).get("speedTilesPerSec", 9) > rules["playerSpeedTilesPerSec"] * 0.6:
         err("live.friendSnitch.route: 자기 길찾기·자기 속도(≤ 플레이어 60%)·퇴근 4초 전 자리 복귀")
+    for k_ in ("lendNoteKey", "lendRevokeKey"):
+        _live_text_(FS_.get(k_, ""), 40)
     frl_ = FS_.get("rules", {})
     if frl_.get("coneActiveIn") != ["look"] or frl_.get("offscreenNoJudgement") is not True or frl_.get("tattleCapUnchanged") is not True:
         err("live.friendSnitch.rules: 콘은 look 상태만, 화면 밖 무판정, 고자질 하루 상한 불변")
