@@ -13,7 +13,7 @@
  * 모든 오류는 {error: code}. 클라이언트는 오류·시간 초과를 '서버 없음'으로 보고 로컬로 계속한다.
  */
 import { issueToken, requireUser, userIdOf } from './auth';
-import { checkPaused, spendWrite } from './budget';
+import { checkPaused } from './budget';
 import { num, type Env } from './env';
 import { HttpError, corsHeaders, isStr, json, readJson } from './http';
 import { getConfig } from './routes/config';
@@ -73,7 +73,7 @@ export async function handle(req: Request, env: Env, now = nowSec()): Promise<Re
         case '/v1/invites/create': out = await createInvite(env, user, body, now); break;
         case '/v1/invites/accept': out = await acceptInvite(env, user, body, now); break;
         case '/v1/invites/mine': out = await myInviteAccepts(env, user, body); break;
-        case '/v1/me/delete': out = await deleteMe(env, user, now); break;
+        case '/v1/me/delete': out = await deleteMe(env, user); break;
         case '/v1/ghost/create': out = await createGhost(env, user, body, now); break;
         case '/v1/ghost/react': out = await reactGhost(env, user, body, now); break;
         case '/v1/notes/put': out = await putNote(env, user, body, now); break;
@@ -94,8 +94,8 @@ export async function handle(req: Request, env: Env, now = nowSec()): Promise<Re
 }
 
 /** 저장·초대·짝 기록 삭제. 주문은 환불 분쟁 대비로 사용자 연결만 끊고 남김(보관 기간은 컴플라이언스 확인) */
-async function deleteMe(env: Env, user: string, now: number): Promise<{ deleted: true }> {
-  await spendWrite(env, now);
+async function deleteMe(env: Env, user: string): Promise<{ deleted: true }> {
+  // D-208: 삭제 요청은 하루 쓰기 예산·소셜/레이스/리그 컷오프와 무관하게 항상 처리(예산 확인 쓰기도 하지 않음)
   await env.DB.batch([
     env.DB.prepare('DELETE FROM saves WHERE user_id = ?1').bind(user),
     env.DB.prepare('DELETE FROM invite_pairs WHERE invitee_id = ?1 OR token IN (SELECT token FROM invites WHERE inviter_id = ?1)').bind(user),

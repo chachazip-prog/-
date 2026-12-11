@@ -85,7 +85,7 @@ export class SettingsScene extends Phaser.Scene {
           box.clear().lineStyle(1, color('outline'), 1).strokeRect(bx + 0.5, by + 0.5, 8, 8);
           if (on) box.fillStyle(color('cool'), 1).fillRect(bx + 2, by + 2, 5, 5);
         };
-        draw(R.consent.uploadDefault);
+        draw(false); // D-208: 기본 끔(저장값을 읽으면 다시 그림)
         void import('../live/raceNet').then((m) => m.loadConsent()).then((c) => { if (this.scene.isActive()) draw(c.upload); }).catch(() => {});
       }
       // T-278: 주간 리그 [리그에서 빠지기](다음 주부터 배정 안 함). 참가 중이 아니면 흐리게. 다시 참가는 출근부의 [주간 리그]

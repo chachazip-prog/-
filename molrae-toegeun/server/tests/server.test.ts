@@ -541,6 +541,23 @@ async function main(): Promise<void> {
     check('cron 정리: 2주(이번 주·지난주)만 남김', !users.includes('old') && users.includes('lastweek') && seqOld === 0, users.join(','));
   }
 
+  // ── D-208 삭제 요청은 예산 컷오프와 무관
+  {
+    const env = mkEnv({ DAILY_WRITE_BUDGET: '10' });
+    resetRateLimits();
+    const u = await session(env, 'delete-user-0A');
+    await call(env, '/v1/league/join', { bracket: 0 }, u);
+    await call(env, '/v1/save/put', { score: 1, body: { a: 1 }, rev: 0 }, u);
+    const day = new Date(T0 * 1000).toISOString().slice(0, 10);
+    await env.DB.prepare('UPDATE usage SET writes = 999 WHERE day = ?1').bind(day).run();
+    await env.DB.prepare('INSERT OR IGNORE INTO usage(day, writes) VALUES(?1, 999)').bind(day).run();
+    const before = (await env.DB.prepare('SELECT writes FROM usage WHERE day = ?1').bind(day).first<{ writes: number }>())?.writes;
+    const del = await call(env, '/v1/me/delete', {}, u);
+    const rows = (await env.DB.prepare('SELECT (SELECT COUNT(*) FROM league_members) + (SELECT COUNT(*) FROM saves) AS n').first<{ n: number }>())?.n;
+    const after = (await env.DB.prepare('SELECT writes FROM usage WHERE day = ?1').bind(day).first<{ writes: number }>())?.writes;
+    check('삭제 요청: 하루 예산을 다 써도 처리(D-208)·예산 쓰기 없음', del.status === 200 && del.j['deleted'] === true && rows === 0 && before === after, `status ${del.status} rows ${rows}`);
+  }
+
   // ── 토스 응답 파서(추정 모양)
   check('검증 응답 파싱', parseVerify(true) && parseVerify({ success: true }) && parseVerify({ success: { valid: true } }) && !parseVerify({ success: false }));
   check('주문 응답 파싱', parseOrder({ success: { status: 'COMPLETED', sku: 'a' } }).status === 'COMPLETED' && parseOrder({}).status === 'NOT_FOUND');

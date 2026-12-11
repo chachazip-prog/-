@@ -338,7 +338,7 @@
       "noticeBodyKey": "live.race.notice_body",
       "settingsNoteKey": "live.race.notice_settings",
       "uploadToggleKey": "live.race.upload_toggle",
-      "uploadDefault": true,
+      "uploadDefault": false,
       "offMeans": "view_only",
       "_note": "T-272(compliance T1·T2): 첫 레이스 진입 때 1회 고지(저장 2일, 별명·모습·경로 노출, 설정에서 끄기). 끄면 올리지 않고 고스트 보기만 가능. 고지를 닫기 전에는 올리지 않음"
     },

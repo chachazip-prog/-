@@ -249,7 +249,7 @@ if (detail.length) console.log(detail.slice(0, 20).join('\n'));
   check('올리기: 고지 전·토글 끔이면 안 올림', !shouldUpload(cfg, best0, 400, { seen: false, upload: true }) && !shouldUpload(cfg, best0, 400, { seen: true, upload: false }));
   check('올리기: 첫 기록·더 빠를 때만·하루 3번·서버 멈춤이면 안 올림', shouldUpload(cfg, best0, 400, seen) && !shouldUpload(cfg, { ...best0, ds: 390, n: 1 }, 400, seen) && shouldUpload(cfg, { ...best0, ds: 410, n: 2 }, 400, seen) && !shouldUpload(cfg, { ...best0, ds: 410, n: 3 }, 400, seen) && !shouldUpload(cfg, { ...best0, paused: true }, 400, seen));
   check('올리기: 다른 날 기록은 새 날로 초기화', parseRaceBest({ ymd: '20270114', ds: 300, n: 3 }, ymd).n === 0);
-  check('고지 기본값: 안 봄·올리기 켬(uploadDefault)', JSON.stringify(parseRaceConsent(null, cfg)) === JSON.stringify({ seen: false, upload: true }));
+  check('고지 기본값(D-208): 안 봄·올리기 끔, 올리고 출근만 켬', JSON.stringify(parseRaceConsent(null, cfg)) === JSON.stringify({ seen: false, upload: false }) && parseRaceConsent({ seen: true, upload: true }, cfg).upload && !parseRaceConsent({ seen: true }, cfg).upload);
 }
 
 // ── T-278 ④주간 리그(순수 규칙)

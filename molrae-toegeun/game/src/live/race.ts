@@ -233,5 +233,8 @@ export function shouldUpload(cfg: RaceConfig, best: RaceBest, timeDs: number, co
 export interface RaceConsent { readonly seen: boolean; readonly upload: boolean }
 export function parseRaceConsent(v: unknown, cfg: RaceConfig): RaceConsent {
   const o = obj(v);
-  return { seen: o['seen'] === true, upload: typeof o['upload'] === 'boolean' ? o['upload'] : cfg.consent.uploadDefault };
+  // D-208: 업로드는 고지에서 '올리고 출근'(또는 설정에서 직접 켬)한 경우만. 저장값이 없으면 끔.
+  // live.json uploadDefault(현재 true)는 D-208과 어긋나 쓰지 않음 — 기획에 false로 정리 요청
+  void cfg;
+  return { seen: o['seen'] === true, upload: o['upload'] === true };
 }
