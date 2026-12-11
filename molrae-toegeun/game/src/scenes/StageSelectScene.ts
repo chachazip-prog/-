@@ -20,7 +20,7 @@ import { UiButton } from '../ui/button';
 import { addPixelText, placeText, setPixelText, setWrap, type UIText } from '../ui/pixelText';
 import { ART, Toast, addArt, drawStars, frameOf, tk } from '../ui/v4ui';
 import { SceneKey } from './keys';
-import { liveRace } from '../live';
+import { liveLeague, liveRace } from '../live';
 import { raceUnlocked } from '../live/raceConfig';
 import type { PrepSceneData } from './PrepScene';
 
@@ -54,6 +54,7 @@ export class StageSelectScene extends Phaser.Scene {
   private modal: { hit: (x: number, y: number) => boolean; destroy: () => void } | null = null;
   /** T-274 [오늘의 사무실] 버튼(레이스 켜짐 + 16일차 연 사람만) */
   private raceBtn: UiButton | null = null;
+  private leagueBtn: UiButton | null = null;
   private raceBusy = false;
 
   constructor() { super(SceneKey.StageSelect); }
@@ -103,6 +104,7 @@ export class StageSelectScene extends Phaser.Scene {
     });
     this.codexBtn = null;
     this.raceBtn = null;
+    this.leagueBtn = null;
     this.raceBusy = false;
     this.modal = null;
     const titles = buildFun(getDataTables(), 1)?.titles;
@@ -113,17 +115,37 @@ export class StageSelectScene extends Phaser.Scene {
     this.input.on(Phaser.Input.Events.POINTER_UP, (ptr: Phaser.Input.Pointer) => this.onUp(ptr));
   }
 
-  /** T-274: 꺼짐(기본)·16일차 전이면 버튼 없음(잠금 문구 live.race.locked는 버튼을 숨기므로 쓰지 않음). 도감 버튼이 있으면 나란히 */
+  /**
+   * T-274·T-278: 아래 줄 [칭호][오늘의 사무실][주간 리그]. 꺼짐(기본)·해금 전이면 해당 버튼 없음(꺼짐이면 지금과 같은 배치).
+   * 리그는 해금 뒤 처음 한 번 참가를 물음(동의한 사람만)
+   */
   private addRaceButton(): void {
-    const R = liveRace();
-    if (!R.on || !raceUnlocked(R, this.p.unlockedDay)) return;
-    const w = 84, cw = 48;
-    if (this.codexBtn) {
-      this.codexBtn.destroy();
-      this.codexBtn = new UiButton(this, Math.round(LOGICAL_WIDTH / 2 - (cw + w + 4) / 2), 303, cw, 15, tk(getStrings(), 'codex.titles'), { depth: 10, style: 'normal', role: 'label' });
+    const R = liveRace(), L = liveLeague(), str = getStrings();
+    const race = R.on && raceUnlocked(R, this.p.unlockedDay), league = L.on && this.p.unlockedDay > L.unlockAfterDay;
+    if (!race && !league) return;
+    const items: [string, number][] = [];
+    if (this.codexBtn) { this.codexBtn.destroy(); items.push(['codex.titles', race && league ? 40 : 48]); }
+    if (race) items.push(['live.race.button', race && league ? 76 : 84]);
+    if (league) items.push(['live.league.button', 52]);
+    let x = Math.round(LOGICAL_WIDTH / 2 - (items.reduce((a, [, w]) => a + w + 4, 0) - 4) / 2);
+    for (const [k, w] of items) {
+      const b = new UiButton(this, x, 303, w, 15, tk(str, k), { depth: 10, style: 'normal', role: 'label' });
+      if (k === 'codex.titles') this.codexBtn = b; else if (k === 'live.race.button') this.raceBtn = b; else this.leagueBtn = b;
+      x += w + 4;
     }
-    const x = this.codexBtn ? this.codexBtn.x + cw + 4 : Math.round(LOGICAL_WIDTH / 2 - w / 2);
-    this.raceBtn = new UiButton(this, x, 303, w, 15, tk(getStrings(), 'live.race.button'), { depth: 10, style: 'normal', role: 'label' });
+    if (league) void import('../live/leagueEntry').then(async (m) => { if (!this.modal && this.scene.isActive() && await m.needsAsk()) this.openLeague(); }).catch(() => {});
+  }
+
+  /** T-278: 참가 전이면 동의 창 → 참가하면 리그 표. 실패하면 '불러올 수 없어요' */
+  private openLeague(): void {
+    if (this.raceBusy) return;
+    this.raceBusy = true;
+    void import('../live/leagueEntry').then(async (m) => {
+      if (!this.scene.isActive()) return;
+      const show = () => { this.modal = m.openLeague(this, () => { this.modal = null; }); };
+      if (await m.optedIn()) show();
+      else this.modal = m.openJoin(this, (ok) => { this.modal = null; if (ok && this.scene.isActive()) show(); });
+    }).catch(() => this.toast.show(tk(getStrings(), 'live.league.unavailable'))).finally(() => { this.raceBusy = false; });
   }
 
   private async openRace(): Promise<void> {
@@ -151,6 +173,7 @@ export class StageSelectScene extends Phaser.Scene {
     if (this.modal) { this.modal.hit(ptr.x, ptr.y); return; }
     if (this.codexBtn?.contains(ptr.x, ptr.y)) { void this.openCodex(); return; }
     if (this.raceBtn?.contains(ptr.x, ptr.y)) { void this.openRace(); return; }
+    if (this.leagueBtn?.contains(ptr.x, ptr.y)) { this.openLeague(); return; }
     const dx = this.downX !== null ? ptr.x - this.downX : 0;
     this.downX = null;
     // 직급 탭 스와이프

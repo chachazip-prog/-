@@ -41,7 +41,7 @@ import { openPicker } from '../ui/v4ui';
 import type { CompanySceneData } from './CompanyScene';
 import type { StageSelectData } from './StageSelectScene';
 import type { PrepSceneData } from './PrepScene';
-import { liveRace, takeRaceRun, todayVariant, type RaceRun } from '../live';
+import { liveLeague, liveRace, takeRaceRun, todayVariant, type RaceRun } from '../live';
 import type { DailyVariant } from '../live/daily';
 import { armGhostRun, challengeLine, counterShareN, social, takeGhostRun, type GhostRun } from '../social';
 import { buildResultShare } from '../meta/resultShare';
@@ -1795,7 +1795,7 @@ export class GameScene extends Phaser.Scene {
   private mountSocial(): void {
     const r = this.sim.result;
     const S = social();
-    if (!r || (!this.ghostRun && !S.ghost.on && !S.notes.on && !S.counter.on)) return;
+    if (!r || (!this.ghostRun && !S.ghost.on && !S.notes.on && !S.counter.on && !liveLeague().on)) return;
     this.socialFx?.endRun();
     const count = !this.socialCounted;
     this.socialCounted = true;

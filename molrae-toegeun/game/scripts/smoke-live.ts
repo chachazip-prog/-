@@ -16,6 +16,7 @@ import { createLevelProvider } from '../src/content/levelProvider';
 import { clampTellRange, liveDailyConfig, lookEnvelope, parseDailyIds, resolveDaily, type DailyVariant } from '../src/live/daily';
 import type { DayContent } from '../src/core/day/types';
 import { RACE_KEY_RE, checkRaceEntry, compareRace, parseRaceBest, parseRaceConsent, pickRaceGhosts, raceConfig, raceEscaped, raceFloorOf, raceSec, raceKeyOf, raceSeed, raceVirtualDay, raceYmd, shouldUpload, type RaceEntry } from '../src/live/race';
+import { addRunStars, bracketOf, dayScore, leagueConfig, leaguePayloadScore, leaguePrevWeek, leagueWeek, leagueYmd, parseLeagueRows, rollLeagueState, standings, titleFor, visibleRows, type LeagueRow } from '../src/live/league';
 import { socialConfig } from '../src/social/config';
 import { GhostRecorder, decodeTrack, toBase64 } from '../src/social/ghostPath';
 
@@ -249,6 +250,47 @@ if (detail.length) console.log(detail.slice(0, 20).join('\n'));
   check('올리기: 첫 기록·더 빠를 때만·하루 3번·서버 멈춤이면 안 올림', shouldUpload(cfg, best0, 400, seen) && !shouldUpload(cfg, { ...best0, ds: 390, n: 1 }, 400, seen) && shouldUpload(cfg, { ...best0, ds: 410, n: 2 }, 400, seen) && !shouldUpload(cfg, { ...best0, ds: 410, n: 3 }, 400, seen) && !shouldUpload(cfg, { ...best0, paused: true }, 400, seen));
   check('올리기: 다른 날 기록은 새 날로 초기화', parseRaceBest({ ymd: '20270114', ds: 300, n: 3 }, ymd).n === 0);
   check('고지 기본값: 안 봄·올리기 켬(uploadDefault)', JSON.stringify(parseRaceConsent(null, cfg)) === JSON.stringify({ seen: false, upload: true }));
+}
+
+// ── T-278 ④주간 리그(순수 규칙)
+{
+  const L = live['league'] as O;
+  check('리그 데이터 기본 꺼짐(live.league.enabled false)', L['enabled'] === false && live['enabled'] === false);
+  const cfg = leagueConfig(tables, { on: true, unlockAfterDay: 5 });
+  check('리그 설정: 30명·하루 5판·15·주 105·칭호 3종', cfg.groupSize === 30 && cfg.bestRunsPerDay === 5 && cfg.dailyMax === 15 && cfg.weeklyMax === 105 && cfg.titles.map((t) => t.id).join() === 'top1,top3,steady', JSON.stringify(cfg.titles));
+  check('리그 칭호 조건 파싱(rank_1·rank_2_3·active_days_ge_5)', JSON.stringify(cfg.titles.map((t) => [t.rank, t.minDays])) === '[[[1,1],null],[[2,3],null],[null,5]]');
+  // 주 경계: KST 월요일 0시(= 일요일 15:00 UTC)
+  const ms = (iso: string) => Date.parse(iso);
+  check('리그 주 id: KST 월 0시 경계·연말 ISO 주', leagueWeek(ms('2026-12-13T14:59:00Z')) === 'w202650' && leagueWeek(ms('2026-12-13T15:00:00Z')) === 'w202651' && leagueWeek(ms('2027-01-01T03:00:00Z')) === 'w202653' && leagueWeek(ms('2027-01-04T03:00:00Z')) === 'w202701' && leaguePrevWeek(ms('2027-01-04T03:00:00Z')) === 'w202653');
+  // 하루 점수: 상위 5판 합, 15로 자름, 0별 무시
+  let st: number[] = [];
+  for (const x of [1, 3, 0, 2, 3, 3, 3, 1]) st = addRunStars(cfg, st, x);
+  check('하루 점수: 상위 5판(3,3,3,3,2)=14·0별(적발) 제외', st.join() === '3,3,3,3,2' && dayScore(cfg, st) === 14);
+  check('하루 점수: 최대 15', dayScore(cfg, addRunStars(cfg, st, 3)) === 15);
+  check('직급대: 인턴·사원 0 / 대리·과장 1 / 차장 이상 2 / 모름 0', bracketOf(cfg, 'staff') === 0 && bracketOf(cfg, 'manager') === 1 && bracketOf(cfg, 'executive') === 2 && bracketOf(cfg, 'zzz') === 0);
+  // 기기 보관: 날·주가 바뀌면 지난날 소급 없음, 자리는 지난주로
+  const now = ms('2027-01-15T03:00:00Z');
+  const wk = leagueWeek(now);
+  const s0 = rollLeagueState({ ymd: leagueYmd(now), stars: [3, 2], sent: 5, cur: { w: wk, b: 1, g: 0, s: 4 } }, now);
+  check('리그 동기화: 보낸 값보다 늘었을 때만 실음', leaguePayloadScore(cfg, s0) === null && leaguePayloadScore(cfg, { ...s0, stars: [3, 3] }) === 6 && leaguePayloadScore(cfg, { ...s0, stars: [3, 3], cap: true }) === null);
+  const nextDay = rollLeagueState(s0, now + 86400_000);
+  check('리그 기기 값: 다음 날은 별·보낸 값 초기화(소급 없음)', nextDay.stars.length === 0 && nextDay.sent === 0 && nextDay.cur?.s === 4);
+  check('리그 기기 값: 다음 주는 이번 주 자리 비움', rollLeagueState(s0, now + 7 * 86400_000).cur === undefined);
+  check('리그 기기 값: 깨진 값은 기본값', rollLeagueState('x', now).stars.length === 0 && rollLeagueState({ stars: [9, 'a'], ymd: leagueYmd(now) }, now).stars.length === 0);
+  // 등수: 동점 같은 등수, 0점 등수 없음
+  const mk = (scores: number[]): LeagueRow[] => scores.map((sc, i) => ({ s: i, look: 1, nick: 1 + (i % 20), score: sc }));
+  const rows = mk([10, 30, 30, 20, 0, ...Array<number>(15).fill(5)]);
+  const sd = standings(cfg, rows);
+  check('등수: 동점 같은 등수(1,1,3,4)·0점 등수 없음', sd.slice(0, 4).map((r) => r.rank).join() === '1,1,3,4' && sd.find((r) => r.s === 4)?.rank === null);
+  check('칭호: 공동 1등 = 칼퇴왕, 3등 = 3인방, 4등 + 출근 5일·20명 = 꾸준, 0점 = 없음',
+    titleFor(cfg, rows, 1, 0)?.id === 'top1' && titleFor(cfg, rows, 2, 0)?.id === 'top1' && titleFor(cfg, rows, 3, 0)?.id === 'top3' && titleFor(cfg, rows, 0, 5)?.id === 'steady'
+    && titleFor(cfg, rows, 0, 4) === null && titleFor(cfg, rows, 4, 7) === null);
+  const small = mk([10, 5, 3, 1, 1, 1, 1, 1, 1]);
+  check('칭호: 10명 미만은 등수 칭호 없음, 20명 미만은 꾸준 없음', titleFor(cfg, small, 0, 7) === null && titleFor(cfg, mk([10, 9, 8, 7, ...Array<number>(7).fill(1)]), 4, 6) === null);
+  check('리그 칭호 이름에 꼴찌·하위·패배 등 없음(보상 단어 없음)', cfg.titles.every((t) => !/꼴찌|하위|패배|최하|포인트|보상/.test(String((tables['strings.ko'] as { strings: O }).strings[t.nameKey] ?? ''))));
+  const vis = visibleRows(sd, 19, 12);
+  check('리그 표: 내 줄이 12위 밖이면 위 11줄 + 내 줄', vis.rows.length === 12 && vis.gapBeforeLast && vis.rows[11]!.s === 19 && !visibleRows(sd, 1, 12).gapBeforeLast);
+  check('그룹 응답 모양 검사(틀린 줄 버림·인원 상한)', parseLeagueRows({ rows: [{ s: 0, l: 1, n: 2, sc: 3 }, { s: 'x' }, { s: 1, l: 1, n: 1, sc: -1 }] }, 30).length === 1 && parseLeagueRows({ rows: Array(40).fill({ s: 0, l: 1, n: 1, sc: 1 }) }, 30).length === 30);
 }
 
 console.log(failures === 0 ? '\n[smoke-live] 전부 통과' : `\n[smoke-live] 실패 ${failures}건`);

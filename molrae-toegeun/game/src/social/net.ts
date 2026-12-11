@@ -4,6 +4,7 @@
  */
 import { localDate } from '../ads/interstitialPolicy';
 import { call, http, socialUsable } from '../cloud/sync';
+import { liveLeague } from '../live';
 import { getPlatform } from '../platform';
 import { loadHelpers } from '../state/progress';
 import { v4 } from '../state/v4';
@@ -217,18 +218,22 @@ export function trySync(): Promise<void> {
 
 async function syncOnce(): Promise<void> {
   const S = social();
-  if (!(S.counter.on || S.ghost.on || S.notes.on) || !(await usable())) return;
+  if (!(S.counter.on || S.ghost.on || S.notes.on || liveLeague().on) || !(await usable())) return;
   const now = Date.now();
   const p = parsePending(await st().getItem(K.pending).catch(() => null), now);
   if (!canSync(S.counter, p, now)) { await writeJ(K.pending, p); return; }
   {
     const sent = batchOf(S.counter, p);
     const rs = await replies();
-    const r = await call<{ today?: number; replies?: unknown[]; more?: number; helped?: number; cursor?: number } & ErrBody>('/v1/social/sync', {
+    // T-278 ④리그: 참가 중이고 오늘 점수가 늘었을 때만 league 블록(같은 요청, 요청 추가 0). 꺼짐이면 청크도 안 받음
+    const lg = liveLeague().on ? await import('../live/leagueNet').catch(() => null) : null;
+    const league = lg ? await lg.syncPayload().catch(() => null) : null;
+    const r = await call<{ today?: number; replies?: unknown[]; more?: number; helped?: number; cursor?: number; league?: unknown } & ErrBody>('/v1/social/sync', {
       add: S.counter.on ? sent.add : 0, votes: S.notes.on ? sent.votes : [], since: rs.cursor,
-      ...(S.counter.on && sent.caught > 0 ? { caught: sent.caught } : {}),
+      ...(S.counter.on && sent.caught > 0 ? { caught: sent.caught } : {}), ...(league ? { league } : {}),
     });
     const ok = !!r && !r.__error;
+    if (ok && lg && league) await lg.acceptSync(league, r.league).catch(() => {});
     await writeJ(K.pending, afterSync(p, S.counter.on ? sent : { add: 0, caught: 0, votes: sent.votes }, now, ok));
     if (!ok || !r) return;
     if (typeof r.today === 'number') await writeJ(K.today, { n: r.today, at: now, day: kstDay(now) });

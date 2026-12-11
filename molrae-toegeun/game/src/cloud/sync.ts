@@ -36,7 +36,7 @@ async function pause(): Promise<void> {
 }
 
 /** T-242 소셜 경로: 서버 소셜 쓰기 컷오프(503)는 소셜만 쉬게 한다(진행 저장·주문 복원은 계속). 사용자별 하루 한도(429)는 쉬지 않음 */
-const SOCIAL_PATH = /^\/v1\/(ghost|notes|social|race)\//;
+const SOCIAL_PATH = /^\/v1\/(ghost|notes|social|race|league)\//;
 
 /** T-242 소셜 기능을 지금 써도 되는가(서버 기록 삭제·무료 한도 쉼이 아니면 true) */
 export async function socialUsable(): Promise<boolean> {
@@ -63,7 +63,7 @@ export async function http<T>(path: string, body: unknown, token: string | null,
       if (SOCIAL_PATH.test(path)) {
         const errBody = await res.json().catch(() => ({})) as { error?: string };
         // T-274: 레이스 올리기 컷오프(무료 한도 멈춤 순서 1번)는 레이스 올리기만 그날 멈춤(소셜 전체를 쉬지 않음)
-        if (res.status === 503 && errBody.error === 'race_paused') return { __error: 503, ...errBody } as T;
+        if (res.status === 503 && (errBody.error === 'race_paused' || errBody.error === 'league_paused')) return { __error: 503, ...errBody } as T;
         if (res.status === 503 || res.status >= 520) await writeState({ socialPausedUntil: nowSec() + Math.round(cloud().pauseHoursOnLimit * 3600) });
         return (res.status === 409 || res.status === 429 || res.status === 404 || res.status === 410) ? { __error: res.status, ...errBody } as T : null;
       }
@@ -246,7 +246,8 @@ export async function deleteServerRecords(): Promise<boolean> {
   // T-242: 소셜 기기 기록(보관함·대기 카운터·회신·내 쪽지)도 지움. 이후 소셜 UI는 optOut으로 숨김(D-186)
   for (const k of ['social.ghostInbox', 'social.notesToday', 'social.kaltoePending', 'social.todayCount', 'social.reacted', 'social.myNotes', 'social.ghostSenders']) await s.removeItem(k).catch(() => {});
   // T-274 레이스 기기 기록(오늘 최고·친구 목록·보류 업로드). 고지 확인·토글은 설정이라 남김
-  for (const k of ['live.raceBest', 'live.raceFriends']) await s.removeItem(k).catch(() => {});
+  // T-278 리그 기기 기록(오늘 별·자리·그룹 표). 참가 동의(live.leagueOptIn)는 설정이라 남김
+  for (const k of ['live.raceBest', 'live.raceFriends', 'live.leagueState', 'live.leagueCache']) await s.removeItem(k).catch(() => {});
   await clearDaily().catch(() => {}); // T-271 오늘의 변형도 기본 난이도로
   await writeState({ optOut: true });
   return true;

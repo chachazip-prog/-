@@ -2,7 +2,7 @@
  * T-242 결과 화면 소셜 묶음(동적 import 청크): 도전 비교·한마디 회신, 도전장 만들기·공유, 쪽지 붙이기(미니맵), 오늘 본 쪽지 '도움됐어요',
  * 받은 답장, 전국 칼퇴 카운터 줄. 서버가 꺼졌거나 실패하면 해당 버튼·줄만 숨긴다. 보상 없음(D-021·D-197).
  */
-import { liveDaily } from '../live';
+import { liveDaily, liveLeague } from '../live';
 import Phaser from 'phaser';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../config/display';
 import { getStrings } from '../content';
@@ -71,6 +71,10 @@ export class ResultSocial {
     // BUG-052: 동기화(답장 조회)는 기다리지 않고 먼저 그린 뒤, 응답이 오면 버튼 목록을 다시 계산
     // T-271 ②감사: 적발 판도 셈(감사 기능이 켜졌을 때만 — 꺼져 있으면 지금과 같음)
     const caughtCount = countRun && S.counter.on && !this.h.practice && r.outcome === 'caught' && liveDaily().auditOn;
+    // T-278 ④리그: 기록 판 칼퇴 별을 먼저 기기에 쌓아 이번 동기화에 실음(체험·레이스 판 제외, 참가 중일 때만). 꺼짐이면 청크도 안 받음
+    const league = countRun && !this.h.practice && r.stars >= 1 && liveLeague().on
+      ? import('../live/leagueNet').then((m) => m.recordRun(r.stars)).catch(() => {}) : null;
+    if (league) await league;
     const synced = (countRun && S.counter.on && !this.h.practice && (r.outcome === 'leave' || r.outcome === 'leave_short') ? net.countRun() : caughtCount ? net.countCaught() : net.trySync()).catch(() => {});
     if (S.counter.on && !this.h.practice && (await net.reachable())) {
       const ct = counterText(S.counter, await net.todayCount().catch(() => null));

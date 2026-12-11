@@ -17,7 +17,7 @@ import { UiButton } from '../ui/button';
 import { addPixelText, placeText, setWrap } from '../ui/pixelText';
 import { Toast, openPicker, tk } from '../ui/v4ui';
 import { cloudAnyOn, cloudDeleteRecords } from '../cloud';
-import { liveRace } from '../live';
+import { liveLeague, liveRace } from '../live';
 import type { CharSelectData } from './CharSelectScene';
 import type { CompanySceneData } from './CompanyScene';
 import { SceneKey } from './keys';
@@ -87,6 +87,13 @@ export class SettingsScene extends Phaser.Scene {
         };
         draw(R.consent.uploadDefault);
         void import('../live/raceNet').then((m) => m.loadConsent()).then((c) => { if (this.scene.isActive()) draw(c.upload); }).catch(() => {});
+      }
+      // T-278: 주간 리그 [리그에서 빠지기](다음 주부터 배정 안 함). 참가 중이 아니면 흐리게. 다시 참가는 출근부의 [주간 리그]
+      if (liveLeague().on) {
+        const b = add(tk(str, 'live.league.leave'), () => {
+          if (b.enabled) void import('../live/leagueNet').then((m) => m.leave()).then(() => { if (this.scene.isActive()) { toast.show(tk(str, 'live.league.left')); b.setEnabled(false); } }).catch(() => {});
+        }).setEnabled(false);
+        void import('../live/leagueNet').then((m) => m.loadOptIn()).then((o) => { if (this.scene.isActive()) b.setEnabled(o.on); }).catch(() => {});
       }
       // T-219(D-185): 서버 기능이 켜졌을 때만. 같은 크기 버튼 두 개의 확인 창 → 삭제 → 결과 토스트
       if (cloudAnyOn()) {
