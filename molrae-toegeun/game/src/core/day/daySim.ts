@@ -1773,17 +1773,25 @@ export class DaySim {
 
   // ── T-228 긴장 요소(고자질 추격전·찍힘·엘리베이터 타임어택) ──────
 
+  /** 고자질 동료(앉은 기본 동료 또는 T-282 친구 고자질 동료 순찰) */
+  private seatSnitch(): PatrolNpc | undefined {
+    return this.floor.findNpc((n) => n.def.actorId === 'snitch' && (!!n.def.seated || n.def.patrolId === SNITCH_FRIEND_PATROL));
+  }
+
   /** 고자질 추격 경로가 minRunTiles 이상인가(동료 자리 → 추격 순찰 끝, 하루 한 번 계산) */
   private tattleRunLong(rep: DayInterruptDef): boolean {
     if (this.tattleRunOk !== null) return this.tattleRunOk;
     const td = this.content.fun!.tattle!;
-    const sn = this.floor.findNpc((n) => n.def.actorId === 'snitch' && !!n.def.seated);
+    const sn = this.seatSnitch();
     const goal = this.tattleGoal(rep);
     if (!sn || !goal) { this.tattleRunOk = false; return false; }
     const path = findPath(this.floor.map, tileOf(sn.pos), goal);
     this.reportTotalTiles = path ? path.length - 1 : 0;
-    this.tattleRunOk = !!path && path.length - 1 >= td.minRunTiles;
-    return this.tattleRunOk;
+    const ok = !!path && path.length - 1 >= td.minRunTiles;
+    // T-282 친구 고자질 동료: 들르는 곳마다 추격 거리가 달라 매번 계산(기본 자리 동료는 하루 한 번)
+    if (sn.def.patrolId === SNITCH_FRIEND_PATROL) return ok;
+    this.tattleRunOk = ok;
+    return ok;
   }
 
   private tattleGoal(rep: DayInterruptDef | undefined): Tile | null {
@@ -1800,7 +1808,7 @@ export class DaySim {
     const goal = this.tattleGoal(rep);
     if (!goal) return null;
     if (this.tattleTell !== null) {
-      const sn = this.floor.findNpc((n) => n.def.actorId === 'snitch' && !!n.def.seated);
+      const sn = this.seatSnitch();
       return sn ? { stage: 'tell', npc: sn.def.id, goal, left: this.reportTotalTiles, total: Math.max(1, this.reportTotalTiles) } : null;
     }
     if (!this.reportActive || this.reportCancelled || !rep) return null;
@@ -2805,7 +2813,9 @@ export class DaySim {
           let def = pat[id];
           if (!def) continue;
           if (int.phase === 'leave' && e['leavePrePositioned']) def = sliceFromStop(def, numStr(e['leaveStartsAt']) || 'stop_gossip', numOr(e['leaveBlockSec'], def.waypoints[1]?.waitSec ?? 4), true);
-          const cur = this.floor.findNpc((n) => n.def.actorId === def!.actorId && !!n.def.seated);
+          const cur = this.floor.findNpc((n) => n.def.actorId === def!.actorId && (!!n.def.seated || n.def.patrolId === SNITCH_FRIEND_PATROL));
+          // T-282: 친구 고자질 동료가 자리를 비운 중이면 수다 길막에 끼지 않음(두 명 생김·순간이동 방지)
+          if (cur && cur.def.patrolId === SNITCH_FRIEND_PATROL) { const w = cur.def.waypoints[0]!, t = tileOf(cur.pos); if (t.x !== w.x || t.y !== w.y) continue; }
           if (cur) this.floor.replaceNpc(cur, def); else this.floor.addNpc(def);
           any = true;
         }
@@ -2814,8 +2824,10 @@ export class DaySim {
       }
       case 'report_run': {
         const id = e['patrolId'];
-        const def = typeof id === 'string' ? pat[id] : undefined;
-        const cur = this.floor.findNpc((n) => n.def.actorId === 'snitch' && !!n.def.seated);
+        let def = typeof id === 'string' ? pat[id] : undefined;
+        const cur = this.seatSnitch();
+        // T-282 친구 고자질 동료가 자리 밖에서 발견했으면 그 자리에서 출발(순간이동 없음). 보고 뒤에는 기본 자리 동료(thenPatrol)
+        if (def && cur && cur.def.patrolId === SNITCH_FRIEND_PATROL) { const t = tileOf(cur.pos); def = { ...def, waypoints: [{ x: t.x, y: t.y, waitSec: 0 }, ...def.waypoints.slice(1)] }; }
         if (def && cur) { this.floor.replaceNpc(cur, def); this.reportActive = true; this.reportWait = 0; this.reportCancelled = false; this.push({ t: this.time, type: 'report', result: 'start' }); }
         else started = false;
         break;
@@ -2859,7 +2871,7 @@ export class DaySim {
     const rep = this.content.interrupts.find((i) => i.category === 'report_run' && i.phase === (this.phase === 'leave' ? 'leave' : 'day'));
     if (rep && !this.reportActive) {
       const st = this.intState.get(rep.id);
-      const snitch = this.floor.findNpc((n) => n.def.actorId === 'snitch' && !!n.def.seated);
+      const snitch = this.seatSnitch();
       const actor = this.content.actors['snitch'];
       const states = actor?.spot?.triggerStates ?? [];
       const posture = this.posture;
@@ -3861,6 +3873,9 @@ function floorPath(floor: FloorSim, a: Tile, b: Tile): number | null {
  * - 이동: playerSpeedTilesPerSec × moveMul + 화면 밖 화살표 '접촉까지 남은 시간' 선행 조건(contactLeadSec)
  * - 미션: itemBoost 진행 수치 × missionMul(퇴근 제외)
  */
+/** T-282 ③친구 고자질 동료 순찰 id(live/snitch.ts가 만듦). 이 id가 없으면(기본) 동작은 기존과 같다 */
+export const SNITCH_FRIEND_PATROL = 'p_snitch_friend';
+
 export function contentWithItems(c: DayContent, it: DayItems | undefined): DayContent {
   if (!it) return c;
   let out = c;
