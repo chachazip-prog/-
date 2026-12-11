@@ -1,0 +1,85 @@
+{
+ "name": "t275-icons",
+ "flat": true,
+ "group": "ui",
+ "lean": true,
+ "size": [
+  12,
+  12
+ ],
+ "origin": [
+  0.5,
+  0.5
+ ],
+ "note": "T-275(REQ-040). 원본 생성: art/tools/t275_src.py. 빨강·노랑·글자·로고·반투명·혜택 연상 없음. 12x12 중앙, flat 키 = live.json icon 값",
+ "frames": [
+  {
+   "name": "ui_icon_live_audit",
+   "rows": [
+    "............",
+    "...OOOOO....",
+    "..OWWWWWO...",
+    ".OWWCCWWWO..",
+    ".OWCWWWWWO..",
+    ".OWWWWWWWO..",
+    ".OWWWWWWWO..",
+    "..OWWWWWO...",
+    "...OOOOOTO..",
+    ".......OTTO.",
+    "........OTTO",
+    ".........OOO"
+   ]
+  },
+  {
+   "name": "ui_icon_live_campaign",
+   "rows": [
+    "....OOOO....",
+    "..OOWWWWOO..",
+    ".OWWWWDWWWO.",
+    ".OWWWWDWWWO.",
+    "OWWWWWDWWWWO",
+    "OWWWWWDWWWWO",
+    "OWWWWWDDDWWO",
+    "OWWWWWWWWWWO",
+    ".OWWWWWWWWO.",
+    ".OWWWWWWWWO.",
+    "..OOWWWWOO..",
+    "....OOOO...."
+   ]
+  },
+  {
+   "name": "ui_icon_league_top",
+   "rows": [
+    "............",
+    "....OOOO....",
+    "...OCCCCO...",
+    "...OCWWCO...",
+    "...OCCWCO...",
+    "OOOOCCWCOOOO",
+    "OMMOCCWCOMMO",
+    "OMMOCCWCOMMO",
+    "OMMOCCWCOMMO",
+    "OMMOCCCCOMMO",
+    "OOOOOOOOOOOO",
+    "............"
+   ]
+  },
+  {
+   "name": "ui_icon_league_steady",
+   "rows": [
+    "..O......O..",
+    "OOOOOOOOOOOO",
+    "OCCCCCCCCCCO",
+    "OWWWWWWWWWWO",
+    "OWGGWGGWGGWO",
+    "OWGGWGGWGGWO",
+    "OWWWWWWWWWWO",
+    "OWGGWGGWGGWO",
+    "OWGGWGGWWWWO",
+    "OWWWWWWWWWWO",
+    "OOOOOOOOOOOO",
+    "............"
+   ]
+  }
+ ]
+}
