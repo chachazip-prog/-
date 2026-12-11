@@ -181,9 +181,12 @@ export async function socialSync(env: Env, userId: string, input: Record<string,
   if (!limited) {
     lastSync.set(userId, nowSec);
     const add = isInt(input['add'], 0, 1e6) ? Math.min(input['add'], MAX_ADD) : 0; // 넘는 값은 잘라냄(부풀리기 억제)
-    if (add > 0) {
+    // T-271 ②감사: 적발 판 수(같은 행·같은 쓰기 1회, 요청 추가 0). 상한은 add와 같음
+    const caught = isInt(input['caught'], 0, 1e6) ? Math.min(input['caught'], MAX_ADD) : 0;
+    if (add > 0 || caught > 0) {
       await spendSocialWrite(env, nowSec);
-      await env.DB.prepare('INSERT INTO kaltoe_daily(day, count) VALUES(?1, ?2) ON CONFLICT(day) DO UPDATE SET count = count + excluded.count').bind(kstDay(nowSec), add).run();
+      await env.DB.prepare('INSERT INTO kaltoe_daily(day, count, caught) VALUES(?1, ?2, ?3) ON CONFLICT(day) DO UPDATE SET count = count + excluded.count, caught = caught + excluded.caught')
+        .bind(kstDay(nowSec), add, caught).run();
     }
     const votes = Array.isArray(input['votes']) ? [...new Set(input['votes'].filter((v): v is number => isInt(v, 1, 1e12)))].slice(0, 10) : [];
     if (votes.length) {

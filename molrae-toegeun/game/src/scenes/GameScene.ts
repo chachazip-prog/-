@@ -41,6 +41,8 @@ import { openPicker } from '../ui/v4ui';
 import type { CompanySceneData } from './CompanyScene';
 import type { StageSelectData } from './StageSelectScene';
 import type { PrepSceneData } from './PrepScene';
+import { todayVariant } from '../live';
+import type { DailyVariant } from '../live/daily';
 import { armGhostRun, challengeLine, counterShareN, social, takeGhostRun, type GhostRun } from '../social';
 import { buildResultShare } from '../meta/resultShare';
 import type { SocialFx } from '../social/fx';
@@ -210,6 +212,8 @@ export class GameScene extends Phaser.Scene {
   private socialCounted = false;
   /** D-198 체험 판: 진행·별·월급·랭킹·도감·칭호·미션 기록·카운터 반영 없음, 이어하기·전면광고 없음 */
   private get practice(): boolean { return this.ghostRun?.practice === true; }
+  /** T-271 이 판에 고정된 오늘의 변형(없으면 null) */
+  private dailyVariant: DailyVariant | null = null;
 
   constructor() { super(SceneKey.Game); }
 
@@ -245,8 +249,10 @@ export class GameScene extends Phaser.Scene {
 
   create(): void {
     const str = getStrings();
-    const content = loadDayContent(this.day, this.variant);
     this.ghostRun = takeGhostRun(this.day);
+    // T-271: 오늘의 변형은 판 시작 때 고정(체험 판 제외). 꺼짐·없음 = null = 기본 난이도. 적용 판도 리더보드 포함(D-207)
+    this.dailyVariant = this.ghostRun?.practice ? null : todayVariant();
+    const content = loadDayContent(this.day, this.variant, this.dailyVariant);
     this.socialFx?.destroy();
     this.socialFx = null;
     this.socialCounted = false;

@@ -19,6 +19,8 @@ export interface D1Database {
 
 export interface KVNamespace {
   get(key: string): Promise<string | null>;
+  /** T-271 오늘의 변형(cron 하루 1회만 씀) */
+  put(key: string, value: string): Promise<void>;
 }
 
 /** mTLS 인증서 바인딩(wrangler.toml `mtls_certificates`). 인증서가 붙은 fetch */

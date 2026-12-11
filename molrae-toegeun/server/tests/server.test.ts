@@ -3,7 +3,8 @@
  * 실제 D1 대신 node:sqlite로 같은 SQL을 실행한다. 실패 시 종료 코드 1.
  */
 import { fileURLToPath } from 'node:url';
-import { cleanup, handle } from '../src/index';
+import { DAILY_CRON, cleanup, handle, scheduled } from '../src/index';
+import { DAILY_KEY, computeDaily, dailyRules, pickMood, type DayCount, type DailyState } from '../src/routes/daily';
 import type { Env } from '../src/env';
 import { parseOrder, parseVerify } from '../src/toss';
 import { resetRateLimits } from '../src/routes/social';
@@ -314,6 +315,87 @@ async function main(): Promise<void> {
     check('다른 사람 도전장의 회신 수 차감', (await env.DB.prepare('SELECT react_count AS n FROM ghosts WHERE id = ?1').bind(gb).first<{ n: number }>())?.n === 0);
     check('카운터 합계는 남음(개인 연결 없음)', ((await call(env, '/v1/social/today', undefined, undefined, T0, 'GET')).j['today']) === 2);
   }
+  // ── T-271 오늘의 변형(②감사 + ⑤상사 성격)
+  {
+    const R = dailyRules();
+    const today = '2027-03-10';
+    const back = (n: number) => new Date(Date.parse(today) - n * 86400_000).toISOString().slice(0, 10);
+    /** 앞 7일 적발 10%(각 1000판) + 어제 비율 y */
+    const counts = (y: number, yTotal = 1000): DayCount[] => [
+      { day: back(1), count: Math.round(yTotal * (1 - y)), caught: Math.round(yTotal * y) },
+      ...[2, 3, 4, 5, 6, 7, 8].map((b) => ({ day: back(b), count: 900, caught: 100 })),
+    ];
+    check('감사: 어제 적발 적음(전국 칼퇴 많음) → 감사 주간(D-207 고무줄)', computeDaily(R, today, counts(0.06), null).audit === R.lowCatchMeans && R.lowCatchMeans === 'audit_week');
+    check('감사: 어제 적발 많음 → 정시 퇴근 캠페인', computeDaily(R, today, counts(0.14), null).audit === R.highCatchMeans && R.highCatchMeans === 'on_time_campaign');
+    check('감사: 중앙값 ±3%p 안 → none', computeDaily(R, today, counts(0.11), null).audit === 'none');
+    check('감사: 어제 표본 300판 미만 → none', computeDaily(R, today, counts(0.02, 200), null).audit === 'none');
+    check('감사: 기준 날 부족 → none', computeDaily(R, today, counts(0.02).slice(0, 3), null).audit === 'none');
+    const st = (audits: string[]): DailyState => {
+      const hist = audits.map((a, i) => ({ date: back(i + 1), audit: a, bossMood: 'plain' }));
+      return { ...hist[0]!, hist };
+    };
+    check('감사: 같은 결과 2일 연속 뒤 3일째 none', computeDaily(R, today, counts(0.06), st(['audit_week', 'audit_week'])).audit === 'none');
+    check('감사: 2일째는 허용', computeDaily(R, today, counts(0.06), st(['audit_week', 'none'])).audit === 'audit_week');
+    check('감사: 7일 중 3일 상한', computeDaily(R, today, counts(0.06), st(['none', 'on_time_campaign', 'none', 'audit_week', 'on_time_campaign'])).audit === 'none');
+    // 상사 성격
+    const ids = R.pool.map((p) => p.id);
+    let sameAsPrev = 0, hardOnAudit = 0, unknown = 0;
+    const freq = new Map<string, number>();
+    let prev: string | null = null;
+    for (let i = 0; i < 4000; i++) {
+      const d = new Date(Date.parse('2027-01-01') + i * 86400_000).toISOString().slice(0, 10);
+      const m = pickMood(R, d, 'none', prev);
+      if (m === prev) sameAsPrev++;
+      if (!ids.includes(m)) unknown++;
+      freq.set(m, (freq.get(m) ?? 0) + 1);
+      if (R.pool.find((p) => p.id === pickMood(R, d, 'audit_week', null))?.kind === 'hard') hardOnAudit++;
+      prev = m;
+    }
+    check('성격: 전날과 같은 id 없음·모르는 id 없음', sameAsPrev === 0 && unknown === 0);
+    check('성격: 감사 주간 날 어려움 성격 없음(avoidHardOnAuditHard)', hardOnAudit === 0);
+    check('성격: 같은 날짜 = 같은 결과', pickMood(R, today, 'none', 'plain') === pickMood(R, today, 'none', 'plain'));
+    const hardShare = [...freq].filter(([id]) => R.pool.find((p) => p.id === id)?.kind === 'hard').reduce((a, [, n]) => a + n, 0) / 4000;
+    check('성격: 어려움 비중 0.3 이하(검사기 기준)', hardShare <= 0.3, hardShare.toFixed(3));
+    check('성격: 7종 모두 등장', freq.size === R.pool.length, [...freq].map(([k, n]) => `${k}:${n}`).join(' '));
+
+    // cron → KV → /v1/config daily 블록, sync caught
+    const env = mkEnv();
+    // T0 = 2027-01-15 08:00 UTC(KST 17:00). 자정 = KST 다음 날 0시
+    const kst = (sec: number) => new Date((sec + 9 * 3600) * 1000).toISOString().slice(0, 10);
+    const c0 = await call(env, '/v1/config', undefined, undefined, T0, 'GET');
+    check('config: 오늘 값 없으면 daily 없음', c0.status === 200 && c0.j['daily'] === undefined && c0.j['version'] === '2026-12-08a');
+    const a = await session(env, 'daily-user-0001');
+    resetRateLimits();
+    await call(env, '/v1/social/sync', { add: 3, caught: 2, votes: [], since: 0 }, a);
+    const row = await env.DB.prepare('SELECT count, caught FROM kaltoe_daily WHERE day = ?1').bind(kst(T0)).first<{ count: number; caught: number }>();
+    check('sync: caught를 같은 행에 저장', row?.count === 3 && row?.caught === 2);
+    resetRateLimits();
+    await call(env, '/v1/social/sync', { add: 0, caught: 999, votes: [], since: 0 }, a, T0 + 1000);
+    const row2 = await env.DB.prepare('SELECT caught FROM kaltoe_daily WHERE day = ?1').bind(kst(T0)).first<{ caught: number }>();
+    check('sync: caught 1회 상한 12', row2?.caught === 14);
+    const midnight = T0 + (86400 - ((T0 + 9 * 3600) % 86400)); // 다음 KST 0시
+    await scheduled({ cron: DAILY_CRON }, env, midnight + 5);
+    const kv1 = await env.CONFIG.get(DAILY_KEY);
+    check('cron: KV daily:current 기록(오늘 날짜)', !!kv1 && JSON.parse(kv1).date === kst(midnight + 5));
+    await scheduled({ cron: DAILY_CRON }, env, midnight + 60);
+    check('cron: 같은 날 두 번째 실행은 그대로', (await env.CONFIG.get(DAILY_KEY)) === kv1);
+    const c1 = await call(env, '/v1/config', undefined, undefined, midnight + 100, 'GET');
+    const daily = c1.j['daily'] as { date: string; audit: string; bossMood: string } | undefined;
+    check('config: daily 블록 {date, audit, bossMood} + 기존 설정 유지', !!daily && daily.date === kst(midnight + 100) && daily.audit === 'none' && R.pool.some((p) => p.id === daily.bossMood) && c1.j['version'] === '2026-12-08a', JSON.stringify(daily));
+    check('config: 캐시는 자정을 넘기지 않음', c1.h.get('Cache-Control') === 'public, max-age=300');
+    const late = await call(env, '/v1/config', undefined, undefined, midnight + 86400 - 100, 'GET');
+    check('config: 자정 100초 전 max-age 100', late.h.get('Cache-Control') === 'public, max-age=100' && !!late.j['daily']);
+    const stale = await call(env, '/v1/config', undefined, undefined, midnight + 86400 + 100, 'GET');
+    check('config: 날짜 지난 daily는 내려주지 않음(cron 전)', stale.j['daily'] === undefined);
+    await scheduled({ cron: DAILY_CRON }, env, midnight + 86400 + 5);
+    const kv2 = JSON.parse((await env.CONFIG.get(DAILY_KEY))!) as DailyState;
+    check('cron: 다음 날 갱신·이력 누적·전날 성격 제외', kv2.hist.length === 2 && kv2.date === kst(midnight + 86400 + 5) && kv2.bossMood !== JSON.parse(kv1!).bossMood);
+    await scheduled({ cron: '17 18 * * *' }, env, midnight + 86400 + 10);
+    check('정리 cron은 daily를 건드리지 않음', JSON.parse((await env.CONFIG.get(DAILY_KEY))!).date === kv2.date);
+    const bad = mkEnv({ CONFIG: fakeKV({ [DAILY_KEY]: '{broken' }) });
+    check('config: 깨진 daily 값이면 daily 없이 정상 응답', (await call(bad, '/v1/config', undefined, undefined, T0, 'GET')).j['daily'] === undefined);
+  }
+
   // ── 토스 응답 파서(추정 모양)
   check('검증 응답 파싱', parseVerify(true) && parseVerify({ success: true }) && parseVerify({ success: { valid: true } }) && !parseVerify({ success: false }));
   check('주문 응답 파싱', parseOrder({ success: { status: 'COMPLETED', sku: 'a' } }).status === 'COMPLETED' && parseOrder({}).status === 'NOT_FOUND');

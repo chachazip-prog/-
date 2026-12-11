@@ -15,7 +15,8 @@ import { loadProgress } from '../state/progress';
 import { consumeInviteIntake } from '../state/services';
 import { companyNameNow, refreshCompanyName, v4 } from '../state/v4';
 import { UiButton } from '../ui/button';
-import { addPixelText, placeText, setWrap } from '../ui/pixelText';
+import { addPixelText, placeText, setPixelText, setWrap } from '../ui/pixelText';
+import { ensureDaily, newsLines } from '../live';
 import { ART, Toast, addArt, tk } from '../ui/v4ui';
 import type { CharSelectData } from './CharSelectScene';
 import { SceneKey } from './keys';
@@ -92,6 +93,16 @@ export function createTitleV4(scene: Phaser.Scene, toastKey: string | undefined)
       setWrap(note, LOGICAL_WIDTH - 16); placeText(note, cx, 274, 0.5, 0);
     }
     ready = true;
+    // T-271 오늘의 사무실 소식(감사·상사 성격). 플래그 꺼짐·서버 실패 = 그리지 않음. 받아 둔 값이 없으면 오늘 한 번 받아 온 뒤 그림
+    const drawNews = () => {
+      const n = newsLines(str, null);
+      if (!n || !scene.scene.isActive()) return;
+      const t = addPixelText(scene, 0, 0, n.head ? `${n.head} · ${n.names}` : n.names, { role: 'label', color: color('point') });
+      if (t.getBounds().width > LOGICAL_WIDTH - 8) setPixelText(t, n.names);
+      placeText(t, cx, 62, 0.5, 0.5);
+    };
+    if (newsLines(str, null)) drawNews();
+    else void ensureDaily().then((ids) => { if (ids) drawNews(); });
     // 받은 동료 링크 안내(앱 시작 때 저장됨)
     const inv = consumeInviteIntake();
     if (inv?.code) {

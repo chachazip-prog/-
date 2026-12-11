@@ -1,6 +1,6 @@
 /**
  * 몰래퇴근 서버(Cloudflare Workers, B안 D-182). 게임 판정은 하지 않는다 — 판 사이 보조 기능만.
- *  GET  /v1/config              원격 설정(정적 JSON)
+ *  GET  /v1/config              원격 설정(정적 JSON) + T-271 오늘의 변형 daily {date, audit, bossMood}
  *  POST /v1/session             {anonKey} → {token, exp}  (토스 익명 키 검증)
  *  POST /v1/save/get | put      진행 기록(진행 많은 쪽 우선)
  *  POST /v1/orders/claim | list 소모성 주문 기록·복원
@@ -15,6 +15,7 @@ import { checkPaused, spendWrite } from './budget';
 import { num, type Env } from './env';
 import { HttpError, corsHeaders, isStr, json, readJson } from './http';
 import { getConfig } from './routes/config';
+import { runDailyCron } from './routes/daily';
 import { acceptInvite, createInvite, myInviteAccepts } from './routes/invites';
 import { claimOrder, listOrders } from './routes/orders';
 import { getSave, putSave } from './routes/save';
@@ -30,7 +31,7 @@ export async function handle(req: Request, env: Env, now = nowSec()): Promise<Re
   const path = new URL(req.url).pathname;
   try {
     checkPaused(env);
-    if (req.method === 'GET' && path === '/v1/config') return await getConfig(env, req, cors);
+    if (req.method === 'GET' && path === '/v1/config') return await getConfig(env, req, cors, now);
     if (req.method === 'GET') {
       // T-242 공개 조회(로그인 없이 링크 id·층 키로). 고스트는 바뀌지 않으므로 1일, 나머지 300초 엣지 캐시
       const cache = (sec: number) => ({ ...cors, 'Cache-Control': `public, max-age=${sec}` });
@@ -109,7 +110,15 @@ export async function cleanup(env: Env, now = nowSec()): Promise<void> {
   ]);
 }
 
+/** T-271: KST 0시(UTC 15:00) cron = 오늘의 변형 계산. wrangler.toml [triggers] crons와 같은 문자열 */
+export const DAILY_CRON = '0 15 * * *';
+
+export async function scheduled(event: { cron?: string } | null | undefined, env: Env, now = nowSec()): Promise<void> {
+  if (event?.cron === DAILY_CRON) { await runDailyCron(env, now); return; }
+  await cleanup(env, now);
+}
+
 export default {
   fetch(req: Request, env: Env): Promise<Response> { return handle(req, env); },
-  async scheduled(_event: unknown, env: Env): Promise<void> { await cleanup(env); },
+  async scheduled(event: { cron?: string }, env: Env): Promise<void> { await scheduled(event, env); },
 };

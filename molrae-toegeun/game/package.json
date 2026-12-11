@@ -15,7 +15,8 @@
     "fonts": "esbuild scripts/build-fonts.ts --bundle --platform=node --format=esm --packages=external --log-level=warning --outfile=node_modules/.cache/build-fonts.mjs && node node_modules/.cache/build-fonts.mjs",
     "gen-preview": "esbuild scripts/gen-preview.ts --bundle --platform=node --format=esm --log-level=warning --outfile=node_modules/.cache/gen-preview.mjs && node node_modules/.cache/gen-preview.mjs",
     "gen-survey": "esbuild scripts/gen-survey.ts --bundle --platform=node --format=esm --log-level=warning --outfile=node_modules/.cache/gen-survey.mjs && node node_modules/.cache/gen-survey.mjs",
-    "sym-gender": "esbuild scripts/sym-gender.ts --bundle --platform=node --format=esm --log-level=warning --outfile=node_modules/.cache/sym-gender.mjs && node node_modules/.cache/sym-gender.mjs"
+    "sym-gender": "esbuild scripts/sym-gender.ts --bundle --platform=node --format=esm --log-level=warning --outfile=node_modules/.cache/sym-gender.mjs && node node_modules/.cache/sym-gender.mjs",
+    "smoke:live": "esbuild scripts/smoke-live.ts --bundle --platform=node --format=esm --log-level=warning --outfile=node_modules/.cache/smoke-live.mjs && node node_modules/.cache/smoke-live.mjs"
   },
   "dependencies": {
     "@apps-in-toss/web-framework": "3.10.0",

@@ -1,0 +1,113 @@
+/**
+ * T-271(REQ-040 1단계) 오늘의 변형 진입점 — 초기 번들에 들어가므로 가볍게 유지. 통신은 cloud/sync를 동적 import한다.
+ * - 플래그(server·social·live·dailyVariants)가 하나라도 꺼져 있으면 아무것도 하지 않음 = 기본 난이도, 안내 줄 숨김.
+ * - 서버 실패·시간 초과(3초)·날짜 지남·모르는 id = 그날 기본 난이도. 판 시작을 막지 않는다.
+ * - 판 시작 때 메모리에 있는 id로 그 판 수치를 고정(lockAt run_start). 받은 뒤에는 다음 판부터 적용.
+ * 기기 Storage 키: `live.daily` = {date, audit, bossMood} (사양 §5)
+ */
+import { cloud } from '../cloud';
+import { getDataTables } from '../data/loader';
+import { getPlatform } from '../platform';
+import { kstDay } from '../social/config';
+import { liveDailyConfig, parseDailyIds, resolveDaily, type DailyIds, type DailyVariant, type LiveDailyConfig } from './daily';
+
+export const LIVE_DAILY_KEY = 'live.daily';
+
+let cfgCache: LiveDailyConfig | null = null;
+let mem: DailyIds | null = null;
+let fetchedFor = '';
+let fetching: Promise<DailyIds | null> | null = null;
+
+function isMock(): boolean { try { return getPlatform().name === 'mock'; } catch { return false; } }
+function devParam(name: string): string | null {
+  if (!isMock() && !import.meta.env.DEV) return null; // 토스 환경에서는 무시
+  try { return new URLSearchParams(location.search).get(name); } catch { return null; }
+}
+
+export function liveDaily(): LiveDailyConfig {
+  if (cfgCache) return cfgCache;
+  let t: Readonly<Record<string, unknown>> = getDataTables();
+  // 로컬 mock·개발 전용: ?live=1 이면 소셜·live·dailyVariants(감사·성격) 플래그를 켠 것으로 봄(서버 주소는 ?cloud=1&cloudUrl=…)
+  if (devParam('live') === '1') {
+    const lv = (t['live'] ?? {}) as Record<string, Record<string, unknown>>;
+    const dv = (lv['dailyVariants'] ?? {}) as Record<string, Record<string, unknown>>;
+    t = {
+      ...t, social: { ...(t['social'] as object), enabled: true },
+      live: { ...lv, enabled: true, dailyVariants: { ...dv, enabled: true, audit: { ...dv['audit'], enabled: true }, bossMood: { ...dv['bossMood'], enabled: true } } },
+    };
+  }
+  cfgCache = liveDailyConfig(t, cloud().on || devParam('liveDaily') !== null);
+  return cfgCache;
+}
+
+/** 앱 시작 때(네트워크 없음) 받아 둔 오늘 값을 읽는다. 개발용 ?liveDaily=audit_week,stretching 은 서버 없이 오늘 값으로 씀(mock 전용) */
+export async function liveStartupLocal(): Promise<void> {
+  const forced = devParam('liveDaily');
+  if (forced) {
+    const [audit, bossMood] = forced.split(',');
+    mem = parseDailyIds({ date: kstDay(Date.now()), audit: audit || 'none', bossMood: bossMood || 'plain' });
+    if (mem) fetchedFor = mem.date;
+    return;
+  }
+  if (!liveDaily().on) return;
+  try {
+    const raw = await getPlatform().storage.getItem(LIVE_DAILY_KEY);
+    mem = raw ? parseDailyIds(JSON.parse(raw)) : null;
+  } catch { mem = null; }
+}
+
+/** 서버 응답의 daily 블록을 받아 둔다(모양이 틀리면 무시). cloud/sync가 /v1/config를 받을 때마다 부른다 */
+export async function acceptDaily(raw: unknown): Promise<DailyIds | null> {
+  if (!liveDaily().on) return null;
+  const ids = parseDailyIds(raw);
+  if (!ids) return null;
+  mem = ids;
+  try { await getPlatform().storage.setItem(LIVE_DAILY_KEY, JSON.stringify(ids)); } catch { /* 저장 실패 무시 */ }
+  return ids;
+}
+
+/** 서버 기록 삭제(옵트아웃) 뒤: 받아 둔 값 지움 → 기본 난이도 */
+export async function clearDaily(): Promise<void> {
+  mem = null; fetchedFor = ''; fetching = null;
+  try { await getPlatform().storage.removeItem(LIVE_DAILY_KEY); } catch { /* 무시 */ }
+}
+
+/**
+ * 받아 둔 date가 오늘(KST)이 아니면 오늘 한 번만 다시 받는다(타이틀·출근 준비에서 호출, 기다리지 않아도 됨).
+ * 꺼짐·실패면 null.
+ */
+export function ensureDaily(nowMs = Date.now()): Promise<DailyIds | null> {
+  if (!liveDaily().on) return Promise.resolve(null);
+  const today = kstDay(nowMs);
+  if (mem?.date === today) return Promise.resolve(mem);
+  if (fetchedFor === today && fetching) return fetching;
+  if (fetchedFor === today) return Promise.resolve(null);
+  fetchedFor = today;
+  fetching = import('../cloud/sync').then((m) => m.fetchDaily()).then((raw) => acceptDaily(raw))
+    .then((ids) => (ids && ids.date === kstDay(Date.now()) ? ids : null)).catch(() => null);
+  return fetching;
+}
+
+/** 지금(판 시작 시점) 적용할 변형. 꺼짐·없음·날짜 지남·모르는 id = null(기본 난이도) */
+export function todayVariant(nowMs = Date.now()): DailyVariant | null {
+  const cfg = liveDaily();
+  if (!cfg.on || !mem || mem.date !== kstDay(nowMs)) return null;
+  return resolveDaily(cfg, mem);
+}
+
+export interface NewsLines { readonly head: string; readonly names: string; readonly detail: string }
+
+/**
+ * 타이틀·출근 준비용 '오늘의 사무실 소식'. 변형이 없으면 null(줄 숨김). day를 주면 그 일차에 적용되지 않을 때(1~5일) null.
+ * 문구는 live.* 키. 비율·확률은 표시하지 않는다(사양 §8).
+ */
+export function newsLines(str: { has(k: string): boolean; t(k: string): string }, day: number | null, nowMs = Date.now()): NewsLines | null {
+  const dv = todayVariant(nowMs);
+  if (!dv) return null;
+  if (day !== null && day < dv.appliesFromDay) return null;
+  const tk = (k: string | undefined) => (k && str.has(k) ? str.t(k) : '');
+  const names = [tk(dv.audit?.nameKey), tk(dv.mood?.nameKey)].filter(Boolean).join(' · ');
+  if (!names) return null;
+  const detail = tk(dv.audit?.lineKey) || tk(dv.mood?.lineKey);
+  return { head: tk(liveDaily().titleKey), names, detail };
+}

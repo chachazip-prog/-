@@ -9,6 +9,7 @@ import { createLevelProvider, layoutEnabledInData } from './levelProvider';
 import { missionsEnabledInData } from './missionsV3';
 import { Strings, dataPlaceholderVars, mergedStrings } from './strings';
 import { isPlayerVariant, type PlayerVariant } from './gender';
+import type { DailyVariant } from '../live/daily';
 
 export { buildDayContent, generateDay, dayPlan, authoredDayCount, DEFAULTS, hhmm, type Tables, type BuildOptions } from './buildDay';
 export { createLevelProvider, authoredMapBundle, rankComplexity, layoutEnabledInData, type LevelProvider, type MapBundle, type LevelRequest } from './levelProvider';
@@ -45,14 +46,17 @@ export function devPlayerVariant(): PlayerVariant | null {
 
 const cache = new Map<string, DayContent>();
 
-/** pv = 플레이어 외형(그림 전용 content.skins). 판정 재료는 pv와 무관 */
-export function loadDayContent(day: number, pv: PlayerVariant | null = null): DayContent {
+/**
+ * pv = 플레이어 외형(그림 전용 content.skins). 판정 재료는 pv와 무관.
+ * dv = T-271 오늘의 변형(판 시작 때 고정). 없으면 기본 난이도. 맵·미션은 dv와 무관(같은 일차 = 같은 층)
+ */
+export function loadDayContent(day: number, pv: PlayerVariant | null = null, dv: DailyVariant | null = null): DayContent {
   const dev = devBuildOptions();
-  const key = `${day}|${dev.key}|${pv ?? ''}`;
+  const key = `${day}|${dev.key}|${pv ?? ''}${dv ? `|${dv.key}` : ''}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const warnings: string[] = [];
-  const c = buildDayContent(getDataTables(), day, warnings, { ...dev.opts, playerVariant: pv });
+  const c = buildDayContent(getDataTables(), day, warnings, { ...dev.opts, playerVariant: pv, ...(dv ? { dailyVariant: dv } : {}) });
   for (const w of warnings) console.warn(`[content] ${w}`);
   if (import.meta.env.DEV && c.layout) console.info(`[content] ${day}일차 층: ${c.layout.source} ${c.layout.mapId}${c.layout.modules ? ` [${c.layout.modules.join(', ')}] 시도 ${c.layout.attempts}` : ''}${c.bossTours ? ` · 순회 ${c.bossTours[0]?.atSec.length ?? 0}회` : ''}`);
   cache.set(key, c);

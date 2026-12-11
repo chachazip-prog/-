@@ -108,6 +108,7 @@ import { hhmm } from './time';
 import { buildFun } from './funRules';
 import { applyGrowth, growthOf } from './growthRules';
 import { applyWalkers, clockRushOf, giftsOf, longLookOf } from './v5Rules';
+import { applyLeadVariant, applyRoamingVariant, lookEnvelope, roamingChanges, variantAppliesTo, type DailyVariant } from '../live/daily';
 import type { V5Def } from '../core/day/v5';
 export { hhmm };
 
@@ -310,6 +311,11 @@ export interface BuildOptions {
    * 같은 일차·같은 맵에서 same/other 짝 비교가 됨. 게임 빌드는 쓰지 않음(없으면 기존 동작)
    */
   readonly relationOverride?: Readonly<Record<string, 'same' | 'other'>>;
+  /**
+   * T-271(REQ-040, D-206·D-207) 오늘의 변형(감사 주간·상사 성격). 판 시작 때 고정된 값. 없거나 null이면 기본 난이도(지금과 같음).
+   * 6일차 이상·대표님 날 아님·팀장 출연일 때만 팀장(1·2번) 수치와 순회 횟수에 적용. 맵·미션·계획 난수는 바꾸지 않음
+   */
+  readonly dailyVariant?: DailyVariant | null;
 }
 
 export interface PlanOptions { readonly missionsV3?: boolean }
@@ -628,6 +634,8 @@ function buildDayContentBase(tables: Tables, day: number, warn: BuildWarnings = 
   const castHasTl = arr(plan['castPatrols']).includes(str(roam['seatPatrolId'], 'p_tl_seat'));
   const toursWanted = opts.tours === true || (opts.tours ?? 'auto') === 'auto';
   const toursActive = toursWanted && castHasTl && roam['enabled'] === true && day >= num(roam['appliesFromDay'], 6);
+  // T-271 오늘의 변형: 적용 대상 판인가(1~5일·대표님 날·팀장 없는 날 = 기본 난이도)
+  const dv = variantAppliesTo(opts.dailyVariant, day, str(plan['ceo'], 'none') !== 'none', castHasTl) ? opts.dailyVariant : null;
   const map = provider.levelFor({
     tables, day, plan, rankId, t, extraRequiredSpots, requiredPatrols: [...requiredPatrols],
     planFor: (d) => dayPlan(tables, d, planOpts), toursActive,
@@ -676,18 +684,22 @@ function buildDayContentBase(tables: Tables, day: number, warn: BuildWarnings = 
   const intTable = arr(obj(tables['interrupts'])['interrupts']).map(obj);
   const toursOn = opts.tours === true || ((opts.tours ?? 'auto') === 'auto' && map.source === 'generated');
   let tour: BossTourDef | null = null;
+  /** T-271: 미션 변형 추첨은 변형 없는 순회 기준(같은 일차 = 같은 미션). 변형이 순회를 안 바꾸면 tour와 같음 */
+  let tourForMissions: BossTourDef | null = null;
   if (toursOn && castHasTl) {
     if (v3 && map.patrolFor) {
       const i08 = intTable.find((x) => x['id'] === 'INT-08');
-      tour = buildLeadTour({
-        leadRoaming: v3.leadRoaming, day, rankId, dayPhaseSec: dayPhaseSecFinal, tellMinSec: tellMin0, spots: map.spots,
+      const tourWith = (leadRoaming: O) => buildLeadTour({
+        leadRoaming, day, rankId, dayPhaseSec: dayPhaseSecFinal, tellMinSec: tellMin0, spots: map.spots,
         grid: buildGridMap(map.rows, map.legend), ...(map.tourOk ? { tourOk: map.tourOk } : {}),
         ...(str(plan['ceo'], 'none') !== 'none' ? { ceoAtSec: num(plan['ceoAtSec'], dayPhaseSecFinal * DEFAULTS.ceoAtFrac), ceoClockSec: ceoClockSecOf(tables, map, rankId, t) } : {}),
         directorAtSec: arr(plan['dayInterrupts']).map(obj).filter((d) => d['id'] === 'INT-10').map((d) => num(d['atSec'], 0)),
         meetings: arr(plan['dayInterrupts']).map(obj).filter((d) => d['id'] === 'INT-08').map((d) => ({ atSec: num(d['atSec'], 0), waitSec: num(obj(i08?.['effect'])['meetingSec'], 10) })),
         walker: tourWalkerTiming(tables, v3.leadRoaming, rankId, t, rules, warn),
       });
-    } else tour = buildDevTour(day, dayPhaseSecFinal, tellMin0, map.spots);
+      tourForMissions = tourWith(v3.leadRoaming);
+      tour = dv && roamingChanges(dv, rankId) ? tourWith(applyRoamingVariant(v3.leadRoaming, dv, rankId)) : tourForMissions;
+    } else tour = tourForMissions = buildDevTour(day, dayPhaseSecFinal, tellMin0, map.spots);
   }
   const meetingAbsorbed = !!tour?.fromInterrupt?.includes('INT-08') || !!tour?.droppedInterrupts?.includes('INT-08');
 
@@ -719,6 +731,16 @@ function buildDayContentBase(tables: Tables, day: number, warn: BuildWarnings = 
   const npcs = arr(obj(tables['npcs'])['npcs']).map(obj);
   const actorRaw = new Map<string, O>();
   for (const a of [...bosses, ...npcs]) actorRaw.set(str(a['id']), applyInterpScaling(a, rankId, t));
+  // T-271: 오늘의 변형은 직급 보간 뒤 팀장 액터에만(1·2번 순찰이 같은 액터). 전조 최소·페이크 상한은 applyLeadVariant가 클램프
+  if (dv) {
+    const raw = bosses.find((b) => b['id'] === dv.actor);
+    const scaled = actorRaw.get(dv.actor);
+    if (raw && scaled) {
+      actorRaw.set(dv.actor, applyLeadVariant(scaled, dv, {
+        rankId, tellMinSec: num(obj(rules['tell'])['minSec'], 0.4), fakeAbsoluteCap: num(obj(rules['fake'])['absoluteCapProb'], 1), lookEnv: lookEnvelope(raw),
+      }));
+    }
+  }
   const strings = obj(mergedStrings(tables)['strings']);
   const ambient = arr(plan['ambientOnly']).map((x) => str(x));
   const tellMin = num(obj(rules['tell'])['minSec'], 0.4);
@@ -1099,7 +1121,7 @@ function buildDayContentBase(tables: Tables, day: number, warn: BuildWarnings = 
     const history = modifierHistory((d) => (d <= lastAuthored ? null : mk(d, dayPlan(tables, d, planOpts))), day);
     drawn = drawModifiers({
       ...mk(day, plan), plan: { ...plan, dayPhaseSec: dayPhaseSecFinal }, clockAt: clockAt(dayPhaseSecFinal),
-      hasSpot: (n) => !!spots[n], longTourCount: longTourCount(tour), history, zoneOnlyOk,
+      hasSpot: (n) => !!spots[n], longTourCount: longTourCount(tourForMissions), history, zoneOnlyOk,
     }).byMission;
   }
   const genderLib = gd ? genderModifierLib(tables, gd.mine, gd.lockerMine) : [];

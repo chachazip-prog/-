@@ -25,5 +25,5 @@ export function fakeD1(schemaPath: string): D1Database {
 
 export function fakeKV(init: Record<string, string> = {}): KVNamespace {
   const m = new Map(Object.entries(init));
-  return { async get(k) { return m.get(k) ?? null; } };
+  return { async get(k) { return m.get(k) ?? null; }, async put(k, v) { m.set(k, v); } };
 }

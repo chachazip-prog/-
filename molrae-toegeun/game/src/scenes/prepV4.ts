@@ -8,6 +8,7 @@ import Phaser from 'phaser';
 import { AdFlow } from '../ads/adFlow';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../config/display';
 import { getStrings, loadDayContent } from '../content';
+import { ensureDaily, newsLines } from '../live';
 import type { PlayerVariant } from '../content/gender';
 import { ITEM_IDS, parseItemsArg, type ItemId } from '../core/day/items';
 import { stageProgress } from '../meta/career';
@@ -61,6 +62,21 @@ export function createPrepV4(scene: Phaser.Scene, day: number, variant: PlayerVa
   line(`${str.t('prep.missions', { n: c.missions.length, total: c.missionsRequired })} · ${str.t('prep.quota', { n: Math.round(c.work.quota * 100) })}`, color('dark'));
   const ceoLine = line(str.t(c.ceoVisit ? 'prep.ceo_forecast' : 'prep.ceo_none'), c.ceoVisit ? color('point') : color('dark'));
   if (c.facility?.mineHintKey && c.missions.some((m) => m.facilityMission) && str.has(c.facility.mineHintKey)) line(str.t(c.facility.mineHintKey), color('dark'));
+  // T-271 오늘의 사무실 소식 1~2줄(6일차 이상·대표님 날 아님일 때만 = 변형이 실제로 적용되는 판). 꺼짐·서버 실패면 줄 없음(지금 화면 그대로)
+  {
+    const n = c.ceoVisit ? null : newsLines(str, day);
+    if (n) {
+      // 이름 줄은 항상, 설명 줄은 아래 칸(아이템·동료·출근 버튼)을 밀어내지 않을 때만(좁은 화면 겹침 방지)
+      const nm = line(n.head ? `${n.head} · ${n.names}` : n.names, color('point'));
+      if (nm.getBounds().height > 14) { setPixelText(nm, n.names); y = Math.round(nm.getBounds().bottom) + 4; }
+      const below = (f.items ? 12 + SLOT_H + 3 + 32 : 0) + (f.helper ? 12 + 34 : 0);
+      if (n.detail) {
+        const y0 = y;
+        const d = line(n.detail, color('dark'));
+        if (Math.max(y + 2, 100) + below > LOGICAL_HEIGHT - 34 - 2) { d.destroy(); y = y0; }
+      }
+    } else void ensureDaily();
+  }
   // CEO 순시 패스(기존 D-027 그대로)
   if (c.prep?.ceoPassAvailable) {
     const py = y; y += 30;

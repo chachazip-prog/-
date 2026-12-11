@@ -20,6 +20,7 @@ import { intakeInviteLink, startupIap } from './state/services';
 import { refreshCompanyName } from './state/v4';
 import { patchTouchCancel } from './input/touchCancelPatch';
 import { cloudStartBackground, cloudStartupLocal } from './cloud';
+import { liveStartupLocal } from './live';
 
 const PARENT_ID = 'game';
 
@@ -29,6 +30,8 @@ async function start(): Promise<void> {
   console.info(`[platform] ${platform.name}`);
   // T-216(D-182): 서버 기능(기본 꺼짐). 받아 둔 원격 설정·미룬 복원만 기기 Storage에서 적용(네트워크 기다림 없음)
   await cloudStartupLocal().catch(() => null);
+  // T-271: 받아 둔 오늘의 변형 id(원격 킬 스위치 적용 뒤에 읽음). 꺼져 있으면 아무것도 안 함
+  await liveStartupLocal().catch(() => null);
 
   const parent = document.getElementById(PARENT_ID) ?? document.body;
   // T-170 조작대 손잡이 설정(저장값) + 세이프 에어리어: 캔버스 아래 레터박스가 홈 표시줄보다 좁으면 그 차이만큼 조작대를 올림(control-dpad §8-4)

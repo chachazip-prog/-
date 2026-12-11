@@ -2,6 +2,7 @@
  * T-242 결과 화면 소셜 묶음(동적 import 청크): 도전 비교·한마디 회신, 도전장 만들기·공유, 쪽지 붙이기(미니맵), 오늘 본 쪽지 '도움됐어요',
  * 받은 답장, 전국 칼퇴 카운터 줄. 서버가 꺼졌거나 실패하면 해당 버튼·줄만 숨긴다. 보상 없음(D-021·D-197).
  */
+import { liveDaily } from '../live';
 import Phaser from 'phaser';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../config/display';
 import { getStrings } from '../content';
@@ -68,7 +69,9 @@ export class ResultSocial {
     const S = social(), r = this.h.result;
     // 칼퇴 카운터: 퇴근 성공 판(야근·체험 판 제외)만 기기에 쌓아 묶어 보냄
     // BUG-052: 동기화(답장 조회)는 기다리지 않고 먼저 그린 뒤, 응답이 오면 버튼 목록을 다시 계산
-    const synced = (countRun && S.counter.on && !this.h.practice && (r.outcome === 'leave' || r.outcome === 'leave_short') ? net.countRun() : net.trySync()).catch(() => {});
+    // T-271 ②감사: 적발 판도 셈(감사 기능이 켜졌을 때만 — 꺼져 있으면 지금과 같음)
+    const caughtCount = countRun && S.counter.on && !this.h.practice && r.outcome === 'caught' && liveDaily().auditOn;
+    const synced = (countRun && S.counter.on && !this.h.practice && (r.outcome === 'leave' || r.outcome === 'leave_short') ? net.countRun() : caughtCount ? net.countCaught() : net.trySync()).catch(() => {});
     if (S.counter.on && !this.h.practice && (await net.reachable())) {
       const ct = counterText(S.counter, await net.todayCount().catch(() => null));
       if (ct) { this.counterLine = getStrings().t(ct.key, { n: ct.n.toLocaleString('ko-KR') }); this.counterN = ct.n; }

@@ -11,6 +11,7 @@ import { v4 } from '../state/v4';
 import { REMOTE_KEY, STAGED_KEY, cloud, type CloudEvent } from './index';
 import { applyServerOrders, buildBody, decideSync, isFreshProgress, parseBody, progressScore, restoredProgress, type ServerOrder } from './merge';
 import { parseRemoteConfig } from './remotePatch';
+import { acceptDaily, clearDaily } from '../live';
 
 const STATE_KEY = 'mt.cloud.v1';
 
@@ -177,9 +178,30 @@ async function refreshRemoteConfig(): Promise<void> {
   if ((st.cfgAt ?? 0) > nowSec() - c.configRefreshHours * 3600 || await paused()) return;
   const r = await http<unknown>('/v1/config', null, null, 'GET');
   if (!r || r === 'auth') return;
-  const rc = parseRemoteConfig(r);
-  if (rc) await getPlatform().storage.setItem(REMOTE_KEY, JSON.stringify(rc));
-  await writeState({ cfgAt: nowSec() });
+  await keepConfig(r);
+}
+
+/** /v1/config 응답 보관: 원격 설정(다음 실행부터) + T-271 오늘의 변형 daily 블록(다음 판부터) */
+async function keepConfig(r: unknown): Promise<void> {
+  if (cloud().features.remoteConfig) {
+    const rc = parseRemoteConfig(r);
+    if (rc) await getPlatform().storage.setItem(REMOTE_KEY, JSON.stringify(rc));
+    await writeState({ cfgAt: nowSec() });
+  }
+  const daily = r && typeof r === 'object' ? (r as { daily?: unknown }).daily : undefined;
+  if (daily !== undefined) await acceptDaily(daily);
+}
+
+/**
+ * T-271 오늘의 변형: 기기의 date가 오늘이 아닐 때 오늘 첫 판 전에 한 번(live/index ensureDaily). 요청은 기존 GET /v1/config(추가 엔드포인트 없음).
+ * 일시 중지·옵트아웃·실패·시간 초과면 null → 기본 난이도
+ */
+export async function fetchDaily(): Promise<unknown> {
+  if (!cloud().on || await paused()) return null;
+  const r = await http<unknown>('/v1/config', null, null, 'GET');
+  if (!r || r === 'auth') return null;
+  await keepConfig(r);
+  return (r as { daily?: unknown }).daily ?? null;
 }
 
 // ── 초대 양방향 ────────────────────────────────────────
@@ -220,6 +242,7 @@ export async function deleteServerRecords(): Promise<boolean> {
   await s.removeItem(STATE_KEY);
   // T-242: 소셜 기기 기록(보관함·대기 카운터·회신·내 쪽지)도 지움. 이후 소셜 UI는 optOut으로 숨김(D-186)
   for (const k of ['social.ghostInbox', 'social.notesToday', 'social.kaltoePending', 'social.todayCount', 'social.reacted', 'social.myNotes']) await s.removeItem(k).catch(() => {});
+  await clearDaily().catch(() => {}); // T-271 오늘의 변형도 기본 난이도로
   await writeState({ optOut: true });
   return true;
 }

@@ -45,4 +45,4 @@ id = "REPLACE_AFTER_CREATE"
 # certificate_id = "REPLACE_AFTER_UPLOAD"
 
 [triggers]
-crons = ["17 18 * * *"]       # 매일 03:17 KST 정리
+crons = ["17 18 * * *", "0 15 * * *"]  # 매일 03:17 KST 정리 / 00:00 KST 오늘의 변형 계산(T-271, src/index.ts DAILY_CRON과 같은 문자열)

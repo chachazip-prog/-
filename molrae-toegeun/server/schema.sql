@@ -99,6 +99,8 @@ CREATE TABLE IF NOT EXISTS note_votes (
 CREATE INDEX IF NOT EXISTS votes_user ON note_votes(user_id, created_at);
 
 CREATE TABLE IF NOT EXISTS kaltoe_daily (
-  day   TEXT PRIMARY KEY,               -- YYYY-MM-DD(KST). 합계만, 개인과 연결 없음
-  count INTEGER NOT NULL
+  day    TEXT PRIMARY KEY,              -- YYYY-MM-DD(KST). 합계만, 개인과 연결 없음
+  count  INTEGER NOT NULL,
+  caught INTEGER NOT NULL DEFAULT 0     -- T-271 ②감사: 적발 판 합계(기록 판만). 이미 만든 DB는 아래 ALTER 1회
 );
+-- 기존 DB 마이그레이션(T-271, 배포 전이라 보통 불필요): ALTER TABLE kaltoe_daily ADD COLUMN caught INTEGER NOT NULL DEFAULT 0;

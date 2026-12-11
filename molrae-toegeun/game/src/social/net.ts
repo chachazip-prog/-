@@ -172,6 +172,13 @@ export async function voteHelpful(noteId: number): Promise<boolean> {
 
 // ── 카운터·동기화 ──────────────────────────────────────
 
+/** T-271 ②감사: 적발 판 1회(기록 판만, 체험 판 제외는 호출 측). 다음 묶음 동기화에 caught로 실림(요청 추가 0) */
+export async function countCaught(): Promise<void> {
+  const p = parsePending(await st().getItem(K.pending).catch(() => null), Date.now());
+  await writeJ(K.pending, { ...p, caught: (p.caught ?? 0) + 1 });
+  await trySync();
+}
+
 /** 퇴근 성공 판 1회(야근·체험 판 제외는 호출 측) */
 export async function countRun(): Promise<void> {
   const p = parsePending(await st().getItem(K.pending).catch(() => null), Date.now());
@@ -210,9 +217,10 @@ async function syncOnce(): Promise<void> {
     const rs = await replies();
     const r = await call<{ today?: number; replies?: unknown[]; more?: number; helped?: number; cursor?: number } & ErrBody>('/v1/social/sync', {
       add: S.counter.on ? sent.add : 0, votes: S.notes.on ? sent.votes : [], since: rs.cursor,
+      ...(S.counter.on && sent.caught > 0 ? { caught: sent.caught } : {}),
     });
     const ok = !!r && !r.__error;
-    await writeJ(K.pending, afterSync(p, S.counter.on ? sent : { add: 0, votes: sent.votes }, now, ok));
+    await writeJ(K.pending, afterSync(p, S.counter.on ? sent : { add: 0, caught: 0, votes: sent.votes }, now, ok));
     if (!ok || !r) return;
     if (typeof r.today === 'number') await writeJ(K.today, { n: r.today, at: now, day: kstDay(now) });
     const fresh: Reply[] = [];

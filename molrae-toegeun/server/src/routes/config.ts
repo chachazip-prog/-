@@ -5,6 +5,7 @@
  */
 import { num, type Env } from '../env';
 import { json } from '../http';
+import { readDaily } from './daily';
 
 interface EdgeCache { match(req: Request): Promise<Response | undefined>; put(req: Request, res: Response): Promise<void> }
 
@@ -22,7 +23,11 @@ export function validConfig(v: unknown): boolean {
   return Object.values(set as Record<string, unknown>).every((x) => typeof x === 'number' || typeof x === 'boolean' || typeof x === 'string');
 }
 
-export async function getConfig(env: Env, req: Request, cors: Record<string, string>): Promise<Response> {
+/**
+ * T-271: 응답에 오늘의 변형 daily {date, audit, bossMood}를 붙인다(KV 'daily:current', 오늘 값일 때만). 요청 추가 0.
+ * 캐시는 KST 자정을 넘기지 않게 max-age를 자정까지 남은 초로 줄인다(어제 값이 캐시에 남지 않게).
+ */
+export async function getConfig(env: Env, req: Request, cors: Record<string, string>, nowSec = Math.floor(Date.now() / 1000)): Promise<Response> {
   const cache = edgeCache();
   const key = new Request(new URL('/v1/config', req.url).toString());
   if (cache) {
@@ -32,10 +37,11 @@ export async function getConfig(env: Env, req: Request, cors: Record<string, str
   const raw = await env.CONFIG.get('config:current');
   let body: unknown = null;
   try { body = raw ? JSON.parse(raw) as unknown : null; } catch { body = null; }
-  const maxAge = num(env.CONFIG_CACHE_SEC, 300);
-  const res = validConfig(body)
-    ? json(body, 200, { 'Cache-Control': `public, max-age=${maxAge}` })
-    : json({ v: 1, version: 'none', set: {} }, 200, { 'Cache-Control': `public, max-age=${maxAge}` });
+  const toMidnight = 86400 - ((nowSec + 9 * 3600) % 86400);
+  const maxAge = Math.max(1, Math.min(num(env.CONFIG_CACHE_SEC, 300), toMidnight));
+  const daily = await readDaily(env, nowSec).catch(() => null);
+  const base = validConfig(body) ? body as Record<string, unknown> : { v: 1, version: 'none', set: {} };
+  const res = json(daily ? { ...base, daily } : base, 200, { 'Cache-Control': `public, max-age=${maxAge}` });
   if (cache) await cache.put(key, res.clone());
   return withHeaders(res, cors);
 }

@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { AdFlow } from '../ads/adFlow';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../config/display';
 import { devPlayerVariant, getStrings, loadDayContent } from '../content';
+import { ensureDaily, newsLines } from '../live';
 import type { PlayerVariant } from '../content/gender';
 import { getPlatform } from '../platform';
 import { color } from '../render/palette';
@@ -79,6 +80,12 @@ export class PrepScene extends Phaser.Scene {
     y += 22;
     // T-151 C1: 오늘 내 화장실 위치(화장실 쌍이 있는 날, 화장실 피신이 있을 때)
     if (c.facility?.mineHintKey && c.missions.some((m) => m.facilityMission) && str.has(c.facility.mineHintKey)) { line(str.t(c.facility.mineHintKey), color('dark')); y += 4; }
+    // T-271 오늘의 사무실 소식(꺼짐·실패면 줄 없음)
+    {
+      const n = c.ceoVisit ? null : newsLines(str, this.day);
+      if (n) { line(n.head ? `${n.head} · ${n.names}` : n.names, color('point')); if (n.detail) line(n.detail, color('dark')); y += 4; }
+      else void ensureDaily();
+    }
 
     const go = new UiButton(this, 30, LOGICAL_HEIGHT - 70, LOGICAL_WIDTH - 60, 30, str.t('prep.go'), { depth: 10, style: 'primary' });
     this.buttons.push(go);
