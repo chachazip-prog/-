@@ -941,7 +941,7 @@
     "live.race.notice_view_only": "보기만 하고 출근",
     "live.race.upload_toggle": "내 레이스 기록 올리기",
     "live.snitch.lend_note": "받은 친구 판에서 내가 들른 곳을 따라 동료가 나와요. 별명만 보여요",
-    "live.snitch.lend_revoke": "도전장이나 서버 기록을 지우면 더는 쓰이지 않아요"
+    "live.snitch.lend_revoke": "도전장이나 서버 기록을 지우면 하루 안에 쓰이지 않아요"
   },
   "uiIcons": {
     "prep.ceo_forecast": "ui_icon_megaphone",
