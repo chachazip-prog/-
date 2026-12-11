@@ -78,7 +78,11 @@
         "combinedMin": -1,
         "combinedMax": 1,
         "floor": 0,
-        "_why": "길게 보기는 긴장 주 손잡이. 하루 ±1회만"
+        "_why": "길게 보기는 긴장 주 손잡이. 하루 ±1회만",
+        "excludeRanks": [
+          "staff"
+        ],
+        "_t276Note": "T-276(QA T-273, 6~15일 × 20시드): 사원 길게 보기 1→2회가 위장 칼퇴 audit_week −10.0p·stretching −12.0p·조합 −13.5p(목표 ≤ 5p)의 원인. 사원은 길게 보기 변형 제외(순회 제외와 같은 이유: 사원은 시간 여유가 적음). 16~30일(대리)은 −1.3~+1.0p라 유지"
       },
       "roamingExtra": {
         "path": "layout.leadRoaming.byRank",

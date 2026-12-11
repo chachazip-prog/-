@@ -139,9 +139,15 @@ if (detail.length) console.log(detail.slice(0, 20).join('\n'));
   }
   check('회의 많은 팀장님: 대리 이후 순회 회차 줄지 않음', checked > 0 && more === checked, `${more}/${checked}`);
   const sw = variants.find((v) => v.name === 'stretching')!.dv, cp = variants.find((v) => v.name === 'on_time_campaign')!.dv;
-  const d = 10, b = build(d, null);
-  const n0 = b.v5?.longLook?.atSec.length ?? 0;
-  check('길게 보기 +1 / −1', (build(d, sw).v5?.longLook?.atSec.length ?? 0) === n0 + 1 && (build(d, cp).v5?.longLook?.atSec.length ?? 0) === Math.max(0, n0 - 1), `기본 ${n0}`);
+  // T-276(데이터): 사원은 길게 보기 변형 제외(excludeRanks staff) → 사원 날은 그대로, 대리 이후 날에서 ±1
+  const ll = (day: number, dv: DailyVariant | null) => build(day, dv).v5?.longLook?.atSec.length ?? 0;
+  const staffDay = [10, 8, 12, 14].find((x) => build(x, null).rankId === 'staff' && !build(x, null).ceoVisit);
+  const upDay = [20, 22, 18, 24].find((x) => build(x, null).rankId !== 'staff' && !build(x, null).ceoVisit && ll(x, null) > 0)!;
+  const n0 = ll(upDay, null);
+  const staffEx = ((onTables['live'] as O)['dailyVariants'] as O)['knobs'] as O;
+  const staffExcluded = ((staffEx['longLookExtra'] as O)['excludeRanks'] as string[] | undefined)?.includes('staff') === true;
+  check('길게 보기 +1 / −1(대리 이후)', ll(upDay, sw) === n0 + 1 && ll(upDay, cp) === Math.max(0, n0 - 1), `${upDay}일 기본 ${n0}`);
+  if (staffDay !== undefined) check(staffExcluded ? '길게 보기: 사원 날 불변(excludeRanks)' : '길게 보기: 사원 날 +1', staffExcluded ? ll(staffDay, sw) === ll(staffDay, null) : ll(staffDay, sw) === ll(staffDay, null) + 1, `${staffDay}일`);
 }
 
 // 결정성: 같은 변형·같은 시드 = 같은 결과
