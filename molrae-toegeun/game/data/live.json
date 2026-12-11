@@ -481,6 +481,7 @@
       "chokeMarginTiles": 1,
       "facilityDoorExcludeTiles": 2,
       "minValidStops": 2,
+      "snapMaxTiles": 4,
       "fallback": "default_patrol",
       "_note": "불공정 경로 걸러내기: ① 플레이어 자리 3칸 안 들름 금지(자리 앞 상주) ② 출구 봉쇄 = 그 칸을 막으면 자리→출구 길이 끊기는 칸(단절점)과 이웃 1칸 금지 ③ 팀장 자리 2칸 안 금지(추격전 출발점 혼동) ④ 시설·임원실·로비·게이트·출구 금지, 시설 문 2칸 안 금지(D-087) ⑤ 남은 들름이 2곳 미만이면 기본 자리 동료로(창에 안내 한 줄)"
     },

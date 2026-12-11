@@ -211,7 +211,7 @@ export default defineConfig({
     target: 'es2020',
     // T-281: dist 전체 2,000,000B 안(Toss 번들 상한 미확정). esbuild 대신 terser 2회 압축(전역 이름 보존·안전 옵션만, 동작 불변)
     minify: 'terser',
-    terserOptions: { ecma: 2020, module: true, compress: { passes: 2 }, format: { comments: false } },
+    terserOptions: { ecma: 2020, module: true, compress: { passes: 3 }, format: { comments: false } },
     assetsInlineLimit: 0,
     chunkSizeWarningLimit: 1600,
     rollupOptions: {

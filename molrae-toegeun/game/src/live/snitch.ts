@@ -37,6 +37,8 @@ export interface SnitchConfig {
   readonly chokeMargin: number;
   readonly doorExclude: number;
   readonly minValidStops: number;
+  /** BUG-054: 걸러진 칸을 옮길 최대 걸음 수(0 = 옮기지 않음). 데이터 키 filters.snapMaxTiles(없으면 4, 🔧 추측 기본값) */
+  readonly snapMaxTiles: number;
   readonly speed: number;
 }
 
@@ -60,6 +62,7 @@ export function snitchConfig(tables: Readonly<Record<string, unknown>>): SnitchC
     chokeMargin: Math.floor(num(f['chokeMarginTiles'], 1)),
     doorExclude: num(f['facilityDoorExcludeTiles'], 2),
     minValidStops: Math.max(1, Math.floor(num(f['minValidStops'], 2))),
+    snapMaxTiles: Math.floor(num(f['snapMaxTiles'], 4)),
     speed: Math.max(0.1, num(obj(sn['sim'])['speedTilesPerSec'], 1.5)),
   };
 }
@@ -130,6 +133,11 @@ export function snitchFloorOf(c: DayContent): SnitchFloor {
   return { map, seat: c.playerSeat, snitchSeat: sn ? { x: sn.x, y: sn.y } : null, leadSeats, zoneOf, doors, exitIdx };
 }
 
+/** 계획 여유(초): 고정 스텝 경계에서 도착·출발이 한 틱 늦는 몫 */
+const STEP_SLACK = 0.05;
+/** 당김 반경 배율(R0, R0×2/3) */
+const RS = [1, 2 / 3];
+
 const zoneBanned = (cfg: SnitchConfig, ids: readonly string[]): boolean =>
   ids.some((id) => cfg.forbiddenZones.some((f) => id === f || id.startsWith(`${f}_`)));
 
@@ -143,9 +151,11 @@ function cutsExit(f: SnitchFloor, blocked: ReadonlySet<number>): boolean {
 /**
  * 들를 곳 걸러내기(§4-3). 자리·팀장 자리 거리는 걸어서 잰 칸 수, 시설 문은 체비쇼프 거리.
  * 출구 봉쇄: 그 칸 또는 이웃(chokeMargin) 칸 하나를 막으면 자리→출구 길이 끊기면 제외.
+ * BUG-054: 걸린 칸은 버리지 않고 snapMaxTiles 걸음 안에서 가장 가까운 허용 칸(같은 판정 통과)으로 옮김(BFS, 방향 순서 고정 = 결정적).
+ * 옮길 곳이 없으면 버림, 원래 칸이 이미 들를 곳이면 dup. rejected = 처음 걸린 사유(옮겨도 셈)
  */
-export function filterStops(cfg: SnitchConfig, f: SnitchFloor, dwells: readonly Dwell[]): { ok: Dwell[]; rejected: Partial<Record<SnitchReject, number>> } {
-  const w = f.map.width;
+export function filterStops(cfg: SnitchConfig, f: SnitchFloor, dwells: readonly Dwell[]): { ok: Dwell[]; rejected: Partial<Record<SnitchReject, number>>; check: (x: number, y: number) => SnitchReject | null } {
+  const w = f.map.width, h = f.map.height;
   const fromSeat = distanceField(f.map, f.seat);
   const fromLeads = f.leadSeats.map((s) => distanceField(f.map, s));
   const fromSn = f.snitchSeat ? distanceField(f.map, f.snitchSeat) : null;
@@ -153,44 +163,77 @@ export function filterStops(cfg: SnitchConfig, f: SnitchFloor, dwells: readonly 
   const rej = (r: SnitchReject) => { rejected[r] = (rejected[r] ?? 0) + 1; };
   const chokeMemo = new Map<number, boolean>();
   const isChoke = (x: number, y: number): boolean => {
-    if (x < 0 || y < 0 || x >= w || y >= f.map.height || f.map.walkable[y * w + x] !== 1) return false;
+    if (x < 0 || y < 0 || x >= w || y >= h || f.map.walkable[y * w + x] !== 1) return false;
     const k = y * w + x;
     let v = chokeMemo.get(k);
     if (v === undefined) { v = cutsExit(f, new Set([k])); chokeMemo.set(k, v); }
     return v;
   };
+  const verdict = new Map<number, SnitchReject | null>();
+  const check = (x: number, y: number): SnitchReject | null => {
+    const i = y * w + x;
+    if (x < 0 || y < 0 || x >= w || y >= h || f.map.walkable[i] !== 1) return 'wall';
+    const memo = verdict.get(i);
+    if (memo !== undefined) return memo;
+    let r: SnitchReject | null = null;
+    if (fromSeat[i]! < 0 || (fromSn && fromSn[i]! < 0)) r = 'unreachable';
+    else if (fromSeat[i]! <= cfg.minFromPlayerSeat) r = 'near_seat';
+    else if (fromLeads.some((df) => df[i]! >= 0 && df[i]! <= cfg.minFromLeadSeat)) r = 'near_lead';
+    else if (zoneBanned(cfg, f.zoneOf(x, y))) r = 'zone';
+    else if (f.doors.some((p) => Math.max(Math.abs(p.x - x), Math.abs(p.y - y)) <= cfg.doorExclude)) r = 'door';
+    else if (cfg.noChoke) {
+      for (let dy = -cfg.chokeMargin; dy <= cfg.chokeMargin && !r; dy++) for (let dx = -cfg.chokeMargin; dx <= cfg.chokeMargin; dx++) if (isChoke(x + dx, y + dy)) { r = 'choke'; break; }
+    }
+    verdict.set(i, r);
+    return r;
+  };
   const seen = new Set<number>();
   const ok: Dwell[] = [];
-  for (const d of dwells) {
-    const i = d.y * w + d.x;
-    if (d.x < 0 || d.y < 0 || d.x >= w || d.y >= f.map.height || f.map.walkable[i] !== 1) { rej('wall'); continue; }
-    if (fromSeat[i]! < 0 || (fromSn && fromSn[i]! < 0)) { rej('unreachable'); continue; }
-    if (fromSeat[i]! <= cfg.minFromPlayerSeat) { rej('near_seat'); continue; }
-    if (fromLeads.some((df) => df[i]! >= 0 && df[i]! <= cfg.minFromLeadSeat)) { rej('near_lead'); continue; }
-    if (zoneBanned(cfg, f.zoneOf(d.x, d.y))) { rej('zone'); continue; }
-    if (f.doors.some((p) => Math.max(Math.abs(p.x - d.x), Math.abs(p.y - d.y)) <= cfg.doorExclude)) { rej('door'); continue; }
-    if (cfg.noChoke) {
-      let choke = false;
-      for (let dy = -cfg.chokeMargin; dy <= cfg.chokeMargin && !choke; dy++) for (let dx = -cfg.chokeMargin; dx <= cfg.chokeMargin; dx++) if (isChoke(d.x + dx, d.y + dy)) { choke = true; break; }
-      if (choke) { rej('choke'); continue; }
+  /** (x,y)에서 걸어서 가장 가까운 허용 칸(이미 들를 곳은 건너뜀)(snapMaxTiles 걸음 안). 없으면 null */
+  const snap = (x: number, y: number): { x: number; y: number } | null => {
+    if (cfg.snapMaxTiles <= 0) return null;
+    const s = y * w + x, dist = new Map<number, number>([[s, 0]]), q = [s];
+    for (let k = 0; k < q.length; k++) {
+      const c = q[k]!, cx = c % w, cy = (c - cx) / w, d = dist.get(c)!;
+      if (d > 0 && !seen.has(c) && check(cx, cy) === null) return { x: cx, y: cy };
+      if (d >= cfg.snapMaxTiles) continue;
+      for (const [dx, dy] of DIRS) {
+        const nx = cx + dx, ny = cy + dy, n = ny * w + nx;
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h || f.map.walkable[n] !== 1 || dist.has(n)) continue;
+        dist.set(n, d + 1); q.push(n);
+      }
     }
+    return null;
+  };
+  for (const d of dwells) {
+    let at: { x: number; y: number } = d;
+    const r = check(d.x, d.y);
+    if (r) {
+      rej(r);
+      const m = snap(d.x, d.y);
+      if (!m) continue;
+      at = m;
+    }
+    const i = at.y * w + at.x;
     if (seen.has(i)) { rej('dup'); continue; }
     seen.add(i);
-    ok.push(d);
+    ok.push(at === d ? d : { ...d, x: at.x, y: at.y });
   }
-  return { ok, rejected };
+  return { ok, rejected, check };
 }
+
+const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const;
 
 export interface SnitchRoute {
   /** 친구 고자질 동료 순찰(없으면 기본 자리 동료 = fallback) */
   readonly def: NpcDef | null;
   readonly stops: readonly Dwell[];
   readonly rejected: Partial<Record<SnitchReject, number>>;
-  /** 자리 비움 합(초, 추정) */
+  /** 자리 비움 합(초, 상한 기준 계산) */
   readonly awaySec: number;
 }
 
-const mid = (r: readonly [number, number] | undefined, d: number): number => (r ? (r[0] + r[1]) / 2 : d);
+const hi = (r: readonly [number, number] | undefined, d: number): number => (r ? Math.max(r[0], r[1]) : d);
 
 /**
  * 순찰 만들기. 시간표(판 시간 기준): 자리 대기 → (들른 곳 도착 → 둘러보기 → 머묾) × k → 자리 복귀 → 기본 자리 동료(thenPatrol).
@@ -199,19 +242,26 @@ const mid = (r: readonly [number, number] | undefined, d: number): number => (r 
 export function snitchRouteFor(cfg: SnitchConfig, rec: Rec, c: DayContent, path: string): SnitchRoute {
   const base = c.floor.level.npcs.find((n) => n.actorId === 'snitch' && n.seated);
   const f = snitchFloorOf(c);
-  const { ok, rejected } = filterStops(cfg, f, dwellsOf(rec, path, cfg.dwellMinSec));
+  const { ok, rejected, check } = filterStops(cfg, f, dwellsOf(rec, path, cfg.dwellMinSec));
   const none = (stops: Dwell[] = []): SnitchRoute => ({ def: null, stops, rejected, awaySec: 0 });
   if (!base || !f.snitchSeat) return none();
   const home = f.snitchSeat;
   const travel = (a: { x: number; y: number }, b: { x: number; y: number }): number => {
     const p = findPath(f.map, a, b);
-    return p ? (p.length - 1) / cfg.speed : Infinity;
+    // findPath는 출발 칸을 빼고 도착 칸을 넣어 반환 → 길이 = 걸음 수(BUG-056: 예전 -1은 구간마다 1칸 과소). 한 스텝 여유
+    return p ? p.length / cfg.speed + STEP_SLACK : Infinity;
   };
-  const lookSec = mid(base.tellSecRange, base.tellSec) + mid(base.lookSecRange, base.lookSec) + (base.returnSec ?? 0.3);
+  // BUG-056: 둘러보기 길이는 범위 최댓값(전조 + 시선 + 복귀)으로 잡아 상한 검사. 두 번 보기는 친구 순찰에서 끔(def.doubleLook 없음)
+  const lookSec = hi(base.tellSecRange, base.stopLookTellSec ?? base.tellSec) + hi(base.lookSecRange, base.lookSec) + (base.returnSec ?? 0.3) + STEP_SLACK;
   const deadline = c.dayPhaseSec - cfg.returnBeforeLeaveSec;
-  const cand = ok.filter((d) => d.t + 1e-9 >= cfg.noStopFirstSec && d.t < deadline);
+  // BUG-054: 칼퇴한 친구는 근무 구간 내내 자리라 들른 곳 대부분이 퇴근 구간(deadline 뒤)에 있음.
+  // 시각을 버리지 않고 근무 구간 [noStopFirstSec, deadline)으로 비례 압축(순서·간격 비율 유지). 🔧 '같은 시각' → '같은 순서' 완화(PM 확인)
+  const late = ok.filter((d) => d.t + 1e-9 >= cfg.noStopFirstSec);
+  const tMax = late.reduce((m, d) => Math.max(m, d.t), 0);
+  const k = tMax >= deadline && tMax > cfg.noStopFirstSec ? (deadline - cfg.noStopFirstSec) / (tMax - cfg.noStopFirstSec) * 0.999 : 1;
+  const cand = late.map((d) => (k === 1 ? d : { ...d, t: cfg.noStopFirstSec + (d.t - cfg.noStopFirstSec) * k })).filter((d) => d.t < deadline);
   /** 고른 곳들로 시간표를 짜 봄. 복귀가 늦거나 자리 비움이 길면 null */
-  const plan = (use: readonly Dwell[]): { wps: WaypointDef[]; away: number } | null => {
+  const plan = (use: readonly Dwell[], short = false): { wps: WaypointDef[]; away: number } | null => {
     if (use.length === 0) return null;
     const t0 = travel(home, use[0]!);
     if (!Number.isFinite(t0)) return null;
@@ -220,9 +270,13 @@ export function snitchRouteFor(cfg: SnitchConfig, rec: Rec, c: DayContent, path:
     const wps: WaypointDef[] = [{ x: home.x, y: home.y, waitSec: dep, lookChance: 0, coneOff: true }];
     for (let i = 0; i < use.length; i++) {
       const d = use[i]!;
-      const stay = Math.min(cfg.stopSec[1], Math.max(cfg.stopSec[0], d.sec));
-      wps.push({ x: d.x, y: d.y, waitSec: Math.max(0.1, stay - lookSec), lookChance: 1 });
-      t += Math.max(stay, lookSec);
+      // 곳당 머묾 = 둘러보기(상한) + 대기. 대기는 상한 stopSec[1]을 넘지 않게(둘러보기가 이미 길면 최소 0.1초)
+      // short: 자리 비움 상한에 맞추려고 모든 곳을 최소 머묾(stopSec[0])으로
+      const stay = short ? cfg.stopSec[0] : Math.min(cfg.stopSec[1], Math.max(cfg.stopSec[0], d.sec));
+      const wait = Math.max(0.1, stay - lookSec);
+      if (lookSec + wait > cfg.stopSec[1] + 1e-9) return null;
+      wps.push({ x: d.x, y: d.y, waitSec: wait, lookChance: 1 });
+      t += lookSec + wait;
       const tt = travel(d, use[i + 1] ?? home);
       if (!Number.isFinite(tt)) return null;
       t += tt;
@@ -233,15 +287,41 @@ export function snitchRouteFor(cfg: SnitchConfig, rec: Rec, c: DayContent, path:
     return { wps, away };
   };
   // 친구가 들른 순서대로 하나씩 넣어 보고, 시간표가 안 맞는 곳은 건너뜀(결정적)
-  let use: Dwell[] = [];
-  for (const d of cand) {
-    if (use.length >= cfg.maxStops) break;
-    if (plan([...use, d])) use = [...use, d];
+  const greedy = (from: readonly Dwell[], short: boolean): Dwell[] => {
+    let use: Dwell[] = [];
+    for (const d of from) {
+      if (use.length >= cfg.maxStops) break;
+      if (plan([...use, d], short)) use = [...use, d];
+    }
+    return use;
+  };
+  // BUG-054: 멀어서 자리 비움 상한에 못 넣는 곳은 자리→그곳 최단 경로 위 R걸음 안의 허용 칸으로 당김(같은 방향, 필터 그대로)
+  const pull = (R: number): Dwell[] => {
+    const used = new Set<number>(), out: Dwell[] = [], W = f.map.width;
+    for (const d of cand) {
+      const p = findPath(f.map, home, d);
+      let at: { x: number; y: number } | null = p ? d : null;
+      if (p && p.length > R) { at = null; for (let j = R - 1; j >= 0 && !at; j--) { const q = p[j]!; if (!used.has(q.y * W + q.x) && check(q.x, q.y) === null) at = q; } }
+      if (!at || used.has(at.y * W + at.x)) continue;
+      used.add(at.y * W + at.x);
+      out.push(at === d ? d : { ...d, x: at.x, y: at.y });
+    }
+    return out;
+  };
+  // 당김 반경: 최소 머묾 minValidStops곳 + 같은 길 왕복이 자리 비움 상한 안에 드는 걸음 수(R0), 안 되면 더 가깝게
+  const R0 = Math.max(1, Math.floor((cfg.maxAwayFrac * c.dayPhaseSec - cfg.minValidStops * (lookSec + 0.1)) * cfg.speed / 2));
+  // 시도 순서: R0 안(더 먼 곳만 당김)·원래 머묾 → 같은 곳·최소 머묾(stopSec[0]) → R0×2/3로 반복. R0 밖 곳은 2곳 시간표에 원래 못 들어감
+  let short = false, use: Dwell[] = [];
+  for (const R of RS.map((m) => Math.max(1, Math.floor(R0 * m)))) {
+    if (use.length >= cfg.minValidStops) break;
+    const from = pull(R);
+    for (const sh of [false, true]) { use = greedy(from, sh); short = sh; if (use.length >= cfg.minValidStops) break; }
   }
-  const p = use.length >= cfg.minValidStops ? plan(use) : null;
+  const p = use.length >= cfg.minValidStops ? plan(use, short) : null;
   if (p) {
+    const { doubleLook: _dl, ...b } = base;
     const def: NpcDef = {
-      ...base, patrolId: SNITCH_FRIEND_PATROL, seated: false, loop: false, despawnAtEnd: false, thenPatrol: base.patrolId ?? 'p_snitch_seat',
+      ...b, patrolId: SNITCH_FRIEND_PATROL, seated: false, loop: false, despawnAtEnd: false, thenPatrol: base.patrolId ?? 'p_snitch_seat',
       speedTilesPerSec: cfg.speed, glanceBackChancePerTile: 0, coneActiveIn: base.coneActiveIn ?? ['look'], waypoints: p.wps,
     };
     return { def, stops: use, rejected, awaySec: p.away };

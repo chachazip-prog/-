@@ -2813,7 +2813,11 @@ export class DaySim {
           let def = pat[id];
           if (!def) continue;
           if (int.phase === 'leave' && e['leavePrePositioned']) def = sliceFromStop(def, numStr(e['leaveStartsAt']) || 'stop_gossip', numOr(e['leaveBlockSec'], def.waypoints[1]?.waitSec ?? 4), true);
-          const cur = this.floor.findNpc((n) => n.def.actorId === def!.actorId && (!!n.def.seated || n.def.patrolId === SNITCH_FRIEND_PATROL));
+          // BUG-055: 근무 INT-04 수다 순찰(같은 액터·같은 순찰)이 아직 걷는 중이면 그 사람을 교체.
+          // 같은 사람이 다른 일(보고 달리기 등) 중이면 이 사람은 수다에서 빠짐(같은 사람 두 명 방지)
+          const cur = this.floor.findNpc((n) => n.def.actorId === def!.actorId && (!!n.def.seated || n.def.patrolId === SNITCH_FRIEND_PATROL))
+            ?? this.floor.findNpc((n) => n.def.actorId === def!.actorId && n.def.patrolId === def!.patrolId);
+          if (!cur && def.actorId && this.floor.findNpc((n) => n.def.actorId === def!.actorId)) continue;
           // T-282: 친구 고자질 동료가 자리를 비운 중이면 수다 길막에 끼지 않음(두 명 생김·순간이동 방지)
           if (cur && cur.def.patrolId === SNITCH_FRIEND_PATROL) { const w = cur.def.waypoints[0]!, t = tileOf(cur.pos); if (t.x !== w.x || t.y !== w.y) continue; }
           if (cur) this.floor.replaceNpc(cur, def); else this.floor.addNpc(def);
@@ -3037,6 +3041,8 @@ export class DaySim {
           const trig = this.posture === 'activity' || (typeof b['fallbackAtSec'] === 'number' && this.dayTime >= (b['fallbackAtSec'] as number));
           if (!trig) return;
           fire();
+          // BUG-057: 친구 고자질 동료 판은 강제 발견을 생략(친구 동료 유지, 평소 고자질 규칙만 적용)
+          if (this.seatSnitch()?.def.patrolId === SNITCH_FRIEND_PATROL) return;
           if (typeof b['hintKey'] === 'string') this.hint(b['hintKey'] as string);
           this.startInterrupt(rep);
           return;
