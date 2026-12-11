@@ -20,6 +20,8 @@ import { UiButton } from '../ui/button';
 import { addPixelText, placeText, setPixelText, setWrap, type UIText } from '../ui/pixelText';
 import { ART, Toast, addArt, drawStars, frameOf, tk } from '../ui/v4ui';
 import { SceneKey } from './keys';
+import { liveRace } from '../live';
+import { raceUnlocked } from '../live/raceConfig';
 import type { PrepSceneData } from './PrepScene';
 
 export interface StageSelectData { playerVariant?: PlayerVariant | null; day?: number }
@@ -50,6 +52,9 @@ export class StageSelectScene extends Phaser.Scene {
   /** T-204 도감 칭호 칸(데이터 fun.titles가 있을 때만 버튼) */
   private codexBtn: UiButton | null = null;
   private modal: { hit: (x: number, y: number) => boolean; destroy: () => void } | null = null;
+  /** T-274 [오늘의 사무실] 버튼(레이스 켜짐 + 16일차 연 사람만) */
+  private raceBtn: UiButton | null = null;
+  private raceBusy = false;
 
   constructor() { super(SceneKey.StageSelect); }
 
@@ -93,9 +98,12 @@ export class StageSelectScene extends Phaser.Scene {
         : str.t('stage.footer', { total: cfg.careerTotalDays, n: this.p.unlockedDay });
       placeText(addPixelText(this, 0, 0, foot, { role: 'label', color: color('dark') }), cx, 296, 0.5, 0.5);
       this.drawPage();
+      this.addRaceButton();
       this.ready = true;
     });
     this.codexBtn = null;
+    this.raceBtn = null;
+    this.raceBusy = false;
     this.modal = null;
     const titles = buildFun(getDataTables(), 1)?.titles;
     if (titles && titles.list.length > 0) {
@@ -105,10 +113,44 @@ export class StageSelectScene extends Phaser.Scene {
     this.input.on(Phaser.Input.Events.POINTER_UP, (ptr: Phaser.Input.Pointer) => this.onUp(ptr));
   }
 
+  /** T-274: 꺼짐(기본)·16일차 전이면 버튼 없음(잠금 문구 live.race.locked는 버튼을 숨기므로 쓰지 않음). 도감 버튼이 있으면 나란히 */
+  private addRaceButton(): void {
+    const R = liveRace();
+    if (!R.on || !raceUnlocked(R, this.p.unlockedDay)) return;
+    const w = 84, cw = 48;
+    if (this.codexBtn) {
+      this.codexBtn.destroy();
+      this.codexBtn = new UiButton(this, Math.round(LOGICAL_WIDTH / 2 - (cw + w + 4) / 2), 303, cw, 15, tk(getStrings(), 'codex.titles'), { depth: 10, style: 'normal', role: 'label' });
+    }
+    const x = this.codexBtn ? this.codexBtn.x + cw + 4 : Math.round(LOGICAL_WIDTH / 2 - w / 2);
+    this.raceBtn = new UiButton(this, x, 303, w, 15, tk(getStrings(), 'live.race.button'), { depth: 10, style: 'normal', role: 'label' });
+  }
+
+  private async openRace(): Promise<void> {
+    if (this.raceBusy) return;
+    this.raceBusy = true;
+    try {
+      const m = await import('../live/raceEntry');
+      if (!this.scene.isActive()) return;
+      const go = async () => { await m.startRace(this, this.variant); };
+      if (await m.needsNotice()) {
+        this.modal = m.openRaceNotice(this, (ok) => {
+          this.modal = null;
+          if (ok) void go().finally(() => { this.raceBusy = false; });
+          else this.raceBusy = false;
+        });
+        return;
+      }
+      await go();
+      this.raceBusy = false;
+    } catch { this.raceBusy = false; this.toast.show(tk(getStrings(), 'live.race.unavailable')); }
+  }
+
   private onUp(ptr: Phaser.Input.Pointer): void {
     if (!this.ready) return;
     if (this.modal) { this.modal.hit(ptr.x, ptr.y); return; }
     if (this.codexBtn?.contains(ptr.x, ptr.y)) { void this.openCodex(); return; }
+    if (this.raceBtn?.contains(ptr.x, ptr.y)) { void this.openRace(); return; }
     const dx = this.downX !== null ? ptr.x - this.downX : 0;
     this.downX = null;
     // 직급 탭 스와이프

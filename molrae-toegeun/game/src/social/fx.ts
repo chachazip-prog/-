@@ -37,17 +37,31 @@ export interface FxHost {
   toast(text: string, sec?: number): void;
 }
 
+/** T-274 레이스 고스트 1명(표시 전용) */
+export interface ExtraGhost { readonly track: GhostTrack; readonly look: number; readonly nick: number; readonly tag: string }
+
+interface GhostView {
+  readonly track: GhostTrack;
+  readonly sprite: Phaser.GameObjects.Sprite;
+  readonly tag: UIText | null;
+  readonly base: string;
+  doneLeft: number;
+  /** 도착 토스트(도전장 1명일 때만) */
+  readonly arriveToast: boolean;
+}
+
+export interface SocialFxOpts {
+  /** T-274 레이스: 경로 기록 강제(올리기용), 쪽지 끔, 고스트 여럿 */
+  readonly race?: { readonly ghosts: readonly ExtraGhost[] };
+}
+
 export class SocialFx {
   readonly floorKey: string;
   readonly floor: NoteFloor;
   readonly recorder: GhostRecorder | null;
   readonly run: GhostRun | null;
-  private track: GhostTrack | null = null;
-  private ghost: Phaser.GameObjects.Sprite | null = null;
-  private ghostTag: UIText | null = null;
-  private ghostBase = '';
+  private ghosts: GhostView[] = [];
   private ghostHidden = false;
-  private ghostDoneLeft = -1;
   private toggle: UiButton | null = null;
   private notes: { n: ServerNote; icon: Phaser.GameObjects.GameObject; text: string; inside: boolean }[] = [];
   /** 이번 판에 글이 뜬 쪽지(결과 화면 '오늘 본 쪽지', 최대 3) */
@@ -57,16 +71,20 @@ export class SocialFx {
   private textLeft = 0;
   private dead = false;
 
-  constructor(private readonly h: FxHost, run: GhostRun | null) {
+  constructor(private readonly h: FxHost, run: GhostRun | null, opts: SocialFxOpts = {}) {
     const S = social();
     const c = h.sim.content;
     this.floorKey = floorKeyForContent(c, getDataTables());
     this.floor = noteFloorOf(c);
     this.run = run && run.floorKey === this.floorKey ? run : null;
     // 경로 기록: 도전장(평소 판) 또는 쪽지 후보용. 체험 판은 둘 다 못 하므로 기록하지 않음
-    this.recorder = (S.ghost.on || S.notes.on) && !run?.practice ? new GhostRecorder(S.ghost.rec) : null;
+    this.recorder = opts.race || ((S.ghost.on || S.notes.on) && !run?.practice) ? new GhostRecorder(S.ghost.rec) : null;
     if (this.run) this.setupGhost(this.run);
-    if (S.notes.on && !run?.practice && c.day >= S.notes.minDay) {
+    if (opts.race) {
+      for (const g of opts.race.ghosts) this.addGhost(g.track, g.look, g.nick, g.tag, false);
+      if (this.ghosts.length > 0) this.addToggle();
+    }
+    if (S.notes.on && !run?.practice && !opts.race && c.day >= S.notes.minDay) {
       void import('./net').then((m) => m.loadNotes(this.floorKey)).then((list) => {
         // 판 시작(인트로 끝)까지 못 받으면 쪽지 없이 진행. 판 도중에는 새로 그리지 않음
         if (!list || this.dead || h.sim.phase !== 'intro') return;
@@ -80,24 +98,40 @@ export class SocialFx {
   private setupGhost(run: GhostRun): void {
     const S = social();
     const bin = fromBase64(run.path);
-    this.track = bin ? decodeTrack(S.ghost.rec, bin) : null;
-    if (!this.track) return;
-    const V = v4();
-    const look = V.helper.looks.find((l) => l.id === run.look);
-    const key = look ? (look.outfit ? `${look.spriteKey}_${look.outfit}` : look.spriteKey) : '';
-    this.ghostBase = key && this.has(`${key}/idle_down`) ? key : this.has('helper_f/idle_down') ? 'helper_f' : this.has('player/idle_down') ? 'player' : '';
-    const sc = this.h.scene;
-    this.ghost = this.ghostBase
-      ? sc.add.sprite(0, 0, ATLAS_KEY, `${this.ghostBase}/idle_down`).setOrigin(0.5, 1)
-      : sc.add.sprite(0, 0, '__WHITE').setDisplaySize(8, 12).setOrigin(0.5, 1);
-    this.ghost.setAlpha(S.ghost.alpha).setTint(GHOST_TINT).setDepth(GHOST_DEPTH);
+    const track = bin ? decodeTrack(S.ghost.rec, bin) : null;
+    if (!track) return;
     const str = getStrings();
-    const nk = helperNickKey(V.helper, { look: run.look, nick: run.nick });
-    this.ghostTag = addPixelText(sc, 0, 0, str.has(nk) ? str.t(nk) : '', { role: 'label', color: color('cool') }).setAlpha(0.8).setDepth(GHOST_DEPTH + 1);
-    if (S.ghost.toggleInPause) {
-      // [임시] 멈춤 메뉴가 없어 HUD 아래 작은 토글 버튼으로 숨기기·보기(사양 §1-3 '멈춤 메뉴')
-      this.toggle = new UiButton(sc, 2, 26, 58, 14, tk(str, 'ghost.hide'), { depth: 9100, style: 'normal', role: 'label' });
-    }
+    const nk = helperNickKey(v4().helper, { look: run.look, nick: run.nick });
+    this.addGhost(track, run.look, run.nick, str.has(nk) ? str.t(nk) : '', true);
+    this.addToggle();
+  }
+
+  /** 프리셋 별명 문구(레이스 이름표용) */
+  static nickText(look: number, nick: number): string {
+    const str = getStrings();
+    const nk = helperNickKey(v4().helper, { look, nick });
+    return str.has(nk) ? str.t(nk) : '';
+  }
+
+  private addGhost(track: GhostTrack, lookId: number, _nick: number, tagText: string, arriveToast: boolean): void {
+    const S = social();
+    const V = v4();
+    const look = V.helper.looks.find((l) => l.id === lookId);
+    const key = look ? (look.outfit ? `${look.spriteKey}_${look.outfit}` : look.spriteKey) : '';
+    const base = key && this.has(`${key}/idle_down`) ? key : this.has('helper_f/idle_down') ? 'helper_f' : this.has('player/idle_down') ? 'player' : '';
+    const sc = this.h.scene;
+    const sprite = base
+      ? sc.add.sprite(0, 0, ATLAS_KEY, `${base}/idle_down`).setOrigin(0.5, 1)
+      : sc.add.sprite(0, 0, '__WHITE').setDisplaySize(8, 12).setOrigin(0.5, 1);
+    sprite.setAlpha(S.ghost.alpha).setTint(GHOST_TINT).setDepth(GHOST_DEPTH);
+    const tag = tagText ? addPixelText(sc, 0, 0, tagText, { role: 'label', color: color('cool') }).setAlpha(0.8).setDepth(GHOST_DEPTH + 1) : null;
+    this.ghosts.push({ track, sprite, tag, base, doneLeft: -1, arriveToast });
+  }
+
+  private addToggle(): void {
+    if (this.toggle || !social().ghost.toggleInPause) return;
+    // [임시] 멈춤 메뉴가 없어 HUD 아래 작은 토글 버튼으로 숨기기·보기(사양 §1-3 '멈춤 메뉴')
+    this.toggle = new UiButton(this.h.scene, 2, 26, 58, 14, tk(getStrings(), 'ghost.hide'), { depth: 9100, style: 'normal', role: 'label' });
   }
 
   private placeNotes(list: readonly ServerNote[]): void {
@@ -139,31 +173,34 @@ export class SocialFx {
   }
 
   private updateGhost(dt: number, playing: boolean): void {
-    const g = this.ghost, tr = this.track;
-    if (!g || !tr) return;
-    if (this.ghostDoneLeft >= 0) {
-      this.ghostDoneLeft -= dt;
-      g.setVisible(!this.ghostHidden && this.ghostDoneLeft > 0 && Math.floor(this.ghostDoneLeft * 6) % 2 === 0);
-      this.ghostTag?.setVisible(false);
+    for (const gv of this.ghosts) this.updateOne(gv, dt, playing);
+  }
+
+  private updateOne(gv: GhostView, dt: number, playing: boolean): void {
+    const g = gv.sprite, tr = gv.track;
+    if (gv.doneLeft >= 0) {
+      gv.doneLeft -= dt;
+      g.setVisible(!this.ghostHidden && gv.doneLeft > 0 && Math.floor(gv.doneLeft * 6) % 2 === 0);
+      gv.tag?.setVisible(false);
       return;
     }
     const at = trackAt(tr, playing ? this.h.sim.time : 0);
     if (at.done) {
-      this.ghostDoneLeft = social().ghost.exitMarkerSec;
-      if (this.h.sim.phase !== 'ended') this.h.toast(tk(getStrings(), 'ghost.arrived'));
+      gv.doneLeft = social().ghost.exitMarkerSec;
+      if (gv.arriveToast && this.h.sim.phase !== 'ended') this.h.toast(tk(getStrings(), 'ghost.arrived'));
       return;
     }
     const w = this.h.toWorld(at.x, at.y);
     const x = Math.round(w.x), y = Math.round(w.y) + FOOT_PX;
     const moving = playing && at.dir !== 0;
-    if (this.ghostBase) {
+    if (gv.base) {
       const f = facing4(at.dir);
-      const walk = `${this.ghostBase}/walk_${f}`;
+      const walk = `${gv.base}/walk_${f}`;
       if (moving && this.h.scene.anims.exists(walk)) { if (g.anims.currentAnim?.key !== walk) g.play(walk); }
-      else if (!moving || !this.h.scene.anims.exists(walk)) { g.anims.stop(); if (this.has(`${this.ghostBase}/idle_${f}`)) g.setFrame(`${this.ghostBase}/idle_${f}`); }
+      else if (!moving || !this.h.scene.anims.exists(walk)) { g.anims.stop(); if (this.has(`${gv.base}/idle_${f}`)) g.setFrame(`${gv.base}/idle_${f}`); }
     }
     g.setPosition(x, y).setVisible(!this.ghostHidden);
-    if (this.ghostTag) { placeText(this.ghostTag, x, y - 22, 0.5, 1); this.ghostTag.setVisible(!this.ghostHidden); }
+    if (gv.tag) { placeText(gv.tag, x, y - 22, 0.5, 1); gv.tag.setVisible(!this.ghostHidden); }
   }
 
   private updateNotes(dt: number): void {

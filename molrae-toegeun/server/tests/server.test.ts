@@ -396,6 +396,68 @@ async function main(): Promise<void> {
     check('config: 깨진 daily 값이면 daily 없이 정상 응답', (await call(bad, '/v1/config', undefined, undefined, T0, 'GET')).j['daily'] === undefined);
   }
 
+  // ── T-274 ①고스트 레이스
+  {
+    const env = mkEnv({ DAILY_WRITE_BUDGET: '100' });
+    resetRateLimits();
+    const ymd = (sec: number) => new Date((sec + 9 * 3600) * 1000).toISOString().slice(0, 10).replace(/-/g, '');
+    const key = `r${ymd(T0)}-g3-0123abcd`;
+    /** 표본 n개 경로(첫 표본 escape + 제자리 n−1개, 추가 escape k개) */
+    const mkPath = (n: number, extraEsc = 0): string => {
+      const b = [1, 0, 0x88, 10, 10];
+      for (let i = 1; i < n; i++) b.push(...(i <= extraEsc ? [0x88, 10, 10] : [0x00]));
+      return btoa(String.fromCharCode(...b));
+    };
+    const a = await session(env, 'race-user-000A'), b = await session(env, 'race-user-000B'), c = await session(env, 'race-user-000C');
+    const put = (tok: string, timeDs: number, path = mkPath(timeDs / 2), k = key, now = T0) => call(env, '/v1/race/put', { k, timeDs, path, look: 2, nick: 3 }, tok, now);
+    check('race put: 형식 맞으면 저장', (await put(a, 400)).j['ok'] === true);
+    check('race put: 표본 수가 시간과 안 맞으면 400', (await put(a, 380, mkPath(100))).status === 400);
+    check('race put: 순간이동 9개면 400(8개는 통과)', (await put(b, 400, mkPath(200, 9))).status === 400 && (await put(b, 400, mkPath(200, 8))).j['ok'] === true);
+    check('race put: 20초 미만·120초 초과 400', (await put(c, 150)).status === 400 && (await put(c, 1300)).status === 400);
+    check('race put: 어제 층 키는 404(오늘만 올림)', (await put(c, 400, mkPath(200), `r${ymd(T0 - 86400)}-g3-0123abcd`)).status === 404);
+    const slow = await put(a, 500);
+    check('race put: 내 최고보다 느리면 쓰기 없이 kept', slow.j['kept'] === true);
+    const faster = await put(a, 350);
+    check('race put: 더 빠르면 교체(같은 시간 재전송은 kept)', faster.j['ok'] === true && faster.j['kept'] === undefined && (await put(a, 350)).j['kept'] === true);
+    await put(a, 300);
+    check('race put: 하루 3번 넘으면 429', (await put(a, 250)).status === 429);
+    const top = await call(env, `/v1/race/top?k=${key}`, undefined, undefined, T0, 'GET');
+    const runs = top.j['runs'] as { timeDs: number; look: number; nick: number; path: string }[];
+    check('race top: 시간 순·가명 id 없음·엣지 캐시', top.status === 200 && runs.length === 2 && runs[0]!.timeDs === 300 && !JSON.stringify(top.j).includes('user') && top.h.get('Cache-Control') === 'public, max-age=300', JSON.stringify(runs.map((r) => r.timeDs)));
+    check('race top: 다른 층 키는 빈 목록', ((await call(env, `/v1/race/top?k=r${ymd(T0)}-g3-ffffffff`, undefined, undefined, T0, 'GET')).j['runs'] as unknown[]).length === 0);
+    check('race top: 잘못된 키 400', (await call(env, '/v1/race/top?k=x', undefined, undefined, T0, 'GET')).status === 400);
+    // 친구: c가 a를 초대 → a·c 친구. b는 도전장 id로 친구
+    const tok = (await call(env, '/v1/invites/create', { code: { look: 1, nick: 1 } }, c)).j['token'] as string;
+    await call(env, '/v1/invites/accept', { token: tok }, a);
+    const gb = (await call(env, '/v1/ghost/create', { floorKey: 'd16-g3-0123abcd', day: 16, timeDs: 400, boost: 0, path: mkPath(200) }, b)).j['id'] as string;
+    const fc = await call(env, '/v1/race/friends', { k: key, ghostIds: [] }, c);
+    check('race friends: 초대 짝의 오늘 기록', (fc.j['runs'] as unknown[]).length === 1);
+    const fc2 = await call(env, '/v1/race/friends', { k: key, ghostIds: [gb, 'zzzzzzzz'] }, c);
+    check('race friends: 받은 도전장 보낸 사람 포함·나 제외', (fc2.j['runs'] as unknown[]).length === 2);
+    check('race friends: 친구 없으면 빈 목록', ((await call(env, '/v1/race/friends', { k: key, ghostIds: [] }, b)).j['runs'] as unknown[]).length === 0);
+    // 멈춤 순서: 레이스 컷오프 0.5 < 소셜 0.6
+    const env2 = mkEnv({ DAILY_WRITE_BUDGET: '10' });
+    resetRateLimits();
+    const d = await session(env2, 'race-user-000D');
+    await env2.DB.prepare('INSERT INTO usage(day, writes) VALUES(?1, 5)').bind(new Date(T0 * 1000).toISOString().slice(0, 10)).run();
+    const rp = await call(env2, '/v1/race/put', { k: key, timeDs: 400, path: mkPath(200) }, d);
+    check('race put: 예산 50%에서 503 race_paused', rp.status === 503 && rp.j['error'] === 'race_paused');
+    const gp = await call(env2, '/v1/ghost/create', { floorKey: 'd16-g3-0123abcd', day: 16, timeDs: 400, boost: 0, path: mkPath(200) }, d);
+    check('같은 시점 소셜 쓰기(도전장)는 계속', gp.status === 200);
+    // 삭제·정리
+    await call(env, '/v1/me/delete', {}, a);
+    const left = await env.DB.prepare('SELECT COUNT(*) AS n FROM race_runs WHERE user_id IN (SELECT user_id FROM race_runs)').first<{ n: number }>();
+    check('삭제 요청: 내 레이스 행 삭제(남은 행 = 다른 사람 1)', left?.n === 1);
+    await env.DB.prepare('INSERT INTO race_runs(ymd, user_id, floor_key, time_ds, look, nick, path, puts, created_at) VALUES(?1, ?2, ?3, 300, 1, 1, ?4, 1, ?5)')
+      .bind(ymd(T0 - 2 * 86400), 'olduser', `r${ymd(T0 - 2 * 86400)}-g3-0123abcd`, mkPath(150), T0 - 2 * 86400).run();
+    await env.DB.prepare('INSERT INTO race_runs(ymd, user_id, floor_key, time_ds, look, nick, path, puts, created_at) VALUES(?1, ?2, ?3, 300, 1, 1, ?4, 1, ?5)')
+      .bind(ymd(T0 - 86400), 'yesterday', `r${ymd(T0 - 86400)}-g3-0123abcd`, mkPath(150), T0 - 86400).run();
+    await cleanup(env, T0);
+    const ys = await env.DB.prepare('SELECT user_id FROM race_runs ORDER BY ymd').all<{ user_id: string }>();
+    check('cron 정리: 2일(어제·오늘)만 남김', ys.results.length === 2 && ys.results[0]!.user_id === 'yesterday', ys.results.map((r) => r.user_id).join(','));
+    check('race top: 어제 층은 조회 가능(2일 보관)', (await call(env, `/v1/race/top?k=r${ymd(T0 - 86400)}-g3-0123abcd`, undefined, undefined, T0, 'GET')).status === 200);
+  }
+
   // ── 토스 응답 파서(추정 모양)
   check('검증 응답 파싱', parseVerify(true) && parseVerify({ success: true }) && parseVerify({ success: { valid: true } }) && !parseVerify({ success: false }));
   check('주문 응답 파싱', parseOrder({ success: { status: 'COMPLETED', sku: 'a' } }).status === 'COMPLETED' && parseOrder({}).status === 'NOT_FOUND');

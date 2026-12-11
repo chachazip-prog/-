@@ -63,6 +63,25 @@ export function loadDayContent(day: number, pv: PlayerVariant | null = null, dv:
   return c;
 }
 
+/**
+ * T-274 오늘의 사무실(고스트 레이스) 층: 가상 일차(직급 수치·미션 계획)는 그대로, 층 생성 시드만 race-{ymd}로 바꿈(전국 공통).
+ * 층 생성이 꺼진 빌드(layout.enabled false)는 그 가상 일차의 고정 맵(역시 전국 공통). 개발 ?genseed=는 무시
+ */
+export function loadRaceContent(day: number, seed: string, pv: PlayerVariant | null = null, dv: DailyVariant | null = null): DayContent {
+  const dev = devBuildOptions();
+  const generate = dev.key.startsWith('1');
+  const key = `race|${seed}|${day}|${dev.key}|${pv ?? ''}${dv ? `|${dv.key}` : ''}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const warnings: string[] = [];
+  const c = buildDayContent(getDataTables(), day, warnings, {
+    ...dev.opts, levelProvider: createLevelProvider({ generate, seedOverride: seed }), playerVariant: pv, ...(dv ? { dailyVariant: dv } : {}),
+  });
+  for (const w of warnings) console.warn(`[content] ${w}`);
+  cache.set(key, c);
+  return c;
+}
+
 let strings: Strings | null = null;
 export function getStrings(): Strings {
   if (!strings) {

@@ -66,6 +66,18 @@ export interface Env {
   SOCIAL_SYNC_MIN_SEC?: string;
   /** 소셜 조회 엣지 캐시(초, 기본 300) */
   SOCIAL_CACHE_SEC?: string;
+  // ── T-274 ①고스트 레이스 ──
+  /** 레이스 올리기 컷오프(하루 쓰기 예산 대비, 기본 0.5 — 소셜 0.6보다 먼저 멈춤, D-207 멈춤 순서 1번) */
+  RACE_WRITE_CUTOFF?: string;
+  /** 하루 올리기 횟수(기본 3) / 상위 조회 개수(기본 10) / 친구 개수(기본 5) / 보관 일수(기본 2) */
+  RACE_PUT_PER_DAY?: string;
+  RACE_TOP_N?: string;
+  RACE_FRIENDS_MAX?: string;
+  RACE_RETENTION_DAYS?: string;
+  /** 형식 검사: 시간 범위(초, 기본 20~120)·순간이동 기록 상한(기본 8) */
+  RACE_TIME_MIN_SEC?: string;
+  RACE_TIME_MAX_SEC?: string;
+  RACE_MAX_ESCAPES?: string;
   TOSS_API_BASE?: string;
   TOSS_ANON_VERIFY_PATH?: string;
   TOSS_ORDER_STATUS_PATH?: string;

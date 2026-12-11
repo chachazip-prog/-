@@ -24,7 +24,7 @@ import type { PrepSceneData } from './PrepScene';
 import type { TitleSceneData } from './TitleScene';
 
 /** 체험 판: 튜토리얼·안내 팝업을 모두 '본 것'으로 넘김(문구 표의 tutorial.*·hint.* 키) */
-function practiceSeenHints(): string[] {
+export function practiceSeenHints(): string[] {
   const t = getDataTables()['strings'];
   const s = t && typeof t === 'object' ? (t as { strings?: Record<string, unknown> }).strings : undefined;
   return s ? Object.keys(s).filter((k) => k.startsWith('tutorial.') || k.startsWith('hint.')) : [];

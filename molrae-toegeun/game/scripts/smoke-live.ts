@@ -15,6 +15,9 @@ import { buildDayContent, type Tables } from '../src/content/buildDay';
 import { createLevelProvider } from '../src/content/levelProvider';
 import { clampTellRange, liveDailyConfig, lookEnvelope, parseDailyIds, resolveDaily, type DailyVariant } from '../src/live/daily';
 import type { DayContent } from '../src/core/day/types';
+import { RACE_KEY_RE, checkRaceEntry, compareRace, parseRaceBest, parseRaceConsent, pickRaceGhosts, raceConfig, raceEscaped, raceFloorOf, raceSec, raceKeyOf, raceSeed, raceVirtualDay, raceYmd, shouldUpload, type RaceEntry } from '../src/live/race';
+import { socialConfig } from '../src/social/config';
+import { GhostRecorder, decodeTrack, toBase64 } from '../src/social/ghostPath';
 
 function findRoot(start: string): string {
   let d = start;
@@ -153,6 +156,93 @@ if (detail.length) console.log(detail.slice(0, 20).join('\n'));
   };
   const a = run();
   check('변형 판 결정성(12일차)', a === run() && a !== 'null', a.slice(0, 80));
+}
+
+// ── T-274 ①고스트 레이스: 플래그·전국 공통 층·경로 기록 → 받는 기기 검사(위조 경로 걸러내기)·결과 비교
+{
+  const R = (t: Tables) => raceConfig(t, true);
+  check('레이스: 데이터 기본(ghostRace.enabled false) → 꺼짐', !R(tables).on && !raceConfig(tables, false).on);
+  const lv = tables['live'] as O;
+  const raceOn: Tables = { ...tables, social: { ...(tables['social'] as O), enabled: true }, live: { ...lv, enabled: true, ghostRace: { ...(lv['ghostRace'] as O), enabled: true } } };
+  const cfg = R(raceOn);
+  check('레이스: 모든 플래그 켬 → 켜짐, 서버 꺼짐 → 꺼짐', cfg.on && !raceConfig(raceOn, false).on);
+  // 봇이 칼퇴하는 날을 고름(오늘 날짜 고정값부터 차례로)
+  let ymd = '', vd = 0, c1: DayContent | null = null, sim: DaySim | null = null, recd: GhostRecorder | null = null;
+  const rec = socialConfig(raceOn, true).ghost.rec;
+  const gen = ((tables['layout'] as O)['generatorVersion'] as number) ?? 0;
+  const mk = (y: string, d: number) => buildDayContent(tables as Tables, d, [], { levelProvider: createLevelProvider({ generate: true, seedOverride: raceSeed(cfg, y) }), missionsV3: true });
+  for (let k = 0; k < 12; k++) {
+    const y = raceYmd(Date.parse('2027-01-15T03:00:00Z') + k * 86400_000), d = raceVirtualDay(cfg, y);
+    const c = mk(y, d);
+    const s1 = new DaySim(c, { view: CAMERA_VIEW }, raceSeed(cfg, y));
+    const bot = new PadBot(s1, { workBeforeMission: 1.5 });
+    const r1 = new GhostRecorder(rec);
+    for (let i = 0; i < 60 * 260 && s1.phase !== 'ended'; i++) {
+      bot.beforeStep(); s1.step(); s1.drainEvents(); s1.drainFloorEvents(); bot.afterStep(i);
+      if (s1.phase === 'day' || s1.phase === 'leave') r1.feed(s1.time, s1.floor.player.x, s1.floor.player.y, 'walk');
+    }
+    if (!ymd) { ymd = y; vd = d; c1 = c; sim = s1; recd = r1; }
+    if (s1.result && raceEscaped(s1.result)) { ymd = y; vd = d; c1 = c; sim = s1; recd = r1; break; }
+  }
+  const days = new Set<number>();
+  for (let i = 0; i < 60; i++) days.add(raceVirtualDay(cfg, raceYmd(Date.parse('2027-01-01T00:00:00Z') + i * 86400_000)));
+  check('레이스: 가상 일차 16~25 안·고르게', vd >= 16 && vd <= 25 && [...days].every((d) => d >= 16 && d <= 25) && days.size >= 8, `${ymd} → ${vd}, 60일 ${days.size}종`);
+  check('레이스: KST 날짜(UTC 15시 = 다음 날)', raceYmd(Date.parse('2027-01-14T15:00:00Z')) === '20270115' && raceYmd(Date.parse('2027-01-14T14:59:59Z')) === '20270114');
+  const c2 = mk(ymd, vd);
+  const key = raceKeyOf(ymd, gen, c1!.floor.level.rows);
+  const plain = buildDayContent(tables as Tables, vd, [], { levelProvider: createLevelProvider({ generate: true }), missionsV3: true });
+  check('레이스: 같은 날 = 같은 층 키(전국 공통)', key === raceKeyOf(ymd, gen, c2.floor.level.rows) && RACE_KEY_RE.test(key), key);
+  check('레이스: 레이스 층 ≠ 그 일차 평소 층(시드만 바뀜)·직급 같음', plain.floor.level.rows.join('') !== c1!.floor.level.rows.join('') && plain.rankId === c1!.rankId, `${c1!.layout?.source ?? ''} ${c1!.layout?.mapId ?? ''}`);
+  const res = sim!.result!;
+  const floor = raceFloorOf(c1!);
+  // 레이스 시간 = 판 시간(인트로 제외, 경로 표본과 같은 기준)
+  const timeDs = Math.round(raceSec(res, c1!.introSec) * 10);
+  const real: RaceEntry = { timeDs, look: 1, nick: 1, path: toBase64(recd!.encode()) };
+  const ok = checkRaceEntry(cfg, rec, floor, real);
+  check('레이스: 봇 칼퇴 경로 = 검사 통과', raceEscaped(res) && ok.ok, `${res.outcome} ${res.timeSec.toFixed(1)}초 최단 ${floor.minSec.toFixed(1)}초 ${ok.ok ? '' : ok.reason}`);
+  // 위조: 벽 통과(벽 칸 좌표로 이동), 너무 빠름, 출구 미도달, 순간이동
+  const tr = decodeTrack(rec, recd!.encode())!;
+  const reenc = (xs: number[], ys: number[], t = timeDs): RaceEntry => {
+    const r2 = new GhostRecorder(rec);
+    for (let i = 0; i < xs.length; i++) r2.feed(i * rec.sampleSec, xs[i]!, ys[i]!, 'walk');
+    return { timeDs: t, look: 1, nick: 1, path: toBase64(r2.encode()) };
+  };
+  const xs = Array.from(tr.xs), ys = Array.from(tr.ys);
+  let wallX = -1, wallY = -1;
+  for (let y = 0; y < floor.height && wallX < 0; y++) for (let x = 0; x < floor.width; x++) if (floor.walkable[y * floor.width + x] === 0 && x > 0 && x < floor.width - 1 && floor.walkable[y * floor.width + x - 1] === 1 && floor.walkable[y * floor.width + x + 1] === 1) { wallX = x; wallY = y; break; }
+  const mid = Math.floor(xs.length / 2);
+  const wx = [...xs], wy = [...ys]; wx[mid] = wallX + 0.5; wy[mid] = wallY + 0.5;
+  const rWall = checkRaceEntry(cfg, rec, floor, reenc(wx, wy));
+  check('레이스 위조: 벽 칸 통과 → 걸러냄', !rWall.ok && (rWall.reason === 'wall' || rWall.reason === 'jump'), rWall.ok ? '통과됨' : rWall.reason);
+  const fastN = Math.max(2, Math.round(floor.minSec * 0.5 / rec.sampleSec));
+  const fx = xs.filter((_, i) => i % Math.ceil(xs.length / fastN) === 0), fy = ys.filter((_, i) => i % Math.ceil(ys.length / fastN) === 0);
+  const rFast = checkRaceEntry(cfg, rec, floor, { ...reenc(fx, fy, Math.max(200, Math.round(floor.minSec * 5))) });
+  check('레이스 위조: 이론 최단 미만·표본 부족 → 걸러냄', !rFast.ok, rFast.ok ? '통과됨' : rFast.reason);
+  const rNoExit = checkRaceEntry(cfg, rec, floor, reenc(xs.slice(0, mid), ys.slice(0, mid), Math.round(mid * rec.sampleSec * 10)));
+  check('레이스 위조: 출구 미도달 → 걸러냄', !rNoExit.ok, rNoExit.ok ? '통과됨' : rNoExit.reason);
+  const jx = [...xs], jy = [...ys];
+  for (let i = mid; i < jx.length; i++) { jx[i] = xs[xs.length - 1]!; jy[i] = ys[ys.length - 1]!; }
+  const rJump = checkRaceEntry(cfg, rec, floor, reenc(jx, jy));
+  check('레이스 위조: 순간이동 → 걸러냄', !rJump.ok, rJump.ok ? '통과됨' : rJump.reason);
+  // 고르기: 위조 섞인 상위 10 → 통과한 것만 상위 3, 친구 중복 제외
+  const fakes = [reenc(wx, wy, 210), { ...real, path: 'AAAA' }];
+  // 경로가 다른 진짜 기록 3개: 마지막 표본을 k번 더 붙임(시간 +0.2초 × k)
+  const extend = (k: number): RaceEntry => ({ ...reenc([...xs, ...Array<number>(k).fill(xs[xs.length - 1]!)], [...ys, ...Array<number>(k).fill(ys[ys.length - 1]!)], timeDs + 2 * k), nick: 1 + k });
+  const realB = extend(1), realC = extend(2), realD = extend(3);
+  const pick = pickRaceGhosts(cfg, rec, floor, [...fakes, real, realB, realC, realD], [real, realD]);
+  check('레이스 고르기: 위조 2개 버리고 상위 3 + 친구(상위와 같은 경로 제외)', pick.ghosts.length === 3 + 1 && pick.ghosts[3]?.kind === 'friend' && pick.validTop.length === 4 && Object.values(pick.rejected).reduce((a, b) => a + (b ?? 0), 0) === 2, JSON.stringify(pick.rejected));
+  check('레이스: 고스트 수 ≤ 화면 상한 8', pick.ghosts.length <= cfg.maxOnScreen);
+  const cmp = compareRace(cfg, true, (timeDs + 3) / 10, pick.validTop, null);
+  check('레이스 결과: 순위·3등과 차이(표시 전용)', cmp.rank === 3 && cmp.gapDs === 1, JSON.stringify(cmp));
+  check('레이스 결과: 상위 3 밖이면 순위 없음, 적발이면 기록 없음', compareRace(cfg, true, (timeDs + 50) / 10, pick.validTop, null).rank === null && compareRace(cfg, false, 30, pick.validTop, null).myDs === null);
+  check('레이스 결과: 내 지난 기록은 순위 계산에서 뺌', compareRace(cfg, true, (timeDs + 3) / 10, pick.validTop, real.path).rank === 2);
+  // 올리기 판단
+  const best0 = parseRaceBest(null, ymd);
+  const seen = { seen: true, upload: true };
+  check('올리기: 고지 전·토글 끔이면 안 올림', !shouldUpload(cfg, best0, 400, { seen: false, upload: true }) && !shouldUpload(cfg, best0, 400, { seen: true, upload: false }));
+  check('올리기: 첫 기록·더 빠를 때만·하루 3번·서버 멈춤이면 안 올림', shouldUpload(cfg, best0, 400, seen) && !shouldUpload(cfg, { ...best0, ds: 390, n: 1 }, 400, seen) && shouldUpload(cfg, { ...best0, ds: 410, n: 2 }, 400, seen) && !shouldUpload(cfg, { ...best0, ds: 410, n: 3 }, 400, seen) && !shouldUpload(cfg, { ...best0, paused: true }, 400, seen));
+  check('올리기: 다른 날 기록은 새 날로 초기화', parseRaceBest({ ymd: '20270114', ds: 300, n: 3 }, ymd).n === 0);
+  check('고지 기본값: 안 봄·올리기 켬(uploadDefault)', JSON.stringify(parseRaceConsent(null, cfg)) === JSON.stringify({ seen: false, upload: true }));
 }
 
 console.log(failures === 0 ? '\n[smoke-live] 전부 통과' : `\n[smoke-live] 실패 ${failures}건`);

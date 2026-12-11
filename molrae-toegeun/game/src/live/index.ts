@@ -10,6 +10,8 @@ import { getDataTables } from '../data/loader';
 import { getPlatform } from '../platform';
 import { kstDay } from '../social/config';
 import { liveDailyConfig, parseDailyIds, resolveDaily, type DailyIds, type DailyVariant, type LiveDailyConfig } from './daily';
+import { raceConfig, type RaceConfig } from './raceConfig';
+import type { RacePick } from './race';
 
 export const LIVE_DAILY_KEY = 'live.daily';
 
@@ -110,4 +112,44 @@ export function newsLines(str: { has(k: string): boolean; t(k: string): string }
   if (!names) return null;
   const detail = tk(dv.audit?.lineKey) || tk(dv.mood?.lineKey);
   return { head: tk(liveDaily().titleKey), names, detail };
+}
+
+// ── T-274 ①오늘의 사무실 고스트 레이스(진입점만. 통신·화면은 ./raceNet·./raceEntry 동적 import) ──
+
+let raceCache: RaceConfig | null = null;
+
+/** 켜짐 조건 = server && social && live && ghostRace. 로컬 mock·개발 전용 ?liveRace=1(서버 주소 필요) / ?liveRace=mock(서버 없이 화면 확인) */
+export function liveRace(): RaceConfig {
+  if (raceCache) return raceCache;
+  let t: Readonly<Record<string, unknown>> = getDataTables();
+  const force = devParam('liveRace');
+  if (force === '1' || force === 'mock') {
+    const lv = (t['live'] ?? {}) as Record<string, Record<string, unknown>>;
+    t = { ...t, social: { ...(t['social'] as object), enabled: true }, live: { ...lv, enabled: true, ghostRace: { ...lv['ghostRace'], enabled: true } } };
+  }
+  raceCache = raceConfig(t, cloud().on || force === 'mock');
+  return raceCache;
+}
+
+/** 레이스 판 하나(출근부 → 판). 판 시작 때 꺼냄 */
+export interface RaceRun {
+  readonly ymd: string;
+  readonly seed: string;
+  /** 직급 수치를 빌려 오는 가상 일차(16~25) */
+  readonly day: number;
+  readonly key: string;
+  readonly pick: RacePick | null;
+  /** 고스트를 못 받음(서버 실패) → 결과에 '불러올 수 없어요' 한 줄 */
+  readonly unavailable: boolean;
+  /** 오늘 이미 올린 내 경로(순위 계산에서 뺌) */
+  readonly ownPath: string | null;
+}
+
+let armedRace: RaceRun | null = null;
+export function armRaceRun(run: RaceRun | null): void { armedRace = run; }
+/** 판 시작 때 꺼냄(같은 가상 일차일 때만). 꺼내면 지움 */
+export function takeRaceRun(day: number): RaceRun | null {
+  const r = armedRace;
+  armedRace = null;
+  return r && r.day === day && liveRace().on ? r : null;
 }

@@ -17,7 +17,15 @@ const K = {
   pending: 'social.kaltoePending', today: 'social.todayCount', reacted: 'social.reacted',
   /** 추가 키(사양 §4 밖): 내가 붙인 쪽지 id(내 쪽지에 '도움됐어요' 막기)·누른 쪽지 id·받은 답장 */
   myNotes: 'social.myNotes', voted: 'social.voted', replies: 'social.replies',
+  /** T-274 ①레이스 친구 찾기용: 받은 도전장 id(최근 10개, 기기에만. 서버가 id → 보낸 사람으로 바꿔 오늘 레이스 기록을 찾음) */
+  senders: 'social.ghostSenders',
 } as const;
+
+/** T-274: 받은 도전장 id 목록(레이스 친구 고스트용) */
+export async function ghostSenders(): Promise<string[]> { return (await readJ<string[]>(K.senders, [])).filter((x) => GHOST_ID_RE.test(x)); }
+async function rememberSender(id: string): Promise<void> {
+  await writeJ(K.senders, [...(await ghostSenders()).filter((x) => x !== id), id].slice(-10));
+}
 
 type ErrBody = { __error?: number; error?: string };
 const st = () => getPlatform().storage;
@@ -44,7 +52,7 @@ export function reachable(): Promise<boolean> {
 }
 
 /** 다른 사람에게 보일 내 모습·별명 번호(내 동료 코드가 있으면 그것, 없으면 서버가 가명 id 해시로 기본값을 정함, D-184) */
-async function myCode(): Promise<{ look?: number; nick?: number }> {
+export async function myCode(): Promise<{ look?: number; nick?: number }> {
   try {
     const h = v4().helper;
     const own = (await loadHelpers(st(), h.invite.storageKey)).own;
@@ -99,6 +107,7 @@ export async function intakeGhost(linkId: string | null): Promise<Incoming | nul
     if (linkId) { await inboxAdd(id); return { error: 'unavailable', id }; }
     return null;
   }
+  await rememberSender(g.id);
   return { run: g, fromInbox: !linkId };
 }
 

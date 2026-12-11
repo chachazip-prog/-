@@ -17,6 +17,7 @@ import { UiButton } from '../ui/button';
 import { addPixelText, placeText, setWrap } from '../ui/pixelText';
 import { Toast, openPicker, tk } from '../ui/v4ui';
 import { cloudAnyOn, cloudDeleteRecords } from '../cloud';
+import { liveRace } from '../live';
 import type { CharSelectData } from './CharSelectScene';
 import type { CompanySceneData } from './CompanyScene';
 import { SceneKey } from './keys';
@@ -66,6 +67,26 @@ export class SettingsScene extends Phaser.Scene {
         });
         const n = addPixelText(this, 0, 0, str.t('shop.restore_scope_note'), { role: 'label', color: color('dark'), align: 'center' });
         setWrap(n, LOGICAL_WIDTH - 32); placeText(n, cx, y, 0.5, 0); y += 30;
+      }
+      // T-274(T-272 compliance T2): 레이스 기록 올리기 끄기(끄면 보기만). 레이스가 켜졌을 때만. 칸 표시 = 채움 켬 / 빈 칸 끔
+      if (liveRace().on) {
+        const R = liveRace();
+        const b = add(`   ${tk(str, R.consent.toggleKey)}`, () => {
+          void import('../live/raceNet').then(async (m) => {
+            const c = await m.loadConsent();
+            const next = { ...c, upload: !c.upload };
+            await m.saveConsent(next);
+            if (this.scene.isActive()) draw(next.upload);
+          }).catch(() => {});
+        });
+        const box = this.add.graphics().setDepth(12);
+        const draw = (on: boolean) => {
+          const bx = b.x + 8, by = b.y + Math.round(b.h / 2) - 4;
+          box.clear().lineStyle(1, color('outline'), 1).strokeRect(bx + 0.5, by + 0.5, 8, 8);
+          if (on) box.fillStyle(color('cool'), 1).fillRect(bx + 2, by + 2, 5, 5);
+        };
+        draw(R.consent.uploadDefault);
+        void import('../live/raceNet').then((m) => m.loadConsent()).then((c) => { if (this.scene.isActive()) draw(c.upload); }).catch(() => {});
       }
       // T-219(D-185): 서버 기능이 켜졌을 때만. 같은 크기 버튼 두 개의 확인 창 → 삭제 → 결과 토스트
       if (cloudAnyOn()) {

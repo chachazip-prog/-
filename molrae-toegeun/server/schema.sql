@@ -104,3 +104,20 @@ CREATE TABLE IF NOT EXISTS kaltoe_daily (
   caught INTEGER NOT NULL DEFAULT 0     -- T-271 ②감사: 적발 판 합계(기록 판만). 이미 만든 DB는 아래 ALTER 1회
 );
 -- 기존 DB 마이그레이션(T-271, 배포 전이라 보통 불필요): ALTER TABLE kaltoe_daily ADD COLUMN caught INTEGER NOT NULL DEFAULT 0;
+
+-- ── T-274(REQ-040 2단계, D-206·D-207) ①오늘의 사무실 고스트 레이스 ──
+-- 보관 2일(어제·오늘 KST, 일일 cron 삭제). 삭제 요청 시 내 행 삭제. 응답에는 user_id를 넣지 않는다. 보상 관련 열 없음.
+CREATE TABLE IF NOT EXISTS race_runs (
+  ymd        TEXT NOT NULL,             -- KST YYYYMMDD
+  user_id    TEXT NOT NULL,             -- 가명 id
+  floor_key  TEXT NOT NULL,             -- r{ymd}-g{gen}-{hash8}(생성기 버전이 바뀌면 고스트가 자연히 분리)
+  time_ds    INTEGER NOT NULL,          -- 판 시간(0.1초), 오늘 내 최고
+  look       INTEGER NOT NULL,          -- 프리셋 모습·별명 번호
+  nick       INTEGER NOT NULL,
+  path       TEXT NOT NULL,             -- 위치 기록(base64, 도전장과 같은 형식)
+  puts       INTEGER NOT NULL DEFAULT 1, -- 오늘 올린 횟수(하루 3번, 추가 쓰기 없이 셈)
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (ymd, user_id)
+);
+CREATE INDEX IF NOT EXISTS race_top ON race_runs(ymd, floor_key, time_ds);
+CREATE INDEX IF NOT EXISTS race_user ON race_runs(user_id);

@@ -4,7 +4,7 @@ import { audio, bgmHysteresisSec } from '../audio/audio';
 import { buildSoundCues, tellSfxFor, type SoundCues } from '../audio/cues';
 import { DangerStageTracker, stageThresholdsFromCues, type DangerStage } from '../audio/dangerStage';
 import { HUD_TOP_PX, LOGICAL_HEIGHT, LOGICAL_WIDTH, cameraViewNow, deckBottomPx, deckLiftPx } from '../config/display';
-import { getStrings, lastAuthoredDay, loadDayContent } from '../content';
+import { getStrings, lastAuthoredDay, loadDayContent, loadRaceContent } from '../content';
 import { DaySim, conePolygon, isGateOnly, zoneAt, type DayEvent, type PatrolNpc, type SimEvent, type Threat } from '../core';
 import type { ActionKind } from '../core/day/daySim';
 import type { PadDir } from '../input/padJudge';
@@ -41,7 +41,7 @@ import { openPicker } from '../ui/v4ui';
 import type { CompanySceneData } from './CompanyScene';
 import type { StageSelectData } from './StageSelectScene';
 import type { PrepSceneData } from './PrepScene';
-import { todayVariant } from '../live';
+import { liveRace, takeRaceRun, todayVariant, type RaceRun } from '../live';
 import type { DailyVariant } from '../live/daily';
 import { armGhostRun, challengeLine, counterShareN, social, takeGhostRun, type GhostRun } from '../social';
 import { buildResultShare } from '../meta/resultShare';
@@ -210,8 +210,10 @@ export class GameScene extends Phaser.Scene {
   /** 고스트 재생·경로 기록·바닥 쪽지(동적 import) */
   private socialFx: SocialFx | null = null;
   private socialCounted = false;
-  /** D-198 체험 판: 진행·별·월급·랭킹·도감·칭호·미션 기록·카운터 반영 없음, 이어하기·전면광고 없음 */
-  private get practice(): boolean { return this.ghostRun?.practice === true; }
+  /** T-274 오늘의 사무실(고스트 레이스) 판. 체험 판 규칙 그대로(ghostRace.runRules = ghost.practice) */
+  private raceRun: RaceRun | null = null;
+  /** D-198 체험 판: 진행·별·월급·랭킹·도감·칭호·미션 기록·카운터 반영 없음, 이어하기·전면광고 없음. 레이스 판도 같음 */
+  private get practice(): boolean { return this.ghostRun?.practice === true || this.raceRun !== null; }
   /** T-271 이 판에 고정된 오늘의 변형(없으면 null) */
   private dailyVariant: DailyVariant | null = null;
 
@@ -249,17 +251,19 @@ export class GameScene extends Phaser.Scene {
 
   create(): void {
     const str = getStrings();
-    this.ghostRun = takeGhostRun(this.day);
-    // T-271: 오늘의 변형은 판 시작 때 고정(체험 판 제외). 꺼짐·없음 = null = 기본 난이도. 적용 판도 리더보드 포함(D-207)
+    this.raceRun = takeRaceRun(this.day);
+    this.ghostRun = this.raceRun ? null : takeGhostRun(this.day);
+    // T-271: 오늘의 변형은 판 시작 때 고정(체험 판 제외, 레이스 판은 적용 — scope.runKinds ghost_race). 꺼짐·없음 = null = 기본 난이도. 적용 판도 리더보드 포함(D-207)
     this.dailyVariant = this.ghostRun?.practice ? null : todayVariant();
-    const content = loadDayContent(this.day, this.variant, this.dailyVariant);
+    // T-274: 레이스 판 = 가상 일차 수치 + race-{ymd} 층(전국 공통)
+    const content = this.raceRun ? loadRaceContent(this.day, this.raceRun.seed, this.variant, this.dailyVariant) : loadDayContent(this.day, this.variant, this.dailyVariant);
     this.socialFx?.destroy();
     this.socialFx = null;
     this.socialCounted = false;
-    const v4opts = gameV4Init(this.day, this.ghostRun?.practice ? {} : this.v4data);
+    const v4opts = gameV4Init(this.day, this.practice ? {} : this.v4data);
     const qe = urlParam('qaEnd');
     this.qaEnd = getPlatform().name === 'mock' && (qe === 'overtime' || qe === 'caught' || qe === 'leave') ? { outcome: qe, sec: Number(urlParam('qaEndSec')) || 2 } : null;
-    this.sim = new DaySim(content, { view: cameraViewNow(), skipCeoVisit: this.skipCeo, seenHints: this.seenHints, ...v4opts }, urlParam('seed') ?? content.seed);
+    this.sim = new DaySim(content, { view: cameraViewNow(), skipCeoVisit: this.skipCeo, seenHints: this.seenHints, ...v4opts }, urlParam('seed') ?? (this.raceRun ? this.raceRun.seed : content.seed));
     this.qaBot = null;
     this.qaBotPending = false;
     this.qaSneakReady = false;
@@ -385,8 +389,9 @@ export class GameScene extends Phaser.Scene {
     this.banner = addPixelText(this, 0, 0, '', { role: 'body', color: color('outline'), align: 'center', lineSpacing: 3 }).setScrollFactor(0).setDepth(11001);
     const weekday = str.t(`day.weekday.${content.weekday}`);
     const title = str.variants(content.titleKey) > 1 ? str.t(content.titleKey, undefined, content.day) : str.t(content.titleKey);
-    const practiceLine = this.practice ? `\n${tk(str, social().ghost.practiceLabelKey)}\n${tk(str, social().ghost.practiceNoteKey)}` : '';
-    setPixelText(this.banner, `${str.t('day.intro', { n: content.day, weekday })}\n${title}${practiceLine}`);
+    const practiceLine = this.raceRun ? '' : this.practice ? `\n${tk(str, social().ghost.practiceLabelKey)}\n${tk(str, social().ghost.practiceNoteKey)}` : '';
+    // T-274 레이스: 가상 일차 번호 대신 '오늘의 사무실 퇴근 경주' + 반영 안내(진행·별 미반영, 기록 2일 노출)
+    setPixelText(this.banner, this.raceRun ? `${tk(str, 'live.race.title')}\n${tk(str, 'live.race.note')}` : `${str.t('day.intro', { n: content.day, weekday })}\n${title}${practiceLine}`);
     // T-212: 층 안내도가 뜨면 날짜 배너는 안내도 아래로
     const gb = this.v5fx?.guideBottom ?? null;
     placeText(this.banner, LOGICAL_WIDTH / 2, gb !== null ? Math.max(LOGICAL_HEIGHT * 0.42, gb + 24) : LOGICAL_HEIGHT * 0.42, 0.5, 0.5);
@@ -415,14 +420,21 @@ export class GameScene extends Phaser.Scene {
   /** T-242: 고스트 재생·경로 기록·쪽지 표시. 도전 판이 아니고 고스트·쪽지가 모두 꺼져 있으면 아무것도 안 함 */
   private startSocialFx(): void {
     const S = social();
-    if (!this.ghostRun && !S.ghost.on && !S.notes.on) return;
+    if (!this.ghostRun && !this.raceRun && !S.ghost.on && !S.notes.on) return;
     const sim = this.sim;
+    const race = this.raceRun;
     void import('../social/fx').then((m) => {
       if (this.sim !== sim || !this.scene.isActive()) return;
+      const str = getStrings();
+      // T-274 레이스 고스트: 상위는 프리셋 별명, 친구는 '{별명}의 오늘 기록'. 표시 전용(판정·소리·충돌·NPC 시야 영향 0)
+      const opts = race ? { race: { ghosts: (race.pick?.ghosts ?? []).map((g) => {
+        const nick = m.SocialFx.nickText(g.entry.look, g.entry.nick);
+        return { track: g.track, look: g.entry.look, nick: g.entry.nick, tag: g.kind === 'friend' ? tk(str, 'live.race.friend_tag', { helper: nick }) : nick };
+      }) } } : {};
       this.socialFx = new m.SocialFx({
         scene: this, sim, toWorld: (x, y) => this.toWorld(x, y), textY: this.deck.layout.top - 4,
         overlayBusy: () => this.overlay !== 'none', toast: (t, sec) => this.showToast(t, sec),
-      }, this.ghostRun);
+      }, this.ghostRun, opts);
     }).catch(() => { /* 소셜 표시 없이 진행 */ });
   }
 
@@ -1560,6 +1572,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private showResult(): void {
+    if (this.raceRun) { this.showRaceResult(this.raceRun); return; }
     if (this.practice) { this.showPracticeResult(); return; }
     if (v4ResultOn()) { this.showResultV4(); return; }
     const r = this.sim.result;
@@ -1736,6 +1749,46 @@ export class GameScene extends Phaser.Scene {
     });
     this.addButtonAt(22 + half + 6, bottom + 14, half, tk(str, 'settings.back'), () => { this.scene.start(SceneKey.Title, {}); });
     this.mountSocial();
+  }
+
+  /**
+   * T-274 레이스 결과: 내 기록·전국 3등과 차이·(상위 3 안이면) 순위만. 보상 없음, 진행·별·월급·랭킹·카운터 반영 없음, 전면광고 판정 없음.
+   * screenRules: 광고·결제·상점 버튼과 '다시 도전' 재촉 없음 → [돌아가기] 하나. 기록 올리기는 조용히(실패해도 안내 없음, 다음 레이스 때 1회 재시도)
+   */
+  private showRaceResult(run: RaceRun): void {
+    const r = this.sim.result;
+    if (!r) return;
+    const str = getStrings();
+    this.overlay = 'result';
+    this.overlayAge = 0;
+    this.result = this.result ?? addPixelText(this, -100, -100, '', { role: 'label' }).setVisible(false);
+    this.resultAge = 0;
+    this.socialFx?.endRun();
+    const escaped = r.outcome === 'leave' || r.outcome === 'leave_short';
+    const panelAt = (lines: string[]) => {
+      const bottom = this.panel(lines.filter((l) => l !== '').join('\n'), LOGICAL_HEIGHT * 0.3, 40);
+      this.addButtonAt(22, bottom + 14, LOGICAL_WIDTH - 44, tk(str, 'settings.back'), () => {
+        this.scene.start(SceneKey.StageSelect, { playerVariant: this.variant } satisfies StageSelectData);
+      });
+    };
+    const head = [tk(str, 'live.race.title'), str.t(r.titleKey)];
+    void import('../live/race').then((m) => {
+      if (!this.scene.isActive() || this.sim.result !== r) return;
+      // 레이스 시간 = 판 시간(인트로 제외) — 경로 표본·서버 형식 검사와 같은 기준
+      const sec = m.raceSec(r, this.sim.content.introSec);
+      const cmp = m.compareRace(liveRace(), escaped, sec, run.pick?.validTop ?? [], run.ownPath);
+      panelAt([
+        ...head,
+        cmp.myDs !== null ? tk(str, 'live.race.result_mine', { sec: (cmp.myDs / 10).toFixed(1) }) : '',
+        cmp.gapDs !== null ? tk(str, 'live.race.result_gap', { sec: (cmp.gapDs / 10).toFixed(1) }) : '',
+        cmp.rank !== null ? tk(str, 'live.race.result_top', { n: cmp.rank }) : '',
+        run.unavailable ? tk(str, 'live.race.unavailable') : '',
+      ]);
+      const rec = this.socialFx?.recorder ?? null;
+      const path = escaped && rec && !rec.truncated && rec.sampleCount > 0 ? rec.encode() : null;
+      void Promise.all([import('../live/raceNet'), import('../social/ghostPath')]).then(([net, gp]) =>
+        net.uploadRace(run.ymd, run.key, Math.round(sec * 10), path ? gp.toBase64(path) : null)).catch(() => {});
+    }).catch(() => { if (this.scene.isActive()) panelAt(head); });
   }
 
   /** T-242 결과 화면 소셜 묶음(도전 비교·회신·도전장·쪽지·카운터). 꺼져 있으면 아무것도 안 함 */

@@ -36,7 +36,7 @@ async function pause(): Promise<void> {
 }
 
 /** T-242 소셜 경로: 서버 소셜 쓰기 컷오프(503)는 소셜만 쉬게 한다(진행 저장·주문 복원은 계속). 사용자별 하루 한도(429)는 쉬지 않음 */
-const SOCIAL_PATH = /^\/v1\/(ghost|notes|social)\//;
+const SOCIAL_PATH = /^\/v1\/(ghost|notes|social|race)\//;
 
 /** T-242 소셜 기능을 지금 써도 되는가(서버 기록 삭제·무료 한도 쉼이 아니면 true) */
 export async function socialUsable(): Promise<boolean> {
@@ -61,8 +61,11 @@ export async function http<T>(path: string, body: unknown, token: string | null,
     if (!res.ok) {
       // 무료 한도·일시 중지(서버 503 paused, 플랫폼 한도 초과 429/5xx)는 한동안 쉬기
       if (SOCIAL_PATH.test(path)) {
+        const errBody = await res.json().catch(() => ({})) as { error?: string };
+        // T-274: 레이스 올리기 컷오프(무료 한도 멈춤 순서 1번)는 레이스 올리기만 그날 멈춤(소셜 전체를 쉬지 않음)
+        if (res.status === 503 && errBody.error === 'race_paused') return { __error: 503, ...errBody } as T;
         if (res.status === 503 || res.status >= 520) await writeState({ socialPausedUntil: nowSec() + Math.round(cloud().pauseHoursOnLimit * 3600) });
-        return (res.status === 409 || res.status === 429 || res.status === 404 || res.status === 410) ? { __error: res.status, ...(await res.json().catch(() => ({})) as object) } as T : null;
+        return (res.status === 409 || res.status === 429 || res.status === 404 || res.status === 410) ? { __error: res.status, ...errBody } as T : null;
       }
       if (res.status === 503 || (res.status === 429 && path !== '/v1/invites/create') || res.status >= 520) await pause();
       return null;
@@ -241,7 +244,9 @@ export async function deleteServerRecords(): Promise<boolean> {
   await s.removeItem(STAGED_KEY);
   await s.removeItem(STATE_KEY);
   // T-242: 소셜 기기 기록(보관함·대기 카운터·회신·내 쪽지)도 지움. 이후 소셜 UI는 optOut으로 숨김(D-186)
-  for (const k of ['social.ghostInbox', 'social.notesToday', 'social.kaltoePending', 'social.todayCount', 'social.reacted', 'social.myNotes']) await s.removeItem(k).catch(() => {});
+  for (const k of ['social.ghostInbox', 'social.notesToday', 'social.kaltoePending', 'social.todayCount', 'social.reacted', 'social.myNotes', 'social.ghostSenders']) await s.removeItem(k).catch(() => {});
+  // T-274 레이스 기기 기록(오늘 최고·친구 목록·보류 업로드). 고지 확인·토글은 설정이라 남김
+  for (const k of ['live.raceBest', 'live.raceFriends']) await s.removeItem(k).catch(() => {});
   await clearDaily().catch(() => {}); // T-271 오늘의 변형도 기본 난이도로
   await writeState({ optOut: true });
   return true;
