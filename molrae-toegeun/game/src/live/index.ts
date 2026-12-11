@@ -153,3 +153,19 @@ export function takeRaceRun(day: number): RaceRun | null {
   armedRace = null;
   return r && r.day === day && liveRace().on ? r : null;
 }
+
+// ── T-278 ④주간 리그(진입점만. 규칙·통신·화면은 ./league·./leagueNet·./leagueEntry 동적 import) ──
+
+export interface LeagueFlags { readonly on: boolean; readonly unlockAfterDay: number }
+let leagueCache: LeagueFlags | null = null;
+
+/** 켜짐 조건 = server && social && live && league. 로컬 mock·개발 전용 ?liveLeague=1(서버 주소 필요) */
+export function liveLeague(): LeagueFlags {
+  if (leagueCache) return leagueCache;
+  const t = getDataTables(), lv = (t['live'] ?? {}) as Record<string, Record<string, unknown> | boolean>;
+  const lg = (lv['league'] ?? {}) as Record<string, unknown>;
+  const on = devParam('liveLeague') === '1' || (cloud().on && (t['social'] as { enabled?: boolean } | undefined)?.enabled === true && lv['enabled'] === true && lg['enabled'] === true);
+  const u = lg['unlockAfterDay'];
+  leagueCache = { on, unlockAfterDay: typeof u === 'number' ? u : 5 };
+  return leagueCache;
+}

@@ -1375,3 +1375,8 @@ D-180 ③. 개발 T-225 키(`src/content/growthRules.ts`)에 맞춰 `ranks.ranks
   - 고지 문구에 '2일'·'2주' 명시
   - 비중 비표시
   - 빌려주기 설명 키
+
+### 27-2. T-276 변형 밸런스 (2026-12-11, QA T-273 후속)
+- `live.dailyVariants.knobs.longLookExtra`에 `excludeRanks: ["staff"]`와 `_t276Note`를 추가했습니다. 개발의 `src/live/daily.ts`가 이미 손잡이별 `excludeRanks`를 읽으므로 코드 변경은 없습니다.
+- 40시드 재측정 결과는 `design/server-tension-spec.md` §1-6에 있습니다. 6~15일 위장 칼퇴 변화는 −1.0p~+1.2p로, 이전 −10~−13.5p에서 목표 안으로 들어왔습니다.
+- 검사기: 길게 보기 손잡이의 사원 제외 검사를 추가했습니다.

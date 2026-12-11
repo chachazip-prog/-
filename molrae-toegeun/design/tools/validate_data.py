@@ -2188,6 +2188,8 @@ if LIVE_:
         err("live.dailyVariants.knobs.idleMul: 합산 0.85~1.2 안(찍힘 ×0.85·시계 가속 ×0.8보다 약하게)")
     if abs(KN_.get("longLookExtra", {}).get("combinedMax", 9)) > 1 or KN_.get("longLookExtra", {}).get("floor") != 0:
         err("live.dailyVariants.knobs.longLookExtra: 합산 ±1, 하한 0")
+    if "staff" not in KN_.get("longLookExtra", {}).get("excludeRanks", []):
+        err("live.dailyVariants.knobs.longLookExtra: 사원 제외(T-276: 사원 1→2회 = 6~15일 위장 칼퇴 −10~−13.5p)")
     if "staff" not in KN_.get("roamingExtra", {}).get("excludeRanks", []):
         err("live.dailyVariants.knobs.roamingExtra: 사원 제외(T-211 위장 칼퇴 75→60%)")
     if KN_.get("fakeChanceAdd", {}).get("clampTo") != "capChance" or KN_.get("doubleLookChanceAdd", {}).get("clampTo") != "capChance":

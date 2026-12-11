@@ -8,6 +8,7 @@ import { DAILY_KEY, computeDaily, dailyRules, pickMood, type DayCount, type Dail
 import type { Env } from '../src/env';
 import { parseOrder, parseVerify } from '../src/toss';
 import { resetRateLimits } from '../src/routes/social';
+import { dayIdxOf, prevWeekOf, weekOf } from '../src/routes/league';
 import { fakeD1, fakeKV } from './fakes';
 
 let failures = 0;
@@ -456,6 +457,88 @@ async function main(): Promise<void> {
     const ys = await env.DB.prepare('SELECT user_id FROM race_runs ORDER BY ymd').all<{ user_id: string }>();
     check('cron 정리: 2일(어제·오늘)만 남김', ys.results.length === 2 && ys.results[0]!.user_id === 'yesterday', ys.results.map((r) => r.user_id).join(','));
     check('race top: 어제 층은 조회 가능(2일 보관)', (await call(env, `/v1/race/top?k=r${ymd(T0 - 86400)}-g3-0123abcd`, undefined, undefined, T0, 'GET')).status === 200);
+  }
+
+  // ── T-278 ④주간 리그
+  {
+    check('league 주 id: KST 월요일 0시 경계·ISO 주', weekOf(Date.UTC(2026, 11, 13, 14, 59) / 1000) === 'w202650' && weekOf(Date.UTC(2026, 11, 13, 15, 0) / 1000) === 'w202651'
+      && weekOf(Date.UTC(2027, 0, 1, 3) / 1000) === 'w202653' && weekOf(Date.UTC(2027, 0, 4, 3) / 1000) === 'w202701' && dayIdxOf(Date.UTC(2026, 11, 13, 15, 0) / 1000) === 0,
+      `${weekOf(Date.UTC(2026, 11, 13, 14, 59) / 1000)} ${weekOf(Date.UTC(2027, 0, 1, 3) / 1000)}`);
+    const env = mkEnv({ DAILY_WRITE_BUDGET: '1000', LEAGUE_GROUP_SIZE: '2' });
+    resetRateLimits();
+    const ymd = (sec: number) => new Date((sec + 9 * 3600) * 1000).toISOString().slice(0, 10).replace(/-/g, '');
+    const wk = weekOf(T0), pw = prevWeekOf(T0);
+    const a = await session(env, 'league-user-0A'), b = await session(env, 'league-user-0B'), c = await session(env, 'league-user-0C'), d = await session(env, 'league-user-0D');
+    check('league join: 직급대 범위 밖 400', (await call(env, '/v1/league/join', { bracket: 3 }, a)).status === 400);
+    const ja = await call(env, '/v1/league/join', { bracket: 1, look: 2, nick: 5 }, a);
+    const cur = ja.j['cur'] as { w: string; b: number; g: number; s: number };
+    check('league join: 이번 주 배정(가명 id 없음)', ja.status === 200 && cur.w === wk && cur.b === 1 && cur.g === 0 && cur.s === 0 && !JSON.stringify(ja.j).includes('user'), JSON.stringify(ja.j));
+    const seq0 = (await env.DB.prepare('SELECT next FROM league_seq WHERE week = ?1 AND bracket = 1').bind(wk).first<{ next: number }>())?.next;
+    const ja2 = await call(env, '/v1/league/join', { bracket: 1 }, a);
+    const seq1 = (await env.DB.prepare('SELECT next FROM league_seq WHERE week = ?1 AND bracket = 1').bind(wk).first<{ next: number }>())?.next;
+    check('league join: 다시 눌러도 같은 자리(쓰기 없음)', JSON.stringify(ja2.j['cur']) === JSON.stringify(cur) && seq0 === seq1);
+    await call(env, '/v1/league/join', { bracket: 1 }, b);
+    const jc = (await call(env, '/v1/league/join', { bracket: 1 }, c)).j['cur'] as { g: number; s: number };
+    check('league join: 그룹이 차면 다음 그룹(인원 2로 시험)', jc.g === 1 && jc.s === 0, JSON.stringify(jc));
+    let t = T0;
+    const sync = async (tok: string, league: unknown) => { t += 1000; return call(env, '/v1/social/sync', { add: 0, league }, tok, t); };
+    const today = ymd(T0);
+    const rowA = async () => env.DB.prepare('SELECT score, day_score, day_puts, days_mask FROM league_members WHERE week = ?1 AND group_no = 0 AND slot = 0').bind(wk).first<{ score: number; day_score: number; day_puts: number; days_mask: number }>();
+    const s1 = await sync(a, { day: today, score: 9 });
+    check('league 점수: sync에 실려 반영(ack sc 9)', (s1.j['league'] as { sc: number } | undefined)?.sc === 9 && (await rowA())?.score === 9, JSON.stringify(s1.j['league']));
+    await sync(a, { day: today, score: 7 });
+    check('league 점수: 줄면 갱신 안 함', (await rowA())?.score === 9 && (await rowA())?.day_puts === 1);
+    await sync(a, { day: today, score: 40 });
+    const r2 = await rowA();
+    check('league 점수: 하루 15로 자름·증분만 더함', r2?.score === 15 && r2.day_score === 15 && r2.day_puts === 2, JSON.stringify(r2));
+    const sCap = await sync(a, { day: today, score: 15 });
+    check('league 점수: 하루 2번 넘으면 cap(쓰기 없음)', (sCap.j['league'] as { cap?: number } | undefined)?.cap === 1 && (await rowA())?.score === 15);
+    const sOld = await sync(a, { day: ymd(T0 - 86400), score: 5 });
+    check('league 점수: 지난날 소급 없음(무시)', sOld.status === 200 && sOld.j['league'] === undefined && (await rowA())?.score === 15);
+    // 다음 날(같은 주인지 확인 후)
+    const next = T0 + 86400;
+    if (weekOf(next) === wk) {
+      t = next;
+      await sync(a, { day: ymd(next), score: 6 });
+      const r3 = await rowA();
+      check('league 점수: 다음 날은 새로 더하고 출근 요일 비트 추가', r3?.score === 21 && r3.day_puts === 1 && r3.days_mask === ((1 << dayIdxOf(T0)) | (1 << dayIdxOf(next))), JSON.stringify(r3));
+      t = T0 + 5000;
+    }
+    const sd = await call(env, '/v1/social/sync', { add: 0, league: { day: today, score: 3, bracket: 0, look: 1, nick: 1 } }, d, T0 + 9000);
+    check('league 점수: 참가 행이 없으면 첫 점수 = 배정', (sd.j['league'] as { b: number; sc: number } | undefined)?.b === 0 && (sd.j['league'] as { sc: number }).sc === 3);
+    const g = await call(env, `/v1/league/group?w=${wk}&b=1&g=0`, undefined, undefined, T0, 'GET');
+    const rows = g.j['rows'] as { s: number; sc: number }[];
+    check('league group: 점수 순·가명 id·요일 없음·엣지 캐시 300', g.status === 200 && rows.length === 2 && rows[0]!.s === 0 && g.j['closed'] === false && !JSON.stringify(g.j).includes('user') && !JSON.stringify(g.j).includes('mask') && g.h.get('Cache-Control') === 'public, max-age=300', JSON.stringify(g.j));
+    check('league group: 잘못된 값 400·2주 전 404', (await call(env, '/v1/league/group?w=x&b=1&g=0', undefined, undefined, T0, 'GET')).status === 400
+      && (await call(env, `/v1/league/group?w=${prevWeekOf(T0 - 7 * 86400)}&b=1&g=0`, undefined, undefined, T0, 'GET')).status === 404);
+    // 지난주(lazy_on_read): 1주 뒤 조회 = 마감된 지난주, 엣지 캐시 1일
+    const later = T0 + 7 * 86400;
+    const gp = await call(env, `/v1/league/group?w=${wk}&b=1&g=0`, undefined, undefined, later, 'GET');
+    check('league group: 지난주는 closed·캐시 1일', gp.j['closed'] === true && gp.h.get('Cache-Control') === 'public, max-age=86400');
+    const me = await call(env, '/v1/league/me', {}, a, later);
+    const prev = me.j['prev'] as { w: string; days: number } | null;
+    check('league me: 이번 주 없음·지난주 자리와 출근 일수', me.j['cur'] === null && prev?.w === wk && prev.days >= 1, JSON.stringify(me.j));
+    // 멈춤 순서: 레이스 0.5 < 리그 0.55 < 소셜 0.6
+    const env2 = mkEnv({ DAILY_WRITE_BUDGET: '100' });
+    resetRateLimits();
+    const e = await session(env2, 'league-user-0E');
+    await env2.DB.prepare('INSERT INTO usage(day, writes) VALUES(?1, 55)').bind(new Date(T0 * 1000).toISOString().slice(0, 10)).run();
+    const jp = await call(env2, '/v1/league/join', { bracket: 0 }, e);
+    check('league join: 예산 55%에서 503 league_paused', jp.status === 503 && jp.j['error'] === 'league_paused');
+    const sp = await call(env2, '/v1/social/sync', { add: 1, league: { day: today, score: 3, bracket: 0 } }, e);
+    const cnt = (await env2.DB.prepare('SELECT count FROM kaltoe_daily').first<{ count: number }>())?.count;
+    check('같은 시점 sync: 리그만 건너뛰고 카운터는 계속', sp.status === 200 && sp.j['league'] === undefined && cnt === 1);
+    // 삭제·정리
+    await call(env, '/v1/me/delete', {}, a);
+    const leftA = (await env.DB.prepare('SELECT COUNT(*) AS n FROM league_members WHERE slot = 0 AND group_no = 0 AND bracket = 1').first<{ n: number }>())?.n;
+    check('삭제 요청: 내 리그 행 삭제', leftA === 0);
+    await env.DB.prepare("INSERT INTO league_members(week, user_id, bracket, group_no, slot, look, nick, updated_at) VALUES(?1, 'old', 0, 0, 0, 1, 1, 0)").bind(prevWeekOf(T0 - 7 * 86400)).run();
+    await env.DB.prepare("INSERT INTO league_members(week, user_id, bracket, group_no, slot, look, nick, updated_at) VALUES(?1, 'lastweek', 0, 0, 0, 1, 1, 0)").bind(pw).run();
+    await env.DB.prepare('INSERT INTO league_seq(week, bracket, next) VALUES(?1, 0, 1)').bind(prevWeekOf(T0 - 7 * 86400)).run();
+    await cleanup(env, T0);
+    const users = (await env.DB.prepare('SELECT user_id FROM league_members').all<{ user_id: string }>()).results.map((r) => r.user_id);
+    const seqOld = (await env.DB.prepare('SELECT COUNT(*) AS n FROM league_seq WHERE week < ?1').bind(pw).first<{ n: number }>())?.n;
+    check('cron 정리: 2주(이번 주·지난주)만 남김', !users.includes('old') && users.includes('lastweek') && seqOld === 0, users.join(','));
   }
 
   // ── 토스 응답 파서(추정 모양)
