@@ -29,6 +29,8 @@
              보상 필드 금지·남녀 대칭·별명 톤·전조 ≥ 0.4초).
       T-240: social.json(플래그 꺼짐·보상/확률/자유 입력 필드 금지·고스트 판정 무관·경로 크기·한마디/쪽지 문구 수·길이·금칙어·
              쪽지 하루 2장·층당 표시 ≤ 3·시설 금지 구역·카운터 동기화 간격·공유 문구 등록).
+      T-269: live.json(플래그 꺼짐·킬 스위치·보상 필드 금지·변형 손잡이 범위·감사×성격 조합 합산·팀장 전조 ≥ 0.4초·페이크 상한 잘림 집계·
+             성격 비율·문구 금칙어(개인 탓·비하)·레이스 판정 무관·리그 별 점수 상한·참가 동의·고자질 동료 경로 필터).
 """
 import itertools
 import json
@@ -2132,6 +2134,191 @@ if SOC_:
     if not (0 < SOC_.get("server", {}).get("socialWriteCutoffRatio", 1) <= 0.7):
         err("social.server.socialWriteCutoffRatio: 0~0.7(진행 저장·주문 쓰기 몫 보호)")
     SOC_REPORT.append(f"소셜 {'켜짐' if SOC_.get('enabled') else '꺼짐'} · 한마디 {len(rx_)} · 쪽지 문구 {len(ph_)} · 고스트 경로 ≤ {rec_.get('maxPathBytes')}B(필요 {need_}) · 최고 속도 차이 {vmax_:.1f}/7")
+# ── T-269 서버 긴장 요소 4종(REQ-040, D-206, design/server-tension-spec.md) ──
+LIVE_ = T.get("live")
+LIVE_REPORT = []
+if LIVE_ is None:
+    err("live.json 없음(T-269)")
+    LIVE_ = {}
+if LIVE_:
+    DV_ = LIVE_.get("dailyVariants", {})
+    AU_ = DV_.get("audit", {})
+    BM_ = DV_.get("bossMood", {})
+    GRc_ = LIVE_.get("ghostRace", {})
+    LG_ = LIVE_.get("league", {})
+    FS_ = LIVE_.get("friendSnitch", {})
+    _flags_ = [LIVE_.get("enabled"), DV_.get("enabled"), AU_.get("enabled"), BM_.get("enabled"), GRc_.get("enabled"), LG_.get("enabled"), FS_.get("enabled")]
+    if any(f_ is not False for f_ in _flags_):
+        err("live: enabled·dailyVariants(audit·bossMood)·ghostRace·league·friendSnitch 기본 false(D-206 플래그 기본 꺼짐)")
+    if LIVE_.get("enabled") and not SOC_.get("enabled"):
+        err("live.enabled true인데 social.enabled false(서버·소셜 전제)")
+    _live_banned_ = re.compile(r"reward|prize|point|bonus|gacha|freeText|customText", re.I)
+    for p_, k_, v_ in walk_json(LIVE_):
+        if _live_banned_.search(k_):
+            err(f"live{p_}: 보상·자유 입력 필드 금지(D-206·D-021)")
+    _rc_paths_ = {a_.get("path") for a_ in SRV_.get("remoteConfig", {}).get("allow", []) if a_.get("offOnly")} if (SRV_ := T.get("server", {})) else set()
+    for b_ in ("dailyVariants", "ghostRace", "league", "friendSnitch"):
+        if f"live.{b_}.enabled" not in _rc_paths_:
+            err(f"server.remoteConfig.allow: live.{b_}.enabled 끄기 전용 킬 스위치 필요")
+    _live_bad_words_ = _FUN_BANNED + T["strings.ko"]["copyRules"]["facilityCombo"]["facilityWords"] + ["몰래", "때문", "탓", "책임", "꼴찌", "최하", "낙제", "루저", "패배", "하위"]
+    def _live_text_(key_, max_):
+        v_ = S.get(key_)
+        if not isinstance(v_, str):
+            err(f"live: 문구 키 {key_} 없음")
+            return
+        if len(v_) > max_ or not font_ok(v_):
+            err(f"strings.{key_}: {max_}자 이내·글꼴 서브셋(현재 {len(v_)}자)")
+        hit_ = [w_ for w_ in _live_bad_words_ if w_ in v_]
+        if hit_ or _FUN_SUL.search(v_):
+            err(f"strings.{key_}: 금칙어 {hit_}(톤·시설·개인 탓·비하 금지)")
+    for k_ in [k_ for k_ in S if k_.startswith("live.")]:
+        _live_text_(k_, 40)
+    # ②⑤ 변형: 손잡이 범위·공정성
+    KN_ = DV_.get("knobs", {})
+    if DV_.get("appliesFromDay", 0) < 6:
+        err("live.dailyVariants.appliesFromDay ≥ 6(인턴 주간 초반 성공률 보호)")
+    sc_ = DV_.get("scope", {})
+    if sc_.get("actor") != "team_lead" or "ceo" not in sc_.get("excludeActors", []):
+        err("live.dailyVariants.scope: 팀장만, 대표님 제외(CEO 생존율 40~60% 보호)")
+    if DV_.get("lockAt") != "run_start":
+        err("live.dailyVariants.lockAt: run_start(판 도중 수치 변경 금지)")
+    if KN_.get("tellSecAdd", {}).get("min", -1) < 0:
+        err("live.dailyVariants.knobs.tellSecAdd.min ≥ 0(전조는 늘리기만)")
+    if not (0.85 <= KN_.get("idleMul", {}).get("combinedMin", 0) <= 1 <= KN_.get("idleMul", {}).get("combinedMax", 0) <= 1.2):
+        err("live.dailyVariants.knobs.idleMul: 합산 0.85~1.2 안(찍힘 ×0.85·시계 가속 ×0.8보다 약하게)")
+    if abs(KN_.get("longLookExtra", {}).get("combinedMax", 9)) > 1 or KN_.get("longLookExtra", {}).get("floor") != 0:
+        err("live.dailyVariants.knobs.longLookExtra: 합산 ±1, 하한 0")
+    if "staff" not in KN_.get("roamingExtra", {}).get("excludeRanks", []):
+        err("live.dailyVariants.knobs.roamingExtra: 사원 제외(T-211 위장 칼퇴 75→60%)")
+    if KN_.get("fakeChanceAdd", {}).get("clampTo") != "capChance" or KN_.get("doubleLookChanceAdd", {}).get("clampTo") != "capChance":
+        err("live.dailyVariants.knobs: 페이크·연속 보기는 capChance로 자름")
+    fr_ = DV_.get("fairness", {})
+    if not all(fr_.get(f_) is True for f_ in ("tellNeverShorter", "fakeCapUnchanged", "offscreenNoJudgement", "disguiseZeroUnchanged", "mapUnchanged")):
+        err("live.dailyVariants.fairness: 공정성 장치 5개 true")
+    def _ops_ok_(where_, ops_):
+        for o_, v_ in ops_.items():
+            kn_ = KN_.get(o_)
+            if kn_ is None:
+                err(f"{where_}: 없는 손잡이 {o_}")
+            elif not (kn_.get("min", 0) <= v_ <= kn_.get("max", 0)):
+                err(f"{where_}.{o_}={v_}: 손잡이 범위 [{kn_.get('min')}, {kn_.get('max')}] 밖")
+    au_v_ = AU_.get("variants", [])
+    if {v_.get("id") for v_ in au_v_} != {"none", AU_.get("lowCatchMeans"), AU_.get("highCatchMeans")}:
+        err("live.dailyVariants.audit.variants: none + lowCatchMeans + highCatchMeans 3개")
+    if not (0 < AU_.get("lowCatchDelta", 0) <= 0.1 and 0 < AU_.get("highCatchDelta", 0) <= 0.1) or AU_.get("minSamples", 0) < 100:
+        err("live.dailyVariants.audit: 기준선 대비 차이 0~0.1, 최소 표본 ≥ 100")
+    if AU_.get("maxConsecutiveDays", 9) > 2 or AU_.get("maxDaysPer7", 9) > 3:
+        err("live.dailyVariants.audit: 연속 ≤ 2일, 7일 중 ≤ 3일(평소 날 과반)")
+    for v_ in au_v_:
+        _ops_ok_(f"live.audit.{v_.get('id')}", v_.get("ops", {}))
+        if v_.get("id") != "none":
+            _live_text_(v_.get("nameKey", ""), 12)
+            _live_text_(v_.get("lineKey", ""), 28)
+    pool_ = BM_.get("pool", [])
+    if not (4 <= len(pool_) <= 10) or len({m_.get("id") for m_ in pool_}) != len(pool_):
+        err("live.dailyVariants.bossMood.pool: id 중복 없이 4~10개")
+    wsum_ = sum(m_.get("weight", 0) for m_ in pool_) or 1
+    if any(not isinstance(m_.get("weight"), int) or m_["weight"] < 1 for m_ in pool_):
+        err("live.dailyVariants.bossMood.pool.weight: 1 이상 정수(돌림 비율)")
+    w_norm_ = sum(m_.get("weight", 0) for m_ in pool_ if m_.get("kind") in ("normal", "easy")) / wsum_
+    w_hard_ = sum(m_.get("weight", 0) for m_ in pool_ if m_.get("kind") == "hard") / wsum_
+    if w_norm_ < 0.6 or w_hard_ > 0.3:
+        err(f"live.dailyVariants.bossMood: 보통·쉬움 비율 ≥ 0.6, 어려움 ≤ 0.3(현재 {w_norm_:.2f}/{w_hard_:.2f})")
+    for m_ in pool_:
+        _ops_ok_(f"live.mood.{m_.get('id')}", m_.get("ops", {}))
+        if m_.get("kind") not in ("normal", "easy", "hard"):
+            err(f"live.mood.{m_.get('id')}.kind: normal|easy|hard")
+        _live_text_(m_.get("nameKey", ""), 12)
+        _live_text_(m_.get("lineKey", ""), 28)
+    # 조합(감사 × 성격) 합산 범위와 팀장 직급별 결과의 공정성
+    tl_ = next((b_ for b_ in T["bosses"]["bosses"] if b_.get("id") == "team_lead"), {})
+    tls_ = tl_.get("sim", {})
+    rs_ = [x_ for r_ in tl_.get("rankScaling", {}).values() if isinstance(r_, dict) for x_ in (r_.get("start", {}), r_.get("end", {}))]
+    env_look_ = (min(x_.get("sim.lookSecRange", tls_["lookSecRange"])[0] for x_ in rs_), max(x_.get("sim.lookSecRange", tls_["lookSecRange"])[1] for x_ in rs_)) if rs_ else tuple(tls_["lookSecRange"])
+    fcap_ = min(tls_.get("fake", {}).get("capChance", FAKE_CAP), FAKE_CAP)
+    dcap_ = tls_.get("doubleLook", {}).get("capChance", 0)
+    combos_, clipped_, comb_clip_, worst_tell_ = 0, 0, 0, 9.0
+    for a_ in au_v_:
+        for m_ in pool_:
+            if BM_.get("avoidHardOnAuditHard") and a_.get("kind") == "hard" and m_.get("kind") == "hard":
+                continue
+            combos_ += 1
+            ao_, mo_ = a_.get("ops", {}), m_.get("ops", {})
+            idle_ = ao_.get("idleMul", 1) * mo_.get("idleMul", 1)
+            # 합산 범위는 런타임이 자름(knobs.combinedMin/Max). 검사기는 잘리는 조합 수만 집계
+            ll_ = ao_.get("longLookExtra", 0) + mo_.get("longLookExtra", 0)
+            if not (KN_["idleMul"]["combinedMin"] - 1e-9 <= idle_ <= KN_["idleMul"]["combinedMax"] + 1e-9) \
+                    or not (KN_["longLookExtra"]["combinedMin"] <= ll_ <= KN_["longLookExtra"]["combinedMax"]) \
+                    or ao_.get("roamingExtra", 0) + mo_.get("roamingExtra", 0) > KN_["roamingExtra"].get("combinedMax", 1):
+                comb_clip_ += 1
+            for x_ in rs_ or [{}]:
+                tr_ = x_.get("sim.tellSecRange", tls_["tellSecRange"])
+                t_ = tr_[0] + ao_.get("tellSecAdd", 0) + mo_.get("tellSecAdd", 0)
+                worst_tell_ = min(worst_tell_, t_)
+                f_ = x_.get("sim.fake.chance", tls_.get("fake", {}).get("chance", 0)) + ao_.get("fakeChanceAdd", 0) + mo_.get("fakeChanceAdd", 0)
+                d_ = x_.get("sim.doubleLook.chance", tls_.get("doubleLook", {}).get("chance", 0)) + ao_.get("doubleLookChanceAdd", 0) + mo_.get("doubleLookChanceAdd", 0)
+                if f_ > fcap_ + 1e-9 or d_ > dcap_ + 1e-9:
+                    clipped_ += 1
+    if worst_tell_ < MIN_TELL:
+        err(f"live 변형: 팀장 전조 최소 {worst_tell_:.2f}초 < {MIN_TELL}(전조 ≥ 0.4초)")
+    # ① 고스트 레이스
+    gr_r_ = GRc_.get("rules", {})
+    if any(gr_r_.get(f_) is not False for f_ in ("affectsJudgement", "interactsWithBosses", "blocksMovement", "visibleToNpcs")):
+        err("live.ghostRace.rules: 판정·상사·이동·NPC 시야 영향 모두 false")
+    if GRc_.get("runRules") != "ghost.practice" or gr_r_.get("compare") != "display_only":
+        err("live.ghostRace: 체험 판 규칙(기록·아이템 없음)·비교는 표시만")
+    gg_ = GRc_.get("ghosts", {})
+    if gg_.get("top", 9) > 3 or gg_.get("friendsMax", 9) > 5 or gg_.get("maxOnScreen", 99) > 8:
+        err("live.ghostRace.ghosts: 상위 ≤ 3, 친구 ≤ 5, 화면 ≤ 8(D-049 화면 안 인원)")
+    vr_ = GRc_.get("map", {}).get("virtualDayRange", [0, 0])
+    am_ = next((r_["dayRange"] for r_ in T["ranks"]["ranks"] if r_["id"] == "assistant_manager"), [16, 27])
+    if not (T["days"]["generator"]["appliesFromDay"] <= vr_[0] <= vr_[1] <= am_[1]) or GRc_.get("unlockAfterDay", 0) < vr_[0] - 1:
+        err("live.ghostRace.map.virtualDayRange: 생성 맵 시작 ~ 대리 끝 안, 해금은 그 앞 일차 완료 뒤")
+    gu_ = GRc_.get("upload", {})
+    if gu_.get("maxPerUserPerDay", 99) > 5 or gu_.get("retentionDays", 99) > 2:
+        err("live.ghostRace.upload: 하루 ≤ 5회, 보관 ≤ 2일")
+    gv_ = GRc_.get("validate", {})
+    if not {"path_on_walkable_tiles", "ends_at_exit", "time_ge_floor_min"} <= set(gv_.get("client", [])) or gv_.get("fetchTopN", 0) < gg_.get("top", 3) * 2:
+        err("live.ghostRace.validate: 받는 쪽 검증 3종, 예비 포함 상위 ≥ 2배 받기")
+    if gv_.get("timeMaxSec", 999) < rec_.get("maxRunSec", 0) and gv_.get("timeMaxSec", 0) < 95:
+        err("live.ghostRace.validate.timeMaxSec ≥ 95(판 최대)")
+    # ④ 주간 리그
+    lsc_ = LG_.get("score", {})
+    if lsc_.get("unit") != "stars" or lsc_.get("dailyMax") != lsc_.get("bestRunsPerDay", 0) * 3 or lsc_.get("weeklyMax") != lsc_.get("dailyMax", 0) * 7:
+        err("live.league.score: 별 단위, dailyMax = 하루 판 수 × 3, weeklyMax = dailyMax × 7")
+    if LG_.get("optIn") is not True or not (20 <= LG_.get("group", {}).get("size", 0) <= 50):
+        err("live.league: 참가 동의(optIn) 필수, 그룹 20~50명")
+    lst_ = LG_.get("standings", {})
+    if lst_.get("zeroScoreRanked") is not False or lst_.get("minMembersForBottom", 0) < lst_.get("minMembersForTop", 99):
+        err("live.league.standings: 0점 순위 없음, 하위 칭호 최소 인원 ≥ 상위 칭호 최소 인원")
+    for t_ in LG_.get("titles", []):
+        _live_text_(t_.get("nameKey", ""), 12)
+        if not str(t_.get("icon", "")).startswith("ui_icon_"):
+            err(f"live.league.titles.{t_.get('id')}: icon=ui_icon_*")
+    if LG_.get("close", {}).get("mode") != "lazy_on_read":
+        err("live.league.close: lazy_on_read(주간 마감 일괄 쓰기 없음, D1 쓰기 한도)")
+    # ③ 친구 고자질 동료
+    i3_ = next((i_ for i_ in T["interrupts"]["interrupts"] if i_.get("id") == FS_.get("rules", {}).get("inheritsInterrupt")), None)
+    if i3_ is None:
+        err("live.friendSnitch.rules.inheritsInterrupt: INT-03 없음")
+    else:
+        if FS_.get("minDay", 0) < i3_.get("unlockDay", 99):
+            err("live.friendSnitch.minDay ≥ INT-03 unlockDay")
+        if i3_.get("tell", {}).get("sec", 0) < MIN_TELL:
+            err("live.friendSnitch: INT-03 전조 < 0.4초")
+    ff_ = FS_.get("filters", {})
+    if not {"restroom", "locker_room", "fitness", "exec_office", "gate", "exit"} <= set(ff_.get("forbiddenZones", [])):
+        err("live.friendSnitch.filters.forbiddenZones: 시설·임원실·게이트·출구 포함")
+    if ff_.get("minTilesFromPlayerSeat", 0) < 3 or ff_.get("noChokeTile") is not True or ff_.get("minValidStops", 0) < 1 or ff_.get("fallback") != "default_patrol":
+        err("live.friendSnitch.filters: 자리 3칸 밖, 출구 단절점 금지, 부족하면 기본 동료")
+    fro_ = FS_.get("route", {})
+    sn_ = next((n_ for n_ in T["npcs"]["npcs"] if n_.get("id") == "snitch"), {}) if isinstance(T["npcs"].get("npcs"), list) else {}
+    if fro_.get("pathfinding") != "own_bfs" or fro_.get("returnToSeatBeforeLeaveSec", 0) < 4 or sn_.get("sim", {}).get("speedTilesPerSec", 9) > rules["playerSpeedTilesPerSec"] * 0.6:
+        err("live.friendSnitch.route: 자기 길찾기·자기 속도(≤ 플레이어 60%)·퇴근 4초 전 자리 복귀")
+    frl_ = FS_.get("rules", {})
+    if frl_.get("coneActiveIn") != ["look"] or frl_.get("offscreenNoJudgement") is not True or frl_.get("tattleCapUnchanged") is not True:
+        err("live.friendSnitch.rules: 콘은 look 상태만, 화면 밖 무판정, 고자질 하루 상한 불변")
+    LIVE_REPORT.append(f"라이브 {'켜짐' if LIVE_.get('enabled') else '꺼짐'} · 감사 {len(au_v_) - 1} · 상사 성격 {len(pool_)}(보통·쉬움 {w_norm_:.2f}) · 조합 {combos_} · 팀장 전조 최소 {worst_tell_:.2f}초 · 합산 자름 조합 {comb_clip_} · 페이크/연속 상한에 잘린 직급×조합 {clipped_} · 문구 live.* {sum(1 for k_ in S if k_.startswith('live.'))}")
 # ── T-259 출시 플래그(켬 상태 전제) + 등급 표시 ──
 LAUNCH_REPORT = []
 SRV_ = T.get("server", {})
@@ -2182,6 +2369,8 @@ else:
 print("출시 플래그(T-259): " + " · ".join(LAUNCH_REPORT) + f" · 서버 {'켬' if SRV_.get('enabled') else '끔'} · 결제 끔")
 for line_ in SOC_REPORT:
     print("소셜(T-240): " + line_)
+for line_ in LIVE_REPORT:
+    print("라이브(T-269): " + line_)
 for line_ in FUN_REPORT:
     print("재미(T-198): " + line_)
 

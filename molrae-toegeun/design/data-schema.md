@@ -1335,3 +1335,25 @@ D-180 ③. 개발 T-225 키(`src/content/growthRules.ts`)에 맞춰 `ranks.ranks
 
 - 검사기 T-259 블록을 추가했습니다. ① 서버 `enabled`·`features`는 전부 false. ② 소셜을 켜려면 서버가 켜져 있어야 함. ③ 광고 제거 결제는 false. ④ 아이템을 켜면 광고 획득 경로가 있고 결제는 false. ⑤ 성별 시설을 켜려면 생성 맵이 켜져 있어야 함. ⑥ `rating`의 형식을 봅니다. 켬 상태인데 `grade`·`number`가 비면 오류, 끔 상태면 WARN으로 출시 전 켜기를 알림. 실행하면 켬·끔 요약 한 줄을 출력합니다.
 - 🔧 개발: `rules.rating`으로 접속 화면을 구현합니다. 부팅 로딩과 겹쳐 띄우고, 로딩이 먼저 끝나도 `showSec`까지 유지하며 건너뛰기는 없습니다. `contentInfo`가 빈 배열이면 내용정보 줄은 그리지 않습니다.
+
+## 27. T-269 서버 긴장 요소 4종 (schemaVersion 2 유지, 2026-12-11, REQ-040·D-206)
+
+| 대상 | 변경 | 비고 |
+|---|---|---|
+| 새 테이블 `live.json` | `dailyVariants`(`knobs`·`fairness`·`audit`·`bossMood`·`display`·`qaTargets`)·`ghostRace`·`league`·`friendSnitch` 블록. 전부 `enabled: false` | 사양·키 설명: `design/server-tension-spec.md` |
+| `server.json` `remoteConfig.allow` | `live.{dailyVariants,ghostRace,league,friendSnitch}.enabled` 끄기 전용 4개 + `_t269Note` | 오늘의 변형 id는 remoteConfig가 아니라 `/v1/config` 응답의 `daily` 블록 |
+| `strings.ko.json` | `live.*` 48키 추가(소식 2, 감사 4, 상사 성격 14, 레이스 9, 리그 14, 고자질 동료 5) | `{sec}`·`{n}`·`{helper}`만 사용 |
+
+- 변형 `ops`의 키는 `knobs`의 키(`idleMul`·`lookSecAdd`·`tellSecAdd`·`fakeChanceAdd`·`doubleLookChanceAdd`·`longLookExtra`·`roamingExtra`)만 쓸 수 있습니다. 값은 손잡이 `min`~`max` 안이어야 합니다. 감사와 성격을 합친 값은 런타임이 `combinedMin/Max`·`clampTo`로 자릅니다.
+- `clampTo`: `rankEnvelope`(팀장 rankScaling 전체 최소~최대), `capChance`(그 직급 capChance와 `rules.fake.absoluteCapProb` 중 작은 값).
+- 아이콘은 `icon`(`ui_icon_*`) 필드입니다. `*Key` 검사를 피하려고 이름을 이렇게 정했습니다(T-240과 같음).
+- 필드 이름에 `point`가 들어가면 보상 필드 검사에 걸리므로 `noChokeTile`·`chokeMarginTiles`로 썼습니다.
+- 검사기 T-269 블록을 추가했습니다. 검사 항목은 다음과 같습니다.
+  - 플래그 꺼짐, 킬 스위치 4개, 보상·자유 입력 필드 금지
+  - 손잡이 범위: 전조는 늘리기만, idle 합산 0.85~1.2, 길게 보기 ±1, 순회는 사원 제외
+  - 감사 ×성격 조합의 팀장 전조 최소 ≥ 0.4초, 잘리는 조합 수 집계
+  - 성격 비중(보통·쉬움 ≥ 0.6, 어려움 ≤ 0.3)
+  - `live.*` 문구 금칙어(톤·시설·개인 탓·비하)와 글꼴
+  - 레이스: 판정 무관, 체험 판 규칙, 상위 ≤ 3·친구 ≤ 5, 받는 쪽 검증 3종
+  - 리그: 별 점수 상한 일치, 참가 동의, 0점 순위 없음, 지연 마감
+  - 고자질 동료: INT-03 해금·전조, 금지 구역, 자리 3칸, 출구 단절점, 자기 속도 ≤ 플레이어 60%, 퇴근 4초 전 복귀
