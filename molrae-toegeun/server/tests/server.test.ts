@@ -558,6 +558,22 @@ async function main(): Promise<void> {
     check('삭제 요청: 하루 예산을 다 써도 처리(D-208)·예산 쓰기 없음', del.status === 200 && del.j['deleted'] === true && rows === 0 && before === after, `status ${del.status} rows ${rows}`);
   }
 
+  // ── T-282 ③고자질 동료 빌려주기(lendAsSnitch)
+  {
+    const env = mkEnv();
+    resetRateLimits();
+    const u = await session(env, 'snitch-user-0A');
+    const b = [1, 0, 0x88, 10, 10, 0, 0, 0];
+    const p = btoa(String.fromCharCode(...b));
+    const g1 = (await call(env, '/v1/ghost/create', { floorKey: 'd16-g3-0123abcd', day: 16, timeDs: 400, boost: 0, path: p, lendAsSnitch: 1 }, u)).j['id'] as string;
+    const g0 = (await call(env, '/v1/ghost/create', { floorKey: 'd16-g3-0123abcd', day: 16, timeDs: 400, boost: 0, path: p }, u)).j['id'] as string;
+    const gx = (await call(env, '/v1/ghost/create', { floorKey: 'd16-g3-0123abcd', day: 16, timeDs: 400, boost: 0, path: p, lendAsSnitch: 'yes' }, u)).j['id'] as string;
+    const get = async (id: string) => (await call(env, `/v1/ghost/${id}`, undefined, undefined, T0, 'GET')).j['ghost'] as Record<string, unknown>;
+    check('도전장: 빌려주기 1이면 조회에 lend 1, 없거나 잘못된 값이면 lend 없음(기본 꺼짐)', (await get(g1))['lend'] === 1 && (await get(g0))['lend'] === undefined && (await get(gx))['lend'] === undefined);
+    await call(env, '/v1/me/delete', {}, u);
+    check('삭제 요청: 빌려준 도전장도 삭제(철회)', (await call(env, `/v1/ghost/${g1}`, undefined, undefined, T0, 'GET')).status === 404);
+  }
+
   // ── 토스 응답 파서(추정 모양)
   check('검증 응답 파싱', parseVerify(true) && parseVerify({ success: true }) && parseVerify({ success: { valid: true } }) && !parseVerify({ success: false }));
   check('주문 응답 파싱', parseOrder({ success: { status: 'COMPLETED', sku: 'a' } }).status === 'COMPLETED' && parseOrder({}).status === 'NOT_FOUND');

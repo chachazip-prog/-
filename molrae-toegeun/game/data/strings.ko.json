@@ -918,6 +918,8 @@
     "live.snitch.mode": "친구가 고자질 동료로 등장",
     "live.snitch.mode_note": "친구가 들렀던 곳을 고자질 동료가 비슷하게 들러요",
     "live.snitch.lend": "고자질 동료로 빌려주기",
+    "live.snitch.lend_yes": "빌려주고 보내기",
+    "live.snitch.lend_no": "빌려주지 않고 보내기",
     "live.snitch.fallback": "오늘은 기본 동료가 나와요",
     "live.snitch.tag": "{helper}의 동료",
     "live.league.title.steady": "꾸준히 출근한 분",

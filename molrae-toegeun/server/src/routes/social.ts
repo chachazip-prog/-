@@ -69,6 +69,8 @@ export function resetRateLimits(): void { lastSync.clear(); ipWindow.clear(); }
 export async function createGhost(env: Env, userId: string, input: Record<string, unknown>, nowSec: number): Promise<{ id: string }> {
   const fk = input['floorKey'], day = input['day'], timeDs = input['timeDs'], boost = input['boost'], path = input['path'];
   if (!isStr(fk, 8, 32, FLOOR_KEY_RE) || !isInt(day, 2, 9999) || !isInt(timeDs, 1, 36000) || !(boost === 0 || boost === 1)) throw new HttpError(400, 'bad_ghost');
+  // T-282: 보낸 사람이 버튼으로 고른 경우만 1(없거나 다른 값 = 0, 기본 꺼짐)
+  const lend = input['lendAsSnitch'] === 1 ? 1 : 0;
   if (typeof path !== 'string' || path.length > MAX_PATH_B64) throw new HttpError(413, 'path_too_large');
   if (!B64_RE.test(path)) throw new HttpError(400, 'bad_path');
   let head = -1, len = 0;
@@ -81,14 +83,14 @@ export async function createGhost(env: Env, userId: string, input: Record<string
   for (let i = 0; i < 3; i++) {
     const id = newGhostId();
     const r = await env.DB.prepare(
-      'INSERT OR IGNORE INTO ghosts(id, owner_id, floor_key, day, time_ds, boost, look, nick, path, react_count, created_at) VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 0, ?10)',
-    ).bind(id, userId, fk, day, timeDs, boost, me.look, me.nick, path, nowSec).run();
+      'INSERT OR IGNORE INTO ghosts(id, owner_id, floor_key, day, time_ds, boost, look, nick, path, react_count, created_at, lend) VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 0, ?10, ?11)',
+    ).bind(id, userId, fk, day, timeDs, boost, me.look, me.nick, path, nowSec, lend).run();
     if (r.meta.changes > 0) return { id };
   }
   throw new HttpError(503, 'id_retry');
 }
 
-interface GhostRow { id: string; owner_id: string; floor_key: string; day: number; time_ds: number; boost: number; look: number; nick: number; path: string; react_count: number; created_at: number }
+interface GhostRow { lend?: number; id: string; owner_id: string; floor_key: string; day: number; time_ds: number; boost: number; look: number; nick: number; path: string; react_count: number; created_at: number }
 
 async function liveGhost(env: Env, id: unknown, nowSec: number): Promise<GhostRow> {
   if (!isStr(id, 8, 8, GHOST_ID_RE)) throw new HttpError(404, 'not_found');
@@ -101,7 +103,7 @@ async function liveGhost(env: Env, id: unknown, nowSec: number): Promise<GhostRo
 /** 공개 조회(링크 id만으로). 만든 사람 가명 id는 내려주지 않음 */
 export async function getGhost(env: Env, id: string, nowSec: number): Promise<{ ghost: Record<string, unknown> }> {
   const g = await liveGhost(env, id, nowSec);
-  return { ghost: { id: g.id, day: g.day, timeDs: g.time_ds, boost: g.boost, look: g.look, nick: g.nick, floorKey: g.floor_key, path: g.path } };
+  return { ghost: { id: g.id, day: g.day, timeDs: g.time_ds, boost: g.boost, look: g.look, nick: g.nick, floorKey: g.floor_key, path: g.path, ...(g.lend === 1 ? { lend: 1 } : {}) } };
 }
 
 export async function reactGhost(env: Env, userId: string, input: Record<string, unknown>, nowSec: number): Promise<{ ok: true }> {

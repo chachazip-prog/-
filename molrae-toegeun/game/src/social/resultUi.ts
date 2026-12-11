@@ -2,7 +2,7 @@
  * T-242 결과 화면 소셜 묶음(동적 import 청크): 도전 비교·한마디 회신, 도전장 만들기·공유, 쪽지 붙이기(미니맵), 오늘 본 쪽지 '도움됐어요',
  * 받은 답장, 전국 칼퇴 카운터 줄. 서버가 꺼졌거나 실패하면 해당 버튼·줄만 숨긴다. 보상 없음(D-021·D-197).
  */
-import { liveDaily, liveLeague } from '../live';
+import { liveDaily, liveLeague, liveSnitch } from '../live';
 import Phaser from 'phaser';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../config/display';
 import { getStrings } from '../content';
@@ -97,7 +97,7 @@ export class ResultSocial {
     const rec = h.fx?.recorder;
     const ghostOk = S.ghost.on && !h.practice && h.day >= S.ghost.minDay && escapedOf(r) && !(S.ghost.excludeOvertime && r.outcome === 'overtime')
       && !(S.ghost.excludeContinued && r.continued) && !!rec && rec.sampleCount > 1;
-    if (ghostOk && !this.done.has('create')) out.push({ key: 'create', label: tk(str, 'ghost.button'), run: () => void this.createAndShare() });
+    if (ghostOk && !this.done.has('create')) out.push({ key: 'create', label: tk(str, 'ghost.button'), run: () => this.askLend() });
     if (S.notes.on && !h.practice && h.day >= S.notes.minDay && rec && rec.sampleCount > 0 && !this.done.has('note')) out.push({ key: 'note', label: tk(str, 'note.button'), run: () => void this.openNoteMap() });
     if (S.notes.on && !h.practice && (h.fx?.seen.length ?? 0) > 0 && !this.done.has('seen')) out.push({ key: 'seen', label: tk(str, 'note.seen_title'), run: () => void this.openSeen() });
     return out;
@@ -187,14 +187,32 @@ export class ResultSocial {
   }
 
   // ── 도전장 만들기 + 일반 공유(링크에는 무작위 id만) ──
-  private async createAndShare(): Promise<void> {
+  /**
+   * T-282 ③보낸 사람 동의(D-208 원칙: 명시적 버튼). 무엇이 쓰이는지·누가 보는지(lend_note)와 철회(lend_revoke)를 보여 주고
+   * [빌려주고 보내기]/[빌려주지 않고 보내기] 중 고름. 돌아가기 = 보내지 않음. 꺼짐·8일 전이면 묻지 않고 빌려주지 않음
+   */
+  private askLend(): void {
+    const L = liveSnitch(), str = getStrings();
+    if (!L.on || this.h.day < L.minDay) { void this.createAndShare(false); return; }
+    const rows = [
+      { id: 'note', label: `${tk(str, 'live.snitch.lend_note')}\n${tk(str, 'live.snitch.lend_revoke')}`, icon: '', enabled: false },
+      { id: 'yes', label: tk(str, 'live.snitch.lend_yes'), icon: '', enabled: true },
+      { id: 'no', label: tk(str, 'live.snitch.lend_no'), icon: '', enabled: true },
+    ];
+    this.h.setModal(listModal(this.h.scene, tk(str, 'live.snitch.lend'), rows, (id) => {
+      this.h.setModal(null);
+      void this.createAndShare(id === 'yes');
+    }, tk(str, 'settings.back'), () => this.h.setModal(null), this.h.depth + 20));
+  }
+
+  private async createAndShare(lend: boolean): Promise<void> {
     const h = this.h, S = social(), str = getStrings(), r = h.result, fx = h.fx;
     if (!fx?.recorder) return;
     const failed = () => { if (h.active()) h.toast(tk(str, 'ghost.share_failed')); };
     const share = getPlatform().share;
     if (!share.isSupported()) { failed(); return; }
     const boost = (r.itemsUsed?.length ?? 0) > 0 || r.helperUsed === true;
-    const res = await net.createGhost({ floorKey: fx.floorKey, day: h.day, timeDs: Math.round(r.timeSec * 10), boost, path: toBase64(fx.recorder.encode()) });
+    const res = await net.createGhost({ floorKey: fx.floorKey, day: h.day, timeDs: Math.round(r.timeSec * 10), boost, path: toBase64(fx.recorder.encode()), ...(lend ? { lend } : {}) });
     if (typeof res !== 'object') { failed(); return; }
     const link = await share.createLink(`?${S.ghost.linkParam}=${res.id}`);
     if (!link) { failed(); return; }

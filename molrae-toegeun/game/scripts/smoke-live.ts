@@ -302,7 +302,7 @@ if (detail.length) console.log(detail.slice(0, 20).join('\n'));
   check('고자질 동료 데이터 기본 꺼짐(live.friendSnitch.enabled false)', F['enabled'] === false);
   const cfg = snitchConfig(tables);
   check('고자질 동료 설정: 8일·1초·6곳·2~6초·5초/4초·자기 속도 1.5', cfg.minDay === 8 && cfg.dwellMinSec === 1 && cfg.maxStops === 6 && cfg.stopSec.join() === '2,6' && cfg.noStopFirstSec === 5 && cfg.returnBeforeLeaveSec === 4 && cfg.speed === 1.5, JSON.stringify(cfg).slice(0, 120));
-  const rec = socialConfig(tables).ghost.rec;
+  const rec = socialConfig(tables, true).ghost.rec;
   /** 친구 기록 흉내: 자리에서 출발해 칸 목록을 차례로 sec초씩 머묾(표본 = 칸 중심) */
   const fakePath = (seat: { x: number; y: number }, stops: { x: number; y: number; sec: number }[]): string => {
     const r = new GhostRecorder(rec);
@@ -320,9 +320,9 @@ if (detail.length) console.log(detail.slice(0, 20).join('\n'));
     const f = snitchFloorOf(c);
     if (!f.snitchSeat) continue;
     // 후보: 자리에서 걸어서 4~16칸, 결정적 순서로 고름(필터에 걸리는 칸도 섞임)
-    const df = distanceField(f.map, f.seat);
+    const df = distanceField(f.map, f.seat), sdf = distanceField(f.map, f.snitchSeat);
     const cand: { x: number; y: number; sec: number }[] = [];
-    for (let i = 0; i < df.length; i += 7) if (df[i]! >= 2 && df[i]! <= 16) cand.push({ x: i % f.map.width, y: Math.floor(i / f.map.width), sec: 1 + (i % 5) });
+    for (let i = 0; i < df.length; i += 3) if (df[i]! >= 2 && sdf[i]! >= 0 && sdf[i]! <= 7) cand.push({ x: i % f.map.width, y: Math.floor(i / f.map.width), sec: 1 + (i % 5) });
     const pick = cand.filter((_, k) => k % Math.max(1, Math.floor(cand.length / 9)) === 0).slice(0, 9);
     const path = fakePath(f.seat, pick);
     const fl = filterStops(cfg, f, dwellsOf(rec, path, cfg.dwellMinSec));

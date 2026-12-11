@@ -194,7 +194,7 @@ const mid = (r: readonly [number, number] | undefined, d: number): number => (r 
 
 /**
  * 순찰 만들기. 시간표(판 시간 기준): 자리 대기 → (들른 곳 도착 → 둘러보기 → 머묾) × k → 자리 복귀 → 기본 자리 동료(thenPatrol).
- * 출발은 max(noStopFirstSec, 친구 도착 시각 − 이동 시간). 뒤쪽 들름은 퇴근 4초 전 복귀·자리 비움 상한을 넘으면 버림.
+ * 출발은 max(noStopFirstSec, 친구 도착 시각 − 이동 시간). 친구가 들른 순서대로 넣되 퇴근 4초 전 복귀·자리 비움 상한을 넘기는 곳은 건너뜀.
  */
 export function snitchRouteFor(cfg: SnitchConfig, rec: Rec, c: DayContent, path: string): SnitchRoute {
   const base = c.floor.level.npcs.find((n) => n.actorId === 'snitch' && n.seated);
@@ -209,36 +209,44 @@ export function snitchRouteFor(cfg: SnitchConfig, rec: Rec, c: DayContent, path:
   };
   const lookSec = mid(base.tellSecRange, base.tellSec) + mid(base.lookSecRange, base.lookSec) + (base.returnSec ?? 0.3);
   const deadline = c.dayPhaseSec - cfg.returnBeforeLeaveSec;
-  const stops = ok.filter((d) => d.t + 1e-9 >= cfg.noStopFirstSec && d.t < deadline).slice(0, cfg.maxStops);
-  // 시간표를 앞에서부터 쌓고, 복귀가 늦거나 자리 비움이 길면 뒤쪽 들름을 버림
-  for (let k = stops.length; k >= cfg.minValidStops; k--) {
-    const use = stops.slice(0, k);
+  const cand = ok.filter((d) => d.t + 1e-9 >= cfg.noStopFirstSec && d.t < deadline);
+  /** 고른 곳들로 시간표를 짜 봄. 복귀가 늦거나 자리 비움이 길면 null */
+  const plan = (use: readonly Dwell[]): { wps: WaypointDef[]; away: number } | null => {
+    if (use.length === 0) return null;
     const t0 = travel(home, use[0]!);
-    if (!Number.isFinite(t0)) continue;
+    if (!Number.isFinite(t0)) return null;
     const dep = Math.max(cfg.noStopFirstSec, use[0]!.t - t0);
     let t = dep + t0;
     const wps: WaypointDef[] = [{ x: home.x, y: home.y, waitSec: dep, lookChance: 0, coneOff: true }];
-    let bad = false;
-    use.forEach((d, i) => {
+    for (let i = 0; i < use.length; i++) {
+      const d = use[i]!;
       const stay = Math.min(cfg.stopSec[1], Math.max(cfg.stopSec[0], d.sec));
       wps.push({ x: d.x, y: d.y, waitSec: Math.max(0.1, stay - lookSec), lookChance: 1 });
       t += Math.max(stay, lookSec);
-      const nx = use[i + 1] ?? home;
-      const tt = travel(d, nx);
-      if (!Number.isFinite(tt)) bad = true;
+      const tt = travel(d, use[i + 1] ?? home);
+      if (!Number.isFinite(tt)) return null;
       t += tt;
-    });
-    if (bad) continue;
+    }
     const away = t - dep;
-    if (t > deadline + 1e-9 || away > cfg.maxAwayFrac * c.dayPhaseSec + 1e-9) continue;
+    if (t > deadline + 1e-9 || away > cfg.maxAwayFrac * c.dayPhaseSec + 1e-9) return null;
     wps.push({ x: home.x, y: home.y, waitSec: 0, lookChance: 0 });
+    return { wps, away };
+  };
+  // 친구가 들른 순서대로 하나씩 넣어 보고, 시간표가 안 맞는 곳은 건너뜀(결정적)
+  let use: Dwell[] = [];
+  for (const d of cand) {
+    if (use.length >= cfg.maxStops) break;
+    if (plan([...use, d])) use = [...use, d];
+  }
+  const p = use.length >= cfg.minValidStops ? plan(use) : null;
+  if (p) {
     const def: NpcDef = {
       ...base, patrolId: SNITCH_FRIEND_PATROL, seated: false, loop: false, despawnAtEnd: false, thenPatrol: base.patrolId ?? 'p_snitch_seat',
-      speedTilesPerSec: cfg.speed, glanceBackChancePerTile: 0, coneActiveIn: base.coneActiveIn ?? ['look'], waypoints: wps,
+      speedTilesPerSec: cfg.speed, glanceBackChancePerTile: 0, coneActiveIn: base.coneActiveIn ?? ['look'], waypoints: p.wps,
     };
-    return { def, stops: use, rejected, awaySec: away };
+    return { def, stops: use, rejected, awaySec: p.away };
   }
-  return none(stops);
+  return none(use);
 }
 
 export { withSnitchRoute } from '../core/day/daySim';

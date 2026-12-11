@@ -169,3 +169,16 @@ export function liveLeague(): LeagueFlags {
   leagueCache = { on, unlockAfterDay: typeof u === 'number' ? u : 5 };
   return leagueCache;
 }
+
+// ── T-282 ③친구 고자질 동료(진입점만. 순찰 만들기는 ./snitch 동적 import) ──
+
+let snitchCache: { readonly on: boolean; readonly minDay: number } | null = null;
+/** 켜짐 조건 = server && social && live && friendSnitch(+ 도전장 기능). 로컬 mock·개발 전용 ?liveSnitch=1 */
+export function liveSnitch(): { readonly on: boolean; readonly minDay: number } {
+  if (snitchCache) return snitchCache;
+  const t = getDataTables(), lv = (t['live'] ?? {}) as Record<string, Record<string, unknown> | boolean>;
+  const fs = (lv['friendSnitch'] ?? {}) as Record<string, unknown>;
+  const on = devParam('liveSnitch') === '1' || (cloud().on && (t['social'] as { enabled?: boolean } | undefined)?.enabled === true && lv['enabled'] === true && fs['enabled'] === true);
+  snitchCache = { on, minDay: typeof fs['minDay'] === 'number' ? fs['minDay'] : 8 };
+  return snitchCache;
+}

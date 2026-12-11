@@ -5,7 +5,7 @@ import { buildSoundCues, tellSfxFor, type SoundCues } from '../audio/cues';
 import { DangerStageTracker, stageThresholdsFromCues, type DangerStage } from '../audio/dangerStage';
 import { HUD_TOP_PX, LOGICAL_HEIGHT, LOGICAL_WIDTH, cameraViewNow, deckBottomPx, deckLiftPx } from '../config/display';
 import { getStrings, lastAuthoredDay, loadDayContent, loadRaceContent } from '../content';
-import { DaySim, conePolygon, isGateOnly, zoneAt, type DayEvent, type PatrolNpc, type SimEvent, type Threat } from '../core';
+import { DaySim, conePolygon, isGateOnly, withSnitchRoute, zoneAt, type DayEvent, type PatrolNpc, type SimEvent, type Threat } from '../core';
 import type { ActionKind } from '../core/day/daySim';
 import type { PadDir } from '../input/padJudge';
 import { controlHandOr } from '../state/controlHand';
@@ -256,7 +256,10 @@ export class GameScene extends Phaser.Scene {
     // T-271: 오늘의 변형은 판 시작 때 고정(체험 판 제외, 레이스 판은 적용 — scope.runKinds ghost_race). 꺼짐·없음 = null = 기본 난이도. 적용 판도 리더보드 포함(D-207)
     this.dailyVariant = this.ghostRun?.practice ? null : todayVariant();
     // T-274: 레이스 판 = 가상 일차 수치 + race-{ymd} 층(전국 공통)
-    const content = this.raceRun ? loadRaceContent(this.day, this.raceRun.seed, this.variant, this.dailyVariant) : loadDayContent(this.day, this.variant, this.dailyVariant);
+    const content0 = this.raceRun ? loadRaceContent(this.day, this.raceRun.seed, this.variant, this.dailyVariant) : loadDayContent(this.day, this.variant, this.dailyVariant);
+    // T-282: 친구 고자질 동료 판 = 앉은 기본 동료 대신 친구가 들른 곳을 도는 순찰(없으면 기본 동료 그대로)
+    const sr = this.ghostRun?.snitch?.route;
+    const content = sr ? withSnitchRoute(content0, sr) : content0;
     this.socialFx?.destroy();
     this.socialFx = null;
     this.socialCounted = false;

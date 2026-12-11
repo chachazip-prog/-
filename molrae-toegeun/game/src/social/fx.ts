@@ -62,6 +62,7 @@ export class SocialFx {
   readonly run: GhostRun | null;
   private ghosts: GhostView[] = [];
   private ghostHidden = false;
+  private snitchTag: UIText | null = null;
   private toggle: UiButton | null = null;
   private notes: { n: ServerNote; icon: Phaser.GameObjects.GameObject; text: string; inside: boolean }[] = [];
   /** 이번 판에 글이 뜬 쪽지(결과 화면 '오늘 본 쪽지', 최대 3) */
@@ -79,7 +80,9 @@ export class SocialFx {
     this.run = run && run.floorKey === this.floorKey ? run : null;
     // 경로 기록: 도전장(평소 판) 또는 쪽지 후보용. 체험 판은 둘 다 못 하므로 기록하지 않음
     this.recorder = opts.race || ((S.ghost.on || S.notes.on) && !run?.practice) ? new GhostRecorder(S.ghost.rec) : null;
-    if (this.run) this.setupGhost(this.run);
+    // T-282 친구 고자질 동료 판: 고스트는 숨기고, 친구 순찰을 도는 동료 머리 위에 '{별명}의 동료'(중립 표현). 기본 동료로 대체된 판은 이름표 없음
+    if (this.run?.snitch) { if (this.run.snitch.route) this.snitchTag = addPixelText(h.scene, 0, 0, getStrings().t('live.snitch.tag', { helper: SocialFx.nickText(this.run.look, this.run.nick) }), { role: 'label', color: color('cool') }).setAlpha(0.85).setDepth(GHOST_DEPTH + 1); }
+    else if (this.run) this.setupGhost(this.run);
     if (opts.race) {
       for (const g of opts.race.ghosts) this.addGhost(g.track, g.look, g.nick, g.tag, false);
       if (this.ghosts.length > 0) this.addToggle();
@@ -169,6 +172,11 @@ export class SocialFx {
     const playing = s.phase === 'day' || s.phase === 'leave';
     if (this.recorder && playing) this.recorder.feed(s.time, s.floor.player.x, s.floor.player.y, this.codeNow());
     this.updateGhost(dt, playing);
+    if (this.snitchTag) {
+      const n = s.floor.findNpc((q) => q.def.actorId === 'snitch');
+      if (n) { const w = this.h.toWorld(n.x, n.y); placeText(this.snitchTag, Math.round(w.x), Math.round(w.y) + FOOT_PX - 24, 0.5, 1); }
+      this.snitchTag.setVisible(!!n && s.phase !== 'ended');
+    }
     this.updateNotes(dt);
   }
 

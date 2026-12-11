@@ -56,8 +56,10 @@ CREATE TABLE IF NOT EXISTS ghosts (
   nick        INTEGER NOT NULL,         -- 보낸 사람 프리셋 별명 번호
   path        TEXT NOT NULL,            -- 위치 기록(base64)
   react_count INTEGER NOT NULL DEFAULT 0, -- 받은 회신 수(50개 넘는 회신은 내용 없는 행 react='_'로 중복만 막고 수만 셈)
-  created_at  INTEGER NOT NULL
+  created_at  INTEGER NOT NULL,
+  lend        INTEGER NOT NULL DEFAULT 0 -- T-282 ③'고자질 동료로 빌려주기' 동의(0/1, 기본 꺼짐). 이미 만든 DB는 아래 ALTER 1회
 );
+-- 기존 DB 마이그레이션(T-282, 배포 전이라 보통 불필요): ALTER TABLE ghosts ADD COLUMN lend INTEGER NOT NULL DEFAULT 0;
 CREATE INDEX IF NOT EXISTS ghosts_owner ON ghosts(owner_id, created_at);
 CREATE INDEX IF NOT EXISTS ghosts_created ON ghosts(created_at);
 

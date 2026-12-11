@@ -72,7 +72,7 @@ function parseGhost(v: unknown): Omit<GhostRun, 'practice'> | null {
   const day = int('day', 1, 9999), timeDs = int('timeDs', 1, 36000), look = int('look', 1, 999), nick = int('nick', 1, 999);
   if (typeof id !== 'string' || !GHOST_ID_RE.test(id) || typeof fk !== 'string' || !FLOOR_KEY_RE.test(fk) || typeof path !== 'string' || path.length > 4096) return null;
   if (day === null || timeDs === null || look === null || nick === null) return null;
-  return { id, day, timeDs, look, nick, floorKey: fk, path, boost: g['boost'] === 1 || g['boost'] === true };
+  return { id, day, timeDs, look, nick, floorKey: fk, path, boost: g['boost'] === 1 || g['boost'] === true, ...(g['lend'] === 1 ? { lend: true } : {}) };
 }
 
 export async function fetchGhost(id: string): Promise<Omit<GhostRun, 'practice'> | 'expired' | null> {
@@ -114,8 +114,9 @@ export async function intakeGhost(linkId: string | null): Promise<Incoming | nul
 
 export type CreateResult = { id: string } | 'limit' | 'failed';
 
-export async function createGhost(p: { floorKey: string; day: number; timeDs: number; boost: boolean; path: string }): Promise<CreateResult> {
-  const r = await call<{ id?: string } & ErrBody>('/v1/ghost/create', { ...p, boost: p.boost ? 1 : 0, ...(await myCode()) });
+export async function createGhost(p: { floorKey: string; day: number; timeDs: number; boost: boolean; path: string; lend?: boolean }): Promise<CreateResult> {
+  const { lend, ...body } = p;
+  const r = await call<{ id?: string } & ErrBody>('/v1/ghost/create', { ...body, boost: p.boost ? 1 : 0, ...(lend ? { lendAsSnitch: 1 } : {}), ...(await myCode()) });
   if (!r) return 'failed';
   if (r.__error) return r.__error === 429 ? 'limit' : 'failed';
   return typeof r.id === 'string' && GHOST_ID_RE.test(r.id) ? { id: r.id } : 'failed';

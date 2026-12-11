@@ -43,6 +43,10 @@ export interface GhostRun {
   readonly path: string;
   /** D-198 체험 판(못 연 일차): 진행·별·월급·랭킹·도감·칭호·미션 기록·카운터 반영 없음 */
   readonly practice: boolean;
+  /** T-282 보낸 사람이 '고자질 동료로 빌려주기'를 고름(기본 꺼짐) */
+  readonly lend?: boolean;
+  /** T-282 친구 고자질 동료 판: 고스트 숨김. route = 친구 순찰(null = 들를 곳 부족 → 기본 자리 동료) */
+  readonly snitch?: { readonly route: import('../core/patrol').NpcDef | null };
 }
 
 let armed: GhostRun | null = null;
