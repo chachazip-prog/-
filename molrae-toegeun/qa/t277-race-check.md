@@ -1,20 +1,14 @@
-# T-277 고스트 레이스 축소 QA (중단됨: 일부 미실행)
+# T-277 고스트 레이스 축소 QA (커밋 66830c4 기준)
 
-실행 환경에서 신규 테스트 스크립트 실행(`bash game/tests/run-t277.sh`)이 권한 분류기에 의해 거부되어 중단했습니다.
-
-## 실행 결과
-| 항목 | 상태 | 근거 |
+| 항목 | 결과 | 근거 |
 |---|---|---|
-| 서버 기존 테스트 (`server npm test`) | 133 PASS, 실패 0 | 개발자 작성 하니스 |
-| 플래그 꺼짐 `npm run smoke` | 147 PASS | 직접 실행 |
-| `npm run smoke:live` | 43 PASS (위조 4종·고르기 포함) | 개발자 작성, 직접 실행 |
-| 1 위조 4종 독립 검증 | 미실행 | `game/tests/sim/t277-race.ts` 작성 완료, 실행 거부 |
-| 2 me/delete 후 내 행 0 | 개발자 테스트의 확인 쿼리가 약함(남은 행 수만 봄). 독립 검증은 미실행 | 위 스크립트에 포함 |
-| 3 예산 0.5 | 개발자 테스트 통과(race_paused, 소셜 계속). 독립 경계 검증 미실행 | 위 스크립트에 포함 |
-| 4 고지 전·토글 끔 업로드 0 | `uploadRace` 코드 검토: seen·upload 아니면 'skipped'(put 호출 전). 브라우저 실측 미실행 | 코드 읽기만 |
-| 5 진행·별·월급·랭킹·카운터·전면광고 미반영 | 코드 검토: raceRun이면 showResult가 showRaceResult로 분기, finishDay·commitResult·mountSocial 미도달. 실행 확인 미실행 | 코드 읽기만 |
-| 6 초기 로드 바이트(Playwright) | 미실행 | |
+| 1 위조 4종 | PASS | `bash game/tests/run-t277.sh` 14/14. 14개 층 x 4종. 벽 통과 14/14(wall), 순간이동 14/14(jump), 출구 미도달 14/14(exit), 정상 대조 14/14 통과. 4종 모두 서버 형식 검사는 통과(받는 기기가 유일 방어선) |
+| 1 참고 | 약점 | '최단 미만'은 전부 time_range(20초 미만)로 걸러져 too_fast 분기는 이 하니스로 검증 못 함. 20초 이상 층에서의 too_fast는 개발자 smoke:live가 커버(미독립 검증) |
+| 2 me/delete | PASS | 내 행 2(오늘+어제) -> 0, 남의 행 유지, 예산 100% 소진 시에도 삭제 200 |
+| 3 예산 0.5 | PASS | writes 49에서 put 200, 50에서 503 race_paused(행·예산 증가 없음), top/friends 읽기 200, 도전장 쓰기 200, 60에서 social_paused |
+| 4 업로드 게이트 | PASS | 브라우저(`tests/browser/t277-upload.cjs`): 동의 안 봄(기본)·토글 끔·안 봄+켬 = skipped(put 0), 봄+켬 = put 1 |
+| 5 판 미반영 | 코드 검토만(실행 미실행) | raceRun이면 showResult가 showRaceResult로 분기해 finishDay·commitResult·mountSocial 미도달. 실제 판 자동 플레이 확인은 못 함 |
+| 6 smoke 147 | PASS | `npm run smoke` 147 PASS(앞선 실행) |
+| 6 초기 로드 | PASS | 프로덕션 빌드(vite preview, 360x640) 응답 본문 합계 1,684,580B(기준 2,000,000B), 콘솔 에러 0, 진입 약 2.7~2.9초. dist 전체 파일 합계 1,980,664B |
 
-## 코드 검토에서 본 점(버그 아님, 참고)
-- `me/delete`는 `spendWrite`(전체 예산)를 먼저 쓰므로 예산 100% 소진 시 삭제가 503일 수 있음(기존 동작, 레이스 한정 아님).
-- 업로드 기본값이 켬(opt-out)이고 고지의 '돌아가기'도 '본 것'으로 처리됨. 컴플라이언스 확인 대상.
+버그 신규 없음. 참고: `npm run build`가 game/dist를 갱신함(생성물).

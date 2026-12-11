@@ -17,6 +17,9 @@ import { clampTellRange, liveDailyConfig, lookEnvelope, parseDailyIds, resolveDa
 import type { DayContent } from '../src/core/day/types';
 import { RACE_KEY_RE, checkRaceEntry, compareRace, parseRaceBest, parseRaceConsent, pickRaceGhosts, raceConfig, raceEscaped, raceFloorOf, raceSec, raceKeyOf, raceSeed, raceVirtualDay, raceYmd, shouldUpload, type RaceEntry } from '../src/live/race';
 import { addRunStars, bracketOf, dayScore, leagueConfig, leaguePayloadScore, leaguePrevWeek, leagueWeek, leagueYmd, parseLeagueRows, rollLeagueState, standings, titleFor, visibleRows, type LeagueRow } from '../src/live/league';
+import { dwellsOf, filterStops, snitchConfig, snitchFloorOf, snitchRouteFor, withSnitchRoute } from '../src/live/snitch';
+import { SNITCH_FRIEND_PATROL } from '../src/core/day/daySim';
+import { distanceField } from '../src/core/pathfinding';
 import { socialConfig } from '../src/social/config';
 import { GhostRecorder, decodeTrack, toBase64 } from '../src/social/ghostPath';
 
@@ -291,6 +294,104 @@ if (detail.length) console.log(detail.slice(0, 20).join('\n'));
   const vis = visibleRows(sd, 19, 12);
   check('리그 표: 내 줄이 12위 밖이면 위 11줄 + 내 줄', vis.rows.length === 12 && vis.gapBeforeLast && vis.rows[11]!.s === 19 && !visibleRows(sd, 1, 12).gapBeforeLast);
   check('그룹 응답 모양 검사(틀린 줄 버림·인원 상한)', parseLeagueRows({ rows: [{ s: 0, l: 1, n: 2, sc: 3 }, { s: 'x' }, { s: 1, l: 1, n: 1, sc: -1 }] }, 30).length === 1 && parseLeagueRows({ rows: Array(40).fill({ s: 0, l: 1, n: 1, sc: 1 }) }, 30).length === 30);
+}
+
+// ── T-282 ③친구 고자질 동료(순찰 만들기·공정성 필터·결정성)
+{
+  const F = live['friendSnitch'] as O;
+  check('고자질 동료 데이터 기본 꺼짐(live.friendSnitch.enabled false)', F['enabled'] === false);
+  const cfg = snitchConfig(tables);
+  check('고자질 동료 설정: 8일·1초·6곳·2~6초·5초/4초·자기 속도 1.5', cfg.minDay === 8 && cfg.dwellMinSec === 1 && cfg.maxStops === 6 && cfg.stopSec.join() === '2,6' && cfg.noStopFirstSec === 5 && cfg.returnBeforeLeaveSec === 4 && cfg.speed === 1.5, JSON.stringify(cfg).slice(0, 120));
+  const rec = socialConfig(tables).ghost.rec;
+  /** 친구 기록 흉내: 자리에서 출발해 칸 목록을 차례로 sec초씩 머묾(표본 = 칸 중심) */
+  const fakePath = (seat: { x: number; y: number }, stops: { x: number; y: number; sec: number }[]): string => {
+    const r = new GhostRecorder(rec);
+    let t = 0;
+    const at = (x: number, y: number, sec: number) => { for (const e = t + sec; t <= e + 1e-9; t += rec.sampleSec / 2) r.feed(t, x + 0.5, y + 0.5, 'walk'); };
+    at(seat.x, seat.y, 5.5);
+    for (const q of stops) at(q.x, q.y, q.sec);
+    return toBase64(r.encode());
+  };
+  let built = 0, fallback = 0, nearSeat = 0, nearLead = 0, banned = 0, chokeBad = 0, earlyMove = 0, lateHome = 0, coneBad = 0, visitMiss = 0, crash = 0;
+  const trace: string[] = [];
+  const tattle = { base: 0, friend: 0, caughtBase: 0, caughtFriend: 0, n: 0 };
+  for (const day of [8, 10, 12, 14, 16, 20, 24, 28]) {
+    const c = build(day, null);
+    const f = snitchFloorOf(c);
+    if (!f.snitchSeat) continue;
+    // 후보: 자리에서 걸어서 4~16칸, 결정적 순서로 고름(필터에 걸리는 칸도 섞임)
+    const df = distanceField(f.map, f.seat);
+    const cand: { x: number; y: number; sec: number }[] = [];
+    for (let i = 0; i < df.length; i += 7) if (df[i]! >= 2 && df[i]! <= 16) cand.push({ x: i % f.map.width, y: Math.floor(i / f.map.width), sec: 1 + (i % 5) });
+    const pick = cand.filter((_, k) => k % Math.max(1, Math.floor(cand.length / 9)) === 0).slice(0, 9);
+    const path = fakePath(f.seat, pick);
+    const fl = filterStops(cfg, f, dwellsOf(rec, path, cfg.dwellMinSec));
+    // 남은 곳 검사(필터 자체)
+    const leadDf = f.leadSeats.map((q) => distanceField(f.map, q));
+    for (const d of fl.ok) {
+      const i = d.y * f.map.width + d.x;
+      if (df[i]! <= cfg.minFromPlayerSeat) nearSeat++;
+      if (leadDf.some((q) => q[i]! >= 0 && q[i]! <= cfg.minFromLeadSeat)) nearLead++;
+      if (f.zoneOf(d.x, d.y).some((z) => cfg.forbiddenZones.some((b) => z === b || z.startsWith(`${b}_`)))) banned++;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const x = d.x + dx, y = d.y + dy;
+        if (f.map.walkable[y * f.map.width + x] !== 1) continue;
+        const cut = distanceField(f.map, f.seat, (bx, by) => bx === x && by === y);
+        if (!f.exitIdx.some((e) => cut[e]! >= 0)) chokeBad++;
+      }
+    }
+    const r = snitchRouteFor(cfg, rec, c, path);
+    if (process.env['SNITCH_DEBUG']) console.log(day, pick.length, JSON.stringify(fl.rejected), fl.ok.length, JSON.stringify(fl.ok.map((d) => [d.x, d.y, d.t.toFixed(1), d.sec.toFixed(1)])), r.def ? 'ok' : 'none');
+    if (!r.def) { fallback++; continue; }
+    built++;
+    // 판 돌리기: 플레이어 그대로(입력 없음) — 동료 위치·콘 상태 기록
+    const c2 = withSnitchRoute(c, r.def);
+    const runOnce = () => {
+      const sim = new DaySim(c2, { view: CAMERA_VIEW }, `${day}-snitch`);
+      const seen = new Set<string>();
+      const sig: string[] = [];
+      try {
+        for (let i = 0; i < 60 * 200 && sim.phase !== 'ended'; i++) {
+          sim.step(); sim.drainEvents(); sim.drainFloorEvents();
+          if (sim.phase === 'intro') continue;
+          const n = sim.floor.findNpc((q) => q.def.actorId === 'snitch');
+          if (!n) continue;
+          const tx = Math.floor(n.x), ty = Math.floor(n.y), t = sim.floor.time;
+          if (i % 30 === 0) sig.push(`${tx},${ty},${n.mode}`);
+          if (n.mode !== 'walk') seen.add(`${tx},${ty}`);
+          const home = tx === f.snitchSeat!.x && ty === f.snitchSeat!.y;
+          if (t < cfg.noStopFirstSec - 1e-6 && !home) earlyMove++;
+          if (sim.phase === 'day' && t > c.dayPhaseSec - cfg.returnBeforeLeaveSec + 0.5 && t < c.dayPhaseSec && n.def.patrolId === SNITCH_FRIEND_PATROL && !home) lateHome++;
+          if (n.def.patrolId === SNITCH_FRIEND_PATROL && n.coneActive && n.mode !== 'look') coneBad++;
+        }
+      } catch (e) { crash++; trace.push(`${day}: ${(e as Error).message}`); }
+      for (const d of r.stops) if (!seen.has(`${d.x},${d.y}`)) visitMiss++;
+      return sig.join(';');
+    };
+    const a = runOnce();
+    if (a !== runOnce()) trace.push(`${day}: 결정성 실패`);
+    // 위장 봇으로 기본 동료 vs 친구 동료 고자질·적발(축소: 일차당 시드 3개, 참고값)
+    for (const seed of ['a', 'b', 'c']) {
+      for (const [k, content] of [['base', c], ['friend', c2]] as const) {
+        const sim = new DaySim(content, { view: CAMERA_VIEW }, `${day}-${seed}`);
+        const bot = new PadBot(sim, { workBeforeMission: 0.5 });
+        let tt = 0;
+        for (let i = 0; i < 60 * 260 && sim.phase !== 'ended'; i++) { bot.beforeStep(); sim.step(); for (const e of sim.drainEvents()) if (e.type === 'tattle' && e.stage === 'run') tt++; sim.drainFloorEvents(); bot.afterStep(i); }
+        tattle[k] += tt;
+        if (sim.result?.outcome === 'caught') { if (k === 'base') tattle.caughtBase++; else tattle.caughtFriend++; }
+      }
+      tattle.n++;
+    }
+  }
+  check('고자질 동료: 순찰 생성(일차 8개 중)·실패 시 기본 동료', built >= 4, `생성 ${built} · 기본 동료 ${fallback}`);
+  check('필터: 자리 3칸 안 0·팀장 자리 2칸 안 0·시설/로비/게이트/출구 0', nearSeat === 0 && nearLead === 0 && banned === 0, `${nearSeat}/${nearLead}/${banned}`);
+  check('필터: 출구 단절점·이웃 1칸 들름 0', chokeBad === 0, `${chokeBad}`);
+  check('순찰: 처음 5초 자리·퇴근 4초 전 자리 복귀', earlyMove === 0 && lateHome === 0, `${earlyMove}/${lateHome}`);
+  check('순찰: 콘은 둘러보기(look)에서만', coneBad === 0, `${coneBad}`);
+  check('순찰: 고른 곳을 모두 들름·예외 없음·같은 시드 같은 움직임', visitMiss === 0 && crash === 0 && trace.length === 0, trace.slice(0, 3).join(' | ') || `${visitMiss}`);
+  console.log(`  참고(위장 봇 ${tattle.n}판씩): 고자질 출발 기본 ${tattle.base} · 친구 ${tattle.friend}, 적발 기본 ${tattle.caughtBase} · 친구 ${tattle.caughtFriend}`);
+  const c8 = build(8, null), f8 = snitchFloorOf(c8);
+  check('들를 곳이 2곳 미만이면 기본 동료(fallback)', snitchRouteFor(cfg, rec, c8, fakePath(f8.seat, [{ x: f8.seat.x, y: f8.seat.y, sec: 20 }])).def === null);
 }
 
 console.log(failures === 0 ? '\n[smoke-live] 전부 통과' : `\n[smoke-live] 실패 ${failures}건`);

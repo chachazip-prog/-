@@ -3876,6 +3876,12 @@ function floorPath(floor: FloorSim, a: Tile, b: Tile): number | null {
 /** T-282 ③친구 고자질 동료 순찰 id(live/snitch.ts가 만듦). 이 id가 없으면(기본) 동작은 기존과 같다 */
 export const SNITCH_FRIEND_PATROL = 'p_snitch_friend';
 
+/** T-282: 판 콘텐츠에 친구 고자질 동료 순찰을 끼움(앉은 기본 동료 자리를 대신함). 층·판정 수치는 그대로 */
+export function withSnitchRoute(c: DayContent, def: NpcDef): DayContent {
+  const npcs = c.floor.level.npcs.map((n) => (n.actorId === 'snitch' && n.seated ? def : n));
+  return { ...c, floor: { ...c.floor, level: { ...c.floor.level, npcs } } };
+}
+
 export function contentWithItems(c: DayContent, it: DayItems | undefined): DayContent {
   if (!it) return c;
   let out = c;
