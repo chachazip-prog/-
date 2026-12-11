@@ -6,6 +6,7 @@
  * - 레이트리밋: 하루 횟수(도전장 5·쪽지 2·도움 10)는 created_at COUNT로(추가 쓰기 없음).
  *   동기화(카운터) 하루 4번은 기기에서만 세고(PM 결정), 서버는 가명 id·IP 단위 메모리 레이트리밋만 둔다(쓰기 0).
  */
+import { leagueScore, type LeagueAck } from './league';
 import { spendSocialWrite } from '../budget';
 import { num, type Env } from '../env';
 import { HttpError, isInt, isStr } from '../http';
@@ -166,7 +167,7 @@ export async function putNote(env: Env, userId: string, input: Record<string, un
 
 // ── 동기화(카운터 + 도움 표시 + 답장함) ─────────────────────
 
-export interface SyncOut { today: number; replies: { day: number; react: string; success: number; look: number; nick: number; at: number }[]; more: number; helped: number; cursor: number; limited?: true }
+export interface SyncOut { league?: LeagueAck; today: number; replies: { day: number; react: string; success: number; look: number; nick: number; at: number }[]; more: number; helped: number; cursor: number; limited?: true }
 
 async function todayOf(env: Env, nowSec: number): Promise<number> {
   return (await env.DB.prepare('SELECT count FROM kaltoe_daily WHERE day = ?1').bind(kstDay(nowSec)).first<{ count: number }>())?.count ?? 0;
@@ -178,8 +179,11 @@ export async function socialSync(env: Env, userId: string, input: Record<string,
   if (lastSync.size > MAP_MAX) lastSync.clear();
   const prev = lastSync.get(userId);
   const limited = prev !== undefined && nowSec - prev < minGap;
+  let league: LeagueAck | undefined;
   if (!limited) {
     lastSync.set(userId, nowSec);
+    // T-278 ④리그: 하루 점수(같은 요청, 요청 추가 0). 실패·리그 예산 멈춤이어도 나머지 동기화는 계속
+    if (input['league'] !== undefined) league = await leagueScore(env, userId, input['league'], nowSec).catch(() => undefined);
     const add = isInt(input['add'], 0, 1e6) ? Math.min(input['add'], MAX_ADD) : 0; // 넘는 값은 잘라냄(부풀리기 억제)
     // T-271 ②감사: 적발 판 수(같은 행·같은 쓰기 1회, 요청 추가 0). 상한은 add와 같음
     const caught = isInt(input['caught'], 0, 1e6) ? Math.min(input['caught'], MAX_ADD) : 0;
@@ -211,7 +215,7 @@ export async function socialSync(env: Env, userId: string, input: Record<string,
   const replies = rep.results;
   return {
     today: await todayOf(env, nowSec), replies, more, helped, cursor: replies.length ? replies[replies.length - 1]!.at : since,
-    ...(limited ? { limited: true as const } : {}),
+    ...(limited ? { limited: true as const } : {}), ...(league ? { league } : {}),
   };
 }
 
