@@ -144,9 +144,11 @@ function observer(c: DayContent, Q: FloorQa | null, rec: GhostRecorder | null, o
       if (Q.F.map.walkable[ti] !== 1) o.wallViol++;
       if (prevNpc === fr && prevPos) { const dd = Math.hypot(fr.x - prevPos.x, fr.y - prevPos.y); if (dd > fr.def.speedTilesPerSec * H * 1.05 + 1e-6) o.speedViol++; }
       const atHome = tx === home.x && ty === home.y;
-      if (!atHome && sim.phase === 'day') o.awaySec += H;
+      // T-285: 적발·변명(추궁) 연출 중에는 판 시간이 멈춰 있으므로 자리 비움·머묾 시간에서 뺀다(연출 틱은 세지 않음)
+      const frozen = !!(sim as unknown as { excuseRun: unknown }).excuseRun || f.outcome !== 'playing';
+      if (!atHome && sim.phase === 'day' && !frozen) o.awaySec += H;
       if (!atHome && mode !== 'walk') {
-        if (ti === stayKey) stay += H; else { stayKey = ti; stay = H; if (!o.stopTiles.includes(`${tx},${ty}`)) {
+        if (ti === stayKey) { if (!frozen) stay += H; } else { stayKey = ti; stay = H; if (!o.stopTiles.includes(`${tx},${ty}`)) {
           o.stopTiles.push(`${tx},${ty}`);
           if (Q.seatD[ti]! >= 0 && Q.seatD[ti]! <= 3) o.nearSeatStops++;
           if (chokeNear(Q, tx, ty)) o.chokeStops++;
