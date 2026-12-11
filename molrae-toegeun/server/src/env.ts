@@ -78,6 +78,15 @@ export interface Env {
   RACE_TIME_MIN_SEC?: string;
   RACE_TIME_MAX_SEC?: string;
   RACE_MAX_ESCAPES?: string;
+  // ── T-278 ④주간 리그 ──
+  /** 리그 점수·배정 컷오프(하루 쓰기 예산 대비, 기본 0.55 — 레이스 0.5 다음, 소셜 0.6 앞, D-207) */
+  LEAGUE_WRITE_CUTOFF?: string;
+  /** 그룹 인원(기본 30) / 하루 점수 상한(15) / 주 상한(105) / 하루 갱신 횟수(2) / 직급대 수(3) — live.json league와 같은 값 */
+  LEAGUE_GROUP_SIZE?: string;
+  LEAGUE_DAILY_MAX?: string;
+  LEAGUE_WEEKLY_MAX?: string;
+  LEAGUE_PUTS_PER_DAY?: string;
+  LEAGUE_BRACKETS?: string;
   TOSS_API_BASE?: string;
   TOSS_ANON_VERIFY_PATH?: string;
   TOSS_ORDER_STATUS_PATH?: string;

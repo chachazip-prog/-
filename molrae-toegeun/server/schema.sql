@@ -121,3 +121,31 @@ CREATE TABLE IF NOT EXISTS race_runs (
 );
 CREATE INDEX IF NOT EXISTS race_top ON race_runs(ymd, floor_key, time_ds);
 CREATE INDEX IF NOT EXISTS race_user ON race_runs(user_id);
+
+-- ── T-278(REQ-040 4단계, D-206·D-207) ④주간 리그 ──
+-- 보관 2주(이번 주·지난주, 일일 cron 삭제). 삭제 요청 시 내 행 삭제. 응답에는 user_id를 넣지 않는다(그룹 안 자리 번호 slot으로 내 줄을 찾음). 보상 관련 열 없음.
+CREATE TABLE IF NOT EXISTS league_members (
+  week       TEXT NOT NULL,             -- w{yyyy}{ww}(KST 월요일 0시 경계 ISO 주)
+  user_id    TEXT NOT NULL,             -- 가명 id
+  bracket    INTEGER NOT NULL,          -- 직급대 0 인턴·사원 / 1 대리·과장 / 2 차장 이상
+  group_no   INTEGER NOT NULL,
+  slot       INTEGER NOT NULL,          -- 그룹 안 자리(0~29, 배정 순서)
+  look       INTEGER NOT NULL,          -- 프리셋 모습·별명 번호
+  nick       INTEGER NOT NULL,
+  score      INTEGER NOT NULL DEFAULT 0, -- 이번 주 별 합(하루 ≤ 15, 주 ≤ 105)
+  day_ymd    TEXT NOT NULL DEFAULT '',  -- 마지막 점수 날(KST YYYYMMDD)
+  day_score  INTEGER NOT NULL DEFAULT 0, -- 그날 센 점수(하루 상위 5판 합)
+  day_puts   INTEGER NOT NULL DEFAULT 0, -- 그날 갱신 횟수(하루 2번, 추가 쓰기 없이 셈)
+  days_mask  INTEGER NOT NULL DEFAULT 0, -- 7비트 출근 요일(월 = 1)
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (week, user_id)
+);
+CREATE INDEX IF NOT EXISTS league_group ON league_members(week, bracket, group_no);
+CREATE INDEX IF NOT EXISTS league_user ON league_members(user_id);
+
+CREATE TABLE IF NOT EXISTS league_seq (
+  week    TEXT NOT NULL,
+  bracket INTEGER NOT NULL,
+  next    INTEGER NOT NULL,             -- 이번 주 이 직급대에 배정된 사람 수
+  PRIMARY KEY (week, bracket)
+);
