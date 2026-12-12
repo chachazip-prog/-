@@ -10,3 +10,4 @@
 
 ## 프로젝트별 규칙
 - 몰래퇴근(앱인토스 게임): `molrae-toegeun/CLAUDE.md`
+- 자리 시점 1인칭 눈치 게임(B안, 가칭): `molrae-seat/CLAUDE.md`
