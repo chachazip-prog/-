@@ -1502,3 +1502,11 @@ interface TensionTable {
 | `overtimeReturn.walker.cone.gazeMultiplierByRank` | 새 선택 필드 `Record<RankId, number>`(개발 T-295 지원). 있으면 그 직급 값, 없으면 `gazeMultiplier` |
 
 - 검사기: `gazeMultiplierByRank`의 각 값이 팀장 배율 이하인지, 직급 id가 올바른지 확인합니다.
+
+### 28-4. T-297 ① 대리 이상 복귀자 켬 (2026-12-15, D-212)
+- `overtimeReturn.byRank`: 대리~임원 `{max 1, firstAtLateSec 0, intervalSec 4}`. `walker.cone.gazeMultiplierByRank`: 사원 1.0, 대리 0.5, 과장 이상 0.6.
+- `targets.band16to30` 새 필드: `{ band: [16,30]; disguiseBotCaughtMaxIncreasePp: 1; disguiseBotLeaveDropMaxPp: 5 }`.
+- 검사기
+  - 인원 단조 검사를 없앴습니다.
+  - 대리 이상에 복귀자가 있으면 배율 0~0.75를 명시해야 하고, 인원은 최대 2명입니다.
+  - 16~30일 증분 기준을 확인합니다.

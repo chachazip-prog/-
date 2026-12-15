@@ -2399,10 +2399,16 @@ if TEN_:
         err("tension.overtimeReturn: 인턴 주간(1~5일) 제외(fromDay ≥ 6, intern max 0)")
     if sum(or_max_.values()) == 0:
         err("tension.overtimeReturn: 모든 직급 0명(켜도 효과 없음, BUG-059)")
-    # T-294: 대리 이상 0명 허용(콘 배율 직급별 기능 전 보류). 0이 아닌 직급끼리만 오를수록 감소 금지
-    nz_ = [or_max_.get(r_, 0) for r_ in RANK_IDS_ if or_max_.get(r_, 0) > 0]
-    if any(a_ > b_ for a_, b_ in zip(nz_, nz_[1:])):
-        err("tension.overtimeReturn: 켜진 직급 사이에서 최대 인원 감소 금지")
+    # T-297(D-212): 직급별 배율로 난이도를 조절하므로 인원 단조 조건 대신, 인원이 있는 직급은 배율을 명시(사원 제외 시 팀장 배율 미만)
+    gbr_ = (OR_.get("walker", {}).get("cone", {}).get("gazeMultiplierByRank") or {})
+    for r_ in RANK_IDS_:
+        if r_ not in ("intern", "staff") and or_max_.get(r_, 0) > 0 and not (0 < gbr_.get(r_, 0) <= 0.75):
+            err(f"tension.overtimeReturn: {r_} 복귀자 있으면 gazeMultiplierByRank 0~0.75 필요(D-212, 16~30일 적발 +1%p 이하)")
+        if r_ not in ("intern", "staff") and or_max_.get(r_, 0) > 2:
+            err(f"tension.overtimeReturn: {r_} 최대 2명(D-212, 2명 이상은 출시 후 판단)")
+    b16_ = TEN_.get("targets", {}).get("band16to30", {})
+    if b16_.get("disguiseBotCaughtMaxIncreasePp", 99) > 1 or b16_.get("disguiseBotLeaveDropMaxPp", 99) > 5:
+        err("tension.targets.band16to30: 끔 대비 위장 적발 +1%p·칼퇴 하락 5%p 이하(D-212)")
     SP_ = OR_.get("spawn", {})
     if SP_.get("offscreenOnly") is not True or SP_.get("offscreenMarginTiles", 0) < 1 or not {"gate_hall", "lobby"} <= set(SP_.get("forbidZones", [])):
         err("tension.overtimeReturn.spawn: 화면 밖 생성(여유 ≥ 1칸)·게이트 홀/로비 금지")
