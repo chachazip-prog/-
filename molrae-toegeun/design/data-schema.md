@@ -1380,3 +1380,84 @@ D-180 ③. 개발 T-225 키(`src/content/growthRules.ts`)에 맞춰 `ranks.ranks
 - `live.dailyVariants.knobs.longLookExtra`에 `excludeRanks: ["staff"]`와 `_t276Note`를 추가했습니다. 개발의 `src/live/daily.ts`가 이미 손잡이별 `excludeRanks`를 읽으므로 코드 변경은 없습니다.
 - 40시드 재측정 결과는 `design/server-tension-spec.md` §1-6에 있습니다. 6~15일 위장 칼퇴 변화는 −1.0p~+1.2p로, 이전 −10~−13.5p에서 목표 안으로 들어왔습니다.
 - 검사기: 길게 보기 손잡이의 사원 제외 검사를 추가했습니다.
+
+## 28. T-286 로컬 긴장 요소 4종 (schemaVersion 2, 2026-12-15, REQ-041·D-211)
+
+- **새 테이블** `game/data/tension.json`(schemaVersion 2). 기존 테이블의 필드는 바꾸지 않았습니다. fun.json·bosses·days·npcs 스키마는 불변입니다.
+- `strings.ko.json`에 `tension.*` 26키를 추가했습니다.
+- 사양: `design/local-tension-spec.md`.
+- 플래그: `enabled`와 블록별 `enabled`가 모두 true일 때만 동작합니다. 기본값은 모두 false입니다.
+- 키 이름 끝이 `Key`이면 strings 키입니다(공통 검사). `lineKeys`는 strings 키 배열입니다.
+
+```ts
+interface TensionTable {
+  schemaVersion: 2;
+  enabled: boolean;
+  fairness: { minTellSec: number; minNoticeSec: number; offscreenNoJudgement: true; stopIsDisguise: true; fakeCap: number;
+    noJumpScare: { maxSfxVolume: number; minSfxFadeInSec: number; maxZoom: number; noFlash: true; noShake: true } };
+  overtimeReturn: {                       // ① 조여오는 퇴근 시간
+    enabled: boolean; fromDay: number; startClock: 'HH:MM'; lateSecBasis: 'leave_clock_minutes_after_start';
+    byRank: Record<RankId, { start: OR; end: OR }>;   // OR = { max: 0..3; firstAtLateSec: number; intervalSec: number }
+    announceSec: number;
+    spawn: { entries: SpotId[]; seed: string; offscreenOnly: true; offscreenMarginTiles: number; forbidZones: string[]; retrySec: number; maxDelaySec: number };
+    destinations: SpotId[];
+    walker: { speedTilesPerSec: number; cone: { range: number; halfAngleDeg: number; gazeMultiplier: number; activeIn: ('walk'|'glance')[] };
+      turnTellSec: number; arriveGlance: { tellSec: number; lookSec: number; fake: false }; afterArrive: 'seated_no_cone' };
+    caps: { countsTowardFloorCap: true; countsTowardScreenCap: true; onCapFull: 'skip_slot' };
+    stopAfterGate: true; offscreenArrow: { lanyard: string; minLeadSec: number };
+    footsteps: { sfx: SfxKey; volume: number; panByDirection: boolean };
+    hud: { toastKey: string; toastOnlyFirst: boolean; clockTintAfterStart: string };
+    lineKeys: string[]; tutorialKey: string;
+  };
+  waitCall: {                             // ② 막판 '잠깐만!'
+    enabled: boolean; fromDay: number; maxPerDay: 1;
+    schedule: { hash: 'fnv1a32_fmix32'; seedFormat: 'waitcall-{day}'; onIfModTen: Record<RankId, number>; noConsecutiveDays: boolean;
+      skipIfLeaveInterrupts: string[]; skipOnCeoDay: boolean };
+    trigger: { phase: 'leave_before_gate'; pathTilesToGate: [number, number]; requirePlayerMoving: true;
+      requireNoActiveTalkOrInterrupt: boolean; requireNoTurningThreat: boolean };
+    callers: BossId[]; tellSec: number; tellSfx: SfxKey; tellVisual: string; decideSec: number;
+    decideRule: { disguiseIf: 'stopped_for_sec'; stoppedForSec: number; dashIf: 'moving_at_window_end_or_reached_gate'; inputDuringTellCounts: boolean };
+    disguise: { talkSec: number; suspicionPerSec: 0; lineKeys: string[] };
+    dash: { speedMul: number; speedSec: number; gateWindowMul: number; gateWindowAttempts: 1; suspicionAdd: 0; lineKey: string; callerLineKey: string };
+    hud: { hintKey: string; callKey: string };
+  };
+  graze: {                                // ③ 아슬아슬 연출(판정 불변)
+    enabled: boolean; fromDay: number;
+    condition: { playerState: 'disguised'; notHidden: true; ownerOnScreen: true; ownerConeActive: true; playerInsideCone: false; edgeDistTiles: number; edgeTriggered: true };
+    sources: string[]; slowMoScale: number; slowMoSec: number;
+    zoom: { scale: number; inSec: number; outSec: number; center: 'player'; respectReduceMotion: boolean };
+    breath: { sfx: SfxKey; volume: number; fadeInSec: number; captionKey: string };
+    cooldownSec: number; maxPerDay: number; skipIfFunSafeWithinSec: number; skipDuring: string[];
+    judgementUnchanged: true; scoreUnchanged: true;
+  };
+  hide: {                                 // ④ 숨는 곳 + 확인하러 오는 상사
+    enabled: boolean; fromDay: number; spotsByRank: Record<Exclude<RankId,'intern'>, 1|2|3>;
+    kinds: { id: string; anchorSpot: SpotId; coverKind: string; nameKey: string }[];
+    placement: { seed: string; tileFromAnchorTiles: [number, number]; notMissionUseTile: true; notCutVertex: true;
+      minPathFromSeats: Record<SpotId, number>; excludeZones: string[]; minDistFromFacilityDoorTiles: number; genderNeutralOnly: true };
+    enterSec: number; exitSec: number;
+    whileHidden: { coneImmune: true; talkCannotStart: true; snitchCannotSpot: true; suspicionDecayPerSec: number; workProgress: false; missionActivity: 'locked' };
+    limits: { maxHideSec: number; stuffyWarnSec: number; dailyHideSecCap: number; dailyEntries: number; dailyExtraDecayCap: number; noEnterWhileActivity: true };
+    check: { checkers: BossId[]; triggers: { seenEntering: boolean; seenEnteringStages: string[]; hiddenOverSec: number; sameSpotWithinSec: number };
+      maxPathTiles: number; tellSec: number; tellVisual: string; tellSfx: SfxKey; walkSpeedMul: number; coneWhileChecking: false;
+      peekTellSec: number; peekTellVisual: string; peekTellSfx: SfxKey; peekSec: number; minEscapeSec: number; peekOffscreenNoJudgement: true;
+      fake: { chance: number; capChance: number; noConsecutive: true; visual: string; seed: string };
+      maxPerDay: number; cooldownSec: number;
+      onEmpty: { lineKey: string; then: 'return_with_normal_tells' };
+      onFound: { suspicionAdd: number; suspicionClampMax: number; forceExit: true; marks: boolean; lineKey: string; replyKey: string } };
+    ui: { enterBtnKey: string; exitBtnKey: string; stuffyKey: string; autoExitKey: string; checkTellKey: string; limitKey: string; timerRing: boolean; spotMarker: string };
+    tutorialKey: string;
+  };
+  targets: { band: [number, number]; disguiseBotLeaveDropMaxPp: number; disguiseBotCaughtMaxPct: number; sloppyBotCaughtMinPct: number; maxRunSec: number };
+}
+```
+
+- 검사기(T-286)
+  - 플래그 기본 false. 보상·점수·확률 필드는 금지(페이크 `chance`·`capChance`만 허용)
+  - 공정성 값이 rules와 같은지 대조. 전조 ≥ 0.4, 예고 ≥ 0.6, 페이크 ≤ 0.35
+  - 점프스케어 가드(볼륨·페이드·줌)
+  - ① 직급 7종, 인원 0~3, 18:20 안, 인턴 제외, 화면 밖 생성·게이트 홀 금지, 콘 ≤ 걷는 동료, 속도 < 플레이어, 스팟이 layout·maps에 있는지
+  - ② 하루 1회, 해시 식 고정, 6~64일 발생표 계산(직급별 15~50%, 연속 금지), 돌파 의심 0
+  - ③ 판정·점수 불변, 화면 안·콘 밖·1칸, 하루 추가 실제 시간 ≤ 1.5초
+  - ④ 시설 구역 전부 제외(D-087), 기준 스팟 존재, 1회·하루 상한, 확인 전조·최소 여유, 화면 밖 무판정, 들킴 상한 < 1.0, 대표님 제외
+  - `tension.*` 문구의 금칙어(fun 공용)와 글꼴, fun.json과 같은 블록 이름 금지

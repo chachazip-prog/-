@@ -29,6 +29,8 @@
              보상 필드 금지·남녀 대칭·별명 톤·전조 ≥ 0.4초).
       T-240: social.json(플래그 꺼짐·보상/확률/자유 입력 필드 금지·고스트 판정 무관·경로 크기·한마디/쪽지 문구 수·길이·금칙어·
              쪽지 하루 2장·층당 표시 ≤ 3·시설 금지 구역·카운터 동기화 간격·공유 문구 등록).
+      T-286: tension.json(플래그 꺼짐·보상/확률 필드 금지·전조 ≥ 0.4/예고 ≥ 0.6·복귀 인원·화면 밖 생성·잠깐만 결정론 발생표·
+             스침 판정 불변·점프스케어 가드·숨는 곳 시설 제외(D-087)·확인 여유·들킴 즉시 적발 금지).
       T-269: live.json(플래그 꺼짐·킬 스위치·보상 필드 금지·변형 손잡이 범위·감사×성격 조합 합산·팀장 전조 ≥ 0.4초·페이크 상한 잘림 집계·
              성격 비율·문구 금칙어(개인 탓·비하)·레이스 판정 무관·리그 별 점수 상한·참가 동의·고자질 동료 경로 필터).
 """
@@ -2341,6 +2343,192 @@ if LIVE_:
     if frl_.get("coneActiveIn") != ["look"] or frl_.get("offscreenNoJudgement") is not True or frl_.get("tattleCapUnchanged") is not True:
         err("live.friendSnitch.rules: 콘은 look 상태만, 화면 밖 무판정, 고자질 하루 상한 불변")
     LIVE_REPORT.append(f"라이브 {'켜짐' if LIVE_.get('enabled') else '꺼짐'} · 감사 {len(au_v_) - 1} · 상사 성격 {len(pool_)}(보통·쉬움 {w_norm_:.2f}) · 조합 {combos_} · 팀장 전조 최소 {worst_tell_:.2f}초 · 합산 자름 조합 {comb_clip_} · 페이크/연속 상한에 잘린 직급×조합 {clipped_} · 문구 live.* {sum(1 for k_ in S if k_.startswith('live.'))}")
+# ── T-286 로컬 긴장 요소 4종(REQ-041, D-211, design/local-tension-spec.md) ──
+TEN_ = T.get("tension")
+TEN_REPORT = []
+if TEN_ is None:
+    err("tension.json 없음(T-286)")
+    TEN_ = {}
+if TEN_:
+    OR_, WC_, GZ_, HD_ = (TEN_.get(k_, {}) or {} for k_ in ("overtimeReturn", "waitCall", "graze", "hide"))
+    if any(f_ is not False for f_ in (TEN_.get("enabled"), OR_.get("enabled"), WC_.get("enabled"), GZ_.get("enabled"), HD_.get("enabled"))):
+        err("tension: enabled·overtimeReturn·waitCall·graze·hide 기본 false(D-211 기능 플래그 기본 꺼짐)")
+    FA_ = TEN_.get("fairness", {})
+    if FA_.get("minTellSec") != MIN_TELL or FA_.get("fakeCap") != FAKE_CAP or FA_.get("offscreenNoJudgement") is not True or FA_.get("stopIsDisguise") is not True:
+        err("tension.fairness: minTellSec·fakeCap = rules 값, offscreenNoJudgement·stopIsDisguise true(공정성 가드 불변)")
+    MIN_NOTICE_ = FA_.get("minNoticeSec", 0)
+    if MIN_NOTICE_ < 0.6:
+        err("tension.fairness.minNoticeSec ≥ 0.6(REQ-041 예고)")
+    JS_ = FA_.get("noJumpScare", {})
+    if JS_.get("maxSfxVolume", 1) > 0.5 or JS_.get("minSfxFadeInSec", 0) < 0.1 or JS_.get("maxZoom", 9) > 1.08 or JS_.get("noFlash") is not True or JS_.get("noShake") is not True:
+        err("tension.fairness.noJumpScare: 볼륨 ≤ 0.5·페이드 인 ≥ 0.1·줌 ≤ 1.08·번쩍임/흔들림 금지")
+    # 보상·확률형 필드 금지(fake 아래 chance만 허용)
+    _ten_banned_ = re.compile(r"reward|prize|point|bonus|gacha|score|prob|chance", re.I)
+    for p_, k_, v_ in walk_json(TEN_):
+        if _ten_banned_.search(k_) and not (k_ in ("chance", "capChance") and ".fake" in p_) and not k_.startswith("_") and not k_.endswith("Unchanged"):
+            err(f"tension{p_}: 보상·점수·확률 필드 금지(결정적 연출·규칙만, 페이크 제외)")
+        if k_ in ("tellSec", "peekTellSec", "turnTellSec", "minLeadSec") and isinstance(v_, (int, float)) and v_ < MIN_TELL:
+            err(f"tension{p_}: 전조 {v_} < {MIN_TELL}")
+        if k_ in ("chance", "capChance") and ".fake" in p_ and isinstance(v_, (int, float)) and v_ > FAKE_CAP:
+            err(f"tension{p_}: 페이크 {v_} > 전역 상한 {FAKE_CAP}")
+    for b_ in (OR_, WC_, GZ_, HD_):
+        for p_, k_, v_ in walk_json(b_):
+            if k_ in ("lineKeys",) and isinstance(v_, list):
+                for s_ in v_:
+                    _fun_text_ok(s_)
+            if isinstance(v_, str) and k_.endswith("Key") and v_.startswith("tension."):
+                _fun_text_ok(v_)
+    for k_, v_ in S.items():
+        if k_.startswith("tension.") and not font_ok(v_):
+            err(f"strings.{k_}: 비트맵 글꼴 밖 글자")
+    RANK_IDS_ = [r_["id"] for r_ in T["ranks"]["ranks"]]
+    # ① 야근 팀 복귀
+    BR_ = OR_.get("byRank", {})
+    if set(BR_) != set(RANK_IDS_):
+        err("tension.overtimeReturn.byRank: 직급 7종 모두 필요")
+    or_max_ = {}
+    for r_, se_ in BR_.items():
+        for side_ in ("start", "end"):
+            x_ = se_.get(side_, {})
+            if not (0 <= x_.get("max", -1) <= 3):
+                err(f"tension.overtimeReturn.byRank.{r_}.{side_}.max 0~3(화면 8명·층 12명 상한, D-049)")
+            if x_.get("max", 0) > 0 and (x_.get("intervalSec", 0) < 3 or x_.get("firstAtLateSec", -1) < 0 or x_.get("firstAtLateSec", 0) + (x_["max"] - 1) * x_["intervalSec"] > 20):
+                err(f"tension.overtimeReturn.byRank.{r_}.{side_}: 간격 ≥ 3초, 마지막 복귀 ≤ 18:20(야근 기준 L=20)")
+        or_max_[r_] = max(se_.get("start", {}).get("max", 0), se_.get("end", {}).get("max", 0))
+    if or_max_.get("intern", 0) != 0 or OR_.get("fromDay", 0) < 6:
+        err("tension.overtimeReturn: 인턴 주간(1~5일) 제외(fromDay ≥ 6, intern max 0)")
+    for i_ in range(len(RANK_IDS_) - 1):
+        if or_max_.get(RANK_IDS_[i_], 0) > or_max_.get(RANK_IDS_[i_ + 1], 0):
+            err("tension.overtimeReturn: 직급이 오를수록 최대 인원 감소 금지")
+    SP_ = OR_.get("spawn", {})
+    if SP_.get("offscreenOnly") is not True or SP_.get("offscreenMarginTiles", 0) < 1 or not {"gate_hall", "lobby"} <= set(SP_.get("forbidZones", [])):
+        err("tension.overtimeReturn.spawn: 화면 밖 생성(여유 ≥ 1칸)·게이트 홀/로비 금지")
+    wk_ = OR_.get("walker", {})
+    lead_ = SP_.get("offscreenMarginTiles", 0) / max(wk_.get("speedTilesPerSec", 99), 0.1)
+    if OR_.get("offscreenArrow", {}).get("minLeadSec", 0) < MIN_NOTICE_ or OR_.get("announceSec", 0) + lead_ < MIN_NOTICE_:
+        err("tension.overtimeReturn: 화살표 선행 ≥ 0.6초(예고)")
+    if wk_.get("speedTilesPerSec", 99) >= rules["playerSpeedTilesPerSec"]:
+        err("tension.overtimeReturn.walker: 속도 < 플레이어(움직이는 플레이어를 뒤에서 따라잡지 않음)")
+    wv5c_ = T["npcs"].get("walkerV5", {}).get("cone", {})
+    if wk_.get("cone", {}).get("range", 9) > wv5c_.get("range", 2) or wk_.get("cone", {}).get("gazeMultiplier", 9) > wv5c_.get("gazeMultiplier", 0.5):
+        err("tension.overtimeReturn.walker.cone: 걷는 동료(walkerV5) 콘 이하(T-220 근거 범위)")
+    if not (OR_.get("caps", {}).get("countsTowardFloorCap") and OR_.get("caps", {}).get("countsTowardScreenCap")):
+        err("tension.overtimeReturn.caps: 층·화면 인원 상한에 포함(D-049)")
+    spot_ids_ = set()
+    for m_ in T["layout"].get("modules", []):
+        spot_ids_ |= set((m_.get("spots") or {}).keys())
+    for m_ in T["maps"]["maps"]:
+        spot_ids_ |= set((m_.get("spots") or {}).keys())
+    for s_ in SP_.get("entries", []) + OR_.get("destinations", []):
+        if s_ not in spot_ids_:
+            err(f"tension.overtimeReturn: 스팟 '{s_}'이 layout·maps 어디에도 없음")
+        if s_ in ("gate_use", "elevator_main_use", "guard_post", "ceo_lift_stop"):
+            err(f"tension.overtimeReturn: 출구 쪽 스팟 '{s_}' 금지")
+    # ② 잠깐만!
+    if WC_.get("maxPerDay") != 1 or WC_.get("fromDay", 0) < 6:
+        err("tension.waitCall: 하루 1회·6일차부터")
+    if WC_.get("tellSec", 0) < MIN_NOTICE_ or WC_.get("decideSec", 0) < 0.8:
+        err("tension.waitCall: 예고 ≥ 0.6초·선택 창 ≥ 0.8초")
+    band_ = WC_.get("trigger", {}).get("pathTilesToGate", [0, 0])
+    if band_[0] < 2 or band_[1] / rules["playerSpeedTilesPerSec"] < WC_.get("tellSec", 0) + WC_.get("decideSec", 0) - 0.2:
+        err("tension.waitCall.trigger.pathTilesToGate: 시작 칸 ÷ 3.0 ≥ 예고 + 선택 − 0.2(그대로 걸으면 선택 끝 무렵 게이트)")
+    if sch_hash_ := WC_.get("schedule", {}).get("hash"):
+        if sch_hash_ != "fnv1a32_fmix32":
+            err("tension.waitCall.schedule.hash: fnv1a32_fmix32(검사기 발생표와 같은 식)")
+    if WC_.get("decideRule", {}).get("disguiseIf") != "stopped_for_sec":
+        err("tension.waitCall.decideRule: 위장 = 멈춤(정지 = 위장 원칙)")
+    da_ = WC_.get("dash", {})
+    if da_.get("suspicionAdd", 1) != 0 or not (0.5 <= da_.get("gateWindowMul", 0) < 1) or da_.get("gateWindowAttempts") != 1:
+        err("tension.waitCall.dash: 의심 0(부르는 사람이 화면 밖일 수 있음), 게이트 칸 ×0.5~1 · 1회만")
+    if WC_.get("disguise", {}).get("suspicionPerSec", 1) != 0:
+        err("tension.waitCall.disguise: 대화 중 의심 0(D-043)")
+    for c_ in WC_.get("callers", []):
+        if c_ not in {b_["id"] for b_ in T["bosses"]["bosses"]} or c_ == "ceo":
+            err(f"tension.waitCall.callers: '{c_}' 상사 id 아님 또는 대표님")
+    sch_ = WC_.get("schedule", {})
+    otm_ = sch_.get("onIfModTen", {})
+    wc_days_, prev_, wc_by_rank_ = [], False, {}
+    auth_ = {d_["day"]: d_ for d_ in T["days"]["authoredDays"]}
+    for d_ in range(1, 65):
+        rk_ = next((r_["id"] for r_ in T["ranks"]["ranks"] if r_["dayRange"][0] <= d_ and (r_["dayRange"][1] is None or d_ <= r_["dayRange"][1])), None)
+        base_ = d_ >= WC_.get("fromDay", 6) and fmix32(fnv1a32(sch_.get("seedFormat", "waitcall-{day}").replace("{day}", str(d_)))) % 10 < otm_.get(rk_, 0)
+        on_ = base_ and not (prev_ and sch_.get("noConsecutiveDays"))
+        prev_ = on_
+        li_ = [x_.get("id") for x_ in auth_.get(d_, {}).get("leaveInterrupts", [])]
+        if on_ and any(x_ in sch_.get("skipIfLeaveInterrupts", []) for x_ in li_):
+            on_ = False  # 수작업 날만 정적으로 알 수 있음(16일~ 런타임 생략)
+        if on_:
+            wc_days_.append(d_)
+        a_ = wc_by_rank_.setdefault(rk_, [0, 0])
+        a_[1] += 1 if d_ >= WC_.get("fromDay", 6) else 0
+        a_[0] += 1 if on_ else 0
+    for rk_, (n_, tot_) in wc_by_rank_.items():
+        if tot_ and not (0.15 <= n_ / tot_ <= 0.5):
+            err(f"tension.waitCall: {rk_} 발생 비율 {n_}/{tot_}가 15~50% 밖(onIfModTen 조정)")
+    if any(b_ - a_ == 1 for a_, b_ in zip(wc_days_, wc_days_[1:])) and sch_.get("noConsecutiveDays"):
+        err("tension.waitCall: 연속 발생 날 있음(noConsecutiveDays)")
+    # ③ 스침
+    if GZ_.get("judgementUnchanged") is not True or GZ_.get("scoreUnchanged") is not True:
+        err("tension.graze: 판정·점수 불변 명시 필요")
+    cd_ = GZ_.get("condition", {})
+    if cd_.get("ownerOnScreen") is not True or cd_.get("playerInsideCone") is not False or cd_.get("edgeDistTiles", 9) > 1.0:
+        err("tension.graze.condition: 화면 안 콘 주인·콘 밖·가장자리 ≤ 1칸")
+    if not (0.5 <= GZ_.get("slowMoScale", 0) < 1) or GZ_.get("slowMoSec", 9) > 0.8 or GZ_.get("cooldownSec", 0) < 3:
+        err("tension.graze: 슬로 0.5~1배·≤ 0.8초·쿨다운 ≥ 3초")
+    gz_add_ = GZ_.get("slowMoSec", 0) * (1 - GZ_.get("slowMoScale", 1)) * GZ_.get("maxPerDay", 0)
+    if gz_add_ > 1.5:
+        err(f"tension.graze: 하루 추가 실제 시간 {gz_add_:.2f}초 > 1.5(판 95초 여유)")
+    if GZ_.get("zoom", {}).get("scale", 9) > JS_.get("maxZoom", 1.08) or GZ_.get("breath", {}).get("volume", 9) > JS_.get("maxSfxVolume", 0.5) or GZ_.get("breath", {}).get("fadeInSec", 0) < JS_.get("minSfxFadeInSec", 0.1):
+        err("tension.graze: 줌·숨소리 볼륨·페이드 인이 점프스케어 가드 밖")
+    if not GZ_.get("breath", {}).get("captionKey"):
+        err("tension.graze.breath.captionKey: 무음 대응 시각 짝 필요(visualCues.alwaysOn)")
+    # ④ 숨는 곳
+    if HD_.get("fromDay", 0) < 6:
+        err("tension.hide.fromDay ≥ 6(인턴 주간 제외)")
+    PL_ = HD_.get("placement", {})
+    fac_zones_ = {"restroom", "restroom_a", "restroom_b", "locker_room", "locker_a", "locker_b", "fitness"}
+    if not fac_zones_ <= set(PL_.get("excludeZones", [])) or PL_.get("genderNeutralOnly") is not True or PL_.get("minDistFromFacilityDoorTiles", 0) < 2:
+        err("tension.hide.placement: 성별 시설 구역 전부 제외·문 2칸·genderNeutralOnly(D-087 대칭, D-095 시설 금지 구역)")
+    if not {"gate_hall", "lobby"} <= set(PL_.get("excludeZones", [])):
+        err("tension.hide.placement: 게이트 홀·로비 제외")
+    for kd_ in HD_.get("kinds", []):
+        if kd_.get("anchorSpot") not in spot_ids_:
+            err(f"tension.hide.kinds.{kd_.get('id')}: 기준 스팟 '{kd_.get('anchorSpot')}' 없음")
+        if any(w_ in kd_.get("anchorSpot", "") for w_ in ("restroom", "locker", "shower")):
+            err(f"tension.hide.kinds.{kd_.get('id')}: 시설 스팟 금지(D-087)")
+        nm_ = S.get(kd_.get("nameKey", ""), "")
+        if any(w_ in nm_ for w_ in T["strings.ko"]["copyRules"]["facilityCombo"]["facilityWords"]):
+            err(f"tension.hide.kinds.{kd_.get('id')}: 이름에 시설 단어 금지")
+    if set(HD_.get("spotsByRank", {})) != set(RANK_IDS_) - {"intern"} or any(not (1 <= v_ <= 3) for v_ in HD_.get("spotsByRank", {}).values()):
+        err("tension.hide.spotsByRank: 사원~임원 1~3곳")
+    LM_ = HD_.get("limits", {})
+    if LM_.get("maxHideSec", 99) > 8 or LM_.get("dailyHideSecCap", 99) > 20 or LM_.get("dailyEntries", 99) > 5 or LM_.get("stuffyWarnSec", 99) >= LM_.get("maxHideSec", 0):
+        err("tension.hide.limits: 1회 ≤ 8초·하루 ≤ 20초·≤ 5회·답답 경고 < 상한(남용 방지)")
+    wh_ = HD_.get("whileHidden", {})
+    if wh_.get("workProgress") is not False or wh_.get("suspicionDecayPerSec", 9) > 0.08:
+        err("tension.hide.whileHidden: 업무 멈춤·감소 ≤ 0.08/초")
+    if wh_.get("suspicionDecayPerSec", 0) * LM_.get("dailyHideSecCap", 0) > LM_.get("dailyExtraDecayCap", 0) + rules["suspicion"]["decayPerSec"] * LM_.get("dailyHideSecCap", 0) + 1e-9 and LM_.get("dailyExtraDecayCap", 9) > 0.5:
+        err("tension.hide.limits.dailyExtraDecayCap ≤ 0.5")
+    CK_ = HD_.get("check", {})
+    if CK_.get("tellSec", 0) < MIN_NOTICE_ or CK_.get("peekTellSec", 0) < MIN_TELL:
+        err("tension.hide.check: 확인 전조 ≥ 0.6·들여다보기 전조 ≥ 0.4")
+    if CK_.get("minEscapeSec", 0) < CK_.get("tellSec", 0) + CK_.get("peekTellSec", 0) or CK_.get("minEscapeSec", 0) < HD_.get("exitSec", 9) + 1.0:
+        err("tension.hide.check.minEscapeSec ≥ 전조 + 들여다보기 전조, ≥ 나오기 + 1.0초")
+    if CK_.get("peekOffscreenNoJudgement") is not True or CK_.get("coneWhileChecking") is not False:
+        err("tension.hide.check: 화면 밖 들여다보기 무판정·확인 걷기 중 콘 없음")
+    if CK_.get("triggers", {}).get("hiddenOverSec", 99) + CK_.get("minEscapeSec", 0) > LM_.get("maxHideSec", 0) + 0.5:
+        err("tension.hide.check.triggers.hiddenOverSec: + 최소 여유가 1회 상한 + 0.5 안(확인이 닿을 수 있어야 함)")
+    for c_ in CK_.get("checkers", []):
+        if c_ not in {b_["id"] for b_ in T["bosses"]["bosses"]} or c_ == "ceo":
+            err(f"tension.hide.check.checkers: '{c_}' 상사 id 아님 또는 대표님(CEO 생존율 보호)")
+    of_ = CK_.get("onFound", {})
+    if of_.get("suspicionClampMax", 1) >= rules["suspicion"]["max"] or of_.get("suspicionAdd", 1) > 0.5:
+        err("tension.hide.check.onFound: 들킴 즉시 적발 금지(상한 < 1.0)·의심 +0.5 이하")
+    # 기존 fun.json 블록과 이름 겹침 금지
+    for k_ in ("overtimeReturn", "waitCall", "graze", "hide"):
+        if k_ in T.get("fun", {}):
+            err(f"fun.json에 {k_} 블록이 함께 있음(tension.json 한 곳에만)")
+    TEN_REPORT.append(f"로컬 긴장 {'켜짐' if TEN_.get('enabled') else '꺼짐'} · 복귀 최대 " + "/".join(str(or_max_.get(r_, 0)) for r_ in RANK_IDS_) + f" · 잠깐만 발생 {len(wc_days_)}일(6~64일, " + " ".join(f"{r_} {n_}/{t_}" for r_, (n_, t_) in wc_by_rank_.items() if t_) + f") · 날짜 {wc_days_} · 스침 하루 추가 ≤ {gz_add_:.2f}초 · 숨기 1회 {LM_.get('maxHideSec')}초/하루 {LM_.get('dailyHideSecCap')}초 · 확인 여유 ≥ {CK_.get('minEscapeSec')}초 · 문구 tension.* {sum(1 for k_ in S if k_.startswith('tension.'))}")
 # ── T-259 출시 플래그(켬 상태 전제) + 등급 표시 ──
 LAUNCH_REPORT = []
 SRV_ = T.get("server", {})
@@ -2395,6 +2583,8 @@ for line_ in LIVE_REPORT:
     print("라이브(T-269): " + line_)
 for line_ in FUN_REPORT:
     print("재미(T-198): " + line_)
+for line_ in TEN_REPORT:
+    print("로컬 긴장(T-286): " + line_)
 
 if ROT_REPORT:
     print(ROT_REPORT)
