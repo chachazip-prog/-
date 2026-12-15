@@ -38,10 +38,14 @@ OUT = os.path.join(ROOT, "game", "assets", "audio")
 # VBR도 LAME/Info 헤더에 인코더 지연·패딩이 기록되어 디코딩 길이가 원본과 같음(루프 이음새 유지).
 FMT = "mp3"
 ENCODE = {
-    "sfx": ["-c:a", "libmp3lame", "-q:a", "7"],
-    "bgm_main": ["-c:a", "libmp3lame", "-q:a", "8"],
-    "bgm_tension": ["-c:a", "libmp3lame", "-q:a", "9"],
+    "sfx": ["-c:a", "libmp3lame", "-q:a", "9"],
+    "bgm_main": ["-c:a", "libmp3lame", "-b:a", "16k"],
+    "bgm_tension": ["-c:a", "libmp3lame", "-b:a", "16k"],
 }
+# T-287(D-209·D-210 용량 확보): 합성 SR(SR)과 별개로 mp3 출력 샘플레이트를 낮춤. 효과음 12kHz(고음 에너지 대부분 4.5kHz 이하),
+# BGM 16kHz CBR 16kbps(길이·루프 지점 불변). 예외는 OUT_SR_KEY.
+OUT_SR = {"sfx": 12000, "bgm": 16000}
+OUT_SR_KEY = {k: 8000 for k in ("sfx_chatter", "sfx_cough", "sfx_door_clipboard", "sfx_hey", "sfx_meeting_end", "sfx_suspicion_loop", "sfx_heartbeat", "sfx_pop", "sfx_tap", "sfx_footsteps_1", "sfx_footsteps_2")}  # 4.5kHz 이상 에너지 0.5% 미만인 비전조음
 # D-082(T-147): 오디오 전체 상한 200KB -> 220KB(v3 새 효과음 4종 수용)
 LIMITS = {"sfx": 20 * 1024, "bgm": 300 * 1024, "total": 220 * 1024}
 # 별칭(aliases) rate 허용 범위: Phaser WebAudio/HTML5 공통으로 안전한 구간
@@ -196,9 +200,9 @@ def have_ffmpeg():
     return shutil.which("ffmpeg") is not None
 
 
-def encode(wav, dst, args):
+def encode(wav, dst, args, ar=None):
     cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-fflags", "+bitexact", "-i", wav,
-           "-map_metadata", "-1", "-ac", "1", "-ar", str(SR)] + args + ["-fflags", "+bitexact", "-flags", "+bitexact"]
+           "-map_metadata", "-1", "-ac", "1", "-ar", str(ar or SR)] + args + ["-fflags", "+bitexact", "-flags", "+bitexact"]
     if dst.endswith(".mp3"):
         cmd += ["-id3v2_version", "0", "-write_id3v1", "0"]
     cmd.append(dst)
@@ -341,7 +345,7 @@ def main():
         if ff:
             os.makedirs(os.path.join(OUT, "sfx"), exist_ok=True)
             args = ENCODE["sfx"] if "mp3q" not in c else ["-c:a", "libmp3lame", "-q:a", str(c["mp3q"])]
-            sizes[FMT] = encode(item["wav"], os.path.join(OUT, rel), args)
+            sizes[FMT] = encode(item["wav"], os.path.join(OUT, rel), args, OUT_SR_KEY.get(c["key"], OUT_SR["sfx"]))
             files[FMT] = rel
             if sizes[FMT] > LIMITS["sfx"]:
                 over.append((c["key"], FMT, sizes[FMT]))
@@ -371,7 +375,7 @@ def main():
         rel = "bgm/%s.%s" % (item["key"], FMT)
         if ff:
             os.makedirs(os.path.join(OUT, "bgm"), exist_ok=True)
-            sizes[FMT] = encode(item["wav"], os.path.join(OUT, rel), ENCODE["bgm_" + item["stem"]])
+            sizes[FMT] = encode(item["wav"], os.path.join(OUT, rel), ENCODE["bgm_" + item["stem"]], OUT_SR["bgm"])
             files[FMT] = rel
         manifest["bgm"][bgm_spec["key"]]["stems"][item["stem"]] = {"key": item["key"], "files": files, "durationSec": round(item["dur"], 3), "loop": True}
         bgm_rows.append((item, sizes))
@@ -442,7 +446,7 @@ def write_doc(rows, bgm_rows, bgm_spec, loop_sec, all_tot, aliases):
     tm = 0
     for item, sizes in bgm_rows:
         q = ENCODE["bgm_" + item["stem"]]
-        lines.append("| `%s` | %s | %.2f | O | VBR q%s | %s |" % (item["key"], item["stem"], item["dur"], q[q.index("-q:a") + 1], kb(sizes.get(FMT))))
+        lines.append("| `%s` | %s | %.2f | O | CBR %s | %s |" % (item["key"], item["stem"], item["dur"], q[q.index("-b:a") + 1], kb(sizes.get(FMT))))
         tm += sizes.get(FMT, 0)
     lines.append("| 합계 | | | | | %s |" % kb(tm))
     bgm_table = "\n".join(lines)
