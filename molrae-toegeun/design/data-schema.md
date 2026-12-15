@@ -1473,3 +1473,22 @@ interface TensionTable {
 
 - 이유: T-288 구현에서 16일 이후 INT-01이 상시라 실제 발생이 3일이었음. 새 정적 표는 19일입니다(목표 15~20).
 - 검사기: 합계 15~20일, `skipIfLeaveInterrupts`가 있으면 오류, `int01Guard` 필수 필드를 검사합니다.
+
+### 28-2. T-294 ① 복귀자 재설계·숨소리 교체 (2026-12-15, QA T-292 BUG-059)
+
+| 대상 | 변경 |
+|---|---|
+| `overtimeReturn.startClock` | "18:00" → "17:50" |
+| `overtimeReturn.spawn.entries` | 출구 쪽 우선 `exec_door`·`tour_exec_report`·`meeting_door_w`·`elevator_service_spawn` |
+| `overtimeReturn.spawn.forbidZones` | `exec_wing` 제외(게이트 홀·로비 유지) |
+| `overtimeReturn.destinations` | `tour_water`·`tour_whiteboard`·`tour_desk_memo`(팀 구역) |
+| `overtimeReturn.walker.cone` | range 2→3, gazeMultiplier 0.5→1.0 |
+| `overtimeReturn.byRank` | 사원 {2,0,3}→{3,0,2.5}, 대리 이상 max 0(보류) |
+| `graze.breath.sfx` | `sfx_heartbeat` → `sfx_breath_hold`(T-289). `_sfxRequest` 메모 삭제 |
+
+- 필드 구조는 그대로이고 값만 바꿨습니다. 개발 코드 변경은 필요 없습니다.
+- 대리 이상을 켜려면 직급별 콘 배율(`walker.cone.gazeMultiplierByRank`, 개발 필요)이 있어야 합니다.
+- 검사기
+  - 복귀자 콘: 거리 ≤ 3, 반각 ≤ 25°, 배율 ≤ 팀장
+  - startClock 17:48~18:05, 간격 ≥ 2초
+  - 모든 직급이 0명이면 오류. 켜진 직급끼리만 오를수록 인원 감소 금지

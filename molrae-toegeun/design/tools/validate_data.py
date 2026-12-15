@@ -2392,14 +2392,17 @@ if TEN_:
             x_ = se_.get(side_, {})
             if not (0 <= x_.get("max", -1) <= 3):
                 err(f"tension.overtimeReturn.byRank.{r_}.{side_}.max 0~3(화면 8명·층 12명 상한, D-049)")
-            if x_.get("max", 0) > 0 and (x_.get("intervalSec", 0) < 3 or x_.get("firstAtLateSec", -1) < 0 or x_.get("firstAtLateSec", 0) + (x_["max"] - 1) * x_["intervalSec"] > 20):
-                err(f"tension.overtimeReturn.byRank.{r_}.{side_}: 간격 ≥ 3초, 마지막 복귀 ≤ 18:20(야근 기준 L=20)")
+            if x_.get("max", 0) > 0 and (x_.get("intervalSec", 0) < 2 or x_.get("firstAtLateSec", -1) < 0 or x_.get("firstAtLateSec", 0) + (x_["max"] - 1) * x_["intervalSec"] > 20):
+                err(f"tension.overtimeReturn.byRank.{r_}.{side_}: 간격 ≥ 2초(T-294), 마지막 복귀 ≤ 18:20(야근 기준 L=20)")
         or_max_[r_] = max(se_.get("start", {}).get("max", 0), se_.get("end", {}).get("max", 0))
     if or_max_.get("intern", 0) != 0 or OR_.get("fromDay", 0) < 6:
         err("tension.overtimeReturn: 인턴 주간(1~5일) 제외(fromDay ≥ 6, intern max 0)")
-    for i_ in range(len(RANK_IDS_) - 1):
-        if or_max_.get(RANK_IDS_[i_], 0) > or_max_.get(RANK_IDS_[i_ + 1], 0):
-            err("tension.overtimeReturn: 직급이 오를수록 최대 인원 감소 금지")
+    if sum(or_max_.values()) == 0:
+        err("tension.overtimeReturn: 모든 직급 0명(켜도 효과 없음, BUG-059)")
+    # T-294: 대리 이상 0명 허용(콘 배율 직급별 기능 전 보류). 0이 아닌 직급끼리만 오를수록 감소 금지
+    nz_ = [or_max_.get(r_, 0) for r_ in RANK_IDS_ if or_max_.get(r_, 0) > 0]
+    if any(a_ > b_ for a_, b_ in zip(nz_, nz_[1:])):
+        err("tension.overtimeReturn: 켜진 직급 사이에서 최대 인원 감소 금지")
     SP_ = OR_.get("spawn", {})
     if SP_.get("offscreenOnly") is not True or SP_.get("offscreenMarginTiles", 0) < 1 or not {"gate_hall", "lobby"} <= set(SP_.get("forbidZones", [])):
         err("tension.overtimeReturn.spawn: 화면 밖 생성(여유 ≥ 1칸)·게이트 홀/로비 금지")
@@ -2409,9 +2412,11 @@ if TEN_:
         err("tension.overtimeReturn: 화살표 선행 ≥ 0.6초(예고)")
     if wk_.get("speedTilesPerSec", 99) >= rules["playerSpeedTilesPerSec"]:
         err("tension.overtimeReturn.walker: 속도 < 플레이어(움직이는 플레이어를 뒤에서 따라잡지 않음)")
-    wv5c_ = T["npcs"].get("walkerV5", {}).get("cone", {})
-    if wk_.get("cone", {}).get("range", 9) > wv5c_.get("range", 2) or wk_.get("cone", {}).get("gazeMultiplier", 9) > wv5c_.get("gazeMultiplier", 0.5):
-        err("tension.overtimeReturn.walker.cone: 걷는 동료(walkerV5) 콘 이하(T-220 근거 범위)")
+    tlc_ = next(b_ for b_ in T["bosses"]["bosses"] if b_["id"] == "team_lead")["sim"]
+    if wk_.get("cone", {}).get("range", 9) > 3 or wk_.get("cone", {}).get("gazeMultiplier", 9) > tlc_.get("gazeMultiplier", 1.0) or wk_.get("cone", {}).get("halfAngleDeg", 99) > 25:
+        err("tension.overtimeReturn.walker.cone: 거리 ≤ 3·반각 ≤ 25°·배율 ≤ 팀장(T-294 정면 대면형, 팀장 콘 5칸보다 작게)")
+    if not (hhmm_ := OR_.get("startClock", "18:00")) or not ("17:48" <= hhmm_ <= "18:05"):
+        err("tension.overtimeReturn.startClock: 17:48(퇴근 구간 시작)~18:05")
     if not (OR_.get("caps", {}).get("countsTowardFloorCap") and OR_.get("caps", {}).get("countsTowardScreenCap")):
         err("tension.overtimeReturn.caps: 층·화면 인원 상한에 포함(D-049)")
     spot_ids_ = set()
