@@ -31,6 +31,7 @@
              쪽지 하루 2장·층당 표시 ≤ 3·시설 금지 구역·카운터 동기화 간격·공유 문구 등록).
       T-286: tension.json(플래그 꺼짐·보상/확률 필드 금지·전조 ≥ 0.4/예고 ≥ 0.6·복귀 인원·화면 밖 생성·잠깐만 결정론 발생표·
              스침 판정 불변·점프스케어 가드·숨는 곳 시설 제외(D-087)·확인 여유·들킴 즉시 적발 금지).
+      T-299: tension.json 2차(플래그·공포 톤·어둡게 상한·소음 게이지·엘리베이터 상사 일정·같이 퇴근 가림·절전 구역 제외).
       T-269: live.json(플래그 꺼짐·킬 스위치·보상 필드 금지·변형 손잡이 범위·감사×성격 조합 합산·팀장 전조 ≥ 0.4초·페이크 상한 잘림 집계·
              성격 비율·문구 금칙어(개인 탓·비하)·레이스 판정 무관·리그 별 점수 상한·참가 동의·고자질 동료 경로 필터).
 """
@@ -2550,6 +2551,91 @@ if TEN_:
         if k_ in T.get("fun", {}):
             err(f"fun.json에 {k_} 블록이 함께 있음(tension.json 한 곳에만)")
     TEN_REPORT.append(f"로컬 긴장 {'켜짐' if TEN_.get('enabled') else '꺼짐'} · 복귀 최대 " + "/".join(str(or_max_.get(r_, 0)) for r_ in RANK_IDS_) + f" · 잠깐만 발생 {len(wc_days_)}일(6~64일, " + " ".join(f"{r_} {n_}/{t_}" for r_, (n_, t_) in wc_by_rank_.items() if t_) + f") · 날짜 {wc_days_} · 스침 하루 추가 ≤ {gz_add_:.2f}초 · 숨기 1회 {LM_.get('maxHideSec')}초/하루 {LM_.get('dailyHideSecCap')}초 · 확인 여유 ≥ {CK_.get('minEscapeSec')}초 · 문구 tension.* {sum(1 for k_ in S if k_.startswith('tension.'))}")
+# ── T-299 로컬 긴장 2차 4종(REQ-042, D-213, design/local-tension-spec.md §8~) ──
+if TEN_:
+    NG_, EB_, CW_, PS_ = (TEN_.get(k_, {}) or {} for k_ in ("noiseGauge", "elevatorBoss", "coWalk", "powerSave"))
+    if any(b_.get("enabled") is not False for b_ in (NG_, EB_, CW_, PS_)):
+        err("tension: noiseGauge·elevatorBoss·coWalk·powerSave 기본 false(D-213)")
+    NH_ = FA_.get("noHorror", {})
+    if NH_.get("maxDimAlpha", 1) > 0.35 or not (NH_.get("bossesAlwaysVisible") and NH_.get("conesAlwaysVisible") and NH_.get("noFlicker")):
+        err("tension.fairness.noHorror: 어둡게 ≤ 0.35·상사/콘 항상 보임·깜빡임 금지(REQ-042 ④)")
+    boss_ids_ = {b_["id"] for b_ in T["bosses"]["bosses"]}
+    for b_ in (NG_, EB_, CW_, PS_):
+        if b_.get("fromDay", 0) < 6:
+            err("tension 2차: fromDay ≥ 6(인턴 주간 제외)")
+        for p_, k_, v_ in walk_json(b_):
+            if k_ in ("lineKeys",) and isinstance(v_, list):
+                for s_ in v_:
+                    _fun_text_ok(s_)
+            if isinstance(v_, str) and k_.endswith("Key") and v_.startswith("tension."):
+                _fun_text_ok(v_)
+            if k_ in ("warnSec",) and isinstance(v_, (int, float)) and v_ < MIN_TELL:
+                err(f"tension 2차{p_}: 예고 {v_} < {MIN_TELL}")
+    _horror_ = re.compile(r"귀신|유령|공포|비명|소름|으스스|오싹|괴담|저주")
+    for k_, v_ in S.items():
+        if k_.startswith(("tension.power.", "tension.noise.", "tension.elev.", "tension.cowalk.")) and _horror_.search(v_):
+            err(f"strings.{k_}: 공포 톤 단어 금지(REQ-042)")
+    if len(S.get("tension.elev.stairs", "")) > 6:
+        err("strings.tension.elev.stairs: 버튼 6자 이내")
+    # ① 소음
+    tr_ = NG_.get("trigger", {})
+    if tr_.get("tellSec", 0) < MIN_TELL or tr_.get("fake") is not False or "ceo" in tr_.get("listeners", []) or any(l_ not in boss_ids_ for l_ in tr_.get("listeners", [])):
+        err("tension.noiseGauge.trigger: 전조 ≥ 0.4·페이크 없음·대표님 제외·상사 id")
+    if not (0 < NG_.get("warnAt", 1) < tr_.get("at", 1)) or NG_.get("decayStoppedPerSec", 0) <= 0:
+        err("tension.noiseGauge: 경고 < 발동, 멈추면 감소(정지 = 위장)")
+    full_tiles_ = 1 / max(NG_.get("gainPerTile", 1), 1e-6)
+    if full_tiles_ < 15 or tr_.get("maxPerDay", 9) > 3 or tr_.get("cooldownSec", 0) < 8 or tr_.get("notWithinSecOfOwnLook", 0) < 1.5:
+        err("tension.noiseGauge: 가득 ≥ 15칸·하루 ≤ 3회·쿨다운 ≥ 8초·평소 보기와 ≥ 1.5초 간격")
+    # ② 엘리베이터
+    eo_ = EB_.get("outcomes", {})
+    if EB_.get("tellSec", 0) < MIN_NOTICE_ or any(eo_.get(k_, {}).get("suspicionAdd", 1) != 0 for k_ in ("disguise", "stairs", "walkIn")):
+        err("tension.elevatorBoss: 예고 ≥ 0.6·결과 의심 0(게이트 뒤 로비 안전)")
+    extra_ = max(eo_.get("disguise", {}).get("waitSec", 0), eo_.get("stairs", {}).get("exitSec", 0), eo_.get("walkIn", {}).get("talkSec", 0))
+    er_ = T["fun"].get("elevatorRush", {})
+    if extra_ > er_.get("missedWaitSec", 3.0):
+        err(f"tension.elevatorBoss: 최장 {extra_}초 > 엘리베이터 놓침 대기(판 95초 보호)")
+    if EB_.get("choice", {}).get("disguiseIf") != "stopped_at_door_open":
+        err("tension.elevatorBoss.choice: 위장 = 멈춤")
+    for a_ in EB_.get("actorByDay", []):
+        bd_ = next((b_ for b_ in T["bosses"]["bosses"] if b_["id"] == a_.get("actor")), None)
+        if bd_ is None or a_.get("actor") == "ceo" or a_.get("fromDay", 0) < bd_.get("firstDay", 1):
+            err(f"tension.elevatorBoss.actorByDay: {a_.get('actor')} 상사 id·대표님 금지·데뷔일 이후")
+    es_ = EB_.get("schedule", {}); eb_days_, prev_ = [], False
+    cw_days_ = []
+    for d_ in range(1, 65):
+        rk_ = next((r_["id"] for r_ in T["ranks"]["ranks"] if r_["dayRange"][0] <= d_ and (r_["dayRange"][1] is None or d_ <= r_["dayRange"][1])), None)
+        cs_ = d_ >= ceo_debut_ and (d_ - 1) % 5 == ceo_wd_
+        b_ = d_ >= EB_.get("fromDay", 6) and fmix32(fnv1a32(es_.get("seedFormat", "elevboss-{day}").replace("{day}", str(d_)))) % 10 < es_.get("onIfModTen", {}).get(rk_, 0)
+        on_ = b_ and not (es_.get("skipIfWaitCallDay") and d_ in wc_days_) and not (es_.get("skipOnCeoDay") and cs_) and not (prev_ and es_.get("noConsecutiveDays"))
+        prev_ = on_
+        if on_:
+            eb_days_.append(d_)
+        cs2_ = CW_.get("schedule", {})
+        if d_ >= CW_.get("fromDay", 7) and fmix32(fnv1a32(cs2_.get("seedFormat", "cowalk-{day}").replace("{day}", str(d_)))) % 10 < cs2_.get("onIfModTen", 0) and not (cs2_.get("skipOnCeoDay") and cs_):
+            cw_days_.append(d_)
+    if set(eb_days_) & set(wc_days_):
+        err("tension.elevatorBoss: 잠깐만 날과 겹침")
+    if not (8 <= len(eb_days_) <= 20) or not (12 <= len(cw_days_) <= 30):
+        err(f"tension 2차: 엘리베이터 상사 {len(eb_days_)}일(8~20)·같이 퇴근 {len(cw_days_)}일(12~30) 범위 밖(6~64일)")
+    # ③ 같이 퇴근
+    acc_ = next((n_ for n_ in T["npcs"]["npcs"] if n_["id"] == CW_.get("companion")), None)
+    if acc_ is None or CW_.get("fromDay", 0) < (acc_.get("firstDay") or 1):
+        err("tension.coWalk.companion: npcs id·등장일 이후")
+    cv_ = CW_.get("cover", {})
+    if cv_.get("renderEqualsJudgement") is not True or cv_.get("followMaxTiles", 9) > 1.5:
+        err("tension.coWalk.cover: 보이는 것 = 판정·따라가기 ≤ 1.5칸")
+    if not (1.5 <= CW_.get("speedTilesPerSec", 0) < rules["playerSpeedTilesPerSec"]) or CW_.get("chat", {}).get("warnSec", 0) < MIN_TELL:
+        err("tension.coWalk: 동료 속도 1.5~플레이어 미만(느림이 대가)·말 걸기 예고 ≥ 0.4")
+    # ④ 절전
+    if PS_.get("dimAlpha", 1) > NH_.get("maxDimAlpha", 0.35) or PS_.get("fadeSec", 0) < 0.5:
+        err("tension.powerSave: 어둡게 ≤ maxDimAlpha·페이드 ≥ 0.5초(번쩍임 금지)")
+    if not ({"gate_hall", "lobby", "team"} | fac_zones_) <= set(PS_.get("excludeZones", [])) or set(PS_.get("zonePool", [])) & set(PS_.get("excludeZones", [])):
+        err("tension.powerSave: 게이트 홀·로비·팀·성별 시설 제외(D-087), 후보와 제외 겹침 금지")
+    if PS_.get("coneRangeReduceTiles", 9) > 1 or PS_.get("minConeRange", 0) < 2:
+        err("tension.powerSave: 콘 −1칸 이하·최소 2칸")
+    if PS_.get("sensor", {}).get("onAfterMovingSec", 0) < 0.4:
+        err("tension.powerSave.sensor: 센서등 켜짐 ≥ 0.4초(예고)")
+    TEN_REPORT.append(f"2차 · 소음 가득 {full_tiles_:.0f}칸 · 엘리베이터 상사 {len(eb_days_)}일 {eb_days_} · 같이 퇴근 {len(cw_days_)}일 · 절전 어둡게 {PS_.get('dimAlpha')} · 문구 tension.* {sum(1 for k_ in S if k_.startswith('tension.'))}")
 # ── T-259 출시 플래그(켬 상태 전제) + 등급 표시 ──
 LAUNCH_REPORT = []
 SRV_ = T.get("server", {})

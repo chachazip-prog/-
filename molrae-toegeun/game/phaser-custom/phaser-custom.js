@@ -48,7 +48,19 @@ import RectangleFactory from 'phaser/src/gameobjects/shape/rectangle/RectangleFa
 import BitmapTextFactory from 'phaser/src/gameobjects/bitmaptext/static/BitmapTextFactory.js';
 import RenderTextureFactory from 'phaser/src/gameobjects/rendertexture/RenderTextureFactory.js';
 
-import Input from 'phaser/src/input/index.js';
+// T-300: input/index.js 대신 필요한 것만(키보드·게임패드 플러그인 제외: this.input.keyboard·gamepad 미사용.
+// 키보드 플러그인은 require 시 InputPluginCache에 등록되므로 빼면 scene.input.keyboard가 없다. 개발용 키 입력은 window 이벤트 사용)
+import InputConst from 'phaser/src/input/const.js';
+import CreatePixelPerfectHandler from 'phaser/src/input/CreatePixelPerfectHandler.js';
+import CreateInteractiveObject from 'phaser/src/input/CreateInteractiveObject.js';
+import InputEvents from 'phaser/src/input/events/index.js';
+import InputManager from 'phaser/src/input/InputManager.js';
+import InputPlugin from 'phaser/src/input/InputPlugin.js';
+import InputPluginCache from 'phaser/src/input/InputPluginCache.js';
+import Mouse from 'phaser/src/input/mouse/index.js';
+import Pointer from 'phaser/src/input/Pointer.js';
+import Touch from 'phaser/src/input/touch/index.js';
+const Input = Extend(false, { CreatePixelPerfectHandler, CreateInteractiveObject, Events: InputEvents, InputManager, InputPlugin, InputPluginCache, Mouse, Pointer, Touch }, InputConst);
 
 // 로더 파일형(this.load.xxx): require 순간 FileTypesManager.register로 등록됨
 import AtlasJSONFile from 'phaser/src/loader/filetypes/AtlasJSONFile.js';
