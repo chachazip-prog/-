@@ -36,9 +36,9 @@ function check(name: string, ok: boolean, detail = ''): void {
 }
 
 /** 단순 봇: 미션을 순서대로 하고, 전조·시선이 보이면 멈추고, 끝나면 자리로, 퇴근은 게이트까지 */
-function play(day: number, seed?: string, opts: { continueOnce?: boolean; skipCeo?: boolean; workBeforeMission?: number } = {}): { sim: DaySim; log: string[] } {
+function play(day: number, seed?: string, opts: { continueOnce?: boolean; skipCeo?: boolean; workBeforeMission?: number; build?: BuildOptions } = {}): { sim: DaySim; log: string[] } {
   const warnings: string[] = [];
-  const content = buildDayContent(tables as Tables, day, warnings, BUILD);
+  const content = buildDayContent(tables as Tables, day, warnings, opts.build ?? BUILD);
   const sim = new DaySim(content, { view: VIEW, ...(opts.skipCeo ? { skipCeoVisit: true } : {}) }, seed);
   const log: string[] = [...warnings.map((w) => `warn ${w}`)];
   const bot = new PadBot(sim, { workBeforeMission: opts.workBeforeMission ?? 0.5 });
@@ -104,13 +104,23 @@ function featureChecks(): void {
 /** T-288 켬 상태 점검: 일차별 ①② 측정값 한 줄 + 공정성 불변식 */
 function tensionChecks(maxDay: number): void {
   const days = waitCallDays(tables as Tables, 6, 64);
-  // 검사기 표(design/local-tension-spec.md §2-1) = 해시 일정 − 수작업 날 INT-01·INT-11 생략. 여기 일정은 생략 전이라 검사기 표를 포함해야 함
-  const SPEC = [7, 9, 11, 17, 19, 24, 26, 29, 35, 38, 40, 42, 45, 48, 50, 52, 55, 58, 62];
-  const extra = days.filter((d) => !SPEC.includes(d));
-  const skipped = extra.every((d) => buildDayContent(tables as Tables, d, [], BUILD).interrupts.some((i) => i.phase === 'leave' && (i.id === 'INT-01' || i.id === 'INT-11')));
-  check('② 해시 일정 ⊇ 검사기 표, 나머지는 INT-01·11 생략일', SPEC.every((d) => days.includes(d)) && skipped, `일정 ${days.join(',')} / 추가 ${extra.join(',') || '없음'}`);
-  const live = days.filter((d) => !!buildDayContent(tables as Tables, d, [], BUILD).localTension?.waitCall);
-  console.log(`   ② 런타임 생략 반영 후 실제 발생일(6~64): ${live.join(',') || '없음'}`);
+  // T-291 검사기 표(design/local-tension-spec.md §2-1, 정기 대표님 날은 일정에서 빠짐)
+  const SPEC = [7, 9, 11, 15, 17, 19, 24, 26, 29, 31, 34, 36, 40, 42, 45, 49, 51, 55, 62];
+  check('② 해시 일정 = 검사기 표(6~64일)', days.join(',') === SPEC.join(','), days.join(','));
+  // 6~64일 실제 발생·생략 사유(봇 1판씩)
+  const why: Record<string, number> = {};
+  const live: number[] = [];
+  let viol = 0, again = 0;
+  for (const d of days) {
+    const st = play(d).sim.localTensionStats?.waitCall;
+    const k = st?.outcome ?? 'none';
+    why[k] = (why[k] ?? 0) + 1;
+    if (k === 'called') live.push(d);
+    viol += st?.int01Violations ?? 0;
+    if (st?.callAgain) again++;
+  }
+  console.log(`   ② 6~64일 실제 발생 ${live.length}일(${live.join(',')}) / 사유 ${JSON.stringify(why)} / 재호출 문구 ${again}일`);
+  check('② 잠깐만 중·해소 3초 안 INT-01 시작 0건', viol === 0, String(viol));
   let calls = 0;
   for (let d = 1; d <= maxDay; d++) {
     const c = buildDayContent(tables as Tables, d, [], BUILD);
@@ -121,12 +131,21 @@ function tensionChecks(maxDay: number): void {
     const o = st.overtime, w = st.waitCall;
     if (w?.triggered) calls++;
     console.log(`   ${d}일차 ${c.rankId} ①${o ? ` 계획 ${o.planned} 예고 ${o.announced} 생성 ${o.spawned} 생략(층${o.skipCapFloor}/화면${o.skipCapScreen}/화면안${o.skipOnscreen}/도착지${o.skipNoDest}/게이트${o.skipGate}) 선행 ${o.leads.map((x) => x.toFixed(2)).join(',') || '-'} 시선 ${o.gazeSec.toFixed(2)}초` : ' 없음'}`
-      + ` ②${w ? ` 호출 ${w.triggered ? 'O' : 'X'} 선택 ${w.choice ?? '-'} 예고→선택 ${w.tellToDecideSec?.toFixed(2) ?? '-'} 취소 ${w.cancel ?? '-'} 화면밖 ${w.callerOffscreen ?? '-'} 돌파후게이트 ${w.gateFirstAfterDash ?? '-'}` : ' 없음'} 결과 ${r.sim.result?.outcome}`);
+      + ` ③${st.graze ? ` 스침 ${st.graze.count}(쿨${st.graze.skipCooldown}/상한${st.graze.skipCap}/연출중${st.graze.skipBlocked}) +${st.graze.extraRealSec.toFixed(2)}초` : ' 없음'}`
+      + ` ②${w ? ` ${w.outcome ?? '-'} 호출 ${w.triggered ? 'O' : 'X'} 선택 ${w.choice ?? '-'} 예고→선택 ${w.tellToDecideSec?.toFixed(2) ?? '-'} 취소 ${w.cancel ?? '-'} 화면밖 ${w.callerOffscreen ?? '-'} 돌파후게이트 ${w.gateFirstAfterDash ?? '-'}` : ' 없음'} 결과 ${r.sim.result?.outcome}`);
     if (o) {
       check(`${d}일차 ① 화면 안 생성 0·상한 위반 0`, o.spawnInsideMargin === 0 && o.capViolations === 0);
       check(`${d}일차 ① 화살표 선행 ≥ 0.6초`, o.leads.every((x) => x >= 0.6 - 1e-9), o.leads.map((x) => x.toFixed(2)).join(','));
     }
     if (w?.tellToDecideSec !== null && w?.tellToDecideSec !== undefined) check(`${d}일차 ② 예고→선택 ≥ 0.6초`, w.tellToDecideSec >= 0.6 - 1e-9);
+    if (st.graze) {
+      const gz = st.graze;
+      check(`${d}일차 ③ 쿨다운·하루 상한`, gz.count <= 5 && gz.at.every((x, i) => i === 0 || x - gz.at[i - 1]! >= 5 - 1e-9));
+      // ③ 판정 불변: ③만 켠 판 = 끈 판(결과·지문 동일)
+      const g = play(d, undefined, { build: { localTension: ['graze'] } }), off = play(d, undefined, { build: {} });
+      check(`${d}일차 ③만 켬 = 끔(판정·결과·점수 불변)`, g.sim.floor.fingerprint() === off.sim.floor.fingerprint() && JSON.stringify(g.sim.result) === JSON.stringify(off.sim.result),
+        `스침 ${g.sim.localTensionStats?.graze?.count ?? 0}`);
+    }
     const again = play(d);
     check(`${d}일차 켬 결정성`, again.sim.floor.fingerprint() === r.sim.floor.fingerprint() && JSON.stringify(again.sim.result) === JSON.stringify(r.sim.result)
       && JSON.stringify(again.sim.localTensionStats) === JSON.stringify(st));

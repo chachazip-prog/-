@@ -6,11 +6,13 @@ import { HUD_TOP_PX, LOGICAL_HEIGHT, LOGICAL_WIDTH, deckBottomPx } from '../conf
 import { color } from '../render/palette';
 import { ATLAS_KEY } from '../render/sprites';
 import { TILE } from '../render/tilemap';
+import { addPixelText, placeText, setPixelText, type UIText } from '../ui/pixelText';
 
 /**
  * T-288 로컬 긴장 ①② 연출(design/local-tension-spec.md §1·§2). 판정은 DaySim(core/day/localTension.ts), 여기는 그리기·소리만. 새 그림 0.
  * - ① 예고·화면 밖 복귀자 = 회색 가장자리 화살표(기존 edge_boss 프레임에 회색 칠, 걷는 동료와 같은 방식) + 발소리(볼륨 데이터, 좌우 패닝)
  * - ② 부르는 사람이 화면 밖이면 그쪽 가장자리 화살표 맥동 + 부름 문구 토스트, sfx_hey
+ * - ③ 스침(T-293): 표시 시간 0.6배 슬로(판정은 고정 스텝 그대로) + 줌 1.06(플레이어 기준, '동작 줄이기'면 끔) + 숨소리 페이드 인 + 머리 위 캡션
  * 이 객체는 content.localTension이 있는 판에서만 만들어진다(꺼진 판 = 생성 안 함).
  */
 const ARROW_MARGIN = 9;
@@ -26,9 +28,19 @@ export class LocalTensionFx {
   private t = 0;
   private footAt = 0;
   private footLeft = 0;
+  // ③ 스침
+  private slowLeft = 0;
+  private zoomAge = -1;
+  private caption: UIText | null = null;
+  private captionLeft = 0;
+  private readonly reduceMotion: boolean;
 
-  constructor(scene: Phaser.Scene, private readonly sim: DaySim, private readonly offsetX: () => number,
-    private readonly cameraLeft: () => number, private readonly cameraTop: () => number, private readonly toast: (text: string, sec?: number) => void) {
+  constructor(private readonly scene: Phaser.Scene, private readonly sim: DaySim, private readonly offsetX: () => number,
+    private readonly cameraLeft: () => number, private readonly cameraTop: () => number, private readonly toast: (text: string, sec?: number) => void,
+    private readonly playerPos: () => { x: number; y: number }) {
+    let rm = false;
+    try { rm = typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { rm = false; }
+    this.reduceMotion = rm;
     for (let i = 0; i < ARROW_POOL; i++) this.arrows.push(scene.add.image(0, 0, ATLAS_KEY, 'edge_boss/down_2').setScrollFactor(0).setDepth(9000).setVisible(false));
   }
 
@@ -43,8 +55,46 @@ export class LocalTensionFx {
     } else if (e.type === 'waitCall' && e.stage === 'call' && lt.waitCall) {
       const w = lt.waitCall;
       if (audio.knows(w.tellSfx)) audio.sfx(w.tellSfx, Math.min(lt.fairness.maxSfxVolume, 0.5));
-      if (e.offscreen && w.callKey && str.has(w.callKey)) this.toast(str.t(w.callKey), w.tellSec + w.decideSec);
+      const ck = e.again ? w.int01.recentCallKey : w.callKey;
+      if (e.offscreen && ck && str.has(ck)) this.toast(str.t(ck), w.tellSec + w.decideSec);
+    } else if (e.type === 'graze' && lt.graze) {
+      const g = lt.graze;
+      this.slowLeft = g.slowMoSec;
+      if (!(g.respectReduceMotion && this.reduceMotion) && g.zoomScale > 1) this.zoomAge = 0;
+      // 숨소리: sfx_breath_hold가 매니페스트에 있으면 그것(사양 §3 '생기면 교체'), 없으면 데이터 sfx
+      const sfx = audio.knows('sfx_breath_hold') ? 'sfx_breath_hold' : g.breathSfx;
+      audio.sfxFade(sfx, g.breathVolume, g.breathFadeInSec);
+      // 무음 짝(visualCues.alwaysOn): 머리 위 캡션
+      if (g.captionKey && str.has(g.captionKey)) {
+        if (!this.caption) this.caption = addPixelText(this.scene, 0, 0, '', { role: 'label', color: color('outline') }).setDepth(8000);
+        setPixelText(this.caption, str.t(g.captionKey));
+        this.captionLeft = g.captionSec;
+      }
     }
+  }
+
+  /** ③ 표시 시간 배율(슬로). 씬이 sim.timeScale·fun.timeScale과 작은 쪽을 쓴다. 판정 무관 */
+  get timeScale(): number {
+    const g = this.sim.content.localTension?.graze;
+    return g && this.slowLeft > 0 ? g.slowMoScale : 1;
+  }
+
+  /** ③ 줌(들어가기 → 슬로 동안 유지 → 나오기). 플레이어 화면 위치를 줌 원점으로 */
+  private zoomStep(dt: number): void {
+    const g = this.sim.content.localTension?.graze;
+    const cam = this.scene.cameras.main;
+    if (!g || this.zoomAge < 0) return;
+    this.zoomAge += dt;
+    const a = this.zoomAge, hold = Math.max(g.zoomInSec, g.slowMoSec);
+    let z: number;
+    if (a < g.zoomInSec) z = 1 + (g.zoomScale - 1) * (a / g.zoomInSec);
+    else if (a < hold) z = g.zoomScale;
+    else if (a < hold + g.zoomOutSec) z = g.zoomScale - (g.zoomScale - 1) * ((a - hold) / g.zoomOutSec);
+    else { z = 1; this.zoomAge = -1; }
+    const p = this.playerPos();
+    cam.setOrigin(Phaser.Math.Clamp((p.x - cam.scrollX) / cam.width, 0, 1), Phaser.Math.Clamp((p.y - cam.scrollY) / cam.height, 0, 1));
+    cam.setZoom(z);
+    if (z === 1) cam.setOrigin(0.5, 0.5);
   }
 
   /** 화면 좌표(가장자리) 화살표: 위·아래(가로 스크롤 층은 좌우도) */
@@ -71,6 +121,14 @@ export class LocalTensionFx {
 
   sync(dt: number, overlayOn: boolean): void {
     this.t += dt;
+    if (this.slowLeft > 0) this.slowLeft = Math.max(0, this.slowLeft - dt);
+    this.zoomStep(dt);
+    if (this.caption) {
+      this.captionLeft -= dt;
+      const p = this.playerPos();
+      this.caption.setVisible(this.captionLeft > 0 && !overlayOn);
+      if (this.captionLeft > 0) placeText(this.caption, p.x, p.y - 24, 0.5, 1);
+    }
     const sim = this.sim, rt = sim.localTension, def = sim.content.localTension;
     let n = 0;
     if (rt && def && !overlayOn && (sim.phase === 'leave')) {
@@ -103,6 +161,8 @@ export class LocalTensionFx {
   }
 
   destroy(): void {
+    if (this.zoomAge >= 0) { this.scene.cameras.main.setZoom(1); this.scene.cameras.main.setOrigin(0.5, 0.5); }
+    this.caption?.destroy();
     for (const a of this.arrows) a.destroy();
     this.arrows = [];
   }

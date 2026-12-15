@@ -357,7 +357,7 @@ export class GameScene extends Phaser.Scene {
     this.tensionFx?.destroy();
     this.tensionFx = new TensionFx(this, this.sim, () => this.offsetX, () => this.cameraLeft(), (t, sec) => this.showToast(t, sec));
     this.ltFx?.destroy();
-    this.ltFx = content.localTension ? new LocalTensionFx(this, this.sim, () => this.offsetX, () => this.cameraLeft(), () => this.cameraTop(), (t, sec) => this.showToast(t, sec)) : null;
+    this.ltFx = content.localTension ? new LocalTensionFx(this, this.sim, () => this.offsetX, () => this.cameraLeft(), () => this.cameraTop(), (t, sec) => this.showToast(t, sec), () => ({ x: this.player.x, y: this.player.y })) : null;
     this.ownedTitles = null;
     if (content.fun?.titles) void loadTitles(getPlatform().storage).then((v) => { this.ownedTitles = v; });
     for (let i = 0; i < 96; i++) this.routeDots.push({ img: this.img(0, 0, 'dot/hint').setDepth(D.path).setVisible(false) });
@@ -600,7 +600,7 @@ export class GameScene extends Phaser.Scene {
     this.t += dt;
     // 튜토리얼 슬로모(표시 시간만 늦춤, 판정은 같은 고정 스텝)
     // T-199 F2 세이프 슬로모도 같은 방식(표시 시간 배율, 작은 쪽). 소리는 원래 속도
-    const scale = Math.min(this.sim.timeScale, this.fun.timeScale);
+    const scale = Math.min(this.sim.timeScale, this.fun.timeScale, this.ltFx?.timeScale ?? 1);
     // T-205 F8: 추궁 중에도 판은 진행 호출(판 자체가 멈추고 고르기 제한 시간만 흐름, 슬로모 없음)
     const run = this.overlay === 'none' || this.overlay === 'excuse';
     const sc = this.overlay === 'excuse' ? 1 : scale;

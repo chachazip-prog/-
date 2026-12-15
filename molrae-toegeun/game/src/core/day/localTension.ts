@@ -1,6 +1,6 @@
 /**
  * T-288 로컬 긴장 요소(REQ-041, D-211, design/local-tension-spec.md) — 렌더링 무관 순수 TS.
- * 1단계: ① 조여오는 퇴근 시간(overtimeReturn) ② 막판 '잠깐만!'(waitCall). ③④는 다음 단계(정의 없음).
+ * ① 조여오는 퇴근 시간(overtimeReturn) ② 막판 '잠깐만!'(waitCall, T-291 int01Guard) ③ 아슬아슬 연출(graze, T-293: 판정 불변, 여기선 감지·횟수만). ④는 다음 단계.
  * 데이터(tension.json)는 content/tensionRules.ts가 읽어 DayContent.localTension으로 넘긴다. 없으면 이 모듈은 아무것도 하지 않음.
  *
  * 결정론: 판 RNG(FloorSim.rng)를 쓰지 않는다. 회차별 입구·도착지 추첨값은 빌드 때 시드 'day-{day}-overtime'으로 확정되고,
@@ -17,6 +17,8 @@ import type { FloorSim } from '../floorSim';
 import type { ConeState, NpcDef, PatrolNpc } from '../patrol';
 import { createRng, type Rng } from '../rng';
 import { findPath } from '../pathfinding';
+import { canSee } from '../vision';
+import type { GridMap } from '../grid';
 
 // ── 정의(로더 출력) ─────────────────────────────────────
 
@@ -27,6 +29,8 @@ export interface TensionFairness {
   readonly stopIsDisguise: boolean;
   readonly fakeCap: number;
   readonly maxSfxVolume: number;
+  readonly minSfxFadeInSec: number;
+  readonly maxZoom: number;
 }
 
 /** ① 회차 하나(빌드 때 확정) */
@@ -98,12 +102,44 @@ export interface WaitCallDef {
   readonly dashCallerLineKey: string | null;
   readonly hintKey: string | null;
   readonly callKey: string | null;
+  /** 무작위 대표님 날(실행 중 생략). 정기 순시 날은 일정에서 이미 빠짐 */
+  readonly skipCeo: boolean;
+  /** T-291 INT-01(팀장 말걸기)과 같은 날 규칙 */
+  readonly int01: {
+    readonly deferWhileActive: boolean;
+    readonly afterMinGapSec: number;
+    readonly recentSec: number;
+    readonly recentCallKey: string | null;
+    readonly blockedDuringAndAfterSec: number;
+  };
+}
+
+/** ③ 아슬아슬 연출(판정·점수·결과 불변). 런타임은 감지·횟수만, 슬로·줌·소리는 씬 */
+export interface GrazeDef {
+  readonly edgeDistTiles: number;
+  /** 액터 id + 'walker'(걷는 동료) + 'returnee'(① 복귀자) */
+  readonly sources: readonly string[];
+  readonly slowMoScale: number;
+  readonly slowMoSec: number;
+  readonly zoomScale: number;
+  readonly zoomInSec: number;
+  readonly zoomOutSec: number;
+  readonly respectReduceMotion: boolean;
+  readonly breathSfx: string;
+  readonly breathVolume: number;
+  readonly breathFadeInSec: number;
+  readonly captionKey: string | null;
+  readonly captionSec: number;
+  readonly cooldownSec: number;
+  readonly maxPerDay: number;
+  readonly skipIfFunSafeWithinSec: number;
 }
 
 export interface LocalTensionDef {
   readonly fairness: TensionFairness;
   readonly overtimeReturn?: OvertimeReturnDef;
   readonly waitCall?: WaitCallDef;
+  readonly graze?: GrazeDef;
 }
 
 // ── 이벤트·통계(QA) ─────────────────────────────────────
@@ -114,10 +150,15 @@ export type LtEvent =
   | { t: number; type: 'overtime'; stage: 'skip'; slot: number; reason: 'cap_floor' | 'cap_screen' | 'onscreen' | 'nodest' | 'gate' }
   | { t: number; type: 'overtime'; stage: 'onscreen'; slot: number; npc: string; leadSec: number }
   | { t: number; type: 'overtime'; stage: 'arrive' | 'seated'; slot: number; npc: string }
-  | { t: number; type: 'waitCall'; stage: 'call'; npc: string; actor: string; offscreen: boolean }
+  | { t: number; type: 'waitCall'; stage: 'call'; npc: string; actor: string; offscreen: boolean; again: boolean }
   | { t: number; type: 'waitCall'; stage: 'decide'; npc: string; sinceCallSec: number }
   | { t: number; type: 'waitCall'; stage: 'disguise' | 'dash' | 'done'; npc: string }
-  | { t: number; type: 'waitCall'; stage: 'cancel'; reason: 'band' | 'nocaller' | 'gate' };
+  | { t: number; type: 'waitCall'; stage: 'cancel'; reason: WaitSkip }
+  /** ③ 스침(연출 전용, 판정 무관) */
+  | { t: number; type: 'graze'; npc: string; dist: number; nth: number };
+
+/** ② 그날 호출이 없었던 이유 */
+export type WaitSkip = 'ceo' | 'nocaller' | 'band' | 'band_int01' | 'gate' | 'unreached';
 
 export interface LtStats {
   overtime?: {
@@ -142,14 +183,35 @@ export interface LtStats {
     gazeTopSec: number;
   };
   waitCall?: {
+    /** 일정상 켜진 날(정의가 있으면 true) */
+    scheduled: boolean;
     triggered: boolean;
+    /** 실제 결과: 'called' 또는 생략 사유 */
+    outcome: 'called' | WaitSkip | null;
+    /** INT-01 진행 중·직후라 띠 안에서 미룬 시간(초) */
+    int01DeferSec: number;
+    /** 같은 사람이 8초 안에 INT-01로 말해 재호출 문구를 씀 */
+    callAgain: boolean;
+    /** 잠깐만! 진행 중·해소 뒤 차단 시간 안에 INT-01 말걸기가 시작된 횟수 — 0이어야 함 */
+    int01Violations: number;
     choice: 'disguise' | 'dash' | null;
     /** 예고 시작 → 선택 창 시작(초). 선택 창 없이 게이트에 닿으면 null */
     tellToDecideSec: number | null;
-    cancel: 'band' | 'nocaller' | 'gate' | null;
+    cancel: WaitSkip | null;
     callerOffscreen: boolean | null;
     /** 돌파 뒤 첫 게이트 시도 결과 */
     gateFirstAfterDash: 'pass' | 'fail' | null;
+  };
+  graze?: {
+    count: number;
+    /** 띠에 들어왔지만 연출 안 함: 쿨다운·하루 상한·다른 연출 중 */
+    skipCooldown: number;
+    skipCap: number;
+    skipBlocked: number;
+    /** 추가 실제 시간 합(초) = Σ slowMoSec × (1 − slowMoScale) */
+    extraRealSec: number;
+    /** 연출 시각(판 시간) */
+    at: number[];
   };
 }
 
@@ -175,11 +237,41 @@ export interface LtHost {
   turningThreat(): boolean;
   /** 호출에 쓸 수 없는 인물(회의·응대·말걸기·순시 대본 중) */
   unavailable(npc: PatrolNpc): boolean;
+  /** 이 인물의 말걸기가 INT-01(팀장 말걸기)인가 */
+  int01Npc(npc: PatrolNpc): boolean;
+  /** ③ 위장 정착(손 뗀 정지 + 안착) */
+  playerSettledStill(): boolean;
+  /** ③ 다른 연출·입력 중이라 스침 연출 금지(튜토리얼 슬로·게이트·적발·추궁·말걸기·인사 QTE) */
+  grazeBlocked(): boolean;
+  /** ③ 마지막 fun.safe 연출 시각(없으면 −∞) */
+  lastSafeAt(): number;
+  inPlay(): boolean;
   push(e: LtEvent | { t: number; type: 'say'; npc: string; key: string; sec: number } | { t: number; type: 'toast'; key: string }): void;
   hint(key: string): void;
 }
 
 const ROLE = 'returnee';
+/** ③ 콘 가장자리 거리 근사: 반지름 단계 × 방향 수(판정 아님, 연출 조건) */
+const GRAZE_RINGS = 4;
+const GRAZE_DIRS = 16;
+
+/**
+ * ③ 점 target에서 실제 콘 영역(가림 반영)까지 거리 근사(칸). 콘 안 = 0, maxDist 안에 없으면 Infinity.
+ * [근사] maxDist를 GRAZE_RINGS 단계로 나눈 원 위 GRAZE_DIRS 점을 canSee로 검사(판정과 같은 함수)
+ */
+export function coneEdgeDist(map: GridMap, npc: PatrolNpc, target: { x: number; y: number }, maxDist: number): number {
+  const c = npc.cone;
+  if (Math.hypot(target.x - npc.x, target.y - npc.y) > c.range + maxDist + 1e-9) return Infinity;
+  if (canSee(map, npc.pos, npc.facing, c, target)) return 0;
+  for (let r = 1; r <= GRAZE_RINGS; r++) {
+    const d = (maxDist * r) / GRAZE_RINGS;
+    for (let k = 0; k < GRAZE_DIRS; k++) {
+      const a = (k / GRAZE_DIRS) * Math.PI * 2;
+      if (canSee(map, npc.pos, npc.facing, c, { x: target.x + Math.cos(a) * d, y: target.y + Math.sin(a) * d })) return d;
+    }
+  }
+  return Infinity;
+}
 const SAY_SEC = 1.6;
 
 export function isReturnee(npc: PatrolNpc): boolean { return npc.def.role === ROLE; }
@@ -214,6 +306,14 @@ export class LocalTensionRuntime {
   private wcGateHit = false;
   private wcEnteredBand = false;
   private gateMulLeft = 0;
+  private wcDoneAt = -Infinity;
+  private wcInt01Deferred = false;
+  private int01LastAt = -Infinity;
+  private int01LastActor: string | null = null;
+  private int01Was = false;
+  // ③ 상태
+  private grazeBand = new Map<PatrolNpc, boolean>();
+  private grazeLastAt = -Infinity;
 
   constructor(readonly def: LocalTensionDef, private readonly host: LtHost) {
     if (def.overtimeReturn) {
@@ -222,7 +322,21 @@ export class LocalTensionRuntime {
         spawnInsideMargin: 0, capViolations: 0, leads: [], arrived: 0, gazeSec: 0, gazeTopSec: 0,
       };
     }
-    if (def.waitCall) this.stats.waitCall = { triggered: false, choice: null, tellToDecideSec: null, cancel: null, callerOffscreen: null, gateFirstAfterDash: null };
+    if (def.waitCall) {
+      this.stats.waitCall = {
+        scheduled: true, triggered: false, outcome: null, int01DeferSec: 0, callAgain: false, int01Violations: 0,
+        choice: null, tellToDecideSec: null, cancel: null, callerOffscreen: null, gateFirstAfterDash: null,
+      };
+      if (def.waitCall.skipCeo) { this.wc = 'off'; this.stats.waitCall.outcome = 'ceo'; this.stats.waitCall.cancel = 'ceo'; }
+    }
+    if (def.graze) this.stats.graze = { count: 0, skipCooldown: 0, skipCap: 0, skipBlocked: 0, extraRealSec: 0, at: [] };
+  }
+
+  /** ② 잠깐만! 진행 중 + 해소 뒤 N초: INT-01 새 말걸기 시작 금지(DaySim.talkAllowed) */
+  get blocksInt01(): boolean {
+    if (!this.def.waitCall) return false;
+    if (this.wc === 'tell' || this.wc === 'decide' || this.wc === 'talk' || this.wc === 'dash') return true;
+    return this.wc === 'done' && this.host.time() - this.wcDoneAt < this.def.waitCall.int01.blockedDuringAndAfterSec - 1e-9;
   }
 
   // ── DaySim 훅 ─────────────────────────────────────────
@@ -242,15 +356,24 @@ export class LocalTensionRuntime {
     if (w && w.gateFirstAfterDash === null) w.gateFirstAfterDash = hit ? 'pass' : 'fail';
   }
 
+  /** 판 종료: 호출 띠에 닿기 전에 끝난 날(적발·야근 등)을 생략 사유 'unreached'로 기록(이벤트 없음) */
+  onEnd(): void {
+    const w = this.stats.waitCall;
+    if (w && w.outcome === null) { w.outcome = 'unreached'; w.cancel = 'unreached'; }
+  }
+
   /** 이어하기: 진행 중이던 호출 정리(복귀자는 그대로) */
   onContinue(): void {
     if (this.wc === 'tell' || this.wc === 'decide' || this.wc === 'talk' || this.wc === 'dash') this.finishWait();
+    const w = this.stats.waitCall;
+    if (w && w.outcome === 'unreached' && this.wc === 'idle') { w.outcome = null; w.cancel = null; }
   }
 
   /** 퇴근 구간 시작 1회 */
   onLeaveStart(): void {
     const ot = this.def.overtimeReturn;
     if (ot && ot.slots.length > 0 && ot.tutorialKey) this.host.hint(ot.tutorialKey);
+    if (this.def.waitCall?.skipCeo) this.host.push({ t: this.host.time(), type: 'waitCall', stage: 'cancel', reason: 'ceo' });
   }
 
   ownsNpc(npc: PatrolNpc): boolean { return isReturnee(npc); }
@@ -279,6 +402,7 @@ export class LocalTensionRuntime {
   // ── 진행 ─────────────────────────────────────────────
 
   step(dt: number): void {
+    if (this.def.graze && this.host.inPlay()) this.grazeStep();
     if (!this.host.inLeave()) return;
     if (this.def.overtimeReturn) this.overtimeStep(dt);
     if (this.def.waitCall) this.waitStep(dt);
@@ -472,9 +596,10 @@ export class LocalTensionRuntime {
 
   // ── ② 막판 '잠깐만!' ─────────────────────────────────
 
-  private cancelWait(reason: 'band' | 'nocaller' | 'gate'): void {
+  private cancelWait(reason: WaitSkip): void {
     this.wc = 'off';
     this.stats.waitCall!.cancel = reason;
+    this.stats.waitCall!.outcome = reason;
     this.host.push({ t: this.host.time(), type: 'waitCall', stage: 'cancel', reason });
   }
 
@@ -482,6 +607,7 @@ export class LocalTensionRuntime {
     if (this.wc === 'dash') this.host.floor.extraSpeedMul = 1;
     if (this.wcNpc) this.host.push({ t: this.host.time(), type: 'waitCall', stage: 'done', npc: this.wcNpc.def.id });
     this.wc = 'done';
+    this.wcDoneAt = this.host.time();
   }
 
   private pickCaller(): PatrolNpc | null {
@@ -497,6 +623,13 @@ export class LocalTensionRuntime {
   private waitStep(dt: number): void {
     const wc = this.def.waitCall!, h = this.host, f = h.floor;
     const now = h.time();
+    // T-291: INT-01 말걸기 추적(진행 중·마지막 시각·누구). 차단 구간 안에 시작되면 위반 집계(QA, 0이어야 함)
+    const tn = f.talkingNpc;
+    const engaged = f.npcs.find((n) => h.int01Npc(n) && (f.talkingNpc === n || (n.mode === 'tell' && n.tellKind === 'talk'))) ?? null;
+    const int01Active = !!tn && h.int01Npc(tn) && f.player.mode === 'talked';
+    if (engaged) { this.int01LastAt = now; this.int01LastActor = engaged.def.actorId ?? null; }
+    if (engaged && !this.int01Was && this.blocksInt01) this.stats.waitCall!.int01Violations++;
+    this.int01Was = !!engaged;
     switch (this.wc) {
       case 'idle':
       case 'armed': {
@@ -508,11 +641,16 @@ export class LocalTensionRuntime {
         const inBand = n >= lo && n <= hi;
         if (!inBand) {
           // 띠를 지나쳤거나(가까워짐) 띠에 들어왔다가 나가면 그날은 없음(보충 없음)
-          if (n < lo || this.wcEnteredBand) this.cancelWait('band');
+          if (n < lo || this.wcEnteredBand) this.cancelWait(this.wcInt01Deferred ? 'band_int01' : 'band');
           return;
         }
         this.wcEnteredBand = true;
         this.wc = 'armed';
+        const g = wc.int01;
+        if (g.deferWhileActive && (int01Active || (this.int01LastAt > -Infinity && now - this.int01LastAt < g.afterMinGapSec - 1e-9))) {
+          this.wcInt01Deferred = true; this.stats.waitCall!.int01DeferSec += dt;
+          return;
+        }
         if (wc.requirePlayerMoving && f.player.mode !== 'moving') return;
         if (wc.requireNoActiveTalkOrInterrupt && h.busy()) return;
         if (wc.requireNoTurningThreat && h.turningThreat()) return;
@@ -521,9 +659,12 @@ export class LocalTensionRuntime {
         this.wcNpc = npc; this.wc = 'tell'; this.wcLeft = wc.tellSec; this.wcStopped = 0; this.wcCallAt = now; this.wcGateHit = false;
         const off = !f.isOnScreen(npc);
         const st = this.stats.waitCall!;
-        st.triggered = true; st.callerOffscreen = off;
-        h.push({ t: now, type: 'waitCall', stage: 'call', npc: npc.def.id, actor: npc.def.actorId ?? '', offscreen: off });
-        if (wc.callKey) h.push({ t: now, type: 'say', npc: npc.def.id, key: wc.callKey, sec: wc.tellSec + wc.decideSec });
+        // 같은 사람이 recentSec 안에 INT-01로 말했으면 생략하지 않고 재호출 문구
+        const again = !!g.recentCallKey && this.int01LastActor !== null && npc.def.actorId === this.int01LastActor && now - this.int01LastAt <= g.recentSec + 1e-9;
+        st.triggered = true; st.callerOffscreen = off; st.outcome = 'called'; st.callAgain = again;
+        h.push({ t: now, type: 'waitCall', stage: 'call', npc: npc.def.id, actor: npc.def.actorId ?? '', offscreen: off, again });
+        const ck = again ? g.recentCallKey : wc.callKey;
+        if (ck) h.push({ t: now, type: 'say', npc: npc.def.id, key: ck, sec: wc.tellSec + wc.decideSec });
         return;
       }
       case 'tell':
@@ -579,5 +720,40 @@ export class LocalTensionRuntime {
     h.push({ t: h.time(), type: 'waitCall', stage: 'dash', npc: npc.def.id });
     if (wc.dashLineKey) h.push({ t: h.time(), type: 'toast', key: wc.dashLineKey });
     if (wc.dashCallerLineKey) h.push({ t: h.time(), type: 'say', npc: npc.def.id, key: wc.dashCallerLineKey, sec: SAY_SEC });
+  }
+
+  // ── ③ 아슬아슬 연출(감지만, 판정 불변) ──────────────
+
+  private grazeSource(n: PatrolNpc): boolean {
+    const src = this.def.graze!.sources;
+    if (isReturnee(n)) return src.includes('returnee');
+    if (n.def.role === 'walker') return src.includes('walker');
+    return !!n.def.actorId && src.includes(n.def.actorId);
+  }
+
+  private grazeStep(): void {
+    const gz = this.def.graze!, h = this.host, f = h.floor, st = this.stats.graze!;
+    const now = h.time();
+    const p = f.player.pos;
+    const still = h.playerSettledStill();
+    for (const n of f.npcs) {
+      // 화면 안 주인의 켜진 실제 콘만(화면 밖·꺼진 콘 제외)
+      const ok = this.grazeSource(n) && n.coneActive && !n.ignoresPlayer && n.gazeMultiplier > 0 && f.isOnScreen(n);
+      const d = ok ? coneEdgeDist(f.map, n, p, gz.edgeDistTiles) : Infinity;
+      const inBand = d > 0 && d <= gz.edgeDistTiles + 1e-9; // 콘 밖 + 1칸 이내
+      const was = this.grazeBand.get(n) === true;
+      this.grazeBand.set(n, inBand);
+      if (!inBand || was || !still) continue;
+      // 띠에 들어온 첫 틱
+      if (st.count >= gz.maxPerDay) { st.skipCap++; continue; }
+      if (now - this.grazeLastAt < gz.cooldownSec - 1e-9) { st.skipCooldown++; continue; }
+      if (h.grazeBlocked() || now - h.lastSafeAt() < gz.skipIfFunSafeWithinSec - 1e-9) { st.skipBlocked++; continue; }
+      st.count++;
+      st.at.push(now);
+      st.extraRealSec += gz.slowMoSec * (1 - gz.slowMoScale);
+      this.grazeLastAt = now;
+      h.push({ t: now, type: 'graze', npc: n.def.id, dist: d, nth: st.count });
+    }
+    if (this.grazeBand.size > f.npcs.length * 2) for (const k of [...this.grazeBand.keys()]) if (!f.npcs.includes(k)) this.grazeBand.delete(k);
   }
 }

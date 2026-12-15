@@ -208,6 +208,12 @@ export class Hud {
     g.fillStyle(color('light'), 1).fillRect(0, HUD_TOP_PX - 1, LOGICAL_WIDTH, 1);
     setPixelText(this.clock, fmtClock(sim.clockMin));
     placeText(this.clock, 3, 6, 0, 0.5);
+    // T-293 ① 18:00(startClock) 이후 시계 뒤 색 띠(hud.clockTintAfterStart, 켜진 판만)
+    const ot = sim.content.localTension?.overtimeReturn;
+    if (ot?.clockTint && sim.phase === 'leave' && sim.clockMin >= ot.startClockMin) {
+      const b = this.clock.getBounds();
+      g.fillStyle(color(ot.clockTint), 0.35).fillRect(Math.floor(b.left) - 2, Math.floor(b.top) - 1, Math.ceil(b.width) + 4, Math.ceil(b.height) + 2);
+    }
     placeText(this.rank, 3, 18, 0, 0.5);
     if (this.endlessImg) this.endlessImg.setPosition(Math.round(this.rank.getBounds().right) + 6, 18);
     // 의심 게이지 (visualCues.suspicionHigh: 임계 이상이면 빨강 맥동, 아래는 노랑)

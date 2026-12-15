@@ -479,6 +479,8 @@ export class DaySim {
   // ── T-288 로컬 긴장(REQ-041) ──
   /** 켜진 날만 있음. 없으면 기존 판과 완전히 같음 */
   private lt: LocalTensionRuntime | null = null;
+  /** T-293 ③: 마지막 fun.safe 연출 시각(스침 연출 겹침 방지). 판정 무관 */
+  private lastSafeAt = -Infinity;
 
   // ── 이어하기(D-050) ──
   continued = false;
@@ -554,6 +556,15 @@ export class DaySim {
       turningThreat: () => f.npcs.some((n) => n.gazeMultiplier > 0 && f.isOnScreen(n) && f.threatOfNpc(n) === 'turning'),
       unavailable: (n) => n.suppressed || n.mode === 'talk' || n.mode === 'spawn' || (n.mode === 'tell' && n.tellKind === 'talk') || f.talkingNpc === n
         || (this.frozenAll && n !== this.ceoNpc),
+      int01Npc: (n) => (n.def.actorId ? this.content.actors[n.def.actorId]?.talkEnabledBy : undefined) === 'INT-01',
+      playerSettledStill: () => {
+        const p = f.player;
+        return f.playerStill && !p.paused && this.padRaw === null && (p.settled || p.modeTime + 1e-9 >= (this.content.floor.rules.suspicion.disguiseSettleSec ?? 0));
+      },
+      grazeBlocked: () => this.slowMoLeft > 0 || this.qteActive || this.excuseRun !== null || f.talkingNpc !== null || f.player.mode === 'talked'
+        || (this.phase === 'leave' && this.leaveStage === 'gate') || f.outcome !== 'playing',
+      lastSafeAt: () => this.lastSafeAt,
+      inPlay: () => this.phase === 'day' || this.phase === 'leave',
       push: (e) => this.push(e as DayEvent),
       hint: (k) => this.hint(k),
     });
@@ -1366,6 +1377,8 @@ export class DaySim {
     const st = this.talkState.get(intId);
     if (st && st.count >= int.maxPerDay) return false;
     if (st && this.time - st.lastAt < int.cooldownSec) return false;
+    // T-291 ② 잠깐만! 진행 중·해소 뒤 N초는 팀장 말걸기(INT-01) 새 시작 금지(int01Guard). 꺼진 날 lt = null
+    if (intId === 'INT-01' && this.lt?.blocksInt01) return false;
     if (this.cloakLeft > 0) { this.cloakBlockTalk(npc, intId); return false; }
     return true;
   }
@@ -1691,6 +1704,7 @@ export class DaySim {
     this.cloakLeft = 0;
     if (this.phase === 'ended') return;
     this.endedFrom = { phase: this.phase, leaveStage: this.leaveStage };
+    this.lt?.onEnd();
     const c = this.content;
     const peak = this.floor.suspicion.peak;
     const done = this.missionsDone();
@@ -3816,10 +3830,12 @@ export class DaySim {
         this.addPoints(this.content.scoring.closeCallBonusPoints);
         this.push({ t: this.time, type: 'closeCall', points: this.content.scoring.closeCallBonusPoints });
         this.stats.closeCalls++;
+        this.lastSafeAt = this.time;
         this.push({ t: this.time, type: 'safe', nth: this.stats.closeCalls, scored: true });
       } else if (e.type === 'closeCallOver') {
         // T-199 F2: 점수 상한을 넘은 아슬아슬도 연출·통계는 매번(점수·미션 변형 조건 불변)
         this.stats.closeCalls++;
+        this.lastSafeAt = this.time;
         this.push({ t: this.time, type: 'safe', nth: this.stats.closeCalls, scored: false });
       } else if (e.type === 'talkCancel') {
         this.stats.talkDodged++;

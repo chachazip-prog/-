@@ -87,6 +87,29 @@ class AudioController {
     this.game!.sound.play(src, alias ? { rate: alias.rate ?? 1, volume: (alias.volume ?? 1) * volume, ...pn } : { volume, ...pn });
   }
 
+  /**
+   * T-293 페이드 인 효과음(점프스케어 가드: 볼륨 0에서 fadeSec 동안 volume까지 선형). Phaser 사운드에 페이드가 없어 게임 step마다 볼륨을 올림
+   */
+  sfxFade(key: string | undefined, volume: number, fadeSec: number): void {
+    if (!key) return;
+    const alias = ALIASES.get(key);
+    const src = alias ? alias.of : key;
+    if (!this.has(src)) return;
+    const g = this.game!;
+    const target = (alias?.volume ?? 1) * volume;
+    const snd = g.sound.add(src, { volume: 0, rate: alias?.rate ?? 1 }) as Phaser.Sound.BaseSound & { setVolume(v: number): unknown };
+    snd.once('complete', () => snd.destroy());
+    snd.play();
+    const t0 = performance.now();
+    const tick = (): void => {
+      if (!snd.isPlaying) return;
+      const k = fadeSec > 0 ? Math.min(1, (performance.now() - t0) / (fadeSec * 1000)) : 1;
+      snd.setVolume(target * k);
+      if (k < 1) g.events.once(Phaser.Core.Events.STEP, tick);
+    };
+    tick();
+  }
+
   /** 매니페스트(파일 또는 별칭)에 있는 키인가 */
   knows(key: string): boolean { return ALIASES.has(key) || manifest.sfx.some((s) => s.key === key); }
 

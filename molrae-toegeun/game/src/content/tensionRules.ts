@@ -1,11 +1,11 @@
 /**
  * T-288 tension.json 로더(4종 공용, REQ-041·D-211, design/data-schema.md §28).
  * - 켜지는 조건: tension.enabled && 블록.enabled && day ≥ 블록.fromDay. 둘 다 기본 false → undefined(기존 판과 완전히 같음)
- * - 공용: tensionSource·blockOn·fairnessOf·forceTension(개발·QA 강제). ③ graze·④ hide 파서는 다음 단계(지금은 blockOn으로 켜짐 여부만 읽을 수 있음)
- * - 1단계 파서: ① overtimeReturn ② waitCall. 판정 수치는 데이터에만 있고, 공정성 하한(fairness)은 여기서 강제(어기면 경고 + 보정·끔)
+ * - 공용: tensionSource·blockOn·fairnessOf·forceTension(개발·QA 강제). ④ hide 파서는 다음 단계(지금은 blockOn으로 켜짐 여부만 읽을 수 있음)
+ * - 파서: ① overtimeReturn ② waitCall(T-291 int01Guard) ③ graze(T-293). 판정 수치는 데이터에만 있고, 공정성 하한(fairness)은 여기서 강제(어기면 경고 + 보정·끔)
  * - 시드: 'day-{day}-overtime'(회차 추첨), 'waitcall-{day}'(발생 해시, 검사기와 같은 fnv1a32 + fmix32). 판 RNG 미사용
  */
-import type { LocalTensionDef, OvertimeReturnDef, OvertimeSlot, TensionFairness, WaitCallDef } from '../core/day/localTension';
+import type { GrazeDef, LocalTensionDef, OvertimeReturnDef, OvertimeSlot, TensionFairness, WaitCallDef } from '../core/day/localTension';
 import type { DayContent } from '../core/day/types';
 import type { ConeState } from '../core/patrol';
 import { seededSeq } from '../core/day/v5';
@@ -41,12 +41,12 @@ export function blockOn(tables: Tables, name: TensionBlock, day: number): O | nu
 
 /**
  * 개발·QA 강제: 표를 복사해 전역 + 지정 블록 enabled true(원본 불변). list 'all' = 1단계 구현분(①②).
- * 게임 빌드는 개발 URL ?lt=…(content/index.ts)로만 부름. 앱인토스 환경에는 URL 파라미터가 없음
+ * 게임 빌드는 개발 URL ?lt=…(content/index.ts)로만 부름. 앱인토스 환경에는 URL 파라미터가 없음. 'all' = 구현된 ①②③
  */
 export function forceTension(tables: Tables, list: readonly string[]): Tables {
   const t = tensionSource(tables);
   if (!t) return tables;
-  const names = list.includes('all') ? ['overtimeReturn', 'waitCall'] : list.filter((x) => (TENSION_BLOCKS as readonly string[]).includes(x));
+  const names = list.includes('all') ? ['overtimeReturn', 'waitCall', 'graze'] : list.filter((x) => (TENSION_BLOCKS as readonly string[]).includes(x));
   const next: O = { ...t, enabled: true };
   for (const n of names) if (isObj(t[n])) next[n] = { ...(t[n] as O), enabled: true };
   return { ...tables, tension: next };
@@ -65,6 +65,8 @@ export function fairnessOf(t: O, rules: O): TensionFairness {
     stopIsDisguise: f['stopIsDisguise'] !== false,
     fakeCap: Math.min(num(f['fakeCap'], 0.35), ruleFake),
     maxSfxVolume: num(nj['maxSfxVolume'], 0.5),
+    minSfxFadeInSec: num(nj['minSfxFadeInSec'], 0.1),
+    maxZoom: num(nj['maxZoom'], 1.08),
   };
 }
 
@@ -79,9 +81,19 @@ function rankIdFor(tables: Tables, day: number): string {
   return typeof r?.['id'] === 'string' ? r['id'] : 'intern';
 }
 
+/** 정기 대표님 날(T-291): 데뷔일(days.generator.debuts ceo) 이후이고 정기 순시 요일((d−1) % 5 == scheduledWeekday). 검사기와 같은 식 */
+export function ceoScheduledDay(tables: Tables, day: number): boolean {
+  const bosses = Array.isArray(obj(tables['bosses'])['bosses']) ? (obj(tables['bosses'])['bosses'] as unknown[]).map(obj) : [];
+  const wd = obj(bosses.find((x) => x['id'] === 'ceo')?.['occurrence'])['scheduledWeekday'];
+  if (typeof wd !== 'number') return false;
+  const debuts = Array.isArray(obj(obj(tables['days'])['generator'])['debuts']) ? (obj(obj(tables['days'])['generator'])['debuts'] as unknown[]).map(obj) : [];
+  const debut = num(debuts.find((x) => x['bossId'] === 'ceo')?.['day'], 1);
+  return day >= debut && (day - 1) % 5 === wd;
+}
+
 /**
  * ② 발생 일정(결정론, 모든 사용자 같은 날). base(d) = fmix32(fnv1a32('waitcall-{d}')) % 10 < onIfModTen[직급(d)],
- * on(d) = base(d) && !on(d−1). 연속 판정은 생략(방해·대표님) 전 값으로(검사기와 같음)
+ * on(d) = base(d) && !ceoScheduled(d) && !on(d−1)(T-291, 검사기와 같음). 무작위 대표님 날은 실행 쪽(buildLocalTension)에서 뺌
  */
 export function waitCallScheduled(tables: Tables, b: O, day: number): boolean {
   const from = num(b['fromDay'], 6);
@@ -90,7 +102,8 @@ export function waitCallScheduled(tables: Tables, b: O, day: number): boolean {
   const fmt = strOr(sch['seedFormat'], 'waitcall-{day}')!;
   const otm = obj(sch['onIfModTen']);
   const noConsec = sch['noConsecutiveDays'] === true;
-  const base = (d: number) => fmix32(fnv1a32(fmt.replace('{day}', String(d)))) % 10 < num(otm[rankIdFor(tables, d)], 0);
+  const skipCeo = sch['skipOnCeoDay'] !== false;
+  const base = (d: number) => fmix32(fnv1a32(fmt.replace('{day}', String(d)))) % 10 < num(otm[rankIdFor(tables, d)], 0) && !(skipCeo && ceoScheduledDay(tables, d));
   if (!noConsec) return base(day);
   // 연속 금지: 앞에서부터 고정 길이로 계산(직전 꺼짐이 확실한 날부터 시작해도 같지만 단순하게 fromDay부터)
   let prev = false;
@@ -160,9 +173,10 @@ function overtimeOf(b: O, c: DayContent, fair: TensionFairness, rules: O, warn: 
 function waitCallOf(tables: Tables, b: O, c: DayContent, fair: TensionFairness, warn: Warn): WaitCallDef | undefined {
   if (!waitCallScheduled(tables, b, c.day)) return undefined;
   const sch = obj(b['schedule']);
-  const skipInts = strList(sch['skipIfLeaveInterrupts']);
-  if (c.interrupts.some((i) => i.phase === 'leave' && skipInts.includes(i.id))) return undefined;
-  if (sch['skipOnCeoDay'] !== false && (c.ceoVisit || c.ceoElevator)) return undefined;
+  if ('skipIfLeaveInterrupts' in sch) warn.push('tension.waitCall.schedule.skipIfLeaveInterrupts: T-291 폐지 키 → 무시(int01Guard 사용)');
+  // 무작위 대표님 날(정기 순시 날은 일정에서 이미 빠짐). 정의는 남겨 QA 통계에 생략 사유를 기록
+  const skipCeo = sch['skipOnCeoDay'] !== false && !!c.ceoVisit;
+  const g01 = obj(b['int01Guard']);
   const tr = obj(b['trigger']), dr = obj(b['decideRule']), dg = obj(b['disguise']), da = obj(b['dash']), hud = obj(b['hud']);
   const band = Array.isArray(tr['pathTilesToGate']) ? (tr['pathTilesToGate'] as unknown[]).map((x) => num(x, 0)) : [4, 5];
   const lo = Math.min(band[0] ?? 4, band[1] ?? 5), hi = Math.max(band[0] ?? 4, band[1] ?? 5);
@@ -182,6 +196,32 @@ function waitCallOf(tables: Tables, b: O, c: DayContent, fair: TensionFairness, 
     gateWindowMul: Math.min(1, Math.max(0.5, mul)), gateWindowAttempts: Math.max(0, Math.floor(num(da['gateWindowAttempts'], 1))),
     dashLineKey: strOr(da['lineKey'], null), dashCallerLineKey: strOr(da['callerLineKey'], null),
     hintKey: strOr(hud['hintKey'], null), callKey: strOr(hud['callKey'], null),
+    skipCeo,
+    int01: {
+      deferWhileActive: g01['deferWhileInt01Active'] !== false,
+      afterMinGapSec: num(g01['afterInt01MinGapSec'], 1),
+      recentSec: num(g01['recentInt01Sec'], 8),
+      recentCallKey: strOr(g01['recentInt01CallKey'], null),
+      blockedDuringAndAfterSec: num(g01['int01BlockedDuringAndAfterSec'], 3),
+    },
+  };
+}
+
+function grazeOf(b: O, fair: TensionFairness, warn: Warn): GrazeDef | undefined {
+  const cd = obj(b['condition']), zm = obj(b['zoom']), br = obj(b['breath']);
+  if (b['judgementUnchanged'] === false || b['scoreUnchanged'] === false) { warn.push('tension.graze: 판정·점수 불변이 아님 → 끔(사양 §3)'); return undefined; }
+  const zoom = num(zm['scale'], 1.06);
+  if (zoom > fair.maxZoom) warn.push(`tension.graze.zoom.scale ${zoom} > ${fair.maxZoom} → 상한으로 보정`);
+  return {
+    edgeDistTiles: Math.min(1, Math.max(0, num(cd['edgeDistTiles'], 1))),
+    sources: strList(b['sources']),
+    slowMoScale: Math.min(1, Math.max(0.1, num(b['slowMoScale'], 0.6))), slowMoSec: Math.max(0, num(b['slowMoSec'], 0.6)),
+    zoomScale: Math.min(fair.maxZoom, Math.max(1, zoom)), zoomInSec: num(zm['inSec'], 0.15), zoomOutSec: num(zm['outSec'], 0.3),
+    respectReduceMotion: zm['respectReduceMotion'] !== false,
+    breathSfx: strOr(br['sfx'], 'sfx_heartbeat')!, breathVolume: Math.min(fair.maxSfxVolume, num(br['volume'], 0.35)),
+    breathFadeInSec: Math.max(fair.minSfxFadeInSec, num(br['fadeInSec'], 0.15)), captionKey: strOr(br['captionKey'], null), captionSec: 0.8,
+    cooldownSec: num(b['cooldownSec'], 5), maxPerDay: Math.max(0, Math.floor(num(b['maxPerDay'], 5))),
+    skipIfFunSafeWithinSec: num(b['skipIfFunSafeWithinSec'], 1.5),
   };
 }
 
@@ -195,6 +235,8 @@ export function buildLocalTension(tables: Tables, c: DayContent, warn: Warn): Lo
   const wb = blockOn(tables, 'waitCall', c.day);
   const overtimeReturn = ob ? overtimeOf(ob, c, fair, rules, warn) : undefined;
   const waitCall = wb ? waitCallOf(tables, wb, c, fair, warn) : undefined;
-  if (!overtimeReturn && !waitCall) return undefined;
-  return { fairness: fair, ...(overtimeReturn ? { overtimeReturn } : {}), ...(waitCall ? { waitCall } : {}) };
+  const gb = blockOn(tables, 'graze', c.day);
+  const graze = gb ? grazeOf(gb, fair, warn) : undefined;
+  if (!overtimeReturn && !waitCall && !graze) return undefined;
+  return { fairness: fair, ...(overtimeReturn ? { overtimeReturn } : {}), ...(waitCall ? { waitCall } : {}), ...(graze ? { graze } : {}) };
 }
