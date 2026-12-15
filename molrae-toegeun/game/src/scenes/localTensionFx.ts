@@ -127,7 +127,7 @@ export class LocalTensionFx {
       this.captionLeft -= dt;
       const p = this.playerPos();
       this.caption.setVisible(this.captionLeft > 0 && !overlayOn);
-      if (this.captionLeft > 0) placeText(this.caption, p.x, p.y - 24, 0.5, 1);
+      if (this.captionLeft > 0) placeText(this.caption, p.x, p.y - 38, 0.5, 1); // 기존 머리 위 표식·반응 문구(약 −24px) 위
     }
     const sim = this.sim, rt = sim.localTension, def = sim.content.localTension;
     let n = 0;
