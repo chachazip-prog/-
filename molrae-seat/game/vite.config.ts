@@ -37,5 +37,6 @@ export default defineConfig({
     chunkSizeWarningLimit: 1600,
     rollupOptions: { output: { manualChunks: { phaser: ['phaser'] } } },
   },
-  server: { port: 5174 },
+  // design/proto-data.json(기획 소유)을 직접 import하므로 개발 서버가 game/ 한 단계 위를 읽게 허용
+  server: { port: 5174, fs: { allow: [fileURLToPath(new URL('..', import.meta.url))] } },
 });

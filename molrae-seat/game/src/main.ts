@@ -29,3 +29,11 @@ window.addEventListener('resize', () => {
   const z = integerZoom();
   if (game.scale.zoom !== z) game.scale.setZoom(z);
 });
+
+// QA 훅(?qa=1일 때만): 현재 장면 키·판 상태 읽기 전용(scripts/browser-check.cjs)
+if (new URLSearchParams(window.location.search).has('qa')) {
+  (window as unknown as { __seat: unknown }).__seat = {
+    scene: () => game.scene.getScenes(true).map((s) => s.scene.key).join(','),
+    phase: () => (game.scene.getScene('play') as unknown as { sim?: { phase: string } } | null)?.sim?.phase ?? null,
+  };
+}

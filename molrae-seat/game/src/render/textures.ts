@@ -100,9 +100,8 @@ function drawMid(): HTMLCanvasElement {
   r(ctx, PAL.monFrame, X(84), 148, 12, 16);
   r(ctx, PAL.monFrame, X(70), 162, 40, 5);
   // --- 오른쪽 패널: 옆 칸막이 너머 동료 + 내 짐 선반 ---
-  // 동료 머리(칸막이 너머)
-  r(ctx, PAL.hair2, X(262), 70, 26, 12); r(ctx, PAL.skin2, X(264), 80, 22, 18); r(ctx, PAL.ink, X(268), 86, 3, 3); r(ctx, PAL.ink, X(279), 86, 3, 3);
-  r(ctx, '#bfe3ff', X(300), 84, 40, 14); // 동료 모니터 빛
+  // 선배 모니터 빛(선배 본인은 동적 스프라이트)
+  r(ctx, '#bfe3ff', X(300), 84, 40, 14);
   r(ctx, PAL.part, X(186), 96, 180, 150);
   r(ctx, PAL.partRail, X(186), 92, 180, 4);
   r(ctx, PAL.partDark, X(186), 96, 4, 150);
@@ -130,28 +129,53 @@ function drawNear(): HTMLCanvasElement {
   return c;
 }
 
-/** 상사(정면 바라봄) 높이 h 단계별 */
-function drawBoss(h: number): HTMLCanvasElement {
+interface Look { hair: string; skin: string; top: string; accent: string; bottom: string }
+const DIRECTOR: Look = { hair: PAL.hair, skin: PAL.skin, top: PAL.shirt, accent: PAL.tie, bottom: PAL.pants };
+const BUDDY: Look = { hair: '#7a4b2a', skin: PAL.skin2, top: '#7fae8a', accent: '#5d8a69', bottom: '#5a5f78' };
+
+/** 서 있는 사람(정면) 높이 h 단계별: 본부장·동기 */
+function drawStanding(h: number, L: Look): HTMLCanvasElement {
   const w = Math.max(6, Math.round(h * 0.42));
   const [c, ctx] = canvas(w, h);
   const u = h / 100;
   const cx = w / 2;
   const hw = 9 * u, bw = 19 * u;
-  r(ctx, PAL.hair, cx - hw - u, 0, hw * 2 + 2 * u, 7 * u);
-  r(ctx, PAL.skin, cx - hw, 5 * u, hw * 2, 15 * u);
+  r(ctx, L.hair, cx - hw - u, 0, hw * 2 + 2 * u, 7 * u);
+  r(ctx, L.skin, cx - hw, 5 * u, hw * 2, 15 * u);
   if (h >= 30) { r(ctx, PAL.ink, cx - 5 * u, 11 * u, Math.max(1, 2 * u), Math.max(1, 2 * u)); r(ctx, PAL.ink, cx + 3 * u, 11 * u, Math.max(1, 2 * u), Math.max(1, 2 * u)); }
   if (h >= 60) r(ctx, PAL.ink, cx - 6 * u, 10 * u, 12 * u, 1); // 안경테
-  r(ctx, PAL.shirt, cx - bw, 21 * u, bw * 2, 37 * u);
-  r(ctx, PAL.tie, cx - 1.5 * u, 22 * u, 3 * u, 22 * u);
-  r(ctx, PAL.shirt, cx - bw - 1, 23 * u, 5 * u, 30 * u); r(ctx, PAL.shirt, cx + bw - 4 * u, 23 * u, 5 * u, 30 * u);
-  r(ctx, PAL.skin, cx - bw - 1, 52 * u, 5 * u, 5 * u); r(ctx, PAL.skin, cx + bw - 4 * u, 52 * u, 5 * u, 5 * u);
-  r(ctx, PAL.pants, cx - bw + 2 * u, 58 * u, bw * 2 - 4 * u, 38 * u);
+  r(ctx, L.top, cx - bw, 21 * u, bw * 2, 37 * u);
+  r(ctx, L.accent, cx - 1.5 * u, 22 * u, 3 * u, 22 * u);
+  r(ctx, L.top, cx - bw - 1, 23 * u, 5 * u, 30 * u); r(ctx, L.top, cx + bw - 4 * u, 23 * u, 5 * u, 30 * u);
+  r(ctx, L.skin, cx - bw - 1, 52 * u, 5 * u, 5 * u); r(ctx, L.skin, cx + bw - 4 * u, 52 * u, 5 * u, 5 * u);
+  r(ctx, L.bottom, cx - bw + 2 * u, 58 * u, bw * 2 - 4 * u, 38 * u);
   r(ctx, PAL.wallShade, cx - 1, 68 * u, 2, 28 * u);
   r(ctx, PAL.shoe, cx - bw + u, 95 * u, bw * 2 - 2 * u, 5 * u);
   return c;
 }
 
-export const TEX = { far: 'L_far', mid: 'L_mid', near: 'L_near', boss: (h: number) => `boss_${h}` } as const;
+/** 상반신(파티션 너머 앉은 사람). side = 옆모습(자기 모니터 봄), 아니면 나를 봄 */
+function drawBust(w: number, h: number, L: Look, side: boolean, longHair: boolean): HTMLCanvasElement {
+  const [c, ctx] = canvas(w, h);
+  const u = w / 30;
+  const hx = side ? 8 * u : 7 * u, hw = 16 * u;
+  r(ctx, L.top, 2 * u, 20 * u, 26 * u, h - 20 * u);           // 어깨·상의
+  r(ctx, L.accent, 13 * u, 20 * u, 4 * u, 6 * u);              // 깃
+  r(ctx, L.skin, hx, 4 * u, hw, 17 * u);                       // 얼굴
+  r(ctx, L.hair, hx - u, 0, hw + 2 * u, 6 * u);                // 머리
+  if (longHair) r(ctx, L.hair, side ? hx + hw - 3 * u : hx - 2 * u, 2 * u, 4 * u, 18 * u); // 묶은 머리
+  if (side) { r(ctx, L.hair, hx + hw - 5 * u, 2 * u, 6 * u, 10 * u); r(ctx, PAL.ink, hx + 3 * u, 10 * u, 2 * u, 2 * u); }
+  else { r(ctx, PAL.ink, hx + 4 * u, 10 * u, 2 * u, 2 * u); r(ctx, PAL.ink, hx + 10 * u, 10 * u, 2 * u, 2 * u); r(ctx, PAL.skin2, hx + 6 * u, 16 * u, 4 * u, u); }
+  return c;
+}
+const SENIOR: Look = { hair: PAL.hair2, skin: PAL.skin2, top: '#c98a5b', accent: '#f2e4d0', bottom: PAL.pants };
+const LEAD: Look = { hair: '#4a3b55', skin: PAL.skin, top: '#6f86b0', accent: PAL.shirt, bottom: PAL.pants };
+
+export const TEX = {
+  far: 'L_far', mid: 'L_mid', near: 'L_near',
+  boss: (h: number) => `director_${h}`, buddy: (h: number) => `buddy_${h}`,
+  seniorSide: 'senior_side', seniorFront: 'senior_front', lead: 'lead_front',
+} as const;
 
 export function buildTextures(scene: Phaser.Scene): void {
   const t = scene.textures;
@@ -159,5 +183,8 @@ export function buildTextures(scene: Phaser.Scene): void {
   t.addCanvas(TEX.far, drawFar());
   t.addCanvas(TEX.mid, drawMid());
   t.addCanvas(TEX.near, drawNear());
-  for (const h of BOSS_HEIGHTS) t.addCanvas(TEX.boss(h), drawBoss(h));
+  for (const h of BOSS_HEIGHTS) { t.addCanvas(TEX.boss(h), drawStanding(h, DIRECTOR)); t.addCanvas(TEX.buddy(h), drawStanding(h, BUDDY)); }
+  t.addCanvas(TEX.seniorSide, drawBust(30, 40, SENIOR, true, true));
+  t.addCanvas(TEX.seniorFront, drawBust(30, 40, SENIOR, false, true));
+  t.addCanvas(TEX.lead, drawBust(30, 40, LEAD, false, false));
 }

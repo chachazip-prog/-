@@ -15,9 +15,9 @@ export class Sfx {
 
   private has(cue: CueKey): boolean { return this.scene.cache.audio.exists(CUES[cue]); }
 
-  play(cue: CueKey, volume = 1, pan = 0): void {
+  play(cue: CueKey, volume = 1, pan = 0, rate = 1): void {
     if (!this.has(cue)) return;
-    const cfg: Phaser.Types.Sound.SoundConfig = { volume };
+    const cfg: Phaser.Types.Sound.SoundConfig = { volume, rate };
     if (pan !== 0) cfg.pan = Math.max(-1, Math.min(1, pan));
     this.scene.sound.play(CUES[cue], cfg);
   }
