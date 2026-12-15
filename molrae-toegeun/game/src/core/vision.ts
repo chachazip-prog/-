@@ -5,6 +5,13 @@
  */
 import { blocksSight, type GridMap, type Vec } from './grid';
 
+/** 정적 차단 + T-302 움직이는 차단(③ 동료 칸) */
+function blocked(map: GridMap, x: number, y: number): boolean {
+  if (blocksSight(map, x, y)) return true;
+  const d = map.dyn;
+  return !!d && d.block >= 0 && d.block === y * map.width + x;
+}
+
 export interface ConeDef {
   /** 시야 거리(타일) */
   readonly range: number;
@@ -54,20 +61,20 @@ export function rayDistance(map: GridMap, ox: number, oy: number, dx: number, dy
     if (Math.abs(tMaxX - tMaxY) < EPS) {
       const t = tMaxX;
       if (t > maxDist) return maxDist;
-      if (blocksSight(map, tx + sx, ty) && blocksSight(map, tx, ty + sy)) return t;
+      if (blocked(map, tx + sx, ty) && blocked(map, tx, ty + sy)) return t;
       tx += sx; ty += sy;
       tMaxX += tDeltaX; tMaxY += tDeltaY;
-      if (blocksSight(map, tx, ty)) return t;
+      if (blocked(map, tx, ty)) return t;
     } else if (tMaxX < tMaxY) {
       const t = tMaxX;
       if (t > maxDist) return maxDist;
       tx += sx; tMaxX += tDeltaX;
-      if (blocksSight(map, tx, ty)) return t;
+      if (blocked(map, tx, ty)) return t;
     } else {
       const t = tMaxY;
       if (t > maxDist) return maxDist;
       ty += sy; tMaxY += tDeltaY;
-      if (blocksSight(map, tx, ty)) return t;
+      if (blocked(map, tx, ty)) return t;
     }
   }
   return maxDist;
@@ -90,9 +97,41 @@ export function inCone(origin: Vec, facing: number, cone: ConeDef, target: Vec):
   return angleDiff(Math.atan2(ddy, ddx), facing) <= (cone.halfAngleDeg * Math.PI) / 180 + 1e-9;
 }
 
-/** 최종 시선 판정: 콘 안 + 가림 없음 */
+/** T-302 ④ 어두운 칸에서 줄어든 콘 거리(range가 이미 darkMin 이하면 그대로) */
+export function darkRange(map: GridMap, range: number): number {
+  const d = map.dyn;
+  if (!d || !d.dark) return range;
+  return range <= d.darkMin ? range : Math.max(d.darkMin, range - d.darkCut);
+}
+
+/** 어두움 표본 간격(칸). 판정·그리기가 같은 함수를 써서 '보이는 콘 = 판정' */
+const DARK_STEP = 0.125;
+
+/**
+ * T-302 ④ 광선 (ox,oy)+(dx,dy)·s를 길이 d까지 볼 때, 줄어든 거리 R' 너머에서 처음 어두운 칸에 닿는 거리(없으면 d).
+ * 어둠이 없으면 d 그대로(기존과 같음)
+ */
+export function darkClip(map: GridMap, ox: number, oy: number, dx: number, dy: number, d: number, range: number): number {
+  const dyn = map.dyn;
+  if (!dyn || !dyn.dark) return d;
+  const r = darkRange(map, range);
+  if (d <= r + 1e-9) return d;
+  const W = map.width, H = map.height, dk = dyn.dark;
+  for (let s = r; s <= d + 1e-9; s += DARK_STEP) {
+    const tx = Math.floor(ox + dx * s), ty = Math.floor(oy + dy * s);
+    if (tx >= 0 && ty >= 0 && tx < W && ty < H && dk[ty * W + tx] === 1) return s;
+  }
+  return d;
+}
+
+/** 최종 시선 판정: 콘 안 + 가림 없음(+ T-302 어두운 칸 거리 감소) */
 export function canSee(map: GridMap, origin: Vec, facing: number, cone: ConeDef, target: Vec): boolean {
-  return inCone(origin, facing, cone, target) && hasLineOfSight(map, origin, target);
+  if (!(inCone(origin, facing, cone, target) && hasLineOfSight(map, origin, target))) return false;
+  if (!map.dyn?.dark) return true;
+  const ddx = target.x - origin.x, ddy = target.y - origin.y;
+  const dist = Math.hypot(ddx, ddy);
+  if (dist < 1e-9) return true;
+  return darkClip(map, origin.x, origin.y, ddx / dist, ddy / dist, dist, cone.range) >= dist - 1e-9;
 }
 
 /**
@@ -106,7 +145,7 @@ export function conePolygon(map: GridMap, origin: Vec, facing: number, cone: Con
   for (let i = 0; i < n; i++) {
     const a = facing - half + (2 * half * i) / (n - 1);
     const dx = Math.cos(a), dy = Math.sin(a);
-    const d = rayDistance(map, origin.x, origin.y, dx, dy, cone.range);
+    const d = darkClip(map, origin.x, origin.y, dx, dy, rayDistance(map, origin.x, origin.y, dx, dy, cone.range), cone.range);
     pts.push({ x: origin.x + dx * d, y: origin.y + dy * d });
   }
   return pts;

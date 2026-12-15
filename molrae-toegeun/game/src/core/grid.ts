@@ -43,6 +43,21 @@ export interface GridMap {
   readonly gateOnly: Uint8Array;
   /** legend.safeZone */
   readonly safe: Uint8Array;
+  /**
+   * T-302(REQ-042) 움직이는 시야 변화(판정·그리기 공용, core/vision.ts만 읽음). 없으면(기본) 기존과 완전히 같음.
+   * ③ 같이 퇴근: block = 동료 칸(전높이 칸막이처럼 시야 차단). ④ 절전: dark = 어두운 칸이면 그 칸은 콘 거리 −darkCut(최소 darkMin)으로만 덮임
+   */
+  dyn?: DynSight | null;
+}
+
+/** T-302 움직이는 시야 변화(LocalTensionRuntime이 FloorSim 시선 판정 직전에 갱신) */
+export interface DynSight {
+  /** 시야를 막는 칸 index(y × width + x), −1 = 없음 */
+  block: number;
+  /** 칸별 어두움(1 = 어두움). null = 없음 */
+  dark: Uint8Array | null;
+  darkCut: number;
+  darkMin: number;
 }
 
 export function buildGridMap(rows: readonly string[], legend: Readonly<Record<string, LegendEntry>>): GridMap {

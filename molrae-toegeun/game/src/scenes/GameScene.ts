@@ -965,7 +965,12 @@ export class GameScene extends Phaser.Scene {
       const leanKey = `${v.base}/lean_right`;
       const leaning = checking && (chkV.stage === 'peekTell' || chkV.stage === 'peek') && (this.anims.exists(leanKey) || this.atlasHas(leanKey));
       v.sprite.setFlipX(leaning && chkV!.leanLeft);
-      if (checking) {
+      // T-302 ⑦ 같이 걷는 동료(붙잡힘): 걷기·서 있기(앉은 자세 아님)
+      const cwv = sim.localTension?.coWalkView;
+      if (cwv && cwv.npc === npc) {
+        if (cwv.moving) this.playAnim(v.sprite, `${v.base}/walk_${dir}`);
+        else this.playAnim(v.sprite, `${v.base}/idle_${dir}`);
+      } else if (checking) {
         if (leaning) this.playAnim(v.sprite, leanKey, leanKey);
         else if (chkV.moving) this.playAnim(v.sprite, `${v.base}/walk_${dir}`);
         else this.playAnim(v.sprite, `${v.base}/idle_${dir}`);
@@ -1015,7 +1020,9 @@ export class GameScene extends Phaser.Scene {
       const keys = coneOverlayKeys(v.lanyard);
       // 얼음 중 대표님 콘은 판정에 들어가지 않으므로 그리지 않음(보이는 콘 = 판정, 전역 규칙은 비네트로 표시)
       const ceoGlobal = npc === sim.ceoOnFloor && (sim.ceoState === 'tell' || sim.ceoState === 'freeze' || sim.ceoState === 'qte');
-      if (npc.coneActive && !ceoGlobal) {
+      // T-302: 로컬 긴장이 붙잡은 인물(④ 확인 상사·⑦ 같이 걷는 동료)은 판정에 콘이 없으므로 그리지 않음(보이는 콘 = 판정)
+      const ltHeld = sim.localTension?.holdsNpc(npc) === true;
+      if (npc.coneActive && !ceoGlobal && !ltHeld) {
         const o = overlay(seeing ? 'cone_alert' : keys.normal);
         const a = seeing && !blink ? o.alpha * 0.6 : o.alpha;
         const poly = conePolygon(floor.map, npc.pos, npc.facing, npc.cone, CONE_RAYS).map((q) => new Phaser.Math.Vector2(this.offsetX + q.x * TILE, q.y * TILE));
@@ -1023,7 +1030,7 @@ export class GameScene extends Phaser.Scene {
         this.cones.lineStyle(1, o.color, o.edgeAlpha).strokePoints(poly, true);
       }
       // 전조: 돌아볼 방향 점선 콘(cone_tell, 2px 칠·2px 띄움, 0.1초마다 1px 흐름)
-      if (npc.mode === 'tell' && npc.pendingFacing !== null && npc.cone.range > 0 && npc.def.gazeMultiplier > 0) {
+      if (npc.mode === 'tell' && npc.pendingFacing !== null && npc.cone.range > 0 && npc.def.gazeMultiplier > 0 && !ltHeld) {
         const o = overlay(keys.tell);
         const poly = conePolygon(floor.map, npc.pos, npc.pendingFacing, npc.cone, CONE_RAYS).map((q) => ({ x: this.offsetX + q.x * TILE, y: q.y * TILE }));
         this.cones.fillStyle(o.color, o.alpha).fillPoints(poly.map((q) => new Phaser.Math.Vector2(q.x, q.y)), true);
@@ -1146,8 +1153,50 @@ export class GameScene extends Phaser.Scene {
     this.v5fx?.sync(dt, this.overlay !== 'none', (n) => this.views.get(n)?.sprite);
     this.tensionFx?.sync(dt, this.overlay !== 'none', (n) => this.views.get(n)?.sprite);
     this.ltFx?.sync(dt, this.overlay !== 'none');
+    if (this.ltFx) this.declutterBubbles();
     this.hud.update(dt, t, stage);
     this.v4x.sync(dt, pw);
+  }
+
+  /**
+   * BUG-064(T-302): 로컬 긴장 판에서 인물 말풍선·플레이어 토스트·스침 캡션이 겹치면 아래 것을 두고 겹친 것을 위로 쌓음.
+   * 화면 위 안내 상자(튜토리얼·힌트)에 가리는 인물 말풍선은 그 인물 발밑으로 내림. 그리기 전용(판정 무관)
+   */
+  private declutterBubbles(): void {
+    type Box = { l: number; r: number; top: number; bot: number };
+    type It = { t: UIText; bg: Phaser.GameObjects.Rectangle | null; below: number | null };
+    const items: It[] = [];
+    for (const v of this.views.values()) if (v.bubble.visible && v.bubbleBg.visible) items.push({ t: v.bubble, bg: v.bubbleBg, below: v.sprite.y + 3 });
+    if (this.toast.visible && this.toastBg.visible) items.push({ t: this.toast, bg: this.toastBg, below: null });
+    const cap = this.ltFx?.captionText;
+    if (cap) items.push({ t: cap, bg: null, below: null });
+    if (items.length === 0) return;
+    const PAD_X = 3, PAD_Y = 2;
+    const box = (it: It): Box => { const b = textBox(it.t); const px = it.bg ? PAD_X : 0, py = it.bg ? PAD_Y : 0; return { l: b.x - px, r: b.x + b.w + px, top: b.y - py, bot: b.y + b.h + py }; };
+    const hb = this.hud.hintBottomPx();
+    const camTop = this.cameraTop();
+    if (hb !== null) {
+      for (const it of items) {
+        if (it.below === null) continue;
+        const b = box(it);
+        if (b.top - camTop < hb) { placeText(it.t, (b.l + b.r) / 2, it.below + PAD_Y, 0.5, 0); if (it.bg) fitPanel(it.bg, it.t, PAD_X, PAD_Y); }
+      }
+    }
+    if (items.length < 2) return;
+    // 아래(바닥 y가 큰 것)부터 자리 잡고, 겹치면 위로 올림
+    items.sort((a, b) => box(b).bot - box(a).bot);
+    const placed: Box[] = [];
+    for (const it of items) {
+      let b = box(it);
+      for (let guard = 0; guard < 6; guard++) {
+        const hit = placed.find((q) => b.l < q.r && q.l < b.r && b.top < q.bot && q.top < b.bot);
+        if (!hit) break;
+        it.t.y += Math.floor(hit.top - 1 - b.bot);
+        b = box(it);
+      }
+      if (it.bg) fitPanel(it.bg, it.t, PAD_X, PAD_Y);
+      placed.push(b);
+    }
   }
 
   /** T-133 표시: 공범, 얼음 비네트, 중앙 문구, 경로 힌트, 화면 밖 미션 장소 화살표 */

@@ -11,7 +11,7 @@ import { CAMERA_VIEW } from '../src/config/display';
 import { PadBot } from '../src/dev/padBot';
 import { DaySim, type DayEvent } from '../src/core';
 import { buildDayContent, type BuildOptions, type Tables } from '../src/content/buildDay';
-import { waitCallDays } from '../src/content/tensionRules';
+import { coWalkDays, elevBossDays, waitCallDays } from '../src/content/tensionRules';
 
 function findRoot(start: string): string {
   let d = start;
@@ -36,10 +36,10 @@ function check(name: string, ok: boolean, detail = ''): void {
 }
 
 /** 단순 봇: 미션을 순서대로 하고, 전조·시선이 보이면 멈추고, 끝나면 자리로, 퇴근은 게이트까지 */
-function play(day: number, seed?: string, opts: { continueOnce?: boolean; skipCeo?: boolean; workBeforeMission?: number; build?: BuildOptions } = {}): { sim: DaySim; log: string[] } {
+function play(day: number, seed?: string, opts: { continueOnce?: boolean; skipCeo?: boolean; workBeforeMission?: number; build?: BuildOptions; coWalkBot?: boolean } = {}): { sim: DaySim; log: string[] } {
   const warnings: string[] = [];
   const content = buildDayContent(tables as Tables, day, warnings, opts.build ?? BUILD);
-  const sim = new DaySim(content, { view: VIEW, ...(opts.skipCeo ? { skipCeoVisit: true } : {}), ...(TENSION ? { hideBot: 'disguise' as const } : {}) }, seed);
+  const sim = new DaySim(content, { view: VIEW, ...(opts.skipCeo ? { skipCeoVisit: true } : {}), ...(TENSION ? { hideBot: 'disguise' as const } : {}), ...(opts.coWalkBot ? { coWalkBot: true } : {}) }, seed);
   const log: string[] = [...warnings.map((w) => `warn ${w}`)];
   const bot = new PadBot(sim, { workBeforeMission: opts.workBeforeMission ?? 0.5 });
   for (let i = 0; i < 60 * 260; i++) {
@@ -146,7 +146,12 @@ function tensionChecks(maxDay: number): void {
       check(`${d}일차 ④ 하루 ≤ 15초·4회, 1회 ≤ 6초`, hd.totalSec <= 15 + 1e-6 && hd.entries <= 4 && hd.maxSessionSec <= 6 + 1e-6, `${hd.totalSec.toFixed(2)}초 ${hd.entries}회`);
       check(`${d}일차 ④ 전조·여유·화면 밖·숨은 동안 상승 위반 0`, hd.tellViolations === 0 && hd.escapeViolations === 0 && hd.offscreenPeekJudged === 0 && hd.riseWhileHidden === 0
         && ch.every((x) => x.tellSec >= 0.6 - 1e-9 && (x.fake || x.escapeSec >= 1.6 - 1e-9)), `${hd.tellViolations}/${hd.escapeViolations}/${hd.offscreenPeekJudged}/${hd.riseWhileHidden}`);
-      check(`${d}일차 ④ 들킴 의심 ≤ 0.9·하루 확인 ≤ 3`, hd.foundSus.every(([a, b]) => b <= Math.max(a, 0.9) + 1e-9) && ch.length <= 3 && hd.extraDecay <= 0.45 + 1e-9);
+      // T-302(D-214): 들킴 상한 0.75(데이터), 핑계 대화 중 의심 상승 0, 페이크 = (3 × 일차 + i) % 5 == 0(같은 날 연속 없음)
+      const cmax = lt.hide?.check.suspicionClampMax ?? 0.75;
+      check(`${d}일차 ④ 들킴 의심 ≤ ${cmax}·하루 확인 ≤ 3·핑계 대화 상승 0`, hd.foundSus.every(([a, b]) => b <= Math.max(a, cmax) + 1e-9) && ch.length <= 3 && hd.extraDecay <= 0.45 + 1e-9 && hd.riseDuringFoundTalk === 0
+        && hd.found === ch.filter((x) => x.result === 'found').length, `들킴 ${hd.found}/기록 ${ch.filter((x) => x.result === 'found').length} 핑계 ${hd.foundTalks}`);
+      const fp = lt.hide?.check.fakePattern;
+      if (fp) check(`${d}일차 ④ 페이크 패턴`, ch.every((x, i) => x.fake === (fp.mod > 0 && (fp.dayMul * d + i + fp.offset) % fp.mod === 0 && !(i > 0 && ch[i - 1]!.fake))), ch.map((x) => (x.fake ? 'F' : '-')).join(''));
       // D-087: 같은 시드 남/여 지표 동일
       const fv = play(d, undefined, { build: { ...BUILD, playerVariant: 'f' } });
       check(`${d}일차 ④ 남/여 같은 시드 차이 0`, JSON.stringify(fv.sim.localTensionStats?.hide) === JSON.stringify(hd) && JSON.stringify(fv.sim.result) === JSON.stringify(r.sim.result));
@@ -164,6 +169,51 @@ function tensionChecks(maxDay: number): void {
       && JSON.stringify(again.sim.localTensionStats) === JSON.stringify(st));
   }
   console.log(`   ② 호출 발생 ${calls}일`);
+  tension2Checks(maxDay);
+}
+
+/** T-302 2차 4종(REQ-042) 강제 켬 점검: 일정 = 검사기 표, 공정성 불변식, 결정론, 남/여 동일, ⑥ 탑승 불변. 2차 4종만 켬 + ⑦ 따라가기 봇 */
+function tension2Checks(maxDay: number): void {
+  const B2: BuildOptions = { localTension: ['all2'] };
+  const eb = elevBossDays(tables as Tables, 6, 64), cw = coWalkDays(tables as Tables, 6, 64);
+  check('⑥ 엘리베이터 상사 해시 일정 = 사양 §9 표(6~64일)', eb.join(',') === [8, 18, 20, 30, 32, 35, 44, 47, 54, 56, 59].join(','), eb.join(','));
+  check('⑦ 같이 퇴근 일정 15일(6~64일, 사양 §10)', cw.length === 15, cw.join(','));
+  let trig = 0, elev = 0, follow = 0;
+  for (let d = 6; d <= Math.max(maxDay, 6); d++) {
+    const c = buildDayContent(tables as Tables, d, [], B2);
+    const lt = c.localTension;
+    if (!lt) { console.log(`   ${d}일차 2차 없음`); continue; }
+    const r = play(d, undefined, { build: B2, coWalkBot: true });
+    const st = r.sim.localTensionStats!;
+    const n = st.noise, e = st.elevBoss, w = st.coWalk, p = st.powerSave;
+    trig += n?.triggers ?? 0;
+    if (e?.outcome) elev++;
+    if ((w?.followSec ?? 0) > 0) follow++;
+    console.log(`   ${d}일차 ${c.rankId} ⑤${n ? ` 발동 ${n.triggers}(듣는사람없음 ${n.noListener}/미룸 ${n.deferred}) 경고 ${n.warns} 걸음 ${n.tiles.toFixed(1)}칸` : ' 없음'}`
+      + ` ⑥${e ? ` ${e.outcome ?? e.skip ?? '-'} +${e.extraSec?.toFixed(2) ?? '-'}초` : ' 없음'}`
+      + ` ⑦${w ? ` ${w.started ? '출발' : (w.skip ?? '-')} 초대 ${w.invited ? 'O' : 'X'} 따라감 ${w.followSec.toFixed(2)}초 가림틱 ${w.blockedTicks} 수다 ${w.chats}${w.over ? ' 앞지름' : ''}` : ' 없음'}`
+      + ` ⑧${p ? ` ${p.zones.join('+')}(${p.tiles}칸) 센서 ${p.sensorOns} 어둠틱 ${p.savedTicks}` : ' 없음'} 결과 ${r.sim.result?.outcome} 탑승 ${r.sim.elevatorBoarding ?? '-'}`);
+    if (n) {
+      check(`${d}일차 ⑤ 전조·평소 보기 2초 간격 위반 0·하루 ≤ ${lt.noiseGauge!.maxPerDay}·쿨다운`, n.tellViolations === 0 && n.ownLookViolations === 0 && n.triggers <= lt.noiseGauge!.maxPerDay
+        && n.at.every((x, i) => i === 0 || x - n.at[i - 1]! >= lt.noiseGauge!.cooldownSec - 1e-9) && n.hears.every((h) => h.tellSec >= 0.4 - 1e-9));
+    }
+    if (e) {
+      check(`${d}일차 ⑥ 의심 0·최장 +1.7초`, e.susRise <= 1e-9 && (e.extraSec ?? 0) <= 1.7 + 1e-9, `${e.susRise}/${e.extraSec}`);
+      // 탑승(놓침 판정)은 ⑥이 바꾸지 않음: ⑥만 뺀 같은 판과 비교
+      const no6 = play(d, undefined, { build: { localTension: ['noiseGauge', 'coWalk', 'powerSave'] }, coWalkBot: true });
+      check(`${d}일차 ⑥ 탑승 불변`, no6.sim.elevatorBoarding === r.sim.elevatorBoarding, `${no6.sim.elevatorBoarding}/${r.sim.elevatorBoarding}`);
+    }
+    if (p) {
+      const excl = ['gate_hall', 'lobby', 'team', 'exec_wing', 'restroom', 'restroom_a', 'restroom_b', 'locker_room', 'locker_a', 'locker_b', 'fitness'];
+      check(`${d}일차 ⑧ 제외 구역 없음`, p.zones.every((z) => !excl.includes(z)), p.zones.join(','));
+    }
+    const fv = play(d, undefined, { build: { ...B2, playerVariant: 'f' }, coWalkBot: true });
+    check(`${d}일차 2차 남/여 같은 시드 차이 0`, JSON.stringify(fv.sim.localTensionStats) === JSON.stringify(st) && JSON.stringify(fv.sim.result) === JSON.stringify(r.sim.result));
+    const again = play(d, undefined, { build: B2, coWalkBot: true });
+    check(`${d}일차 2차 켬 결정성`, again.sim.floor.fingerprint() === r.sim.floor.fingerprint() && JSON.stringify(again.sim.result) === JSON.stringify(r.sim.result)
+      && JSON.stringify(again.sim.localTensionStats) === JSON.stringify(st));
+  }
+  console.log(`   2차 합계: ⑤ 발동 ${trig}회 · ⑥ 결과 ${elev}일 · ⑦ 따라간 날 ${follow}일`);
 }
 
 const maxDay = Number(process.argv[2] ?? 20);

@@ -124,6 +124,10 @@ export interface FloorHooks {
   extraGaze?(): number;
   /** 인물의 사원증 줄(boss·guard 등, D-037). D-151 화면 아래 접근 경고 대상 판별용 */
   lanyardOf?(npc: PatrolNpc): string | undefined;
+  /** T-302: 시선 판정 직전(움직이는 가림·어두운 칸 map.dyn 갱신). 그리기는 이 값을 그대로 씀 */
+  beforeSight?(): void;
+  /** T-302 ③: 엄폐물 옆으로 침(위장 정체 면제). true면 nearCover와 같음 */
+  nearCoverExtra?(): boolean;
 }
 
 export interface FloorOptions {
@@ -529,6 +533,7 @@ export class FloorSim {
 
     if (this.camera) this.camera.step(p.y, dt * 60, p.mode === 'moving' ? p.moveDy : 0, p.x);
 
+    this.hooks.beforeSight?.();
     // 시선 판정: 동시 시선은 배율 최댓값 하나만. 말걸기 중·보내 준 직후 NPC의 시선은 제외(D-043). 화면 밖 콘 주인 제외(X10)
     let mult = 0;
     for (let i = 0; i < this.npcs.length; i++) {
@@ -547,7 +552,7 @@ export class FloorSim {
     const base = exposureRate(this.rules.suspicion, p.mode, p.settled ? Infinity : p.modeTime);
     const rate = this.hooks.playerRate ? this.hooks.playerRate(base) : base;
     const t = p.tile;
-    const stale = this.playerStill && !(this.rules.suspicion.disguiseStaleExemptNearCover && nearCover(this.map, t.x, t.y));
+    const stale = this.playerStill && !(this.rules.suspicion.disguiseStaleExemptNearCover && (nearCover(this.map, t.x, t.y) || this.hooks.nearCoverExtra?.() === true));
     // 위장 정체(X5)는 '콘 안에서 멈춰 있던 시간'으로 판정(T-140, rules.suspicion._designNote '콘 안에서 3초 넘게 서 있을 때만')
     this.stillExposedSec = mult > 0 && this.playerStill ? this.stillExposedSec + dt : 0;
     updateSuspicionRate(this.suspicion, this.rules.suspicion, mult, rate, dt, { decay: p.mode !== 'moving', stale, staleSec: this.stillExposedSec });

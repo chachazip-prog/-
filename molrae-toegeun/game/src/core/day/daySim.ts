@@ -137,7 +137,7 @@ export interface ExcuseView {
 }
 
 /** 행동 버튼 상태(control-dpad §4-2, 위가 먼저) */
-export type ActionKind = 'greet' | 'nod' | 'activity' | 'gate' | 'pack' | 'accept' | 'use' | 'start' | 'sneak' | 'hide' | 'unhide' | 'none';
+export type ActionKind = 'greet' | 'nod' | 'activity' | 'gate' | 'pack' | 'accept' | 'use' | 'start' | 'sneak' | 'hide' | 'unhide' | 'stairs' | 'none';
 
 export interface ActionState {
   readonly kind: ActionKind;
@@ -201,6 +201,8 @@ export interface DaySimOptions {
    * 걸어가 숨고, 답답 경고·확인 전조가 뜨면 나옴. 없거나 'none' = 숨지 않음(대충 봇). 숨는 곳이 없는 날은 아무 일 없음
    */
   readonly hideBot?: 'disguise' | 'none' | { readonly minSuspicion: number; readonly maxTiles: number };
+  /** T-302 ⑦ QA 봇: 같이 퇴근 초대를 받으면 동료 바로 뒤를 따라감(사양 §12 '위장 봇은 따라감') */
+  readonly coWalkBot?: boolean;
 }
 
 /** 동료 효과(rules.helper, 확률 0: 효과는 사용자가 고르고 등장 시각만 시드로 정함) */
@@ -467,6 +469,8 @@ export class DaySim {
   /** 엘리베이터 출발 시각(판 시간 초). null = 타임어택 없음 */
   private rushDepartAt: number | null = null;
   private rushMissed = false;
+  /** T-302 QA: 엘리베이터 단계 도착 때 탑승 구분(caught = 출발 전 탐, missed = 놓침, plain = 엘리베이터 러시 없음). 도착 전 null. 판정 무관 */
+  elevatorBoarding: 'caught' | 'missed' | 'plain' | null = null;
   private rushWait = 0;
   private rushLeadStage = 0;
   // ── T-214 ⑦ 동료 선물·부탁 ──
@@ -488,6 +492,7 @@ export class DaySim {
   private lastSafeAt = -Infinity;
   /** T-295 ④ QA 봇 숨기 정책(없으면 null) */
   private hideBot: { minSuspicion: number; maxTiles: number } | null = null;
+  private coWalkBot = false;
 
   // ── 이어하기(D-050) ──
   continued = false;
@@ -502,6 +507,7 @@ export class DaySim {
     this.itemsOn = opts.items ?? null;
     this.excuseAuto = opts.excuseAuto ?? null;
     const hb = opts.hideBot;
+    this.coWalkBot = opts.coWalkBot === true;
     if (hb && hb !== 'none') this.hideBot = hb === 'disguise' ? { minSuspicion: 0.4, maxTiles: 3 } : { minSuspicion: hb.minSuspicion, maxTiles: hb.maxTiles };
     this.v5Walker = content.v5?.walker ?? null;
     if (content.v5?.longLook) this.llRng = createRng(`${seed}|longlook`);
@@ -528,6 +534,9 @@ export class DaySim {
         onNpcEnded: (npc) => this.onNpcEnded(npc),
         npcFrozen: (npc) => (this.frozenAll && npc !== this.ceoNpc) || (this.lt?.holdsNpc(npc) ?? false),
         extraGaze: () => (this.lt?.hidden ? 0 : this.v5Walker?.peek ? Math.max(this.followerGaze(), this.peekGaze()) : this.followerGaze()),
+        // T-302 ⑦⑧: 시선 판정 직전 움직이는 가림·어두운 칸 갱신(꺼진 날 lt = null → 아무것도 안 함)
+        beforeSight: () => this.lt?.beforeSight(),
+        nearCoverExtra: () => this.lt?.coverNear === true,
         lanyardOf: (npc) => { if (npc.def.role === 'walker') return 'walker'; if (isReturnee(npc)) return 'returnee'; const a = npc.def.actorId; return a ? this.content.actors[a]?.lanyard : undefined; },
       },
     });
@@ -588,6 +597,10 @@ export class DaySim {
       gazeCounts: (n) => this.gazeAllowedBase(n),
       push: (e) => this.push(e as DayEvent),
       hint: (k) => this.hint(k),
+      baseSpeed: () => this.content.floor.rules.playerSpeedTilesPerSec / (this.itemsOn?.moveMul ?? 1),
+      padHeld: () => this.padRaw !== null,
+      setElevatorLeft: (sec) => { this.elevatorLeft = sec; },
+      companionBusy: () => this.offer !== null || this.follower !== null,
     });
   }
 
@@ -999,6 +1012,10 @@ export class DaySim {
       const hd = this.content.localTension!.hide!;
       return { kind: 'hide', rank: 5, icon: 'hide', missionIcon: 'ui/action_icon/breath', labelKey: hd.ui.enterBtnKey, focus: false, enabled: !ho.limited };
     }
+    // T-302 ⑥ 엘리베이터 상사 예고 중 '계단'. 꺼진 날 lt = null
+    if (this.lt?.stairsOffered) {
+      return { kind: 'stairs', rank: 4, icon: 'stairs', missionIcon: 'ui/action_icon/exit', labelKey: this.content.localTension?.elevatorBoss?.stairsKey ?? null, focus: false, enabled: true };
+    }
     if (this.phase === 'leave') {
       if (this.leaveStage === 'gate') return { kind: 'gate', rank: 4, icon: 'tag', labelKey: 'action.tag', focus: focusOn('gate'), enabled: true };
       if (this.leaveStage === 'pack' && this.playerAtSeat && this.floor.playerStill && this.content.leave.packTapPauses) {
@@ -1045,6 +1062,7 @@ export class DaySim {
       case 'sneak': if (!this.sneakLeave()) return 'none'; break;
       case 'hide': if (!this.lt?.enterHide()) return 'none'; break;
       case 'unhide': if (!this.lt?.exitHide()) return 'none'; break;
+      case 'stairs': if (!this.lt?.chooseStairs()) return 'none'; break;
       case 'none': return 'none';
     }
     this.push({ t: this.time, type: 'action', kind: st.kind, source });
@@ -1285,6 +1303,10 @@ export class DaySim {
         for (const m of this.missions) if (m.startedAt !== null) m.startedAt += dt;
       }
     } else this.leaveTime += dt;
+    // T-302(BUG-060): 숨기 동작·핑계 대화 중 진행 중 미션 제한 시간·쟁반 노출 시간 정지(위에서 이미 멈춘 스텝은 건너뜀). 꺼진 날 lt = null
+    if (this.lt?.pausesMissions && !(this.phase === 'day' && (this.clockPaused || (this.frozenAll && this.content.ceoVisit?.missionTimersPausedWhileFrozen)))) {
+      for (const m of this.missions) { if (m.startedAt !== null) m.startedAt += dt; if (m.job && m.job.doneAt !== null) m.job.doneAt += dt; }
+    }
 
     const s0 = this.floor.suspicion.value;
     const wasMoving = this.floor.player.mode === 'moving';
@@ -1309,7 +1331,7 @@ export class DaySim {
     if (this.phase === 'day') { this.zoneRevealStep(); this.dayAfterStep(dt); }
     else if (this.phase === 'leave') this.leaveAfterStep(dt);
     if ((this.phase as DayPhase) === 'ended') return;
-    if (this.lt) { this.lt.step(dt); if (this.hideBot) this.lt.botStep(this.hideBot.minSuspicion, this.hideBot.maxTiles); }
+    if (this.lt) { this.lt.step(dt); if (this.hideBot) this.lt.botStep(this.hideBot.minSuspicion, this.hideBot.maxTiles); if (this.coWalkBot) this.lt.coWalkBotStep(); }
     this.afterInterrupts(dt);
     this.facilityStopStep();
     if (this.facCueLeft > 0) this.facCueLeft = Math.max(0, this.facCueLeft - dt);
@@ -2274,6 +2296,8 @@ export class DaySim {
     const ok = (a: string | undefined): a is string => !!a && !a.startsWith('background:') && (!d.actors || d.actors.includes(a));
     let npc: PatrolNpc | null = null;
     f.npcs.forEach((n, i) => { if (f.seeing[i] && ok(n.def.actorId) && (!npc || n.gazeMultiplier > npc.gazeMultiplier)) npc = n; });
+    // T-302(BUG-063): 상사 시선 없이 ① 복귀자 시선으로 문턱에 닿았으면 그 복귀자가 묻는다(대사 고르기 액터는 아래 규칙 그대로)
+    if (!npc && this.lt) f.npcs.forEach((n, i) => { if (!npc && f.seeing[i] && isReturnee(n)) npc = n; });
     const by = this.caughtBy;
     let asker = npc as PatrolNpc | null;
     if (!asker && ok(by ?? undefined)) asker = f.findNpc((n) => n.def.actorId === by) ?? null;
@@ -2488,7 +2512,7 @@ export class DaySim {
       j.step(dt, this.time);
       if (!wasDone && j.done) this.push({ t: this.time, type: 'missionStage', id: m.def.id, stage: 'printDone' });
       const p = m.def.params;
-      if (j.doneAt !== null && !j.grabbed && this.time - j.doneAt > (typeof p['trayExposeSec'] === 'number' ? p['trayExposeSec'] as number : 6)) {
+      if (j.doneAt !== null && !j.grabbed && !this.lt?.pausesMissions && this.time - j.doneAt > (typeof p['trayExposeSec'] === 'number' ? p['trayExposeSec'] as number : 6)) {
         const by = Array.isArray(p['trayExposedBy']) ? (p['trayExposedBy'] as unknown[]).filter((x): x is string => typeof x === 'string') : [];
         const r = typeof p['trayExposedRadiusTiles'] === 'number' ? p['trayExposedRadiusTiles'] as number : 2;
         const sp = m.def.spot;
@@ -2504,8 +2528,9 @@ export class DaySim {
         }
       }
     }
-    // 제한 시간
+    // 제한 시간(T-302: 숨기 중 실패 판정 없음)
     for (const m of this.missions) {
+      if (this.lt?.pausesMissions) break;
       if ((m.state === 'active' || m.state === 'carry' || (m.state === 'open' && (m === this.pendingMission || !!m.job || this.earlyExited.has(m.def.id)))) && m.startedAt !== null
         && this.time - m.startedAt > m.def.timeLimitSec) this.failMission(m, 'timeout');
     }
@@ -2707,6 +2732,9 @@ export class DaySim {
             const [a, b] = L.elevatorWaitSecRange;
             this.elevatorLeft = a === b ? a : this.floor.rng.range(a, b);
           }
+          // T-302 ⑥ 엘리베이터 안의 상사(놓침 판정 뒤 = 탑승률 불변, INT-11 날 생략). 꺼진 날 lt = null
+          if (this.lt) this.elevatorLeft = this.lt.onElevator(!!er && this.rushDepartAt !== null && this.rushMissed, this.elevatorLeft, !!c.ceoElevator);
+          this.elevatorBoarding = er && this.rushDepartAt !== null ? (this.rushMissed ? 'missed' : 'caught') : 'plain';
         }
         break;
       }

@@ -4,8 +4,9 @@
  * - 공용: tensionSource·blockOn·fairnessOf·forceTension(개발·QA 강제)
  * - 파서: ① overtimeReturn ② waitCall(T-291 int01Guard) ③ graze(T-293) ④ hide(T-295: 숨는 곳 배치 = 생성기 후처리, 시드 'day-{day}-hide'). 판정 수치는 데이터에만 있고, 공정성 하한(fairness)은 여기서 강제(어기면 경고 + 보정·끔)
  * - 시드: 'day-{day}-overtime'(회차 추첨), 'waitcall-{day}'(발생 해시, 검사기와 같은 fnv1a32 + fmix32). 판 RNG 미사용
+ * - T-302(REQ-042·D-213) 2차 4종(기본 끔): noiseGauge·elevatorBoss('elevboss-{day}' 해시)·coWalk('cowalk-{day}' 해시)·powerSave('day-{day}-powersave' 구역 추첨)
  */
-import type { GrazeDef, HideDef, HideSpot, LocalTensionDef, OvertimeReturnDef, OvertimeSlot, TensionFairness, WaitCallDef } from '../core/day/localTension';
+import type { CoWalkDef, ElevatorBossDef, GrazeDef, HideDef, HideSpot, LocalTensionDef, NoiseGaugeDef, OvertimeReturnDef, OvertimeSlot, PowerSaveDef, TensionFairness, WaitCallDef } from '../core/day/localTension';
 import type { Threat } from '../core/floorSim';
 import { buildGridMap, isGateOnly, isWalkable, zoneAt, type GridMap, type Tile } from '../core/grid';
 import { distanceField } from '../core/pathfinding';
@@ -25,7 +26,13 @@ const num = (v: unknown, d: number): number => (typeof v === 'number' && Number.
 const strOr = (v: unknown, d: string | null): string | null => (typeof v === 'string' && v !== '' ? v : d);
 const strList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x !== '') : []);
 
-export const TENSION_BLOCKS = ['overtimeReturn', 'waitCall', 'graze', 'hide'] as const;
+export const TENSION_BLOCKS = ['overtimeReturn', 'waitCall', 'graze', 'hide', 'noiseGauge', 'elevatorBoss', 'coWalk', 'powerSave'] as const;
+/** 강제 켜기 묶음: 'all' = 1차 4종(REQ-041), 'all2' = 2차 4종(REQ-042), 'all8' = 8종 모두 */
+const FORCE_GROUPS: Readonly<Record<string, readonly TensionBlock[]>> = {
+  all: ['overtimeReturn', 'waitCall', 'graze', 'hide'],
+  all2: ['noiseGauge', 'elevatorBoss', 'coWalk', 'powerSave'],
+  all8: ['overtimeReturn', 'waitCall', 'graze', 'hide', 'noiseGauge', 'elevatorBoss', 'coWalk', 'powerSave'],
+};
 export type TensionBlock = (typeof TENSION_BLOCKS)[number];
 
 /** tension 표(없으면 null) */
@@ -44,12 +51,17 @@ export function blockOn(tables: Tables, name: TensionBlock, day: number): O | nu
 
 /**
  * 개발·QA 강제: 표를 복사해 전역 + 지정 블록 enabled true(원본 불변). list 'all' = 1단계 구현분(①②).
- * 게임 빌드는 개발 URL ?lt=…(content/index.ts)로만 부름. 앱인토스 환경에는 URL 파라미터가 없음. 'all' = 구현된 ①②③④
+ * 게임 빌드는 개발 URL ?lt=…(content/index.ts)로만 부름. 앱인토스 환경에는 URL 파라미터가 없음. 'all' = 1차 ①②③④, 'all2' = 2차 4종, 'all8' = 8종
  */
 export function forceTension(tables: Tables, list: readonly string[]): Tables {
   const t = tensionSource(tables);
   if (!t) return tables;
-  const names = list.includes('all') ? ['overtimeReturn', 'waitCall', 'graze', 'hide'] : list.filter((x) => (TENSION_BLOCKS as readonly string[]).includes(x));
+  const names = new Set<string>();
+  for (const x of list) {
+    const g = FORCE_GROUPS[x];
+    if (g) for (const n of g) names.add(n);
+    else if ((TENSION_BLOCKS as readonly string[]).includes(x)) names.add(x);
+  }
   const next: O = { ...t, enabled: true };
   for (const n of names) if (isObj(t[n])) next[n] = { ...(t[n] as O), enabled: true };
   return { ...tables, tension: next };
@@ -323,6 +335,17 @@ function hideSpotsOf(b: O, c: DayContent): { spots: HideSpot[]; short: number } 
 
 const THREATS: readonly Threat[] = ['seeing', 'turning', 'approaching'];
 
+/** ④ 페이크 패턴(T-302, BUG-062·D-214): fake.mode 'pattern'이면 (dayMul × day + i + offset) % mod == 0. 비율 1/mod가 상한을 넘으면 페이크 없음 */
+function fakePatternOf(fk: O, fair: TensionFairness, warn: Warn): { mod: number; dayMul: number; offset: number } | null {
+  if (fk['mode'] !== 'pattern') return null;
+  const pt = obj(fk['pattern']);
+  const mod = Math.floor(num(pt['mod'], 5));
+  if (mod < 1) { warn.push('tension.hide.check.fake.pattern.mod < 1 → 페이크 없음'); return { mod: 0, dayMul: 0, offset: 0 }; }
+  const cap = Math.min(num(fk['capChance'], 0.3), fair.fakeCap);
+  if (1 / mod > cap + 1e-9) { warn.push(`tension.hide.check.fake.pattern: 비율 1/${mod} > 상한 ${cap} → 페이크 없음`); return { mod: 0, dayMul: 0, offset: 0 }; }
+  return { mod, dayMul: Math.floor(num(pt['dayMul'], 3)), offset: Math.floor(num(pt['offset'], 0)) };
+}
+
 function hideOf(b: O, c: DayContent, fair: TensionFairness, warn: Warn): HideDef | undefined {
   const { spots, short } = hideSpotsOf(b, c);
   if (spots.length === 0) { if (short > 0) warn.push(`tension.hide: ${c.day}일차 층에 숨는 곳 후보 없음 → 그날 기능 없음`); return undefined; }
@@ -357,12 +380,13 @@ function hideOf(b: O, c: DayContent, fair: TensionFairness, warn: Warn): HideDef
       minEscapeSec: Math.max(tell + peekTell, num(ck['minEscapeSec'], 1.6)),
       peekOffscreenNoJudgement: ck['peekOffscreenNoJudgement'] !== false || fair.offscreenNoJudgement,
       fakeChance: Math.max(0, Math.min(num(fk['chance'], 0.2), num(fk['capChance'], 0.3), fair.fakeCap)),
-      fakeNoConsecutive: fk['noConsecutive'] !== false, fakeRolls,
+      fakeNoConsecutive: fk['noConsecutive'] !== false, fakeRolls, fakePattern: fakePatternOf(fk, fair, warn),
       maxPerDay, cooldownSec: Math.max(0, num(ck['cooldownSec'], 12)),
       emptyLineKey: strOr(em['lineKey'], null),
       suspicionAdd: Math.max(0, add), suspicionClampMax: Math.min(0.9, Math.max(0, clampMax)),
       forceExit: fd['forceExit'] !== false, marks: fd['marks'] !== false,
       foundLineKey: strOr(fd['lineKey'], null), foundReplyKey: strOr(fd['replyKey'], null),
+      foundTalkSec: Math.max(0, num(fd['talkSec'], 0)),
     },
     ui: {
       enterBtnKey: strOr(ui['enterBtnKey'], null), exitBtnKey: strOr(ui['exitBtnKey'], null), stuffyKey: strOr(ui['stuffyKey'], null),
@@ -379,6 +403,151 @@ export function hideSpotsForDay(tables: Tables, c: DayContent): HideSpot[] {
   return t && isObj(t['hide']) ? hideSpotsOf(t['hide'] as O, c).spots : [];
 }
 
+// ── T-302 2차 4종(REQ-042, 사양 §8~11) ──────────────────
+
+/** 일차 해시(검사기와 같은 fnv1a32 + fmix32) % 10 */
+const hash10 = (fmt: string, d: number): number => fmix32(fnv1a32(fmt.replace('{day}', String(d)))) % 10;
+
+/**
+ * ⑥ 엘리베이터 상사 일정(검사기와 같은 식): base(d) = d ≥ fromDay && hash('elevboss-{d}') % 10 < onIfModTen[직급(d)],
+ * on(d) = base && !(잠깐만 일정 날) && !(정기 대표님 날) && !(연속 금지 && on(d−1))
+ */
+export function elevBossScheduled(tables: Tables, b: O, day: number): boolean {
+  const from = num(b['fromDay'], 6);
+  if (day < from) return false;
+  const sch = obj(b['schedule']);
+  const fmt = strOr(sch['seedFormat'], 'elevboss-{day}')!;
+  const otm = obj(sch['onIfModTen']);
+  const wcb = obj(tensionSource(tables)?.['waitCall']);
+  let prev = false;
+  for (let d = from; d <= day; d++) {
+    const base = hash10(fmt, d) < num(otm[rankIdFor(tables, d)], 0);
+    const on: boolean = base && !(sch['skipIfWaitCallDay'] !== false && waitCallScheduled(tables, wcb, d))
+      && !(sch['skipOnCeoDay'] !== false && ceoScheduledDay(tables, d)) && !(sch['noConsecutiveDays'] === true && prev);
+    if (d === day) return on;
+    prev = on;
+  }
+  return false;
+}
+
+/** ⑦ 같이 퇴근 일정(검사기와 같은 식): d ≥ fromDay && hash('cowalk-{d}') % 10 < onIfModTen && !(정기 대표님 날) */
+export function coWalkScheduled(tables: Tables, b: O, day: number): boolean {
+  if (day < num(b['fromDay'], 7)) return false;
+  const sch = obj(b['schedule']);
+  return hash10(strOr(sch['seedFormat'], 'cowalk-{day}')!, day) < num(sch['onIfModTen'], 0) && !(sch['skipOnCeoDay'] !== false && ceoScheduledDay(tables, day));
+}
+
+/** QA·검사기 대조용: [from, to] 중 ⑥·⑦ 일정상 켜진 날 */
+export function elevBossDays(tables: Tables, from: number, to: number): number[] {
+  const b = obj(tensionSource(tables)?.['elevatorBoss']);
+  const out: number[] = [];
+  for (let d = from; d <= to; d++) if (elevBossScheduled(tables, b, d)) out.push(d);
+  return out;
+}
+export function coWalkDays(tables: Tables, from: number, to: number): number[] {
+  const b = obj(tensionSource(tables)?.['coWalk']);
+  const out: number[] = [];
+  for (let d = from; d <= to; d++) if (coWalkScheduled(tables, b, d)) out.push(d);
+  return out;
+}
+
+function noiseOf(b: O, c: DayContent, fair: TensionFairness, warn: Warn): NoiseGaugeDef | undefined {
+  const tr = obj(b['trigger']);
+  if (tr['fake'] === true) warn.push('tension.noiseGauge.trigger.fake: 2차 4종은 페이크 없음 → 무시');
+  const listeners = strList(tr['listeners']).filter((x) => x !== 'ceo');
+  if (listeners.length === 0) { warn.push('tension.noiseGauge: 듣는 상사 없음 → 끔'); return undefined; }
+  const lr = Array.isArray(tr['lookSecRange']) ? (tr['lookSecRange'] as unknown[]).map((x) => num(x, 1)) : [1, 1.3];
+  const a = Math.max(0.1, Math.min(lr[0] ?? 1, lr[1] ?? 1.3)), z = Math.max(a, lr[0] ?? 1, lr[1] ?? 1.3);
+  const maxPerDay = Math.max(0, Math.floor(num(tr['maxPerDay'], 3)));
+  const seq = seededSeq(`day-${c.day}-noise`);
+  const lookRolls: number[] = [];
+  for (let i = 0; i < maxPerDay; i++) lookRolls.push(seq());
+  const at = Math.min(1, Math.max(0.1, num(tr['at'], 1)));
+  return {
+    gainPerTile: Math.max(0, num(b['gainPerTile'], 0.05)), fastMoveMul: Math.max(1, num(b['fastMoveMul'], 2)),
+    decayStoppedPerSec: Math.max(0, num(b['decayStoppedPerSec'], 0.35)), decayAfterStoppedSec: Math.max(0, num(b['decayAfterStoppedSec'], 0.15)),
+    warnAt: Math.min(at, Math.max(0, num(b['warnAt'], 0.75))), warnFootVolumeMul: Math.max(1, num(b['warnFootstepVolumeMul'], 1.5)),
+    at, listeners, listenPathTiles: Math.max(1, Math.floor(num(tr['listenPathTiles'], 7))),
+    notWithinSecOfOwnLook: Math.max(0, num(tr['notWithinSecOfOwnLook'], 2)),
+    tellSec: Math.max(fair.minTellSec, num(tr['tellSec'], 0.6)), tellSfx: strOr(tr['tellSfx'], null),
+    lookSecRange: [a, z], afterTriggerGauge: Math.min(at, Math.max(0, num(tr['afterTriggerGauge'], 0.3))),
+    cooldownSec: Math.max(0, num(tr['cooldownSec'], 10)), maxPerDay, lineKey: strOr(tr['lineKey'], null), lookRolls,
+  };
+}
+
+function elevOf(tables: Tables, b: O, c: DayContent, fair: TensionFairness, warn: Warn): ElevatorBossDef | undefined {
+  if (!elevBossScheduled(tables, b, c.day)) return undefined;
+  const by = (Array.isArray(b['actorByDay']) ? (b['actorByDay'] as unknown[]) : []).map(obj).filter((x) => typeof x['actor'] === 'string' && x['actor'] !== 'ceo')
+    .sort((x, y) => num(x['fromDay'], 0) - num(y['fromDay'], 0));
+  const pick = by.filter((x) => num(x['fromDay'], 0) <= c.day).pop();
+  if (!pick) return undefined;
+  const oc = obj(b['outcomes']), dg = obj(oc['disguise']), sr = obj(oc['stairs']), wi = obj(oc['walkIn']), ch = obj(b['choice']);
+  for (const [k, o] of [['disguise', dg], ['stairs', sr], ['walkIn', wi]] as const) if (num(o['suspicionAdd'], 0) !== 0) warn.push(`tension.elevatorBoss.outcomes.${k}.suspicionAdd ≠ 0 → 0(게이트 뒤 로비 안전)`);
+  if (ch['disguiseIf'] !== undefined && ch['disguiseIf'] !== 'stopped_at_door_open') warn.push('tension.elevatorBoss.choice.disguiseIf: 멈춤만 지원(정지 = 위장)');
+  const tell = Math.max(fair.minNoticeSec, num(b['tellSec'], 0.8));
+  return {
+    actor: pick['actor'] as string, tellSec: tell, tellSfx: strOr(b['tellSfx'], null),
+    disguiseSec: Math.max(tell, num(dg['waitSec'], 2)), disguiseLineKey: strOr(dg['lineKey'], null),
+    stairsSec: Math.max(0, num(sr['exitSec'], 2.5)), stairsKey: strOr(ch['stairsButtonKey'], null),
+    walkInSec: Math.max(tell, num(wi['talkSec'], 2.5)), walkInLineKey: strOr(wi['lineKey'], null),
+    skipIfMissed: obj(b['schedule'])['skipIfElevatorMissed'] !== false,
+  };
+}
+
+function coWalkOf(tables: Tables, b: O, c: DayContent, fair: TensionFairness, warn: Warn): CoWalkDef | undefined {
+  if (!coWalkScheduled(tables, b, c.day)) return undefined;
+  const cv = obj(b['cover']), ct = obj(b['chat']), gt = obj(b['gate']);
+  const speed = num(b['speedTilesPerSec'], 2.2);
+  if (speed >= c.floor.rules.playerSpeedTilesPerSec) warn.push('tension.coWalk: 동료 속도 ≥ 플레이어(사양 위반: 느림이 대가)');
+  if (cv['renderEqualsJudgement'] === false) warn.push('tension.coWalk.cover.renderEqualsJudgement false는 지원 안 함(보이는 콘 = 판정)');
+  return {
+    companion: strOr(b['companion'], 'accomplice')!, startAfterLeaveSec: Math.max(0, num(b['startAfterLeaveSec'], 1)), speedTilesPerSec: Math.max(0.5, speed),
+    inviteRadiusTiles: Math.max(0, num(b['inviteRadiusTiles'], 3)), inviteLineKey: strOr(b['inviteLineKey'], null),
+    followMaxTiles: Math.min(1.5, Math.max(0.5, num(cv['followMaxTiles'], 1))), countsAsNearCover: cv['countsAsNearCover'] !== false,
+    chatEveryTiles: Math.max(0, num(ct['everyTiles'], 8)), chatWarnSec: Math.max(fair.minTellSec, num(ct['warnSec'], 0.4)),
+    chatStopSec: Math.max(0, num(ct['stopSec'], 1.2)), chatLineKeys: strList(ct['lineKeys']),
+    gateSec: Math.max(0, num(gt['companionGateSec'], 1.5)),
+  };
+}
+
+function powerOf(t: O, b: O, c: DayContent, warn: Warn): PowerSaveDef | undefined {
+  const nh = obj(obj(t['fairness'])['noHorror']);
+  const want = Math.max(0, Math.floor(num(obj(b['zonesByRank'])[c.rankId], 0)));
+  if (want === 0) return undefined;
+  const excl = strList(b['excludeZones']);
+  const pool = strList(b['zonePool']).filter((id) => !excl.includes(id) && c.zones.some((z) => z.id === id));
+  const seq = seededSeq(strOr(b['seed'], 'day-{day}-powersave')!.replace('{day}', String(c.day)));
+  const order = pool.slice();
+  for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(seq() * (i + 1)); [order[i], order[j]] = [order[j]!, order[i]!]; }
+  const inRect = (r: readonly number[], x: number, y: number) => x >= r[0]! && x < r[0]! + r[2]! && y >= r[1]! && y < r[1]! + r[3]!;
+  const exclRects = c.zones.filter((z) => excl.includes(z.id)).map((z) => z.rect);
+  // 성별 시설 칸(양쪽 모두)도 뺌(D-087: 시설 조명은 건드리지 않음)
+  const fac = new Set<string>();
+  if (c.facility) for (const sd of [c.facility.restroom.mine, c.facility.restroom.other, c.facility.locker?.mine, c.facility.locker?.other]) if (sd) { for (const q of sd.tiles) fac.add(`${q.x},${q.y}`); fac.add(`${sd.door.x},${sd.door.y}`); }
+  const zones: { id: string; tiles: Tile[] }[] = [];
+  for (const id of order) {
+    if (zones.length >= want) break;
+    const z = c.zones.find((q) => q.id === id)!;
+    const tiles: Tile[] = [];
+    for (let y = z.rect[1]; y < z.rect[1] + z.rect[3]; y++) for (let x = z.rect[0]; x < z.rect[0] + z.rect[2]; x++) {
+      if (exclRects.some((r) => inRect(r, x, y)) || fac.has(`${x},${y}`)) continue;
+      tiles.push({ x, y });
+    }
+    if (tiles.length) zones.push({ id, tiles });
+  }
+  if (zones.length === 0) return undefined;
+  const maxDim = num(nh['maxDimAlpha'], 0.35);
+  const dim = num(b['dimAlpha'], 0.3);
+  if (dim > maxDim) warn.push(`tension.powerSave.dimAlpha ${dim} > ${maxDim} → 상한으로 보정`);
+  const sn = obj(b['sensor']);
+  return {
+    startClockMin: hhmm(strOr(b['startClock'], '18:00')!), fadeSec: Math.max(0.5, num(b['fadeSec'], 1)), dimAlpha: Math.min(maxDim, Math.max(0, dim)), zones,
+    coneCut: Math.min(1, Math.max(0, num(b['coneRangeReduceTiles'], 1))), minCone: Math.max(2, num(b['minConeRange'], 2)),
+    sensorOnAfterSec: Math.max(0.4, num(sn['onAfterMovingSec'], 0.6)), sensorStaySec: Math.max(0, num(sn['stayOnSec'], 5)), sensorSfx: strOr(sn['sfx'], null),
+    toastKey: strOr(b['toastKey'], null),
+  };
+}
+
 /** 하루 로컬 긴장 정의. 켜진 블록이 하나도 없으면 undefined(콘텐츠 불변) */
 export function buildLocalTension(tables: Tables, c: DayContent, warn: Warn): LocalTensionDef | undefined {
   const t = tensionSource(tables);
@@ -393,6 +562,17 @@ export function buildLocalTension(tables: Tables, c: DayContent, warn: Warn): Lo
   const graze = gb ? grazeOf(gb, fair, warn) : undefined;
   const hb = blockOn(tables, 'hide', c.day);
   const hide = hb ? hideOf(hb, c, fair, warn) : undefined;
-  if (!overtimeReturn && !waitCall && !graze && !hide) return undefined;
-  return { fairness: fair, ...(overtimeReturn ? { overtimeReturn } : {}), ...(waitCall ? { waitCall } : {}), ...(graze ? { graze } : {}), ...(hide ? { hide } : {}) };
+  const nb = blockOn(tables, 'noiseGauge', c.day);
+  const noiseGauge = nb ? noiseOf(nb, c, fair, warn) : undefined;
+  const eb = blockOn(tables, 'elevatorBoss', c.day);
+  const elevatorBoss = eb ? elevOf(tables, eb, c, fair, warn) : undefined;
+  const cb = blockOn(tables, 'coWalk', c.day);
+  const coWalk = cb ? coWalkOf(tables, cb, c, fair, warn) : undefined;
+  const pb = blockOn(tables, 'powerSave', c.day);
+  const powerSave = pb ? powerOf(t, pb, c, warn) : undefined;
+  if (!overtimeReturn && !waitCall && !graze && !hide && !noiseGauge && !elevatorBoss && !coWalk && !powerSave) return undefined;
+  return {
+    fairness: fair, ...(overtimeReturn ? { overtimeReturn } : {}), ...(waitCall ? { waitCall } : {}), ...(graze ? { graze } : {}), ...(hide ? { hide } : {}),
+    ...(noiseGauge ? { noiseGauge } : {}), ...(elevatorBoss ? { elevatorBoss } : {}), ...(coWalk ? { coWalk } : {}), ...(powerSave ? { powerSave } : {}),
+  };
 }

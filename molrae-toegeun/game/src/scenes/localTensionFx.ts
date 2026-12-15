@@ -4,7 +4,7 @@ import { getStrings } from '../content';
 import type { DayEvent, DaySim } from '../core';
 import { HUD_TOP_PX, LOGICAL_HEIGHT, LOGICAL_WIDTH, deckBottomPx } from '../config/display';
 import { color } from '../render/palette';
-import { ATLAS_KEY } from '../render/sprites';
+import { ATLAS_KEY, spriteKeyFor } from '../render/sprites';
 import { TILE } from '../render/tilemap';
 import { addPixelText, placeText, setPixelText, type UIText } from '../ui/pixelText';
 
@@ -16,6 +16,11 @@ import { addPixelText, placeText, setPixelText, type UIText } from '../ui/pixelT
  *   T-295: 줌은 월드만. 줌 동안 UI 카메라(스크롤·줌 없음)를 하나 더 두고 화면 고정 객체(scrollFactor 0 = HUD·조작대·화살표)는 그 카메라로만 그림 → HUD 불변
  * - ④ 숨는 곳(T-295): 바닥 반짝임(fx/cover_glint 재사용) + 숨은 동안 플레이어 둘레 남은 시간 고리 + 확인 상사 '?'·전조음(sfx_senior_hmm)·들여다보기 전조음(sfx_footstep_stop),
  *   화면 밖 확인 상사 = 가장자리 화살표 + 발소리
+ * T-302 2차 4종(기본 끔, 새 그림 0)
+ * - ⑤ 소음 게이지: 의심 게이지 아래 2px 발자국 막대(경고 구간 2Hz 맥동) + 경고 중 걸으면 내 발소리(기존 발소리 ×warnFootVolumeMul)·듣는 상사 전조음
+ * - ⑥ 엘리베이터 상사: 예고 동안 플레이어 위(문 창 너머) 검게 칠한 상사 그림 + 딩동, 문이 열리면 원래 그림. '계단'은 행동 버튼(DaySim.actionState)
+ * - ⑦ 같이 퇴근: 말 걸기 예고 '…'(동료 머리 위). 가림은 판정과 같은 map.dyn으로 콘이 잘려 그려짐(GameScene conePolygon)
+ * - ⑧ 절전: 어두운 구역 바닥 덮개(바닥 위·콘·인물·가구 아래 깊이 = 상사·콘은 원래 밝기), 1초 페이드(깜빡임 없음), 센서등 딸깍
  * 이 객체는 content.localTension이 있는 판에서만 만들어진다(꺼진 판 = 생성 안 함).
  */
 const ARROW_MARGIN = 9;
@@ -25,6 +30,16 @@ const ARROW_POOL = 4;
 /** ④ 화면 밖 확인 상사 발소리(에셋 이름, [임시] 데이터에 키 없음 → 기존 발소리 재사용) */
 const CHECK_FOOT_SFX = 'sfx_footsteps_1';
 const CHECK_FOOT_VOL = 0.3;
+/** ⑤ 경고 중 내 발소리(에셋·간격·기본 볼륨, [임시] 데이터에 키 없음 → 기존 발소리 재사용, 볼륨 = 기본 × warnFootVolumeMul) */
+const MY_FOOT_SFX = 'sfx_footsteps_2';
+const MY_FOOT_GAP_SEC = 0.35;
+const MY_FOOT_BASE_VOL = 0.2;
+/** ⑤ 막대 위치(HUD 의심 게이지 BAR_X와 같은 x, 의심·업무 막대 사이) */
+const NOISE_BAR = { x: 52, y: 11, w: 60, h: 2 } as const;
+/** ⑤ 막대 깊이: HUD 바탕(ui/hud.ts DEPTH 10000) 위, HUD 글자(10001~) 아래 */
+const NOISE_DEPTH = 10000.5;
+/** ⑧ 덮개 깊이: 바닥(−1000)·엄폐 표시(−950)·그림자(−900) 위, 시선 콘(−800)·인물·가구(y 정렬) 아래 */
+const POWER_DEPTH = -850;
 
 /** 복귀자 외형(배경 동료 그림 재사용, 회차마다 남녀 번갈아 = D-088) */
 export const RETURNEE_SPRITES: readonly string[] = ['bg_b_f', 'bg_c_m', 'bg_a_f', 'bg_b_m'];
@@ -47,6 +62,14 @@ export class LocalTensionFx {
   private ring: Phaser.GameObjects.Graphics | null = null;
   private qMark: UIText | null = null;
   private checkFootAt = 0;
+  // T-302 ⑤⑥⑦⑧
+  private noiseBar: Phaser.GameObjects.Graphics | null = null;
+  private myFootAt = 0;
+  private powerG: Phaser.GameObjects.Graphics | null = null;
+  private powerLv: number[] = [];
+  private elevSprite: Phaser.GameObjects.Sprite | null = null;
+  private dots: UIText | null = null;
+  private dotsLeft = 0;
 
   constructor(private readonly scene: Phaser.Scene, private readonly sim: DaySim, private readonly offsetX: () => number,
     private readonly cameraLeft: () => number, private readonly cameraTop: () => number, private readonly toast: (text: string, sec?: number) => void,
@@ -66,6 +89,16 @@ export class LocalTensionFx {
       this.ring = scene.add.graphics().setDepth(8500);
       this.qMark = addPixelText(scene, 0, 0, '?', { role: 'body', color: color('point') }).setDepth(8001).setVisible(false);
     }
+    const lt = sim.content.localTension;
+    if (lt?.noiseGauge) this.noiseBar = scene.add.graphics().setScrollFactor(0).setDepth(NOISE_DEPTH);
+    if (lt?.powerSave) { this.powerG = scene.add.graphics().setDepth(POWER_DEPTH); this.powerLv = lt.powerSave.zones.map(() => 0); }
+    if (lt?.elevatorBoss) {
+      const a = lt.elevatorBoss.actor, info = sim.content.actors[a];
+      const has = (f: string) => scene.textures.exists(ATLAS_KEY) && scene.textures.get(ATLAS_KEY).has(f);
+      const base = spriteKeyFor(a, info?.spriteKey, info?.spriteVariant, has);
+      this.elevSprite = scene.add.sprite(0, 0, ATLAS_KEY, has(`${base}/idle_down`) ? `${base}/idle_down` : undefined).setOrigin(0.5, 1).setDepth(7990).setVisible(false);
+    }
+    if (lt?.coWalk) this.dots = addPixelText(scene, 0, 0, '…', { role: 'body', color: color('outline') }).setDepth(8001).setVisible(false);
   }
 
   onDayEvent(e: DayEvent): void {
@@ -86,6 +119,17 @@ export class LocalTensionFx {
       if (e.stage === 'tell' && c.tellSfx && audio.knows(c.tellSfx)) audio.sfxFade(c.tellSfx, Math.min(vmax, 0.45), lt.fairness.minSfxFadeInSec);
       if (e.stage === 'peekTell' && c.peekTellSfx && audio.knows(c.peekTellSfx)) audio.sfxFade(c.peekTellSfx, Math.min(vmax, 0.45), lt.fairness.minSfxFadeInSec);
       if (e.stage === 'walk') this.checkFootAt = 0;
+    } else if (e.type === 'noise' && e.stage === 'hear' && lt.noiseGauge) {
+      const n = lt.noiseGauge;
+      if (n.tellSfx && audio.knows(n.tellSfx)) audio.sfxFade(n.tellSfx, Math.min(lt.fairness.maxSfxVolume, 0.45), lt.fairness.minSfxFadeInSec);
+    } else if (e.type === 'elevBoss' && e.stage === 'tell' && lt.elevatorBoss) {
+      const eb = lt.elevatorBoss;
+      if (eb.tellSfx && audio.knows(eb.tellSfx)) audio.sfxFade(eb.tellSfx, Math.min(lt.fairness.maxSfxVolume, 0.45), lt.fairness.minSfxFadeInSec);
+    } else if (e.type === 'power' && e.stage === 'sensorOn' && lt.powerSave) {
+      const ps = lt.powerSave;
+      if (ps.sensorSfx && audio.knows(ps.sensorSfx)) audio.sfxFade(ps.sensorSfx, Math.min(lt.fairness.maxSfxVolume, 0.4), lt.fairness.minSfxFadeInSec);
+    } else if (e.type === 'coWalk' && e.stage === 'chatWarn' && lt.coWalk) {
+      this.dotsLeft = lt.coWalk.chatWarnSec;
     } else if (e.type === 'graze' && lt.graze) {
       const g = lt.graze;
       this.slowLeft = g.slowMoSec;
@@ -186,6 +230,7 @@ export class LocalTensionFx {
     }
     const sim = this.sim, rt = sim.localTension, def = sim.content.localTension;
     let n = 0;
+    if (rt && def) this.sync2(dt, overlayOn);
     // ④ 숨는 곳·고리·확인 상사
     if (rt && def?.hide) {
       const hv = rt.hideView, cv = rt.checkView;
@@ -245,7 +290,72 @@ export class LocalTensionFx {
     for (let k = n; k < this.arrows.length; k++) this.arrows[k]!.setVisible(false);
   }
 
+  /** T-302 ⑤⑥⑦⑧ 그리기 */
+  private sync2(dt: number, overlayOn: boolean): void {
+    const sim = this.sim, rt = sim.localTension!, def = sim.content.localTension!;
+    // ⑤ 소음 막대
+    const nl = rt.noiseLevel;
+    if (this.noiseBar) {
+      const g = this.noiseBar;
+      g.clear();
+      if (nl !== null && !overlayOn && (sim.phase === 'day' || sim.phase === 'leave')) {
+        const warn = rt.noiseWarn;
+        const on = !warn || Math.floor(this.t * 2 * 2) % 2 === 0; // 2Hz 맥동
+        g.fillStyle(color('light'), 1).fillRect(NOISE_BAR.x, NOISE_BAR.y, NOISE_BAR.w, NOISE_BAR.h);
+        g.fillStyle(color(warn ? 'point' : 'mid'), on ? 1 : 0.45).fillRect(NOISE_BAR.x, NOISE_BAR.y, Math.round(NOISE_BAR.w * nl), NOISE_BAR.h);
+        // 경고 중 걸으면 내 발소리를 키움(멈추면 걸리지 않는다는 신호)
+        this.myFootAt -= dt;
+        if (warn && sim.floor.player.mode === 'moving' && this.myFootAt <= 0 && audio.knows(MY_FOOT_SFX)) {
+          audio.sfx(MY_FOOT_SFX, Math.min(def.fairness.maxSfxVolume, MY_FOOT_BASE_VOL * (def.noiseGauge?.warnFootVolumeMul ?? 1)));
+          this.myFootAt = MY_FOOT_GAP_SEC;
+        }
+      }
+    }
+    // ⑧ 절전 덮개(바닥만, 1초 페이드)
+    const ps = def.powerSave, pv = rt.powerView;
+    if (this.powerG && ps) {
+      const g = this.powerG;
+      g.clear();
+      for (let z = 0; z < ps.zones.length; z++) {
+        const target = pv && (pv.sensorLeft[z] ?? 0) <= 0 ? 1 : 0;
+        const lv = this.powerLv[z] ?? 0, step = dt / Math.max(0.1, ps.fadeSec);
+        const next = lv + Phaser.Math.Clamp(target - lv, -step, step);
+        this.powerLv[z] = next;
+        if (next <= 0.001) continue;
+        g.fillStyle(color('outline'), ps.dimAlpha * next);
+        for (const t of ps.zones[z]!.tiles) g.fillRect(this.offsetX() + t.x * TILE, t.y * TILE, TILE, TILE);
+      }
+    }
+    // ⑥ 엘리베이터 상사: 예고 = 문 창 너머 검은 그림, 위장·동승 = 원래 그림, 계단 = 없음
+    const ev = rt.elevView;
+    if (this.elevSprite) {
+      const p = this.playerPos();
+      const show = !!ev && ev.stage !== 'stairs' && !overlayOn;
+      this.elevSprite.setVisible(show);
+      if (show && ev) {
+        this.elevSprite.setPosition(Math.round(p.x), Math.round(p.y) - TILE);
+        if (ev.stage === 'tell') this.elevSprite.setTintFill(color('outline')).setAlpha(Math.min(0.85, 0.3 + ev.age / Math.max(0.1, ev.tellSec)));
+        else this.elevSprite.clearTint().setAlpha(1);
+      }
+    }
+    // ⑦ 말 걸기 예고 '…'
+    if (this.dots) {
+      if (this.dotsLeft > 0) this.dotsLeft -= dt;
+      const cv = rt.coWalkView;
+      const show = !!cv && this.dotsLeft > 0 && !overlayOn && sim.floor.isOnScreen(cv.npc);
+      this.dots.setVisible(show);
+      if (show && cv) placeText(this.dots, this.offsetX() + cv.npc.x * TILE, cv.npc.y * TILE - 26, 0.5, 1);
+    }
+  }
+
+  /** BUG-064: 말풍선 겹침 정리용(GameScene). 지금 보이는 캡션 */
+  get captionText(): UIText | null { return this.caption && this.caption.visible ? this.caption : null; }
+
   destroy(): void {
+    this.noiseBar?.destroy(); this.noiseBar = null;
+    this.powerG?.destroy(); this.powerG = null;
+    this.elevSprite?.destroy(); this.elevSprite = null;
+    this.dots?.destroy(); this.dots = null;
     if (this.zoomAge >= 0) { this.scene.cameras.main.setZoom(1); this.scene.cameras.main.setOrigin(0.5, 0.5); }
     this.joinUi();
     for (const g of this.hideGlints) g.destroy();

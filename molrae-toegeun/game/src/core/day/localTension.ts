@@ -2,6 +2,8 @@
  * T-288 로컬 긴장 요소(REQ-041, D-211, design/local-tension-spec.md) — 렌더링 무관 순수 TS.
  * ① 조여오는 퇴근 시간(overtimeReturn) ② 막판 '잠깐만!'(waitCall, T-291 int01Guard) ③ 아슬아슬 연출(graze, T-293: 판정 불변, 여기선 감지·횟수만)
  * ④ 숨는 곳 + 확인하러 오는 상사(hide, T-295): 숨기 상태·남용 상한·확인 상사 FSM(상사를 잠시 '붙잡아' 직접 걷게 한 뒤 원래 자리·방향으로 되돌림).
+ * T-302(REQ-042·D-213) 2차 4종(기본 끔): ⑤ 발소리 소음 게이지(noiseGauge) ⑥ 엘리베이터 안의 상사(elevatorBoss) ⑦ 동료와 같이 퇴근(coWalk, 움직이는 가림)
+ * ⑧ 절전 소등 구역(powerSave, 어두운 칸 콘 거리 감소). ⑦⑧의 시야 변화는 map.dyn(core/grid.ts)으로 판정·그리기가 같은 함수(core/vision.ts)를 씀.
  * 데이터(tension.json)는 content/tensionRules.ts가 읽어 DayContent.localTension으로 넘긴다. 없으면 이 모듈은 아무것도 하지 않음.
  *
  * 결정론: 판 RNG(FloorSim.rng)를 쓰지 않는다. 회차별 입구·도착지 추첨값은 빌드 때 시드 'day-{day}-overtime'으로 확정되고,
@@ -21,7 +23,7 @@ import { addSuspicion } from '../suspicion';
 import { createRng, type Rng } from '../rng';
 import { findPath } from '../pathfinding';
 import { canSee } from '../vision';
-import { tileOf, type GridMap } from '../grid';
+import { tileOf, type DynSight, type GridMap } from '../grid';
 
 // ── 정의(로더 출력) ─────────────────────────────────────
 
@@ -186,8 +188,10 @@ export interface HideDef {
     /** 페이크 확률(min(chance, capChance, fairness.fakeCap)) */
     readonly fakeChance: number;
     readonly fakeNoConsecutive: boolean;
-    /** 회차별 페이크 추첨값(시드 'day-{day}-hidecheck', 빌드 때 확정) */
+    /** 회차별 페이크 추첨값(시드 'day-{day}-hidecheck', 빌드 때 확정). fakePattern이 있으면 쓰지 않음 */
     readonly fakeRolls: readonly number[];
+    /** T-302(BUG-062, D-214): 그날 i번째(0부터) 확인이 페이크 ⇔ (dayMul × day + i + offset) % mod == 0. mod 0 = 페이크 없음. null = 추첨값 방식 */
+    readonly fakePattern: { readonly mod: number; readonly dayMul: number; readonly offset: number } | null;
     readonly maxPerDay: number;
     readonly cooldownSec: number;
     readonly emptyLineKey: string | null;
@@ -197,6 +201,8 @@ export interface HideDef {
     readonly marks: boolean;
     readonly foundLineKey: string | null;
     readonly foundReplyKey: string | null;
+    /** T-302(D-214): 들킨 뒤 핑계 대화(초, 의심 0·패드 잠금). 0 = 없음 */
+    readonly foundTalkSec: number;
   };
   readonly ui: {
     readonly enterBtnKey: string | null;
@@ -210,12 +216,83 @@ export interface HideDef {
   readonly tutorialKey: string | null;
 }
 
+/** ⑤ 발소리 소음 게이지(사양 §8) */
+export interface NoiseGaugeDef {
+  readonly gainPerTile: number;
+  readonly fastMoveMul: number;
+  readonly decayStoppedPerSec: number;
+  readonly decayAfterStoppedSec: number;
+  readonly warnAt: number;
+  readonly warnFootVolumeMul: number;
+  readonly at: number;
+  readonly listeners: readonly string[];
+  readonly listenPathTiles: number;
+  readonly notWithinSecOfOwnLook: number;
+  readonly tellSec: number;
+  readonly tellSfx: string | null;
+  readonly lookSecRange: readonly [number, number];
+  readonly afterTriggerGauge: number;
+  readonly cooldownSec: number;
+  readonly maxPerDay: number;
+  readonly lineKey: string | null;
+  /** 회차별 보기 길이 추첨값(시드 'day-{day}-noise', 빌드 때 확정) */
+  readonly lookRolls: readonly number[];
+}
+
+/** ⑥ 엘리베이터 안의 상사(사양 §9). 시간은 모두 엘리베이터 단계 시작(로비 도착)부터 잰 합계 */
+export interface ElevatorBossDef {
+  readonly actor: string;
+  readonly tellSec: number;
+  readonly tellSfx: string | null;
+  readonly disguiseSec: number;
+  readonly disguiseLineKey: string | null;
+  readonly stairsSec: number;
+  readonly stairsKey: string | null;
+  readonly walkInSec: number;
+  readonly walkInLineKey: string | null;
+  readonly skipIfMissed: boolean;
+}
+
+/** ⑦ 동료와 같이 퇴근(사양 §10) */
+export interface CoWalkDef {
+  readonly companion: string;
+  readonly startAfterLeaveSec: number;
+  readonly speedTilesPerSec: number;
+  readonly inviteRadiusTiles: number;
+  readonly inviteLineKey: string | null;
+  readonly followMaxTiles: number;
+  readonly countsAsNearCover: boolean;
+  readonly chatEveryTiles: number;
+  readonly chatWarnSec: number;
+  readonly chatStopSec: number;
+  readonly chatLineKeys: readonly string[];
+  readonly gateSec: number;
+}
+
+/** ⑧ 절전 소등 구역(사양 §11). 구역 칸은 빌드 때 확정(시드 'day-{day}-powersave', 제외 구역·성별 시설 칸 뺌) */
+export interface PowerSaveDef {
+  readonly startClockMin: number;
+  readonly fadeSec: number;
+  readonly dimAlpha: number;
+  readonly zones: readonly { readonly id: string; readonly tiles: readonly Tile[] }[];
+  readonly coneCut: number;
+  readonly minCone: number;
+  readonly sensorOnAfterSec: number;
+  readonly sensorStaySec: number;
+  readonly sensorSfx: string | null;
+  readonly toastKey: string | null;
+}
+
 export interface LocalTensionDef {
   readonly fairness: TensionFairness;
   readonly overtimeReturn?: OvertimeReturnDef;
   readonly waitCall?: WaitCallDef;
   readonly graze?: GrazeDef;
   readonly hide?: HideDef;
+  readonly noiseGauge?: NoiseGaugeDef;
+  readonly elevatorBoss?: ElevatorBossDef;
+  readonly coWalk?: CoWalkDef;
+  readonly powerSave?: PowerSaveDef;
 }
 
 // ── 이벤트·통계(QA) ─────────────────────────────────────
@@ -235,7 +312,15 @@ export type LtEvent =
   /** ④ 숨기·확인 상사 */
   | { t: number; type: 'hide'; stage: 'enter' | 'in' | 'exit' | 'out'; spot: string; reason?: HideExitReason }
   | { t: number; type: 'hide'; stage: 'stuffy' | 'limit'; spot: string }
-  | { t: number; type: 'hideCheck'; stage: 'tell' | 'walk' | 'peekTell' | 'peek' | 'shrug' | 'back' | 'done'; npc: string; spot: string; result?: HideCheckResult; offscreen?: boolean };
+  | { t: number; type: 'hideCheck'; stage: 'tell' | 'walk' | 'peekTell' | 'peek' | 'talk' | 'shrug' | 'back' | 'done'; npc: string; spot: string; result?: HideCheckResult; offscreen?: boolean }
+  /** ⑤ 소음: 경고 진입·듣고 돌아봄(전조 시작)·듣는 사람 없음·미룸 */
+  | { t: number; type: 'noise'; stage: 'warn' | 'hear' | 'nolistener' | 'defer'; npc?: string; offscreen?: boolean }
+  /** ⑥ 엘리베이터 상사 */
+  | { t: number; type: 'elevBoss'; stage: 'tell' | 'disguise' | 'stairs' | 'walkIn' | 'skip'; actor: string; reason?: string }
+  /** ⑦ 같이 퇴근 */
+  | { t: number; type: 'coWalk'; stage: 'start' | 'invite' | 'follow' | 'over' | 'chatWarn' | 'chat' | 'gate' | 'done' | 'skip'; npc?: string; reason?: string }
+  /** ⑧ 절전 */
+  | { t: number; type: 'power'; stage: 'start' | 'sensorOn' | 'sensorOff'; zone?: string };
 
 /** ④ 나온 이유: 직접·자동(1회 상한)·하루 상한·들킴·다른 사건(인사 QTE·추궁·얼음)·봇 */
 export type HideExitReason = 'manual' | 'auto' | 'cap' | 'found' | 'interrupt' | 'bot';
@@ -330,6 +415,66 @@ export interface LtStats {
     /** 숨은 동안 의심이 오른 스텝 수 — 0이어야 함(들킴 가산 제외) */
     riseWhileHidden: number;
     botEnters: number;
+    /** T-302: 들킨 뒤 핑계 대화 횟수·그동안 의심이 오른 스텝 수(0이어야 함) */
+    foundTalks: number;
+    riseDuringFoundTalk: number;
+  };
+  /** ⑤ 소음 게이지 */
+  noise?: {
+    /** 발동(상사가 듣고 돌아봄) */
+    triggers: number;
+    at: number[];
+    /** 듣는 사람 정보(npc·전조·보기·화면 밖·경로 칸) */
+    hears: { at: number; npc: string; tellSec: number; lookSec: number; offscreen: boolean; pathTiles: number }[];
+    noListener: number;
+    /** 그 상사 평소 보기 끝 2초 안이라 미룬 횟수(구간 시작 기준) */
+    deferred: number;
+    /** 평소 보기 끝 notWithinSec 안에 발동한 횟수 — 0이어야 함 */
+    ownLookViolations: number;
+    /** 전조 < minTellSec — 0이어야 함 */
+    tellViolations: number;
+    warns: number;
+    /** 걸은 칸(합) */
+    tiles: number;
+    maxGauge: number;
+  };
+  /** ⑥ 엘리베이터 상사 */
+  elevBoss?: {
+    scheduled: boolean;
+    outcome: 'disguise' | 'stairs' | 'walkIn' | null;
+    /** 생략 사유: 엘리베이터 놓침·대표님 날·엘리베이터 전 종료 */
+    skip: 'missed' | 'ceo' | 'unreached' | null;
+    tellSec: number | null;
+    /** 엘리베이터 단계 총 시간(초) − 원래 대기 */
+    extraSec: number | null;
+    /** 탄 것: 엘리베이터 / 계단(이벤트 없으면 null) */
+    took: 'elevator' | 'stairs' | null;
+    /** 예고 시작 뒤 의심이 오른 최대치(0이어야 함, 로비 = 안전) */
+    susRise: number;
+  };
+  /** ⑦ 같이 퇴근 */
+  coWalk?: {
+    scheduled: boolean;
+    started: boolean;
+    skip: 'busy' | 'absent' | 'nopath' | 'unreached' | null;
+    invited: boolean;
+    /** 따라간(가림 켜짐) 시간 */
+    followSec: number;
+    /** 동료 가림으로 막힌 시선 틱(가림 없으면 보였을 것) */
+    blockedTicks: number;
+    chats: number;
+    over: boolean;
+    /** 동료가 게이트를 지난 시각(판 시간) */
+    gateAt: number | null;
+  };
+  /** ⑧ 절전 */
+  powerSave?: {
+    zones: string[];
+    tiles: number;
+    startedAt: number | null;
+    sensorOns: number;
+    /** 어둠으로 시선이 짧아져 막힌 틱 */
+    savedTicks: number;
   };
 }
 
@@ -393,6 +538,31 @@ export interface LtHost {
   gazeCounts(npc: PatrolNpc): boolean;
   push(e: LtEvent | { t: number; type: 'say'; npc: string; key: string; sec: number } | { t: number; type: 'toast'; key: string }): void;
   hint(key: string): void;
+  /** T-302 ⑤ 기본 이동 속도(이동 아이템 배율 제외, 칸/초) */
+  baseSpeed(): number;
+  /** T-302 ⑥ 패드를 누르고 있음(엘리베이터 문이 열릴 때 = 걸어 들어감) */
+  padHeld(): boolean;
+  /** T-302 ⑥ 엘리베이터 남은 대기(초) 덮어쓰기 */
+  setElevatorLeft(sec: number): void;
+  /** T-302 ⑦ 공범 제안(INT-12)·합류 진행 중 */
+  companionBusy(): boolean;
+}
+
+/** ⑥ 엘리베이터 상사(표시용) */
+export interface ElevBossView {
+  readonly stage: 'tell' | 'disguise' | 'stairs' | 'walkIn';
+  readonly actor: string;
+  /** 지금 단계 경과(초) */
+  readonly age: number;
+  readonly tellSec: number;
+}
+
+/** ⑦ 같이 퇴근(표시용) */
+export interface CoWalkView {
+  readonly npc: PatrolNpc;
+  readonly stage: 'walk' | 'chatWarn' | 'chat' | 'gate';
+  readonly following: boolean;
+  readonly moving: boolean;
 }
 
 const ROLE = 'returnee';
@@ -500,6 +670,46 @@ export class LocalTensionRuntime {
   private chkCount = 0;
   private chkLastFake = false;
   private hSus = 0;
+  /** T-302(D-214) 들킨 뒤 핑계 대화 남은 초 */
+  private ftLeft = 0;
+  private ftSus = 0;
+  // ⑤ 소음
+  private ng = 0;
+  private ngStill = 0;
+  private ngLast: { x: number; y: number } | null = null;
+  private ngCoolUntil = -Infinity;
+  private ngWarned = false;
+  private ngDeferring = false;
+  private ngRng: Rng | null = null;
+  private lookEnd = new Map<PatrolNpc, number>();
+  private prevMode = new Map<PatrolNpc, string>();
+  private ngHear: { npc: PatrolNpc; until: number } | null = null;
+  // ⑥ 엘리베이터 상사
+  private eb: 'idle' | 'tell' | 'disguise' | 'stairs' | 'walkIn' | 'off' = 'idle';
+  private ebAge = 0;
+  private ebBase = 0;
+  private ebSus = 0;
+  // ⑦ 같이 퇴근
+  private cw: 'wait' | 'walk' | 'chatWarn' | 'chat' | 'gate' | 'done' | 'off' = 'wait';
+  private cwLeaveAt: number | null = null;
+  private cwNpc: PatrolNpc | null = null;
+  private cwPts: { x: number; y: number }[] = [];
+  private cwCum: number[] = [];
+  private cwS = 0;
+  private cwLeft = 0;
+  private cwNextChat = 0;
+  private cwChatN = 0;
+  private cwFollow = false;
+  private cwOver = false;
+  private cwDir = { x: 0, y: 1 };
+  // ⑧ 절전
+  private psOn = false;
+  private psSensor: number[] = [];
+  private psMoving: number[] = [];
+  private psIdx: Set<number>[] = [];
+  private psAge = 0;
+  /** ⑦⑧ 움직이는 시야 변화(map.dyn과 같은 객체). 둘 다 꺼진 날 null(map.dyn 손대지 않음) */
+  private dyn: DynSight | null = null;
 
   constructor(readonly def: LocalTensionDef, private readonly host: LtHost) {
     if (def.overtimeReturn) {
@@ -521,8 +731,26 @@ export class LocalTensionRuntime {
         spots: def.hide.spots.length, spotTiles: def.hide.spots.map((x) => `${x.tile.x},${x.tile.y}`), placementShort: def.hide.placementShort,
         entries: 0, totalSec: 0, maxSessionSec: 0, exits: { manual: 0, auto: 0, cap: 0, found: 0, interrupt: 0, bot: 0 }, stuffy: 0, extraDecay: 0, deniedLimit: 0,
         checks: [], checkSkip: { cap: 0, cooldown: 0, active: 0, nochecker: 0 }, found: 0, foundSus: [], offscreenPeekJudged: 0,
-        tellViolations: 0, escapeViolations: 0, riseWhileHidden: 0, botEnters: 0,
+        tellViolations: 0, escapeViolations: 0, riseWhileHidden: 0, botEnters: 0, foundTalks: 0, riseDuringFoundTalk: 0,
       };
+    }
+    if (def.noiseGauge) {
+      this.stats.noise = { triggers: 0, at: [], hears: [], noListener: 0, deferred: 0, ownLookViolations: 0, tellViolations: 0, warns: 0, tiles: 0, maxGauge: 0 };
+      this.ngRng = createRng(`${host.seed}|noise`);
+    }
+    if (def.elevatorBoss) this.stats.elevBoss = { scheduled: true, outcome: null, skip: null, tellSec: null, extraSec: null, took: null, susRise: 0 };
+    if (def.coWalk) this.stats.coWalk = { scheduled: true, started: false, skip: null, invited: false, followSec: 0, blockedTicks: 0, chats: 0, over: false, gateAt: null };
+    if (def.powerSave) {
+      const ps = def.powerSave, W = host.floor.map.width;
+      this.stats.powerSave = { zones: ps.zones.map((z) => z.id), tiles: ps.zones.reduce((a, z) => a + z.tiles.length, 0), startedAt: null, sensorOns: 0, savedTicks: 0 };
+      this.psIdx = ps.zones.map((z) => new Set(z.tiles.map((t) => t.y * W + t.x)));
+      this.psSensor = ps.zones.map(() => 0);
+      this.psMoving = ps.zones.map(() => 0);
+    }
+    if (def.coWalk || def.powerSave) {
+      const map = host.floor.map;
+      this.dyn = { block: -1, dark: null, darkCut: def.powerSave?.coneCut ?? 1, darkMin: def.powerSave?.minCone ?? 2 };
+      map.dyn = this.dyn;
     }
   }
 
@@ -535,10 +763,12 @@ export class LocalTensionRuntime {
 
   // ── DaySim 훅 ─────────────────────────────────────────
 
-  /** ② 위장 대화 중: 패드 잠금 */
-  get padLocked(): boolean { return this.wc === 'talk'; }
-  /** ② 위장 대화 중: 의심 상승 0(disguise.suspicionPerSec 0, D-043과 같음) */
-  get muteSuspicion(): boolean { return this.wc === 'talk'; }
+  /** ② 위장 대화 중·④ 들킨 뒤 핑계 대화 중: 패드 잠금 */
+  get padLocked(): boolean { return this.wc === 'talk' || this.ftLeft > 0; }
+  /** ② 위장 대화 중·④ 핑계 대화 중: 의심 상승 0(disguise.suspicionPerSec 0, D-043과 같음) */
+  get muteSuspicion(): boolean { return this.wc === 'talk' || this.ftLeft > 0; }
+  /** ④ 숨기 동작 중·핑계 대화 중: 진행 중 미션 제한 시간·실패 판정 일시정지(T-302, BUG-060) */
+  get pausesMissions(): boolean { return this.hs !== 'none' || this.ftLeft > 0; }
   /** ② 돌파 뒤 다음 게이트 시도 칸 배율(1 = 없음) */
   get gateWindowMul(): number { return this.gateMulLeft > 0 ? this.def.waitCall!.gateWindowMul : 1; }
 
@@ -555,10 +785,16 @@ export class LocalTensionRuntime {
     if (this.chk) this.endCheck('abort', true);
     const w = this.stats.waitCall;
     if (w && w.outcome === null) { w.outcome = 'unreached'; w.cancel = 'unreached'; }
+    const e = this.stats.elevBoss;
+    if (e && e.outcome === null && e.skip === null) e.skip = 'unreached';
+    const c = this.stats.coWalk;
+    if (c && !c.started && c.skip === null) c.skip = 'unreached';
+    if (this.dyn) this.dyn.block = -1;
   }
 
   /** 이어하기: 진행 중이던 호출 정리(복귀자는 그대로) */
   onContinue(): void {
+    this.ftLeft = 0;
     if (this.hs !== 'none') this.hideOut('interrupt', true);
     if (this.chk) this.endCheck('abort', true);
     if (this.wc === 'tell' || this.wc === 'decide' || this.wc === 'talk' || this.wc === 'dash') this.finishWait();
@@ -571,6 +807,7 @@ export class LocalTensionRuntime {
     const ot = this.def.overtimeReturn;
     if (ot && ot.slots.length > 0 && ot.tutorialKey) this.host.hint(ot.tutorialKey);
     if (this.def.waitCall?.skipCeo) this.host.push({ t: this.host.time(), type: 'waitCall', stage: 'cancel', reason: 'ceo' });
+    if (this.def.coWalk && this.cwLeaveAt === null) this.cwLeaveAt = this.host.time();
   }
 
   ownsNpc(npc: PatrolNpc): boolean { return isReturnee(npc); }
@@ -582,11 +819,15 @@ export class LocalTensionRuntime {
   /** ④ 숨기 동작 중(들어가기·숨음·나오기): 패드 잠금, 말걸기 시작 금지 */
   get hideBusy(): boolean { return this.hs !== 'none'; }
   /** ④ 말걸기 시작 금지 */
-  get blocksTalk(): boolean { return this.hs !== 'none' && !!this.def.hide?.talkCannotStart; }
+  get blocksTalk(): boolean { return (this.hs !== 'none' && !!this.def.hide?.talkCannotStart) || this.ftLeft > 0; }
   /** ④ 정의로운 동료 발견 금지 */
   get blocksSnitch(): boolean { return this.hs !== 'none' && !!this.def.hide?.snitchCannotSpot; }
   /** ④ 확인하러 오는 상사(붙잡힘: 갱신·콘·말걸기 없음, DaySim npcFrozen) */
-  holdsNpc(npc: PatrolNpc): boolean { return this.chk?.npc === npc; }
+  holdsNpc(npc: PatrolNpc): boolean { return this.chk?.npc === npc || (this.cwNpc === npc && this.cwActive); }
+  /** ⑦ 동료가 걷는 중(붙잡힘: 이 런타임이 직접 움직임) */
+  private get cwActive(): boolean { return this.cw === 'walk' || this.cw === 'chatWarn' || this.cw === 'chat' || this.cw === 'gate'; }
+  /** ⑦ 동료 바로 뒤를 따라가는 중(가림 켜짐). 위장 정체 면제(countsAsNearCover) */
+  get coverNear(): boolean { return this.cwFollow && !!this.def.coWalk?.countsAsNearCover; }
 
   // ── 표시용(씬·QA) ─────────────────────────────────────
 
@@ -634,7 +875,7 @@ export class LocalTensionRuntime {
   /** ④ '숨기' 가능한 숨는 곳(지금 칸이 그 곳의 버튼 칸). 하루 상한이면 limited = true(버튼 흐림 + 문구) */
   hideOffer(): { spot: HideSpot; index: number; limited: boolean } | null {
     const h = this.def.hide;
-    if (!h || this.hs !== 'none' || !this.host.inPlay()) return null;
+    if (!h || this.hs !== 'none' || this.ftLeft > 0 || !this.host.inPlay()) return null;
     const t = this.host.floor.player.tile;
     const i = h.spots.findIndex((sp) => sp.entries.some((e) => e.x === t.x && e.y === t.y));
     if (i < 0 || !this.host.canHideNow() || !this.host.floor.player.stoppedAtCenter) return null;
@@ -706,9 +947,13 @@ export class LocalTensionRuntime {
   step(dt: number): void {
     if (this.def.hide) this.hideStep(dt);
     if (this.def.graze && this.host.inPlay()) this.grazeStep();
+    if (this.def.noiseGauge) this.noiseStep(dt);
+    if (this.def.powerSave) this.powerStep(dt);
     if (!this.host.inLeave()) return;
     if (this.def.overtimeReturn) this.overtimeStep(dt);
     if (this.def.waitCall) this.waitStep(dt);
+    if (this.def.elevatorBoss) this.elevStep(dt);
+    if (this.def.coWalk) this.coWalkStep(dt);
   }
 
   // ── ① 조여오는 퇴근 시간 ─────────────────────────────
@@ -1067,6 +1312,12 @@ export class LocalTensionRuntime {
     const h = this.def.hide!, st = this.stats.hide!, host = this.host, f = host.floor;
     if (!host.inPlay() || f.outcome !== 'playing') return;
     const now = host.time();
+    if (this.ftLeft > 0) {
+      // 핑계 대화(의심 0): 지난 스텝 끝 값보다 오르면 위반 집계(QA, 0이어야 함)
+      if (f.suspicion.value > this.ftSus + 1e-9) st.riseDuringFoundTalk++;
+      this.ftSus = f.suspicion.value;
+      this.ftLeft = Math.max(0, this.ftLeft - dt);
+    }
     if (this.hs !== 'none' && host.hideInterrupted()) this.hideOut('interrupt', true);
     switch (this.hs) {
       case 'enter':
@@ -1144,7 +1395,10 @@ export class LocalTensionRuntime {
     const L = cum[cum.length - 1]!;
     const speed = Math.max(0.5, n.def.speedTilesPerSec) * c.walkSpeedMul;
     const walkSec = L / speed;
-    const fake = !(c.fakeNoConsecutive && this.chkLastFake) && (c.fakeRolls[this.chkCount] ?? 1) < c.fakeChance;
+    // T-302(BUG-062): 패턴 방식 = (dayMul × day + i + offset) % mod == 0(5일에 하루 첫 확인, 같은 날 연속 없음)
+    const fp = c.fakePattern;
+    const fakeBase = fp ? fp.mod > 0 && ((fp.dayMul * this.host.day + this.chkCount + fp.offset) % fp.mod + fp.mod) % fp.mod === 0 : (c.fakeRolls[this.chkCount] ?? 1) < c.fakeChance;
+    const fake = !(c.fakeNoConsecutive && this.chkLastFake) && fakeBase;
     // 최소 여유: 전조 + 걷기 + 들여다보기 전조 ≥ minEscapeSec. 모자라면 전조 뒤 그만큼 기다렸다 출발
     const waitSec = Math.max(0, c.minEscapeSec - (c.tellSec + walkSec + c.peekTellSec));
     const offscreen = !f.isOnScreen(n);
@@ -1208,7 +1462,8 @@ export class LocalTensionRuntime {
         c.left -= dt;
         if (c.left > 1e-9) return;
         this.judgeCheck(c, sp);
-        stage('peek', d.peekSec);
+        // T-302(D-214): 들킴이면 핑계 대화가 끝날 때까지 그 자리(그 뒤 자리로 돌아갈 때까지 붙잡힘 = 콘 꺼짐)
+        stage('peek', c.rec.result === 'found' ? Math.max(d.peekSec, d.foundTalkSec) : d.peekSec);
         return;
       case 'peek':
       case 'shrug':
@@ -1245,21 +1500,397 @@ export class LocalTensionRuntime {
     if (v1 > v0) addSuspicion(f.suspicion, R, v1 - v0);
     st.foundSus.push([v0, f.suspicion.value]);
     this.hSus = f.suspicion.value;
-    if (d.foundLineKey) host.push({ t: now, type: 'say', npc: c.npc.def.id, key: d.foundLineKey, sec: d.peekSec + 0.6 });
+    if (d.foundLineKey) host.push({ t: now, type: 'say', npc: c.npc.def.id, key: d.foundLineKey, sec: Math.max(d.peekSec + 0.6, d.foundTalkSec) });
     if (d.foundReplyKey) host.push({ t: now, type: 'toast', key: d.foundReplyKey });
     if (d.forceExit && this.hs !== 'none') this.hideOut('found', true);
     if (d.marks) host.markFromHide();
+    // T-302(D-214): 1.5초 핑계 대화(의심 0·패드 잠금). 들킴 가산 뒤 값부터 상승 감시
+    if (d.foundTalkSec > 0) {
+      this.ftLeft = d.foundTalkSec; this.ftSus = f.suspicion.value; st.foundTalks++;
+      host.push({ t: now, type: 'hideCheck', stage: 'talk', npc: c.npc.def.id, spot: sp.id });
+      f.destination = null;
+    }
   }
 
   /** 확인 끝: 원래 좌표·방향으로(restore = 순간 복귀, 정상 복귀는 이미 원점) 풀어 줌 */
   private endCheck(result: HideCheckResult | null, restore: boolean): void {
     const c = this.chk!;
     if (restore && this.host.floor.npcs.includes(c.npc)) { c.npc.x = c.ox; c.npc.y = c.oy; c.npc.facing = c.of; }
-    if (c.rec.result === null || result === 'abort') c.rec.result = result ?? 'abort';
+    // BUG-061: 이미 결과(들킴·빈자리 등)가 난 확인은 판 종료 abort로 덮지 않음
+    if (c.rec.result === null) c.rec.result = result ?? 'abort';
     this.chk = null;
     this.chkLastEnd = this.host.time();
     this.chkLastFake = c.fake;
     this.host.push({ t: this.host.time(), type: 'hideCheck', stage: 'done', npc: c.npc.def.id, spot: this.def.hide!.spots[c.spot]!.id, result: c.rec.result });
+  }
+
+  // ── ⑤ 발소리 소음 게이지 ─────────────────────────────
+
+  /** ⑤ 지금 게이지(0~1). 꺼진 날 null */
+  get noiseLevel(): number | null { return this.def.noiseGauge ? this.ng : null; }
+  /** ⑤ 경고 구간(맥동·내 발소리 키움) */
+  get noiseWarn(): boolean { const n = this.def.noiseGauge; return !!n && this.ng >= n.warnAt - 1e-9; }
+  /** ⑤ 소리를 듣고 돌아보는 상사(전조·보기 중, 표시용) */
+  get noiseListener(): PatrolNpc | null { return this.ngHear && this.host.time() < this.ngHear.until - 1e-9 ? this.ngHear.npc : null; }
+
+  private noiseStep(dt: number): void {
+    const n = this.def.noiseGauge!, st = this.stats.noise!, host = this.host, f = host.floor, now = host.time();
+    // 인물별 평소 보기 끝 시각(겹침 방지 notWithinSecOfOwnLook). 내가 시킨 보기도 같이 기록됨
+    for (const x of f.npcs) {
+      const pm = this.prevMode.get(x);
+      if (pm === 'look' && x.mode !== 'look') this.lookEnd.set(x, now);
+      this.prevMode.set(x, x.mode);
+    }
+    if (this.prevMode.size > f.npcs.length * 2) for (const k of [...this.prevMode.keys()]) if (!f.npcs.includes(k)) { this.prevMode.delete(k); this.lookEnd.delete(k); }
+    const p = f.player;
+    const last = this.ngLast;
+    this.ngLast = { x: p.x, y: p.y };
+    if (!host.inPlay() || f.outcome !== 'playing') return;
+    if (this.hs !== 'none') { this.ngStill = 0; return; } // 숨기 중: 변화 없음(순간 이동 포함)
+    const dist = last ? Math.hypot(p.x - last.x, p.y - last.y) : 0;
+    if (dist > 1e-9 && dist < 1) {
+      // 기본 속도를 넘는 이동(잠깐만 돌파·운동화)은 ×fastMoveMul
+      const fast = dist / dt > host.baseSpeed() * (1 + 1e-6) + 1e-9;
+      this.ng = Math.min(1, this.ng + dist * n.gainPerTile * (fast ? n.fastMoveMul : 1));
+      st.tiles += dist;
+      this.ngStill = 0;
+    } else if (host.playerSettledStill()) {
+      this.ngStill += dt;
+      if (this.ngStill >= n.decayAfterStoppedSec - 1e-9) this.ng = Math.max(0, this.ng - n.decayStoppedPerSec * dt);
+    } else this.ngStill = 0;
+    st.maxGauge = Math.max(st.maxGauge, this.ng);
+    const warn = this.ng >= n.warnAt - 1e-9;
+    if (warn && !this.ngWarned) { st.warns++; host.push({ t: now, type: 'noise', stage: 'warn' }); }
+    this.ngWarned = warn;
+    if (this.ng < n.at - 1e-9 || now < this.ngCoolUntil - 1e-9 || st.triggers >= n.maxPerDay) { this.ngDeferring = false; return; }
+    // 듣는 사람: 경로 listenPathTiles 칸 안에서 가장 가까운 선배·팀장·본부장(대표님 제외, 바쁘지 않음)
+    const pt = p.tile;
+    let best: { npc: PatrolNpc; len: number } | null = null;
+    for (const x of f.npcs) {
+      if (!x.def.actorId || !n.listeners.includes(x.def.actorId) || isReturnee(x) || this.holdsNpc(x)) continue;
+      if (x.suppressed || (x.mode !== 'walk' && x.mode !== 'wait') || host.unavailable(x) || !host.gazeCounts(x) || x.gazeMultiplier <= 0 || x.cone.range <= 0) continue;
+      const path = findPath(f.map, tileOf(x), pt);
+      if (!path || path.length > n.listenPathTiles) continue;
+      if (!best || path.length < best.len) best = { npc: x, len: path.length };
+    }
+    if (!best) {
+      this.ng = Math.min(this.ng, n.afterTriggerGauge);
+      st.noListener++;
+      host.push({ t: now, type: 'noise', stage: 'nolistener' });
+      return;
+    }
+    const le = this.lookEnd.get(best.npc);
+    if (le !== undefined && now - le < n.notWithinSecOfOwnLook - 1e-9) {
+      if (!this.ngDeferring) { st.deferred++; host.push({ t: now, type: 'noise', stage: 'defer', npc: best.npc.def.id }); }
+      this.ngDeferring = true;
+      return;
+    }
+    this.ngDeferring = false;
+    const [a, b] = n.lookSecRange;
+    const lookSec = a + (b - a) * (n.lookRolls[st.triggers] ?? 0);
+    const x = best.npc;
+    if (!x.forceLook(Math.atan2(p.y - x.y, p.x - x.x), this.ngRng!, { tellSec: n.tellSec, lookSec })) return;
+    if (n.tellSec < this.def.fairness.minTellSec - 1e-9) st.tellViolations++;
+    if (le !== undefined && now - le < n.notWithinSecOfOwnLook - 1e-9) st.ownLookViolations++;
+    const off = !f.isOnScreen(x);
+    st.triggers++;
+    st.at.push(now);
+    st.hears.push({ at: now, npc: x.def.id, tellSec: n.tellSec, lookSec, offscreen: off, pathTiles: best.len });
+    this.ng = n.afterTriggerGauge;
+    this.ngCoolUntil = now + n.cooldownSec;
+    this.ngHear = { npc: x, until: now + n.tellSec + lookSec };
+    host.push({ t: now, type: 'noise', stage: 'hear', npc: x.def.id, offscreen: off });
+    if (n.lineKey) host.push({ t: now, type: 'say', npc: x.def.id, key: n.lineKey, sec: n.tellSec + lookSec });
+  }
+
+  // ── ⑥ 엘리베이터 안의 상사 ───────────────────────────
+
+  /**
+   * ⑥ DaySim이 엘리베이터 단계에 들어설 때 부름(엘리베이터 놓침 판정 뒤라 탑승률 불변). 반환: 새 대기(초).
+   * 놓친 판·대표님 날이면 원래 대기 그대로(생략 기록)
+   */
+  onElevator(missed: boolean, baseWait: number, ceoDay: boolean): number {
+    const e = this.def.elevatorBoss, st = this.stats.elevBoss;
+    if (!e || !st || this.eb !== 'idle') return baseWait;
+    const now = this.host.time();
+    if ((missed && e.skipIfMissed) || ceoDay) {
+      this.eb = 'off';
+      st.skip = ceoDay ? 'ceo' : 'missed';
+      this.host.push({ t: now, type: 'elevBoss', stage: 'skip', actor: e.actor, reason: st.skip });
+      return baseWait;
+    }
+    this.eb = 'tell'; this.ebAge = 0; this.ebBase = baseWait; this.ebSus = this.host.floor.suspicion.value;
+    st.tellSec = e.tellSec;
+    this.host.push({ t: now, type: 'elevBoss', stage: 'tell', actor: e.actor });
+    return 1e9; // 문이 열릴 때(elevStep) 결과에 따라 다시 정함
+  }
+
+  /** ⑥ 표시용(없으면 null) */
+  get elevView(): ElevBossView | null {
+    const e = this.def.elevatorBoss;
+    if (!e || this.eb === 'idle' || this.eb === 'off') return null;
+    return { stage: this.eb, actor: e.actor, age: this.ebAge, tellSec: e.tellSec };
+  }
+
+  /** ⑥ 예고 중 '계단' 버튼 */
+  get stairsOffered(): boolean { return this.eb === 'tell'; }
+
+  /** ⑥ 계단(행동 버튼). 반환: 골랐는가 */
+  chooseStairs(): boolean {
+    if (this.eb !== 'tell') return false;
+    this.elevOutcome('stairs');
+    return true;
+  }
+
+  private elevOutcome(o: 'disguise' | 'stairs' | 'walkIn'): void {
+    const e = this.def.elevatorBoss!, st = this.stats.elevBoss!, h = this.host, now = h.time();
+    // 결과 시간 = 엘리베이터 단계 시작부터 잰 합계(최장 = max(위장·계단·동승) − 원래 대기, 사양 §9 '최장 +1.7초')
+    const total = o === 'disguise' ? e.disguiseSec : o === 'stairs' ? e.stairsSec : e.walkInSec;
+    const left = Math.max(0, total - this.ebAge);
+    h.setElevatorLeft(left);
+    st.outcome = o;
+    st.took = o === 'stairs' ? 'stairs' : 'elevator';
+    st.extraSec = Math.max(this.ebAge, total) - this.ebBase;
+    this.eb = o;
+    this.ebAge = 0;
+    h.push({ t: now, type: 'elevBoss', stage: o, actor: e.actor });
+    const key = o === 'disguise' ? e.disguiseLineKey : o === 'walkIn' ? e.walkInLineKey : null;
+    if (key) h.push({ t: now, type: 'toast', key });
+  }
+
+  private elevStep(dt: number): void {
+    if (this.eb === 'idle' || this.eb === 'off') return;
+    const e = this.def.elevatorBoss!, st = this.stats.elevBoss!;
+    this.ebAge += dt;
+    st.susRise = Math.max(st.susRise, this.host.floor.suspicion.value - this.ebSus);
+    // 문이 열릴 때: 손 떼고 서 있으면 위장, 패드를 누르고 있으면 걸어 들어감
+    if (this.eb === 'tell' && this.ebAge >= e.tellSec - 1e-9) this.elevOutcome(this.host.padHeld() ? 'walkIn' : 'disguise');
+  }
+
+  // ── ⑦ 동료와 같이 퇴근 ───────────────────────────────
+
+  /** ⑦ 표시용(없으면 null) */
+  get coWalkView(): CoWalkView | null {
+    if (!this.cwNpc || !this.cwActive) return null;
+    const st = this.cw as CoWalkView['stage'];
+    return { npc: this.cwNpc, stage: st, following: this.cwFollow, moving: st === 'walk' };
+  }
+
+  /** ⑦ 따라가기 봇(QA): 초대를 받았으면 동료 바로 뒤 칸으로 */
+  coWalkBotStep(): void {
+    const n = this.cwNpc, f = this.host.floor;
+    if (!n || !this.cwActive || this.cwOver || !this.stats.coWalk?.invited || !this.host.walkingToGate()) return;
+    const p = f.player;
+    if (p.mode === 'talked' || this.padLocked) return;
+    // 동료가 지나온 칸 중 동료 칸 바로 앞(경로상 한 칸 뒤)
+    const i = this.cwSegIndex();
+    const back = this.cwPts[Math.max(0, i - 1)]!;
+    const t = { x: Math.floor(back.x), y: Math.floor(back.y) };
+    const pt = p.tile;
+    if (pt.x === t.x && pt.y === t.y) return;
+    if (f.destination && f.destination.x === t.x && f.destination.y === t.y) return;
+    f.moveTo(t);
+  }
+
+  /** 지금 동료가 있는 폴리라인 구간 끝점 index */
+  private cwSegIndex(): number {
+    let i = 1;
+    while (i < this.cwCum.length - 1 && this.cwCum[i]! < this.cwS - 1e-9) i++;
+    return i;
+  }
+
+  private cwPlace(): void {
+    const n = this.cwNpc!, s = Math.max(0, Math.min(this.cwS, this.cwCum[this.cwCum.length - 1] ?? 0));
+    const i = this.cwSegIndex();
+    const a = this.cwPts[i - 1] ?? this.cwPts[0]!, b = this.cwPts[i] ?? a;
+    const seg = Math.max(1e-9, (this.cwCum[i] ?? 0) - (this.cwCum[i - 1] ?? 0));
+    const k = Math.max(0, Math.min(1, (s - (this.cwCum[i - 1] ?? 0)) / seg));
+    n.x = a.x + (b.x - a.x) * k;
+    n.y = a.y + (b.y - a.y) * k;
+    const L = Math.hypot(b.x - a.x, b.y - a.y);
+    if (L > 1e-9) { this.cwDir = { x: (b.x - a.x) / L, y: (b.y - a.y) / L }; n.facing = Math.atan2(b.y - a.y, b.x - a.x); }
+  }
+
+  private coWalkStart(): void {
+    const c = this.def.coWalk!, st = this.stats.coWalk!, h = this.host, f = h.floor, now = h.time();
+    const skip = (r: 'busy' | 'absent' | 'nopath') => { this.cw = 'off'; st.skip = r; h.push({ t: now, type: 'coWalk', stage: 'skip', reason: r }); };
+    if (h.companionBusy()) { skip('busy'); return; }
+    const n = f.npcs.find((x) => x.def.actorId === c.companion && x.mode !== 'spawn' && !x.suppressed);
+    if (!n || h.unavailable(n)) { skip('absent'); return; }
+    const path = findPath(f.map, tileOf(n), h.gate);
+    if (!path) { skip('nopath'); return; }
+    const pts: { x: number; y: number }[] = [{ x: n.x, y: n.y }];
+    for (const q of [tileOf(n), ...path]) {
+      const p = { x: q.x + 0.5, y: q.y + 0.5 }, last = pts[pts.length - 1]!;
+      if (Math.abs(p.x - last.x) > 1e-9 || Math.abs(p.y - last.y) > 1e-9) pts.push(p);
+    }
+    const cum = [0];
+    for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1]! + Math.hypot(pts[i]!.x - pts[i - 1]!.x, pts[i]!.y - pts[i - 1]!.y));
+    this.cwNpc = n; this.cwPts = pts; this.cwCum = cum; this.cwS = 0; this.cwNextChat = c.chatEveryTiles; this.cwChatN = 0;
+    this.cw = 'walk';
+    st.started = true;
+    h.push({ t: now, type: 'coWalk', stage: 'start', npc: n.def.id });
+  }
+
+  private coWalkStep(dt: number): void {
+    const c = this.def.coWalk!, st = this.stats.coWalk!, h = this.host, f = h.floor, now = h.time();
+    if (this.cw === 'wait') {
+      if (this.cwLeaveAt === null || now - this.cwLeaveAt < c.startAfterLeaveSec - 1e-9 || f.outcome !== 'playing') return;
+      this.coWalkStart();
+      return;
+    }
+    if (!this.cwActive) return;
+    const n = this.cwNpc!;
+    if (!f.npcs.includes(n)) { this.cw = 'done'; this.cwFollow = false; return; }
+    const p = f.player;
+    const d = Math.hypot(p.x - n.x, p.y - n.y);
+    if (!st.invited && d <= c.inviteRadiusTiles + 1e-9) {
+      st.invited = true;
+      h.push({ t: now, type: 'coWalk', stage: 'invite', npc: n.def.id });
+      if (c.inviteLineKey) h.push({ t: now, type: 'say', npc: n.def.id, key: c.inviteLineKey, sec: SAY_SEC });
+    }
+    if (this.cwFollow) st.followSec += dt;
+    const L = this.cwCum[this.cwCum.length - 1] ?? 0;
+    switch (this.cw) {
+      case 'walk': {
+        this.cwS = Math.min(L, this.cwS + c.speedTilesPerSec * dt);
+        this.cwPlace();
+        if (this.cwS >= L - 1e-9) {
+          this.cw = 'gate'; this.cwLeft = c.gateSec;
+          h.push({ t: now, type: 'coWalk', stage: 'gate', npc: n.def.id });
+        } else if (c.chatEveryTiles > 0 && this.cwS >= this.cwNextChat - 1e-9 && c.chatLineKeys.length > 0) {
+          this.cw = 'chatWarn'; this.cwLeft = c.chatWarnSec;
+          h.push({ t: now, type: 'coWalk', stage: 'chatWarn', npc: n.def.id });
+        }
+        return;
+      }
+      case 'chatWarn':
+        this.cwLeft -= dt;
+        if (this.cwLeft > 1e-9) return;
+        this.cw = 'chat'; this.cwLeft = c.chatStopSec;
+        st.chats++;
+        h.push({ t: now, type: 'coWalk', stage: 'chat', npc: n.def.id });
+        h.push({ t: now, type: 'say', npc: n.def.id, key: c.chatLineKeys[this.cwChatN % c.chatLineKeys.length]!, sec: c.chatStopSec });
+        this.cwChatN++;
+        return;
+      case 'chat':
+        this.cwLeft -= dt;
+        if (this.cwLeft > 1e-9) return;
+        this.cw = 'walk'; this.cwNextChat = this.cwS + c.chatEveryTiles;
+        return;
+      case 'gate':
+        this.cwLeft -= dt;
+        if (this.cwLeft > 1e-9) return;
+        // 동료가 먼저 찍고 지나감 → 층에서 빠짐
+        st.gateAt = now;
+        this.cw = 'done'; this.cwFollow = false;
+        if (this.dyn) this.dyn.block = -1;
+        f.removeNpc(n);
+        h.push({ t: now, type: 'coWalk', stage: 'done', npc: n.def.id });
+        return;
+      default:
+        return;
+    }
+  }
+
+  /** ⑦ 지금 플레이어가 동료 바로 뒤인가(다른 칸, 거리 ≤ followMaxTiles + 0.5, 동료 진행 방향의 뒤쪽) */
+  private cwBehind(): boolean {
+    const c = this.def.coWalk!, n = this.cwNpc!, p = this.host.floor.player;
+    const pt = p.tile, nt = tileOf(n);
+    if (pt.x === nt.x && pt.y === nt.y) return false;
+    const dx = p.x - n.x, dy = p.y - n.y;
+    if (Math.hypot(dx, dy) > c.followMaxTiles + 0.5 + 1e-9) return false;
+    return dx * this.cwDir.x + dy * this.cwDir.y <= 1e-9;
+  }
+
+  // ── ⑧ 절전 소등 구역 ─────────────────────────────────
+
+  /** ⑧ 표시용: 시작 뒤 경과(초, 시작 전 null)·구역별 센서등 남은 초 */
+  get powerView(): { age: number; sensorLeft: readonly number[] } | null {
+    return this.def.powerSave && this.psOn ? { age: this.psAge, sensorLeft: this.psSensor } : null;
+  }
+
+  private powerStep(dt: number): void {
+    const ps = this.def.powerSave!, st = this.stats.powerSave!, h = this.host, f = h.floor, now = h.time();
+    if (!h.inPlay() || f.outcome !== 'playing') return;
+    if (!this.psOn) {
+      if (h.clockMin() + 1e-9 < ps.startClockMin) return;
+      this.psOn = true; this.psAge = 0;
+      st.startedAt = now;
+      h.push({ t: now, type: 'power', stage: 'start' });
+      if (ps.toastKey) h.push({ t: now, type: 'toast', key: ps.toastKey });
+    }
+    this.psAge += dt;
+    const p = f.player, W = f.map.width, pi = p.tile.y * W + p.tile.x;
+    for (let z = 0; z < ps.zones.length; z++) {
+      const was = this.psSensor[z]!;
+      if (was > 0) { this.psSensor[z] = Math.max(0, was - dt); if (this.psSensor[z]! <= 0) h.push({ t: now, type: 'power', stage: 'sensorOff', zone: ps.zones[z]!.id }); }
+      // 센서등: 구역 안에서 onAfterMovingSec 넘게 걸으면 켜짐(멈추면 안 켜짐)
+      if (p.mode === 'moving' && this.psIdx[z]!.has(pi)) this.psMoving[z]! += dt; else this.psMoving[z] = 0;
+      if (this.psSensor[z]! <= 0 && this.psMoving[z]! > ps.sensorOnAfterSec + 1e-9) {
+        this.psSensor[z] = ps.sensorStaySec;
+        st.sensorOns++;
+        h.push({ t: now, type: 'power', stage: 'sensorOn', zone: ps.zones[z]!.id });
+      }
+    }
+  }
+
+  // ── ⑦⑧ 시선 판정 직전(FloorSim beforeSight) ──────────
+
+  /** map.dyn 갱신: ⑦ 동료 칸 가림(따라갈 때만), ⑧ 어두운 칸(센서등 꺼진 구역). 그리기도 이 값을 씀 */
+  beforeSight(): void {
+    const dyn = this.dyn;
+    if (!dyn) return;
+    const f = this.host.floor, map = f.map, W = map.width;
+    // ⑧
+    const ps = this.def.powerSave;
+    if (ps && this.psOn) {
+      if (!dyn.dark) dyn.dark = new Uint8Array(W * map.height);
+      dyn.dark.fill(0);
+      for (let z = 0; z < ps.zones.length; z++) if (this.psSensor[z]! <= 0) for (const t of ps.zones[z]!.tiles) dyn.dark[t.y * W + t.x] = 1;
+    } else dyn.dark = null;
+    // ⑦
+    const c = this.def.coWalk;
+    let follow = false;
+    if (c && this.cwNpc && this.cwActive && !this.cwOver && f.outcome === 'playing') {
+      const behind = this.cwBehind();
+      const n = this.cwNpc, p = f.player;
+      const ahead = (p.x - n.x) * this.cwDir.x + (p.y - n.y) * this.cwDir.y > 0.5;
+      if (this.cwFollow && ahead) {
+        // 앞질러 가면 끝(가림 없음)
+        this.cwOver = true; this.stats.coWalk!.over = true;
+        this.host.push({ t: this.host.time(), type: 'coWalk', stage: 'over', npc: n.def.id });
+      } else follow = behind;
+      if (follow && !this.cwFollow) this.host.push({ t: this.host.time(), type: 'coWalk', stage: 'follow', npc: n.def.id });
+    }
+    this.cwFollow = follow;
+    const nt = follow ? tileOf(this.cwNpc!) : null;
+    dyn.block = nt ? nt.y * W + nt.x : -1;
+    // QA: 가림·어둠 때문에 막힌 시선 틱(같은 판정 함수로 켬/끔 비교)
+    const pp = f.player.pos;
+    const judge = (n: PatrolNpc) => n.coneActive && !n.ignoresPlayer && n.gazeMultiplier > 0 && f.isOnScreen(n) && !this.holdsNpc(n) && this.host.gazeCounts(n);
+    if (follow) {
+      let blockedTick = false;
+      for (const n of f.npcs) {
+        if (!judge(n) || canSee(map, n.pos, n.facing, n.cone, pp)) continue;
+        const b = dyn.block; dyn.block = -1;
+        const was = canSee(map, n.pos, n.facing, n.cone, pp);
+        dyn.block = b;
+        if (was) { blockedTick = true; break; }
+      }
+      if (blockedTick) this.stats.coWalk!.blockedTicks++;
+    }
+    if (dyn.dark) {
+      let saved = false;
+      for (const n of f.npcs) {
+        if (!judge(n) || Math.hypot(n.x - pp.x, n.y - pp.y) > n.cone.range + 1e-9 || canSee(map, n.pos, n.facing, n.cone, pp)) continue;
+        const dk: Uint8Array | null = dyn.dark; dyn.dark = null;
+        const was = canSee(map, n.pos, n.facing, n.cone, pp);
+        dyn.dark = dk;
+        if (was) { saved = true; break; }
+      }
+      if (saved) this.stats.powerSave!.savedTicks++;
+    }
   }
 
   /**
