@@ -189,6 +189,8 @@ export class FloorSim {
   outcome: Outcome = 'playing';
   /** T-214 ⑦ 동료 부탁(택배) 이동 배율. 1 = 기존 */
   playerSpeedMul = 1;
+  /** T-288 ② 돌파 달리기 배율(1 = 없음). playerSpeedMul과 곱함 */
+  extraSpeedMul = 1;
   /** 경과 시간(초, 고정 스텝 누적) */
   time = 0;
   steps = 0;
@@ -222,6 +224,8 @@ export class FloorSim {
   private warnedSec = new Map<PatrolNpc, number>();
   /** T-257: 이번 스텝 직전에 빠진 인물(같은 인물이 제거 후 다시 추가될 때 경고 시간 이어받기) */
   private recentlyRemoved: { npc: PatrolNpc; sec: number }[] = [];
+  /** T-288: 전용 RNG로 도는 인물(①복귀자). 판 RNG 난수열을 건드리지 않음 */
+  private npcRng = new Map<PatrolNpc, Rng>();
 
   constructor(content: FloorContent, seed: string | number, opts: FloorOptions = {}) {
     this.level = content.level;
@@ -311,8 +315,9 @@ export class FloorSim {
 
   // ── NPC 런타임 추가·제거 (X7) ──
 
-  addNpc(def: NpcDef): PatrolNpc {
-    const n = new PatrolNpc(def, this.map, this.rng);
+  addNpc(def: NpcDef, rng?: Rng): PatrolNpc {
+    const n = new PatrolNpc(def, this.map, rng ?? this.rng);
+    if (rng) this.npcRng.set(n, rng);
     this.npcs.push(n);
     this.seeing.push(false);
     // T-257: 같은 인물(actorId)이 같은 자리에서 다시 생기면(순찰 교체 등) 경고 시간을 이어받음
@@ -327,6 +332,7 @@ export class FloorSim {
     this.npcs.splice(i, 1);
     this.seeing.splice(i, 1);
     this.pathDist.delete(npc);
+    this.npcRng.delete(npc);
     this.recentlyRemoved.push({ npc, sec: this.warnedSec.get(npc) ?? 0 });
     this.warnedSec.delete(npc);
     if (this.talkingNpc === npc) this.talkingNpc = null;
@@ -460,7 +466,8 @@ export class FloorSim {
     const p = this.player;
     const wasTalked = p.mode === 'talked';
     this.handleBlocking(dt);
-    p.step(dt, this.playerSpeedMul === 1 ? this.rules.playerSpeedTilesPerSec : this.rules.playerSpeedTilesPerSec * this.playerSpeedMul);
+    const spMul = this.playerSpeedMul * this.extraSpeedMul;
+    p.step(dt, spMul === 1 ? this.rules.playerSpeedTilesPerSec : this.rules.playerSpeedTilesPerSec * spMul);
     this.drainManual();
     // 말걸기 중에는 목적지를 지우지 않는다(D-039: 종료 후 같은 목적지로 자동 재개)
     if (p.mode !== 'moving' && p.mode !== 'talked' && !p.paused) this.destination = null;
@@ -487,7 +494,7 @@ export class FloorSim {
       if (frozen(npc)) continue;
       const before = npc.mode;
       const beforeKind = npc.tellKind;
-      npc.step(dt, this.rng, ctx);
+      npc.step(dt, this.npcRng.get(npc) ?? this.rng, ctx);
       if (npc.mode === 'tell' && before !== 'tell') this.events.push({ t: this.time, type: 'tell', npc: npc.def.id });
       // 말걸기 전조가 끝나 성립(D-043) → 플레이어 강제 정지
       if (npc.mode === 'talk' && before !== 'talk' && npc.def.talk && p.forceTalk(npc.def.talk.durationSec)) {

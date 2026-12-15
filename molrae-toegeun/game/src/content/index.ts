@@ -26,6 +26,9 @@ function devBuildOptions(): { key: string; opts: BuildOptions } {
   let q: URLSearchParams;
   try { q = new URLSearchParams(typeof location !== 'undefined' ? location.search : ''); } catch { q = new URLSearchParams(''); }
   const v3 = q.get('v3') === '1';
+  // T-288: ?lt=1(①② 모두) 또는 ?lt=overtimeReturn,waitCall — tension.json 블록 강제 켬(개발·QA, 앱인토스 실행 환경에는 URL 파라미터 없음)
+  const ltq = q.get('lt');
+  const lt = ltq === '1' ? ['all'] : ltq ? ltq.split(',').map((x) => x.trim()).filter(Boolean) : [];
   const gen = v3 ? '1' : q.get('gen'), seed = q.get('genseed'), tour = q.get('tour'), mis = v3 ? '1' : q.get('missions'), gf = q.get('gender');
   const tables = getDataTables();
   const generate = gen === '1' ? true : gen === '0' ? false : layoutEnabledInData(tables);
@@ -35,8 +38,9 @@ function devBuildOptions(): { key: string; opts: BuildOptions } {
     missionsV3,
     ...(tour === '1' ? { tours: true } : tour === '0' ? { tours: false } : {}),
     ...(gf === '1' ? { genderFacilities: true } : gf === '0' ? { genderFacilities: false } : {}),
+    ...(lt.length ? { localTension: lt } : {}),
   };
-  return { key: `${generate ? 1 : 0}|${missionsV3 ? 1 : 0}|${seed ?? ''}|${tour ?? ''}|${gf ?? ''}`, opts };
+  return { key: `${generate ? 1 : 0}|${missionsV3 ? 1 : 0}|${seed ?? ''}|${tour ?? ''}|${gf ?? ''}${lt.length ? `|lt:${lt.join(',')}` : ''}`, opts };
 }
 
 /** 개발 파라미터 ?pv=m|f (없으면 null) */

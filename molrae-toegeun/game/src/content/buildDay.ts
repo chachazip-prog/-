@@ -106,6 +106,7 @@ function accompliceEffectOf(e: O): NonNullable<MissionDef['accompliceEffect']> {
 
 import { hhmm } from './time';
 import { buildFun } from './funRules';
+import { buildLocalTension, forceTension } from './tensionRules';
 import { applyGrowth, growthOf } from './growthRules';
 import { applyWalkers, clockRushOf, giftsOf, longLookOf } from './v5Rules';
 import { applyLeadVariant, applyRoamingVariant, lookEnvelope, roamingChanges, variantAppliesTo, type DailyVariant } from '../live/daily';
@@ -316,6 +317,8 @@ export interface BuildOptions {
    * 6일차 이상·대표님 날 아님·팀장 출연일 때만 팀장(1·2번) 수치와 순회 횟수에 적용. 맵·미션·계획 난수는 바꾸지 않음
    */
   readonly dailyVariant?: DailyVariant | null;
+  /** T-288 개발·QA 강제: tension.json 블록 켬('all' = 1단계 ①②). 없으면 데이터(D-211 기본 꺼짐) */
+  readonly localTension?: readonly string[];
 }
 
 export interface PlanOptions { readonly missionsV3?: boolean }
@@ -583,7 +586,10 @@ export function ceoForDay(tables: Tables, day: number, rank: O, t: number): { ki
 /** 하루 콘텐츠. T-225: 직급 외형·능력(ranks look·perk)이 있으면 수치 능력을 적용(없으면 기존과 같음) */
 export function buildDayContent(tables: Tables, day: number, warn: BuildWarnings = { push: () => {} }, opts: BuildOptions = {}): DayContent {
   const c = buildDayContentBase(tables, day, warn, opts);
-  return applyGrowth(c, growthOf(tables, c.rankId, warn));
+  const g = applyGrowth(c, growthOf(tables, c.rankId, warn));
+  // T-288 로컬 긴장(REQ-041): 꺼져 있으면 키 자체가 없음(콘텐츠 불변)
+  const lt = buildLocalTension(opts.localTension?.length ? forceTension(tables, opts.localTension) : tables, g, warn);
+  return lt ? { ...g, localTension: lt } : g;
 }
 
 function buildDayContentBase(tables: Tables, day: number, warn: BuildWarnings = { push: () => {} }, opts: BuildOptions = {}): DayContent {

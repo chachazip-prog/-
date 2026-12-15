@@ -583,6 +583,8 @@ export interface DayContent {
   readonly budget?: { readonly requiredBefore: number; readonly required: number; readonly needSec: number };
   /** T-199 재미 1차(F1 갸웃·F2 세이프·F3 슬쩍 퇴근·F5 하이라이트·칭호). 없으면 기능 꺼짐 */
   readonly fun?: import('./fun').FunDef;
+  /** T-288 로컬 긴장(tension.json ①②). 없으면 기능 꺼짐 */
+  readonly localTension?: import('./localTension').LocalTensionDef;
   /** T-212 v5 1단계(팀장 길게 보기·시계 가속, 걷는 동료). 없으면 기존 판 */
   readonly v5?: import('./v5').V5Def;
   /** T-225 직급 외형·가벼운 성장. 없으면 기존 판 */

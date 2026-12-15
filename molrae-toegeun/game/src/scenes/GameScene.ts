@@ -30,6 +30,7 @@ import { FunFx } from './funFx';
 import { V5Fx } from './v5Fx';
 import { GrowthFx } from './growthFx';
 import { TensionFx } from './tensionFx';
+import { LocalTensionFx, RETURNEE_SPRITES } from './localTensionFx';
 import { growthOf } from '../content/growthRules';
 import { addTitles, loadTitles } from '../state/progress';
 import { v4, companyNameNow } from '../state/v4';
@@ -200,6 +201,8 @@ export class GameScene extends Phaser.Scene {
   private growthFx: GrowthFx | null = null;
   /** T-228 긴장 요소 연출(고자질·찍힘·엘리베이터·심장·발소리) */
   private tensionFx: TensionFx | null = null;
+  /** T-288 로컬 긴장 ①② 연출(켜진 판만) */
+  private ltFx: LocalTensionFx | null = null;
   /** 마지막 panel() 배경(칭호 리본 위치) */
   private lastPanel: Phaser.GameObjects.Rectangle | null = null;
   /** T-205 F8 추궁 제한 시간 막대(가득 = 남은 시간 전부) */
@@ -353,6 +356,8 @@ export class GameScene extends Phaser.Scene {
     this.v5fx = new V5Fx(this, this.sim, () => this.offsetX, (t, sec) => this.showToast(t, sec));
     this.tensionFx?.destroy();
     this.tensionFx = new TensionFx(this, this.sim, () => this.offsetX, () => this.cameraLeft(), (t, sec) => this.showToast(t, sec));
+    this.ltFx?.destroy();
+    this.ltFx = content.localTension ? new LocalTensionFx(this, this.sim, () => this.offsetX, () => this.cameraLeft(), () => this.cameraTop(), (t, sec) => this.showToast(t, sec)) : null;
     this.ownedTitles = null;
     if (content.fun?.titles) void loadTitles(getPlatform().storage).then((v) => { this.ownedTitles = v; });
     for (let i = 0; i < 96; i++) this.routeDots.push({ img: this.img(0, 0, 'dot/hint').setDepth(D.path).setVisible(false) });
@@ -619,6 +624,7 @@ export class GameScene extends Phaser.Scene {
     const str = getStrings();
     this.v5fx?.onDayEvent(e);
     this.tensionFx?.onDayEvent(e);
+    this.ltFx?.onDayEvent(e);
     if (this.qaBot && (e.type === 'shrug' || e.type === 'safe' || e.type === 'sneak' || e.type === 'result' || e.type === 'combo' || e.type === 'backPass' || e.type === 'excuse')) console.info(`[qa] ${e.type} ${e.type === 'result' ? e.result.outcome : ''}`);
     switch (e.type) {
       case 'hint':
@@ -799,7 +805,10 @@ export class GameScene extends Phaser.Scene {
     // 외형 = 액터 + 변형(T-145). 변형 키가 아틀라스에 없으면 기본 외형
     const has = (f: string) => this.atlasHas(f);
     const info = this.sim.content.actors[actorId];
-    const base0 = bg ? spriteKeyFor(undefined, bg.sprite, bg.variant, has) : spriteKeyFor(actorId, info?.spriteKey, info?.spriteVariant, has);
+    // T-288 ① 야근 팀 복귀자: 배경 동료 그림(회차마다 남녀 번갈아). 그림이 없으면 기본 배경 그림
+    const ri = npc.def.role === 'returnee' ? Math.max(0, this.sim.localTension?.returneeIndex(npc) ?? 0) : -1;
+    const rk = ri >= 0 ? RETURNEE_SPRITES[ri % RETURNEE_SPRITES.length]! : '';
+    const base0 = ri >= 0 ? (has(`${rk}/idle_down`) ? rk : 'bg_b') : bg ? spriteKeyFor(undefined, bg.sprite, bg.variant, has) : spriteKeyFor(actorId, info?.spriteKey, info?.spriteVariant, has);
     // T-151 남녀 변형(D-103: <역할>_<m|f>/<프레임>, 데이터 spriteKey 우선). 그림이 없으면 기존 외형
     const sk = this.sim.content.skins;
     const want = sk ? (bg ? sk.background[npc.def.id] : sk.byPatrol[npc.def.patrolId ?? ''] ?? sk.byActor[actorId]) : undefined;
@@ -1123,6 +1132,7 @@ export class GameScene extends Phaser.Scene {
     this.fun.sync(dt, this.player, (n) => this.views.get(n)?.sprite);
     this.v5fx?.sync(dt, this.overlay !== 'none', (n) => this.views.get(n)?.sprite);
     this.tensionFx?.sync(dt, this.overlay !== 'none', (n) => this.views.get(n)?.sprite);
+    this.ltFx?.sync(dt, this.overlay !== 'none');
     this.hud.update(dt, t, stage);
     this.v4x.sync(dt, pw);
   }

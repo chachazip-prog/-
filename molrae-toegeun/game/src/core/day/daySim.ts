@@ -26,6 +26,7 @@ import { evaluateMissionConditions } from './modifiers';
 import type { CameraView } from '../camera';
 import { applyItemBoost, type CloakView, type DayItems } from './items';
 import { createRng } from '../rng';
+import { LocalTensionRuntime, isReturnee, type LtEvent, type LtStats } from './localTension';
 import { perkValue } from './growth';
 import {
   backPassCheck, backPassPoints, bump, comboMultiplier, earnedTitles, excuseOptions, freshStats, matchSituation, pickHighlight, pickLine,
@@ -118,7 +119,9 @@ export type DayEvent =
   /** T-228 §3 엘리베이터: caught = 탐, missed = 놓침, leadTell = 팀장 발소리 전조, lead = 팀장 동승 */
   | { t: number; type: 'rush'; stage: 'caught' | 'missed' | 'leadTell' | 'lead' }
   | { t: number; type: 'gift'; stage: 'offer' | 'hand' | 'got' | 'done' | 'fail' | 'expire' | 'end'; id: string; kind: 'good' | 'ask'; npc: string }
-  | { t: number; type: 'excuse'; stage: 'ask' | 'ok' | 'wrong'; npc: string | null; actor: string; key: string | null; timeout?: boolean; caught?: boolean };
+  | { t: number; type: 'excuse'; stage: 'ask' | 'ok' | 'wrong'; npc: string | null; actor: string; key: string | null; timeout?: boolean; caught?: boolean }
+  /** T-288 로컬 긴장 ①② (켜진 날만) */
+  | LtEvent;
 
 /** F8 추궁 화면 상태(씬·QA 봇) */
 export interface ExcuseView {
@@ -473,6 +476,10 @@ export class DaySim {
   /** 결재 부탁: 남은 초·전달 칸 */
   giftSign: { id: string; npc: string; left: number; total: number; target: Tile; radius: number; fail: number } | null = null;
 
+  // ── T-288 로컬 긴장(REQ-041) ──
+  /** 켜진 날만 있음. 없으면 기존 판과 완전히 같음 */
+  private lt: LocalTensionRuntime | null = null;
+
   // ── 이어하기(D-050) ──
   continued = false;
   private endedFrom: { phase: DayPhase; leaveStage: LeaveStage } | null = null;
@@ -510,7 +517,7 @@ export class DaySim {
         onNpcEnded: (npc) => this.onNpcEnded(npc),
         npcFrozen: (npc) => this.frozenAll && npc !== this.ceoNpc,
         extraGaze: () => (this.v5Walker?.peek ? Math.max(this.followerGaze(), this.peekGaze()) : this.followerGaze()),
-        lanyardOf: (npc) => { if (npc.def.role === 'walker') return 'walker'; const a = npc.def.actorId; return a ? this.content.actors[a]?.lanyard : undefined; },
+        lanyardOf: (npc) => { if (npc.def.role === 'walker') return 'walker'; if (isReturnee(npc)) return 'returnee'; const a = npc.def.actorId; return a ? this.content.actors[a]?.lanyard : undefined; },
       },
     });
     for (const b of content.background) this.floor.addNpc(b.npc);
@@ -527,7 +534,35 @@ export class DaySim {
       this.facMineDoor = ix(fac.restroom.mine.door);
     }
     this.push({ t: 0, type: 'phase', phase: 'intro' });
+    if (content.localTension) this.setupLocalTension(content.localTension);
   }
+
+  /** T-288: 로컬 긴장 런타임(좁은 창으로만 DaySim에 접근) */
+  private setupLocalTension(def: NonNullable<DayContent['localTension']>): void {
+    const f = this.floor;
+    this.lt = new LocalTensionRuntime(def, {
+      floor: f, day: this.content.day, seed: this.seedStr, zones: this.content.zones, gate: this.content.leave.gate.spot,
+      time: () => this.time,
+      inLeave: () => this.phase === 'leave',
+      walkingToGate: () => this.phase === 'leave' && this.leaveStage === 'walk' && !this.gateOpen,
+      gateOpen: () => this.gateOpen,
+      clockMin: () => this.clockMin,
+      pathStepsToGate: () => this.pathStepsToGate(),
+      playerStopped: () => f.playerStill && !f.player.paused && (this.padRaw === null || this.padLocked),
+      busy: () => this.frozenAll || this.excuseRun !== null || this.qte !== null || f.talkingNpc !== null || f.player.mode === 'talked'
+        || f.npcs.some((n) => n.mode === 'tell' && n.tellKind === 'talk'),
+      turningThreat: () => f.npcs.some((n) => n.gazeMultiplier > 0 && f.isOnScreen(n) && f.threatOfNpc(n) === 'turning'),
+      unavailable: (n) => n.suppressed || n.mode === 'talk' || n.mode === 'spawn' || (n.mode === 'tell' && n.tellKind === 'talk') || f.talkingNpc === n
+        || (this.frozenAll && n !== this.ceoNpc),
+      push: (e) => this.push(e as DayEvent),
+      hint: (k) => this.hint(k),
+    });
+  }
+
+  /** T-288 로컬 긴장 런타임(표시·QA). 꺼진 날 null */
+  get localTension(): LocalTensionRuntime | null { return this.lt; }
+  /** T-288 QA 측정값. 꺼진 날 null */
+  get localTensionStats(): LtStats | null { return this.lt?.stats ?? null; }
 
   // ── 공개 상태 ─────────────────────────────────────────
 
@@ -709,6 +744,7 @@ export class DaySim {
     if (this.content.fun?.elevatorRush && this.phase === 'leave') this.rushDepartAt = this.rushDepartFrom(atGate ? 'walk' : 'pack');
     this.comboDirty.clear(); this.bpState.clear();
     this.continued = true;
+    this.lt?.onContinue();
     this.endedFrom = null;
     this.push({ t: this.time, type: 'continued' });
     this.push({ t: this.time, type: 'phase', phase: this.phase });
@@ -735,6 +771,7 @@ export class DaySim {
   /** 패드 잠김: 미션 행동 중(화장실 제외), 자동 연출(게이트 → 엘리베이터, 사용 칸 1칸 보정) */
   get padLocked(): boolean {
     if (this.phase === 'intro' || this.phase === 'ended') return true;
+    if (this.lt?.padLocked) return true;
     if (this.phase === 'leave' && (this.gateOpen || this.leaveStage === 'lobby' || this.leaveStage === 'elevator' || this.leaveStage === 'done')) return true;
     if (this.floor.player.onPath) return true;
     if (this.activity && this.controls.lockedDuringActivity && !this.restroomPadExit()) return true;
@@ -1227,6 +1264,7 @@ export class DaySim {
     if (this.phase === 'day') { this.zoneRevealStep(); this.dayAfterStep(dt); }
     else if (this.phase === 'leave') this.leaveAfterStep(dt);
     if ((this.phase as DayPhase) === 'ended') return;
+    if (this.lt) this.lt.step(dt);
     this.afterInterrupts(dt);
     this.facilityStopStep();
     if (this.facCueLeft > 0) this.facCueLeft = Math.max(0, this.facCueLeft - dt);
@@ -1256,6 +1294,8 @@ export class DaySim {
   // ── FloorSim 훅 ──────────────────────────────────────
 
   private playerRate(base: number): number {
+    // T-288 ② '잠깐만!' 위장 대화 중 의심 0(D-043 말걸기와 같음)
+    if (this.lt?.muteSuspicion) return 0;
     // 공범 합류 중: 둘이라 더 눈에 띔(npcs.accomplice.effects.suspicionGainMultiplier)
     const k = this.follower ? (this.content.accomplice?.suspicionGainMultiplier ?? 1) : 1;
     // T-199 F3: 슬쩍 퇴근 중 근무 시간(가방 든 채) 배율
@@ -1610,6 +1650,7 @@ export class DaySim {
     const sk = this.sneakStartClock !== null ? this.content.fun?.sneakLeave?.startToastKey : null;
     this.push({ t: this.time, type: 'toast', key: sk ?? 'hud.leave_start' });
     this.tutorial('leaveStart');
+    this.lt?.onLeaveStart();
     // T-170: 자리로 자동 이동(ifAwayWalkToSeatFirst)은 폐지 — 1~5일차는 자리 → 게이트 길 안내를 자동으로 켬(control-dpad §4-5)
     this.pendingMission = null;
     this.guideOff('replaced');
@@ -2660,13 +2701,16 @@ export class DaySim {
   /** 게이트 막대 창(배율 반영) */
   get gateWindow(): number {
     const g = this.content.leave.gate;
-    return Math.min(1, g.windowRatio * (this.gateAttempts < g.firstTryAttempts ? g.firstTryWindowScale : 1));
+    const w = Math.min(1, g.windowRatio * (this.gateAttempts < g.firstTryAttempts ? g.firstTryWindowScale : 1));
+    // T-288 ② 돌파 대가: 다음 시도 1회만 초록 칸 배율
+    return this.lt && this.lt.gateWindowMul !== 1 ? w * this.lt.gateWindowMul : w;
   }
 
   private gateTap(): void {
     const g = this.content.leave.gate;
     const hit = Math.abs(this.gateMarker - (g.windowCenter ?? 0.5)) <= this.gateWindow / 2;
     this.gateAttempts++;
+    this.lt?.onGateAttempt(hit);
     if (hit) {
       this.gateOpen = true;
       this.gatePassedClockMin = this.clockMin;

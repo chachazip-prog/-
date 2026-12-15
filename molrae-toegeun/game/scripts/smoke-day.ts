@@ -10,7 +10,8 @@ import { fileURLToPath } from 'node:url';
 import { CAMERA_VIEW } from '../src/config/display';
 import { PadBot } from '../src/dev/padBot';
 import { DaySim, type DayEvent } from '../src/core';
-import { buildDayContent, type Tables } from '../src/content/buildDay';
+import { buildDayContent, type BuildOptions, type Tables } from '../src/content/buildDay';
+import { waitCallDays } from '../src/content/tensionRules';
 
 function findRoot(start: string): string {
   let d = start;
@@ -25,6 +26,9 @@ for (const f of readdirSync(join(ROOT, 'data'))) if (f.endsWith('.json')) tables
 
 // T-170: 조작대 72px = 4.5칸(config/display.ts)
 const VIEW = CAMERA_VIEW;
+/** T-288: --tension = tension.json ①② 강제 켬(기본 실행은 데이터 그대로 = 꺼짐, 출력 불변) */
+const TENSION = process.argv.includes('--tension');
+const BUILD: BuildOptions = TENSION ? { localTension: ['all'] } : {};
 let failures = 0;
 function check(name: string, ok: boolean, detail = ''): void {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  — ${detail}` : ''}`);
@@ -34,7 +38,7 @@ function check(name: string, ok: boolean, detail = ''): void {
 /** 단순 봇: 미션을 순서대로 하고, 전조·시선이 보이면 멈추고, 끝나면 자리로, 퇴근은 게이트까지 */
 function play(day: number, seed?: string, opts: { continueOnce?: boolean; skipCeo?: boolean; workBeforeMission?: number } = {}): { sim: DaySim; log: string[] } {
   const warnings: string[] = [];
-  const content = buildDayContent(tables as Tables, day, warnings);
+  const content = buildDayContent(tables as Tables, day, warnings, BUILD);
   const sim = new DaySim(content, { view: VIEW, ...(opts.skipCeo ? { skipCeoVisit: true } : {}) }, seed);
   const log: string[] = [...warnings.map((w) => `warn ${w}`)];
   const bot = new PadBot(sim, { workBeforeMission: opts.workBeforeMission ?? 0.5 });
@@ -97,6 +101,39 @@ function featureChecks(): void {
   check('위계 연쇄 H1 팀장 인사(16~27일차 중)', greetSeen);
 }
 
+/** T-288 켬 상태 점검: 일차별 ①② 측정값 한 줄 + 공정성 불변식 */
+function tensionChecks(maxDay: number): void {
+  const days = waitCallDays(tables as Tables, 6, 64);
+  // 검사기 표(design/local-tension-spec.md §2-1) = 해시 일정 − 수작업 날 INT-01·INT-11 생략. 여기 일정은 생략 전이라 검사기 표를 포함해야 함
+  const SPEC = [7, 9, 11, 17, 19, 24, 26, 29, 35, 38, 40, 42, 45, 48, 50, 52, 55, 58, 62];
+  const extra = days.filter((d) => !SPEC.includes(d));
+  const skipped = extra.every((d) => buildDayContent(tables as Tables, d, [], BUILD).interrupts.some((i) => i.phase === 'leave' && (i.id === 'INT-01' || i.id === 'INT-11')));
+  check('② 해시 일정 ⊇ 검사기 표, 나머지는 INT-01·11 생략일', SPEC.every((d) => days.includes(d)) && skipped, `일정 ${days.join(',')} / 추가 ${extra.join(',') || '없음'}`);
+  const live = days.filter((d) => !!buildDayContent(tables as Tables, d, [], BUILD).localTension?.waitCall);
+  console.log(`   ② 런타임 생략 반영 후 실제 발생일(6~64): ${live.join(',') || '없음'}`);
+  let calls = 0;
+  for (let d = 1; d <= maxDay; d++) {
+    const c = buildDayContent(tables as Tables, d, [], BUILD);
+    const lt = c.localTension;
+    if (!lt) { console.log(`   ${d}일차 긴장 없음`); continue; }
+    const r = play(d);
+    const st = r.sim.localTensionStats!;
+    const o = st.overtime, w = st.waitCall;
+    if (w?.triggered) calls++;
+    console.log(`   ${d}일차 ${c.rankId} ①${o ? ` 계획 ${o.planned} 예고 ${o.announced} 생성 ${o.spawned} 생략(층${o.skipCapFloor}/화면${o.skipCapScreen}/화면안${o.skipOnscreen}/도착지${o.skipNoDest}/게이트${o.skipGate}) 선행 ${o.leads.map((x) => x.toFixed(2)).join(',') || '-'} 시선 ${o.gazeSec.toFixed(2)}초` : ' 없음'}`
+      + ` ②${w ? ` 호출 ${w.triggered ? 'O' : 'X'} 선택 ${w.choice ?? '-'} 예고→선택 ${w.tellToDecideSec?.toFixed(2) ?? '-'} 취소 ${w.cancel ?? '-'} 화면밖 ${w.callerOffscreen ?? '-'} 돌파후게이트 ${w.gateFirstAfterDash ?? '-'}` : ' 없음'} 결과 ${r.sim.result?.outcome}`);
+    if (o) {
+      check(`${d}일차 ① 화면 안 생성 0·상한 위반 0`, o.spawnInsideMargin === 0 && o.capViolations === 0);
+      check(`${d}일차 ① 화살표 선행 ≥ 0.6초`, o.leads.every((x) => x >= 0.6 - 1e-9), o.leads.map((x) => x.toFixed(2)).join(','));
+    }
+    if (w?.tellToDecideSec !== null && w?.tellToDecideSec !== undefined) check(`${d}일차 ② 예고→선택 ≥ 0.6초`, w.tellToDecideSec >= 0.6 - 1e-9);
+    const again = play(d);
+    check(`${d}일차 켬 결정성`, again.sim.floor.fingerprint() === r.sim.floor.fingerprint() && JSON.stringify(again.sim.result) === JSON.stringify(r.sim.result)
+      && JSON.stringify(again.sim.localTensionStats) === JSON.stringify(st));
+  }
+  console.log(`   ② 호출 발생 ${calls}일`);
+}
+
 const maxDay = Number(process.argv[2] ?? 20);
 const verbose = process.argv.includes('-v');
 for (let d = 1; d <= maxDay; d++) {
@@ -109,6 +146,6 @@ for (let d = 1; d <= maxDay; d++) {
   const again = play(d);
   check(`${d}일차 결정성(같은 시드 같은 결과)`, again.sim.floor.fingerprint() === res.sim.floor.fingerprint() && JSON.stringify(again.sim.result) === JSON.stringify(r));
 }
-featureChecks();
+if (TENSION) tensionChecks(maxDay); else featureChecks();
 if (failures > 0) { console.error(`실패 ${failures}건`); process.exit(1); }
 console.log('smoke-day OK');
