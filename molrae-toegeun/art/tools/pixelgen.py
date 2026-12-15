@@ -227,7 +227,14 @@ def apply_bob(rows, bob):
         for y in range(split):
             dx = (dxt * (split - y) * 2 + split) // (2 * split) * sgn
             r = out[y]
-            out[y] = ("." * dx + r)[:w] if dx > 0 else (r[-dx:] + "." * -dx) if dx < 0 else r
+            if dx > 0:  # 오른쪽 끝이 넘치면 머리 뒤쪽 안쪽 픽셀을 빼서 납작하게(기울면 좁아 보임)
+                ext = len(r.rstrip(".")) + dx - w
+                if ext > 0:
+                    i = len(r) - len(r.lstrip(".")) + 2
+                    r = r[:i] + r[i + ext:] + "." * ext
+                out[y] = ("." * dx + r)[:w]
+            elif dx < 0:
+                out[y] = r[-dx:] + "." * -dx
     return out
 
 
