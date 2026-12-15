@@ -321,6 +321,15 @@
   {
    "name": "wait_side_left_1",
    "flip": "wait_side_right_1"
+  },
+  {
+   "name": "lean_right",
+   "from": "idle_right",
+   "bob": [
+    1,
+    16,
+    2
+   ]
   }
  ],
  "anims": [
@@ -394,6 +403,14 @@
     "wait_side_left_1"
    ],
    "frameRate": 3,
+   "repeat": -1
+  },
+  {
+   "key": "lean_right",
+   "frames": [
+    "lean_right"
+   ],
+   "frameRate": 1,
    "repeat": -1
   }
  ]

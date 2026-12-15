@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""몰래퇴근 픽셀 생성기 (pixelgen) v2.6 (T-154: 색 256개 이하 PNG 는 무손실 팔레트 PNG. T-149: variantOf 변형 상속 + headKit 머리 키트 교체, 같은 그림 프레임은 시트 영역 공유).
+"""몰래퇴근 픽셀 생성기 (pixelgen) v2.7 (T-290: bob 3번째 값 = 기울이기 dx. T-154: 색 256개 이하 PNG 는 무손실 팔레트 PNG. T-149: variantOf 변형 상속 + headKit 머리 키트 교체, 같은 그림 프레임은 시트 영역 공유).
 (v2.4 T-146: prefix 키 접두어, kits 공용 키트, 스탬프 match 패턴)
 (v2.3 T-143: 장면 labels 이름표)
 (v2.2 T-130: from 프레임 복사, flat 키, 배경 동료 그룹)
@@ -219,9 +219,16 @@ def apply_stamp(rows, st):
 def apply_bob(rows, bob):
     """걷기 들썩임. bob = [dy, split]: split 행 위(머리+몸통)를 dy 만큼 내리고,
     다리 첫 dy 행을 없애 발밑(맨 아래 행)은 그대로 둔다. 스탬프를 찍은 뒤 적용."""
-    dy, split = bob
+    dy, split = bob[0], bob[1]
     w = len(rows[0])
-    return ["." * w] * dy + rows[:split] + rows[split + dy:]
+    out = ["." * w] * dy + rows[:split] + rows[split + dy:]
+    if len(bob) > 2 and bob[2]:  # v2.7(T-290) 기울이기: 위쪽 행일수록 오른쪽(+)/왼쪽(-)으로 밀기. 발밑 고정, 반올림은 0.5 올림(결정적)
+        dxt, sgn = abs(bob[2]), (1 if bob[2] > 0 else -1)
+        for y in range(split):
+            dx = (dxt * (split - y) * 2 + split) // (2 * split) * sgn
+            r = out[y]
+            out[y] = ("." * dx + r)[:w] if dx > 0 else (r[-dx:] + "." * -dx) if dx < 0 else r
+    return out
 
 
 def stamp_targets(st, names):

@@ -3748,6 +3748,25 @@
    "yoyo": false
   },
   {
+   "delay": 0,
+   "frameRate": 1,
+   "frames": [
+    {
+     "duration": 0,
+     "frame": "exec/lean_right",
+     "key": "sprites"
+    }
+   ],
+   "hideOnComplete": false,
+   "key": "exec/lean_right",
+   "repeat": -1,
+   "repeatDelay": 0,
+   "showOnStart": false,
+   "skipMissedFrames": true,
+   "type": "frame",
+   "yoyo": false
+  },
+  {
    "defaultTextureKey": "sprites",
    "frameRate": 1,
    "frames": [
@@ -3876,6 +3895,17 @@
    "frameRate": 1,
    "frames": [
     {
+     "frame": "exec_f/lean_right"
+    }
+   ],
+   "key": "exec_f/lean_right",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
      "frame": "exec_m/idle_down"
     }
    ],
@@ -3993,6 +4023,17 @@
     }
    ],
    "key": "exec_m/walk_right",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "exec_m/lean_right"
+    }
+   ],
+   "key": "exec_m/lean_right",
    "repeat": -1
   },
   {
@@ -7355,6 +7396,25 @@
   },
   {
    "delay": 0,
+   "frameRate": 1,
+   "frames": [
+    {
+     "duration": 0,
+     "frame": "player/hide",
+     "key": "sprites"
+    }
+   ],
+   "hideOnComplete": false,
+   "key": "player/hide",
+   "repeat": -1,
+   "repeatDelay": 0,
+   "showOnStart": false,
+   "skipMissedFrames": true,
+   "type": "frame",
+   "yoyo": false
+  },
+  {
+   "delay": 0,
    "frameRate": 8,
    "frames": [
     {
@@ -8711,6 +8771,17 @@
   },
   {
    "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "player_f/hide"
+    }
+   ],
+   "key": "player_f/hide",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
    "frameRate": 8,
    "frames": [
     {
@@ -9671,6 +9742,17 @@
   },
   {
    "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "player_m/hide"
+    }
+   ],
+   "key": "player_m/hide",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
    "frameRate": 8,
    "frames": [
     {
@@ -10439,6 +10521,25 @@
    "yoyo": false
   },
   {
+   "delay": 0,
+   "frameRate": 1,
+   "frames": [
+    {
+     "duration": 0,
+     "frame": "senior/lean_right",
+     "key": "sprites"
+    }
+   ],
+   "hideOnComplete": false,
+   "key": "senior/lean_right",
+   "repeat": -1,
+   "repeatDelay": 0,
+   "showOnStart": false,
+   "skipMissedFrames": true,
+   "type": "frame",
+   "yoyo": false
+  },
+  {
    "defaultTextureKey": "sprites",
    "frameRate": 1,
    "frames": [
@@ -10567,6 +10668,17 @@
    "frameRate": 1,
    "frames": [
     {
+     "frame": "senior_f/lean_right"
+    }
+   ],
+   "key": "senior_f/lean_right",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
      "frame": "senior_m/idle_down"
     }
    ],
@@ -10684,6 +10796,17 @@
     }
    ],
    "key": "senior_m/walk_right",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "senior_m/lean_right"
+    }
+   ],
+   "key": "senior_m/lean_right",
    "repeat": -1
   },
   {
@@ -11854,6 +11977,25 @@
    "yoyo": false
   },
   {
+   "delay": 0,
+   "frameRate": 1,
+   "frames": [
+    {
+     "duration": 0,
+     "frame": "teamlead/lean_right",
+     "key": "sprites"
+    }
+   ],
+   "hideOnComplete": false,
+   "key": "teamlead/lean_right",
+   "repeat": -1,
+   "repeatDelay": 0,
+   "showOnStart": false,
+   "skipMissedFrames": true,
+   "type": "frame",
+   "yoyo": false
+  },
+  {
    "defaultTextureKey": "sprites",
    "frameRate": 1,
    "frames": [
@@ -12107,6 +12249,17 @@
    "frameRate": 1,
    "frames": [
     {
+     "frame": "teamlead_f/lean_right"
+    }
+   ],
+   "key": "teamlead_f/lean_right",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
      "frame": "teamlead_m/idle_down"
     }
    ],
@@ -12349,6 +12502,17 @@
     }
    ],
    "key": "teamlead_m/wait_side_left",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "teamlead_m/lean_right"
+    }
+   ],
+   "key": "teamlead_m/lean_right",
    "repeat": -1
   }
  ]

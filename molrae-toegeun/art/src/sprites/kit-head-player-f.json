@@ -237,6 +237,26 @@
     "...H........H...",
     "...O........O..."
    ]
+  },
+  {
+   "frames": [
+    "hide"
+   ],
+   "x": 0,
+   "y": 11,
+   "clear": true,
+   "rows": [
+    "......O..OOO....",
+    ".....OOOOHHO....",
+    "...OOHHHHHHOO...",
+    "..OHHHDDHHHHHO..",
+    "OHHHHDHHHHHHHHO.",
+    ".OHHHHHHHHHHHHO.",
+    ".OHHSSSHSSSSHHO.",
+    ".OHHSOSSSSOSHHO.",
+    ".OOOOOOOOOOOOO."
+   ],
+   "_note": "T-290 숨음: 여 머리끝(단발 옆머리)"
   }
  ]
 }
