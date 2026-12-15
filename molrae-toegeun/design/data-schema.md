@@ -1557,3 +1557,15 @@ powerSave: { enabled; fromDay; startClock: 'HH:MM'; fadeSec; dimAlpha; zonesByRa
   - ④를 켜려면 `pattern`과 `missionTimers: paused`가 있어야 합니다.
   - 들킴 상한 ≤ 0.8, 핑계 대화 ≥ 1초, 복귀까지 콘 꺼짐을 확인합니다.
   - pattern 비율 ≤ capChance, 첫 확인 페이크가 연속 날에 나오지 않는지 확인합니다.
+
+### 29-2. T-305 출시 ⑤⑥·⑦ 조정·탑승률 (2026-12-16, D-215)
+
+| 대상 | 변경 |
+|---|---|
+| `tension.noiseGauge.enabled`, `elevatorBoss.enabled` | true(출시) |
+| `tension.coWalk` | `speedTilesPerSec` 2.2→2.8, `chat.everyTiles` 8→14, `chat.stopSec` 1.2→0.8 (enabled false 유지) |
+| `fun.elevatorRush.departByRank.staff.extraSec` | 6.0→7.5 |
+| `tension.noiseGauge` | 값 불변, `_t305Note`(조정 불가 근거·개발 제안) |
+
+- 필드 구조는 그대로입니다.
+- 검사기: 2차 4종 중 ⑤⑥은 켬을 허용하고 ⑦⑧은 끔이어야 합니다. 출시 줄에 ⑤~⑧ 표시를 추가했습니다.

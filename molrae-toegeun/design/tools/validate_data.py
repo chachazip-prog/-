@@ -2358,7 +2358,7 @@ if TEN_:
         err("tension.hide.enabled: 페이크 pattern·숨은 동안 미션 타이머 정지 필요(D-214, BUG-060·062)")
     if any(b_.get("enabled") for b_ in (OR_, WC_, GZ_, HD_)) and not TEN_.get("enabled"):
         warns.append("tension: 블록이 켜져 있지만 전역 enabled false라 동작 안 함")
-    TEN_LAUNCH_ = ("긴장 " + ("켬(" + "·".join(k_ for k_, b_ in (("①", OR_), ("②", WC_), ("③", GZ_), ("④", HD_)) if b_.get("enabled")) + ")" if TEN_.get("enabled") else "끔"))
+    TEN_LAUNCH_ = ("긴장 " + ("켬(" + "·".join(k_ for k_, b_ in (("①", OR_), ("②", WC_), ("③", GZ_), ("④", HD_), ("⑤", TEN_.get("noiseGauge", {})), ("⑥", TEN_.get("elevatorBoss", {})), ("⑦", TEN_.get("coWalk", {})), ("⑧", TEN_.get("powerSave", {}))) if b_.get("enabled")) + ")" if TEN_.get("enabled") else "끔"))
     FA_ = TEN_.get("fairness", {})
     if FA_.get("minTellSec") != MIN_TELL or FA_.get("fakeCap") != FAKE_CAP or FA_.get("offscreenNoJudgement") is not True or FA_.get("stopIsDisguise") is not True:
         err("tension.fairness: minTellSec·fakeCap = rules 값, offscreenNoJudgement·stopIsDisguise true(공정성 가드 불변)")
@@ -2568,8 +2568,9 @@ if TEN_:
 # ── T-299 로컬 긴장 2차 4종(REQ-042, D-213, design/local-tension-spec.md §8~) ──
 if TEN_:
     NG_, EB_, CW_, PS_ = (TEN_.get(k_, {}) or {} for k_ in ("noiseGauge", "elevatorBoss", "coWalk", "powerSave"))
-    if any(b_.get("enabled") is not False for b_ in (NG_, EB_, CW_, PS_)):
-        err("tension: noiseGauge·elevatorBoss·coWalk·powerSave 기본 false(D-213)")
+    # T-305(D-215): ⑤⑥ 출시 켬 허용. ⑦⑧은 BUG-065·066 재측정 전 끔 유지
+    if CW_.get("enabled") or PS_.get("enabled"):
+        err("tension: coWalk·powerSave는 끔 유지(D-215, BUG-065·066 수정·재측정 전)")
     NH_ = FA_.get("noHorror", {})
     if NH_.get("maxDimAlpha", 1) > 0.35 or not (NH_.get("bossesAlwaysVisible") and NH_.get("conesAlwaysVisible") and NH_.get("noFlicker")):
         err("tension.fairness.noHorror: 어둡게 ≤ 0.35·상사/콘 항상 보임·깜빡임 금지(REQ-042 ④)")
