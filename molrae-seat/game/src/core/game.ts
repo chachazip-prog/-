@@ -15,6 +15,8 @@ export interface RoundResult {
   readonly caughtCount: number;
   readonly spottedCount: number;
   readonly runTime: number;
+  /** 0~3. ★1 퇴근 성공 / ★2 업무 100 / ★3 의심 기준 미만(진행 표시일 뿐, 보상 없음: gdd §8) */
+  readonly stars: number;
   readonly score: number;
 }
 
@@ -59,13 +61,15 @@ export class GameSim {
     this.phase = 'done';
     const d = this.desk;
     const susp = this.run ? this.run.suspicion : d.suspicion;
-    const quotaMet = d.work >= this.params.desk.workQuota;
+    const quotaMet = d.work >= this.params.desk.workQuota - 1e-6;
+    const escaped = outcome === 'escaped';
+    const stars = escaped ? 1 + (quotaMet ? 1 : 0) + (susp < this.params.run.star3SuspicionBelow ? 1 : 0) : 0;
     // 자리표시 점수식(기획 확정 전)
     let score = Math.round(d.work * 10 + d.pack * 4 - susp * 3);
-    if (outcome === 'escaped') score += 500 + Math.round(Math.max(0, this.params.run.timeLimitSec - runTime) * 20) + (quotaMet ? 300 : 0);
+    if (escaped) score += 500 + Math.round(Math.max(0, this.params.run.timeLimitSec - runTime) * 20) + (quotaMet ? 300 : 0);
     this.result = {
       seed: this.seed, outcome, work: Math.round(d.work), pack: Math.round(d.pack), suspicion: Math.round(susp),
-      caughtCount: d.caughtCount, spottedCount: this.spotted, runTime: Math.round(runTime * 100) / 100, score: Math.max(0, score),
+      caughtCount: d.caughtCount, spottedCount: this.spotted, runTime: Math.round(runTime * 100) / 100, stars, score: Math.max(0, score),
     };
   }
 }

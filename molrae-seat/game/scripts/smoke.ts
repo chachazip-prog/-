@@ -21,7 +21,7 @@ for (const kind of BOT_KINDS) {
       if (e.type === 'spotted') { judged++; check(e.warnLead >= 0.4 - 1e-9, `질주 예고 0.4초 미만 ${kind} ${s}`); }
     }
     const deskEnd = a.log.find((e) => e.type === 'desk_end');
-    check(!!deskEnd && deskEnd.t <= DEFAULT_PARAMS.desk.roundSec + 1e-6, `자리 단계 50초 이내 종료 ${kind} ${s}`);
+    check(!!deskEnd && deskEnd.t <= DEFAULT_PARAMS.desk.roundSec + 1e-6, `자리 단계 roundSec 이내 종료 ${kind} ${s}`);
     if (kind === 'front') check(r.caughtCount === 0, `늘 정면인데 들킴 seed=${s}`);
   }
 }

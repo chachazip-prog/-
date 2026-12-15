@@ -1,5 +1,5 @@
 /**
- * 자리표시 튜닝 수치(S-T-002 기술 시제품). design/gdd.md·game/data/ 스키마가 나오면 JSON으로 옮기고
+ * 자리표시 튜닝 수치(S-T-002 기술 시제품). 일부는 design/gdd.md §13 요청값으로 맞춤(행위자 여러 명·일차 곡선은 미반영). design/gdd.md·game/data/ 스키마가 나오면 JSON으로 옮기고
  * 이 파일은 타입 + 검증만 남긴다(코어는 이미 Params를 인자로 받으므로 로더만 바꾸면 됨).
  * 단위: 초, 게이지는 0~100.
  */
@@ -11,13 +11,15 @@ export interface DeskParams {
   readonly workPerSec: number;
   /** 오른쪽(파티션 너머)일 때 짐 싸기 증가/초 */
   readonly packPerSec: number;
-  /** 들켰을 때 의심 증가 */
+  /** 들켰을 때 의심 증가(이 시제품의 상사 = gdd §4-3 본부장 50) */
   readonly caughtSuspicion: number;
+  /** 왼쪽(통로) 보다 들킨 경우 배율(gdd §2-1 '두리번' 절반) */
+  readonly leftLookMul: number;
   /** 의심 자연 감소/초(정면일 때만) */
   readonly suspicionDecayPerSec: number;
   /** 의심 이 값 이상이면 즉시 야근 확정(실패) */
   readonly suspicionMax: number;
-  /** 퇴근 질주에 필요한 최소 업무 게이지(미달이면 실패 처리 대신 점수 감점: 시제품) */
+  /** ★2 기준 업무 게이지(퇴근 가능 여부와 무관, gdd §13) */
   readonly workQuota: number;
   readonly boss: BossParams;
 }
@@ -56,6 +58,8 @@ export interface RunParams {
   /** 짐 싸기 0%일 때 속도 배율(100%면 1) */
   readonly unpackedSpeedMul: number;
   readonly timeLimitSec: number;
+  /** ★3 기준: 의심 이 값 미만으로 퇴근 */
+  readonly star3SuspicionBelow: number;
   /** 감시 동료 수 범위 */
   readonly watchersMin: number;
   readonly watchersMax: number;
@@ -77,8 +81,9 @@ export interface Params { readonly desk: DeskParams; readonly run: RunParams }
 
 export const DEFAULT_PARAMS: Params = {
   desk: {
-    roundSec: 50, turnSec: 0.16, workPerSec: 3.2, packPerSec: 6, caughtSuspicion: 34,
-    suspicionDecayPerSec: 1.0, suspicionMax: 100, workQuota: 60,
+    // gdd §13 반영(2026-12-15): 근무 34초 + 질주 약 10초 + 연출 = 약 50초
+    roundSec: 34, turnSec: 0.16, workPerSec: 5.0, packPerSec: 12.5, caughtSuspicion: 50, leftLookMul: 0.5,
+    suspicionDecayPerSec: 1.0, suspicionMax: 100, workQuota: 100,
     boss: {
       idleMin: 3.5, idleMax: 8, firstIdleMin: 4, approachMin: 2.2, approachMax: 3.6, inspectSec: 1.4,
       scoldSec: 1.6, leaveSec: 1.8, passChance: 0.3, minWarnSec: 0.4, stepIntervalFar: 0.55, stepIntervalNear: 0.32,
@@ -86,8 +91,8 @@ export const DEFAULT_PARAMS: Params = {
     },
   },
   run: {
-    length: 60, speed: 6.5, unpackedSpeedMul: 0.7, timeLimitSec: 20, watchersMin: 3, watchersMax: 4,
-    turnWarnSec: 0.6, lookSecMin: 0.9, lookSecMax: 1.6, calmSecMin: 1.0, calmSecMax: 2.6, sightRange: 9,
+    length: 60, speed: 6.5, unpackedSpeedMul: 0.7, timeLimitSec: 16, star3SuspicionBelow: 30, watchersMin: 2, watchersMax: 3,
+    turnWarnSec: 0.6, lookSecMin: 0.7, lookSecMax: 1.1, calmSecMin: 1.8, calmSecMax: 3.4, sightRange: 9,
     spottedSuspicion: 34, minWarnSec: 0.4,
   },
 };

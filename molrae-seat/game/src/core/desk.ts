@@ -50,7 +50,7 @@ export class DeskSim {
     }
     if (this.boss.step(dt, this.t, this.camouflaged, out) === 'caught') {
       this.caughtCount++;
-      this.suspicion = Math.min(this.p.suspicionMax, this.suspicion + this.p.caughtSuspicion);
+      this.suspicion = Math.min(this.p.suspicionMax, this.suspicion + this.p.caughtSuspicion * (this.view === 'left' ? this.p.leftLookMul : 1));
       out.push({ t: this.t, type: 'caught', warnLead: this.t - this.boss.warnAt, view: this.view });
     }
     if (this.suspicion >= this.p.suspicionMax) this.done = 'suspicion';
