@@ -81,12 +81,22 @@
       "hash": "fnv1a32_fmix32",
       "_hashNote": "rules.characters.casting.rotation과 같은 FNV-1a 32비트 + murmur3 fmix32(개발 gender.ts fnv1a32·fmix32 재사용). FNV만 쓰면 일차 끝자리가 거의 순서대로 나와(6→1, 7→2, …) 주기처럼 보여서 섞음",
       "seedFormat": "waitcall-{day}",
-      "onIfModTen": {"staff": 3, "assistant_manager": 4, "manager": 4, "deputy_general_manager": 5, "general_manager": 5, "executive": 5},
+      "onIfModTen": {"staff": 3, "assistant_manager": 4, "manager": 5, "deputy_general_manager": 5, "general_manager": 5, "executive": 5},
       "noConsecutiveDays": true,
-      "_rule": "base(d) = fmix32(fnv1a32('waitcall-{d}')) % 10 < onIfModTen[직급]. on(d) = base(d) && !on(d−1)(d−1 < fromDay면 false). 이 표는 검사기가 6~64일을 계산해 출력",
-      "skipIfLeaveInterrupts": ["INT-01", "INT-11"],
+      "_rule": "T-291: base(d) = fmix32(fnv1a32('waitcall-{d}')) % 10 < onIfModTen[직급]. on(d) = base(d) && !ceoScheduled(d) && !on(d−1)(d−1 < fromDay면 false). ceoScheduled(d) = d ≥ 대표님 데뷔일(days.generator.debuts, 28) && weekday == bosses.ceo.occurrence.scheduledWeekday(수). 검사기가 6~64일 표를 계산해 출력(지금 19일)",
       "skipOnCeoDay": true,
-      "_skipNote": "INT-01(팀장 말걸기)과 겹치면 같은 사람이 두 번 붙잡는 셈이라 생략. 대표님 날(INT-09·11)은 CEO 생존율 40~60% 보호"
+      "_skipNote": "대표님 날은 CEO 생존율 40~60% 보호로 제외. 정기(수요일)는 위 식에서 정적으로 빼고, 무작위 대표님 날(occurrence.randomChancePerDay, 출근 준비 화면 예보)은 실행 중에 뺌(기대 손실 약 1일). T-291: INT-01 있는 날 생략(skipIfLeaveInterrupts)은 폐지. 16일 이후 INT-01이 퇴근 중 항상 켜져 있어(days.generator.leaveInterrupts.alwaysOn) 발생일이 3일로 줄었음 → 날짜 생략 대신 아래 int01Guard로 실행 중 조정. INT-11은 게이트 뒤 엘리베이터 대기라 시점이 겹치지 않아 제외 조건에서 뺌"
+    },
+    "int01Guard": {
+      "_note": "T-291 🔧 개발 필요. INT-01(팀장 말걸기)과 같은 날에도 발생. 같은 사람이 연달아 붙잡는 어색함은 대사로 웃음 처리하고, 두 상호작용이 겹치지 않게만 함. 판정·전조 규칙 불변",
+      "deferWhileInt01Active": true,
+      "int01BlockedDuringAndAfterSec": 3.0,
+      "_blockNote": "잠깐만! 예고 시작부터 해소 + 3초까지 INT-01 새 말걸기 시작 금지(기존 말걸기 쿨다운과 별개). 두 말걸기가 이어 붙어 반응할 틈이 없는 일 방지",
+      "recentInt01Sec": 8.0,
+      "recentInt01CallKey": "tension.wait.call_again",
+      "_recentNote": "부르는 사람이 최근 8초 안에 INT-01로 플레이어와 말했으면 생략하지 않고 '아, 그리고 하나만 더!'로 부름(예고 0.6초·선택 1.0초 그대로). 다른 호출자를 찾지 않음(호출자 우선순위 단순 유지)",
+      "afterInt01MinGapSec": 1.0,
+      "_gapNote": "INT-01 대화가 끝난 뒤 1.0초 안에는 띠 안에서 미룸(풀려나자마자 바로 다시 붙잡히지 않게). 📐 1초 = 3칸 이동이라 띠(5~4칸) 시작 근처에서 끝났으면 미루다 띠를 벗어날 수 있음 → QA가 이 사유 생략 수를 셈"
     },
     "trigger": {
       "phase": "leave_before_gate",
@@ -126,7 +136,7 @@
       "_why": "돌파의 대가는 의심이 아니라 '급해서 손이 떨림' = 다음 게이트 시도 1회만 초록 칸 ×0.75(사원 22% → 16.5%). 부르는 사람이 화면 밖일 수 있어 의심을 올리면 화면 밖 판정이 됨 → 판정과 무관한 게이트 칸으로만 대가. 실패해도 기존 3회 규칙 그대로(1회 실패 ≈ 1.2초). 달리기 ×1.25·1.2초는 이동 상태라 보이는 콘 안이면 기존 이동 의심 그대로"
     },
     "hud": {"hintKey": "tension.wait.hint", "callKey": "tension.wait.call"},
-    "_qa": "🧪 발생 날 = 검사기 표와 일치, 하루 ≤ 1회, 예고 시작 → 선택 창 시작 ≥ 0.6초, INT-01·대표님 날 0회, 위장 봇 = 위장 100%, 6~15일 위장 봇 칼퇴 하락 ≤ 5%p, 엘리베이터 탑승률 일차대별 60~90% 유지"
+    "_qa": "🧪 6~64일 실제 발생 15~20일(T-291), 발생 날 ⊂ 검사기 표, 생략 사유별 수(대표님·호출자 없음·띠 통과·INT-01 직후), 하루 ≤ 1회, 예고 시작 → 선택 창 시작 ≥ 0.6초, 대표님 날 0회, 잠깐만 진행 중·해소 3초 안 INT-01 시작 0건, 위장 봇 = 위장 100%, 6~15일 위장 봇 칼퇴 하락 ≤ 5%p, 엘리베이터 탑승률 일차대별 60~90% 유지"
   },
   "graze": {
     "enabled": false,

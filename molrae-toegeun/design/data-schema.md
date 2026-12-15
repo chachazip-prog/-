@@ -1384,7 +1384,7 @@ D-180 ③. 개발 T-225 키(`src/content/growthRules.ts`)에 맞춰 `ranks.ranks
 ## 28. T-286 로컬 긴장 요소 4종 (schemaVersion 2, 2026-12-15, REQ-041·D-211)
 
 - **새 테이블** `game/data/tension.json`(schemaVersion 2). 기존 테이블의 필드는 바꾸지 않았습니다. fun.json·bosses·days·npcs 스키마는 불변입니다.
-- `strings.ko.json`에 `tension.*` 26키를 추가했습니다.
+- `strings.ko.json`에 `tension.*` 27키를 추가했습니다(T-291 `tension.wait.call_again` 포함).
 - 사양: `design/local-tension-spec.md`.
 - 플래그: `enabled`와 블록별 `enabled`가 모두 true일 때만 동작합니다. 기본값은 모두 false입니다.
 - 키 이름 끝이 `Key`이면 strings 키입니다(공통 검사). `lineKeys`는 strings 키 배열입니다.
@@ -1412,7 +1412,8 @@ interface TensionTable {
   waitCall: {                             // ② 막판 '잠깐만!'
     enabled: boolean; fromDay: number; maxPerDay: 1;
     schedule: { hash: 'fnv1a32_fmix32'; seedFormat: 'waitcall-{day}'; onIfModTen: Record<RankId, number>; noConsecutiveDays: boolean;
-      skipIfLeaveInterrupts: string[]; skipOnCeoDay: boolean };
+      skipOnCeoDay: boolean };   // T-291: skipIfLeaveInterrupts 폐지
+    int01Guard: { deferWhileInt01Active: true; int01BlockedDuringAndAfterSec: number; recentInt01Sec: number; recentInt01CallKey: string; afterInt01MinGapSec: number };  // T-291
     trigger: { phase: 'leave_before_gate'; pathTilesToGate: [number, number]; requirePlayerMoving: true;
       requireNoActiveTalkOrInterrupt: boolean; requireNoTurningThreat: boolean };
     callers: BossId[]; tellSec: number; tellSfx: SfxKey; tellVisual: string; decideSec: number;
@@ -1457,7 +1458,18 @@ interface TensionTable {
   - 공정성 값이 rules와 같은지 대조. 전조 ≥ 0.4, 예고 ≥ 0.6, 페이크 ≤ 0.35
   - 점프스케어 가드(볼륨·페이드·줌)
   - ① 직급 7종, 인원 0~3, 18:20 안, 인턴 제외, 화면 밖 생성·게이트 홀 금지, 콘 ≤ 걷는 동료, 속도 < 플레이어, 스팟이 layout·maps에 있는지
-  - ② 하루 1회, 해시 식 고정, 6~64일 발생표 계산(직급별 15~50%, 연속 금지), 돌파 의심 0
+  - ② 하루 1회, 해시 식 고정, 6~64일 발생표 계산(정기 대표님 날 제외, 합계 15~20일, 직급별 15~50%, 연속 금지), skipIfLeaveInterrupts 금지·int01Guard 필수, 돌파 의심 0
   - ③ 판정·점수 불변, 화면 안·콘 밖·1칸, 하루 추가 실제 시간 ≤ 1.5초
   - ④ 시설 구역 전부 제외(D-087), 기준 스팟 존재, 1회·하루 상한, 확인 전조·최소 여유, 화면 밖 무판정, 들킴 상한 < 1.0, 대표님 제외
   - `tension.*` 문구의 금칙어(fun 공용)와 글꼴, fun.json과 같은 블록 이름 금지
+
+### 28-1. T-291 '잠깐만!' 생략 규칙 재설계 (2026-12-15)
+
+| 대상 | 변경 |
+|---|---|
+| `tension.waitCall.schedule` | `skipIfLeaveInterrupts` 삭제. `onIfModTen.manager` 4 → 5. `on(d)`에서 정기 대표님 날(데뷔 28일 이후 수요일)을 정적으로 뺌 |
+| `tension.waitCall.int01Guard` | 새 블록. INT-01 진행 중·종료 1초 안이면 미룸, 8초 안에 같은 사람이 말했으면 재호출 문구, 잠깐만! 중·해소 3초 안 INT-01 시작 금지 |
+| `strings.ko.json` | `tension.wait.call_again` 추가 |
+
+- 이유: T-288 구현에서 16일 이후 INT-01이 상시라 실제 발생이 3일이었음. 새 정적 표는 19일입니다(목표 15~20).
+- 검사기: 합계 15~20일, `skipIfLeaveInterrupts`가 있으면 오류, `int01Guard` 필수 필드를 검사합니다.

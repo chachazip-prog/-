@@ -595,6 +595,8 @@ export interface RunOpts {
   items?: DayItems;
   /** 아이템 없는 판에서 '망토를 켰다면' 구간(퇴근 시작부터 이 초)을 같은 방식으로 계측(I-6 비교용) */
   cloakShadowSec?: number;
+  /** T-292: 판 끝에 DaySim을 넘겨 줌(로컬 긴장 통계 수집용) */
+  onSim?: (sim: DaySim) => void;
 }
 
 const INSTANT_DAY_EVENTS = new Set(['missionFail', 'hrAbsent', 'gate']);
@@ -909,6 +911,7 @@ export function runDay(content0: DayContent, botP: BotParams, seed: string, opts
     if ((sim.phase as string) === 'ended' && sim.result?.outcome === 'caught') caughtCause = instant || `gaze:${sim.result.caughtBy ?? '?'}:${lastPostureSee(sim)}`;
   }
   Object.assign(pad, { eta: sim.padEta, trips: sim.padMetrics.trips, shortestSec: sim.padMetrics.shortestSec, movingSec: sim.padMetrics.movingSec, bumps: f.padStats.bumps, cornerAssists: f.padStats.cornerAssists });
+  opts.onSim?.(sim);
   const r = sim.result;
   const snapsMissions = sim.missions.map((m) => ({ id: m.def.id, started: missionStart.has(m.def.id), ...(mres.get(m.def.id) ?? { state: m.state }), ...(goSec.has(m.def.id) ? { goSec: goSec.get(m.def.id) } : {}), ...(backSec.has(m.def.id) ? { backSec: backSec.get(m.def.id) } : {}) }));
   const leaveEnd = r && (r.outcome === 'leave' || r.outcome === 'leave_short') ? r.timeSec : null;

@@ -2448,15 +2448,20 @@ if TEN_:
     sch_ = WC_.get("schedule", {})
     otm_ = sch_.get("onIfModTen", {})
     wc_days_, prev_, wc_by_rank_ = [], False, {}
+    ceo_wd_ = next(b_ for b_ in T["bosses"]["bosses"] if b_["id"] == "ceo")["occurrence"]["scheduledWeekday"]
+    ceo_debut_ = next((x_["day"] for x_ in T["days"]["generator"].get("debuts", []) if x_.get("bossId") == "ceo"), 1)
+    if "skipIfLeaveInterrupts" in sch_:
+        err("tension.waitCall.schedule.skipIfLeaveInterrupts: T-291 폐지(16일~ INT-01 상시라 발생 3일) → int01Guard 사용")
+    g01_ = WC_.get("int01Guard", {})
+    if g01_.get("deferWhileInt01Active") is not True or g01_.get("int01BlockedDuringAndAfterSec", 0) < 2 or not g01_.get("recentInt01CallKey"):
+        err("tension.waitCall.int01Guard: INT-01 진행 중 미룸·잠깐만 중/후 INT-01 금지(≥ 2초)·재호출 문구 필요")
     auth_ = {d_["day"]: d_ for d_ in T["days"]["authoredDays"]}
     for d_ in range(1, 65):
         rk_ = next((r_["id"] for r_ in T["ranks"]["ranks"] if r_["dayRange"][0] <= d_ and (r_["dayRange"][1] is None or d_ <= r_["dayRange"][1])), None)
         base_ = d_ >= WC_.get("fromDay", 6) and fmix32(fnv1a32(sch_.get("seedFormat", "waitcall-{day}").replace("{day}", str(d_)))) % 10 < otm_.get(rk_, 0)
-        on_ = base_ and not (prev_ and sch_.get("noConsecutiveDays"))
+        ceo_sched_ = sch_.get("skipOnCeoDay") and d_ >= ceo_debut_ and (d_ - 1) % 5 == ceo_wd_
+        on_ = base_ and not ceo_sched_ and not (prev_ and sch_.get("noConsecutiveDays"))
         prev_ = on_
-        li_ = [x_.get("id") for x_ in auth_.get(d_, {}).get("leaveInterrupts", [])]
-        if on_ and any(x_ in sch_.get("skipIfLeaveInterrupts", []) for x_ in li_):
-            on_ = False  # 수작업 날만 정적으로 알 수 있음(16일~ 런타임 생략)
         if on_:
             wc_days_.append(d_)
         a_ = wc_by_rank_.setdefault(rk_, [0, 0])
@@ -2465,6 +2470,8 @@ if TEN_:
     for rk_, (n_, tot_) in wc_by_rank_.items():
         if tot_ and not (0.15 <= n_ / tot_ <= 0.5):
             err(f"tension.waitCall: {rk_} 발생 비율 {n_}/{tot_}가 15~50% 밖(onIfModTen 조정)")
+    if not (15 <= len(wc_days_) <= 20):
+        err(f"tension.waitCall: 6~64일 발생 {len(wc_days_)}일이 15~20 밖(T-291)")
     if any(b_ - a_ == 1 for a_, b_ in zip(wc_days_, wc_days_[1:])) and sch_.get("noConsecutiveDays"):
         err("tension.waitCall: 연속 발생 날 있음(noConsecutiveDays)")
     # ③ 스침
