@@ -81,7 +81,7 @@ import RadToDeg from 'phaser/src/math/RadToDeg.js';
 import Vector2 from 'phaser/src/math/Vector2.js';
 
 import Plugins from 'phaser/src/plugins/index.js';
-import Renderer from 'phaser/src/renderer/index.js';
+// T-300: Renderer 네임스페이스(Pipelines·Shaders 색인 포함)는 게임 코드가 쓰지 않아 뺐다. 렌더러 본체는 core/CreateRenderer가 직접 require
 import Scale from 'phaser/src/scale/index.js';
 import ScaleModes from 'phaser/src/renderer/ScaleModes.js';
 import Scene from 'phaser/src/scene/Scene.js';
@@ -105,7 +105,7 @@ let Phaser = {
     File, FileTypesManager, LoaderPlugin,
   },
   Math: { Between, Clamp, DegToRad, FloatBetween, RadToDeg, Vector2 },
-  Plugins, Renderer, Scale, ScaleModes, Scene, Scenes, Structs, Textures, Time, Sound,
+  Plugins, Scale, ScaleModes, Scene, Scenes, Structs, Textures, Time, Sound,
 };
 
 Phaser = Extend(false, Phaser, CONST);

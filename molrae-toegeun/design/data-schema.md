@@ -1510,3 +1510,50 @@ interface TensionTable {
   - 인원 단조 검사를 없앴습니다.
   - 대리 이상에 복귀자가 있으면 배율 0~0.75를 명시해야 하고, 인원은 최대 2명입니다.
   - 16~30일 증분 기준을 확인합니다.
+
+## 29. T-299 로컬 긴장 2차 4종 (schemaVersion 2, 2026-12-15, REQ-042·D-213)
+
+- `tension.json`에 블록 4개를 추가했습니다(모두 `enabled: false`). `fairness.noHorror`(`maxDimAlpha`·`bossesAlwaysVisible`·`conesAlwaysVisible`·`noFlicker`)와 `targets._note2`도 추가했습니다.
+- `strings.ko.json`에 8키를 추가했습니다: `tension.noise.hmm`, `tension.elev.{stairs,pass,awkward}`, `tension.cowalk.{invite,chat_1,chat_2}`, `tension.power.toast`.
+
+```ts
+noiseGauge: { enabled; fromDay; gainPerTile; fastMoveMul; fastMoveIf: 'speed_above_base'; decayStoppedPerSec; decayAfterStoppedSec;
+  warnAt; warnVisual; warnFootstepVolumeMul;
+  trigger: { at; listeners: BossId[]; listenPathTiles; pick: 'nearest_path'; requireListenerState: string[]; notWithinSecOfOwnLook;
+    tellSec; tellVisual; tellSfx; lookSecRange: [number, number]; fake: false; afterTriggerGauge; cooldownSec; maxPerDay; lineKey };
+  hud: { gauge: string; position: string } };
+elevatorBoss: { enabled; fromDay;
+  schedule: { hash: 'fnv1a32_fmix32'; seedFormat: 'elevboss-{day}'; onIfModTen: Record<RankId, number>; noConsecutiveDays; skipOnCeoDay; skipIfElevatorMissed; skipIfWaitCallDay };
+  actorByDay: { fromDay: number; actor: BossId }[]; tellSec; tellVisual; tellSfx;
+  choice: { disguiseIf: 'stopped_at_door_open'; stairsButtonKey; stairsButtonShownFrom: 'tell_start' };
+  outcomes: { disguise: { waitSec; lineKey; suspicionAdd: 0 }; stairs: { exitSec; suspicionAdd: 0 }; walkIn: { talkSec; lineKey; suspicionAdd: 0 } } };
+coWalk: { enabled; fromDay; companion: NpcId; schedule: { hash; seedFormat: 'cowalk-{day}'; onIfModTen: number; skipOnCeoDay };
+  startAfterLeaveSec; speedTilesPerSec; inviteRadiusTiles; inviteLineKey;
+  cover: { followMaxTiles; blocksRaysThroughCompanionTile: true; countsAsNearCover; renderEqualsJudgement: true };
+  chat: { everyTiles; warnSec; warnVisual; stopSec; lineKeys: string[] }; gate: { companionFirst; companionGateSec } };
+powerSave: { enabled; fromDay; startClock: 'HH:MM'; fadeSec; dimAlpha; zonesByRank: Record<RankId, number>; zonePool: string[]; excludeZones: string[]; seed;
+  coneRangeReduceTiles; minConeRange; sensor: { onAfterMovingSec; stayOnSec; sfx }; toastKey };
+```
+
+- 검사기(T-299)
+  - 플래그 기본 false. 어둡게 ≤ 0.35, 상사·콘 항상 보임, 깜빡임 금지
+  - fromDay ≥ 6, 예고 ≥ 0.4초, 공포 톤 단어 금지, '계단' 버튼 6자 이내
+  - ① 가득 ≥ 15칸, 하루 ≤ 3회, 쿨다운 ≥ 8초, 평소 보기와 ≥ 1.5초 간격, 대표님 제외, 페이크 없음
+  - ② 예고 ≥ 0.6초, 결과 의심 0, 최장 시간 ≤ 엘리베이터 놓침 대기, 배우 데뷔일 이후, 잠깐만 날과 겹침 0, 6~64일 8~20일
+  - ③ 동료 id·등장일, 보이는 것 = 판정, 따라가기 ≤ 1.5칸, 속도 1.5~플레이어 미만, 6~64일 12~30일
+  - ④ 제외 구역(게이트 홀·로비·팀·성별 시설), 콘 −1칸 이하·최소 2, 센서 ≥ 0.4초
+
+### 29-1. T-299 추가: 출시 플래그·④ 보정 (D-214, QA T-298)
+
+| 대상 | 변경 |
+|---|---|
+| `tension.enabled`, `overtimeReturn`·`waitCall`·`graze`.`enabled` | true(출시 설정). `hide`와 2차 4종은 false. `_launchNote` 추가 |
+| `hide.whileHidden.missionTimers` | 새 필드 `'paused'`(BUG-060, 🔧 개발 필요) |
+| `hide.check.fake` | 새 필드 `mode: 'pattern'`, `pattern: { mod: 5; dayMul: 3; offset: 0 }`. i번째 확인이 페이크 ⇔ `(dayMul × day + i + offset) % mod == 0`. `mode`가 없거나 다르면 기존 `seed` 방식(BUG-062, 🔧 개발 필요) |
+| `hide.check.onFound` | `suspicionClampMax` 0.9 → 0.75, 새 필드 `clampRule`(`min(current + add, max(current, clampMax))`), `talkSec` 1.5, `checkerConeOffUntilSeat` true(🔧 개발 필요) |
+
+- 검사기
+  - 1차 플래그는 켬을 허용합니다. 출시 줄에 켜진 요소를 표시합니다.
+  - ④를 켜려면 `pattern`과 `missionTimers: paused`가 있어야 합니다.
+  - 들킴 상한 ≤ 0.8, 핑계 대화 ≥ 1초, 복귀까지 콘 꺼짐을 확인합니다.
+  - pattern 비율 ≤ capChance, 첫 확인 페이크가 연속 날에 나오지 않는지 확인합니다.

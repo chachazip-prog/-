@@ -124,9 +124,24 @@ const PHASER_FLAGS: Record<string, boolean> = {
   CANVAS_RENDERER: true, WEBGL_RENDERER: true, WEBGL_DEBUG: false, EXPERIMENTAL: false,
   PLUGIN_3D: false, PLUGIN_CAMERA3D: false, PLUGIN_FBINSTANT: false, FEATURE_SOUND: true,
 };
+/**
+ * T-300(REQ-042·D-213): 게임이 쓰지 않는 WebGL 기능을 프로덕션 번들에서 뺀다(개발 서버는 원래 패키지 그대로).
+ *  - FX(프리·포스트): main.ts 게임 설정 disablePreFX·disablePostFX=true라 PipelineManager가 FX 클래스를 등록·생성하지 않는다
+ *    → FX 파이프라인 묶음·FX 컨트롤러 묶음·FXPipeline을 빈 모듈로 바꾼다. FX 컴포넌트(postFX 객체)는 남지만 addGlow 등은 부르지 않는다.
+ *  - 기본 파이프라인 중 Rope·Light2D·PointLight: 로프·포인트라이트 오브젝트·조명(lights)을 쓰지 않으므로 등록 목록에서 뺀다(셰이더 컴파일도 줄어듦).
+ *  새로 preFX/postFX·setPipeline('Light2D')·Rope·PointLight를 쓰면 이 목록을 되돌려야 한다(없으면 프로덕션에서만 실패).
+ */
+const PHASER_STUBS: Record<string, string> = {
+  'fx/index.js': 'module.exports = {};',
+  'renderer/webgl/pipelines/fx/index.js': 'module.exports = {};',
+  'renderer/webgl/pipelines/FXPipeline.js': "module.exports = function () { throw new Error('FXPipeline 제외됨(disablePreFX)'); };",
+};
+const PIPELINE_DROP_RE = /^\s*(var (LightPipeline|PointLightPipeline|RopePipeline) = require\([^)]*\);|\[ CONST\.(ROPE_PIPELINE, RopePipeline|LIGHT_PIPELINE, LightPipeline|POINTLIGHT_PIPELINE, PointLightPipeline) \],)\s*$/gm;
 function phaserCustomBuild(): Plugin {
   const entry = fileURLToPath(new URL('./phaser-custom/phaser-custom.js', import.meta.url));
   const flagRe = new RegExp(`typeof (${Object.keys(PHASER_FLAGS).join('|')})\\b`, 'g');
+  const SRC = '/node_modules/phaser/src/';
+  const rel = (id: string): string | null => { const f = id.replace(/\\/g, '/'); const i = f.indexOf(SRC); return i < 0 ? null : f.slice(i + SRC.length); };
   return {
     name: 'mt-phaser-custom-build',
     apply: 'build',
@@ -135,9 +150,20 @@ function phaserCustomBuild(): Plugin {
       if (source === 'phaser') return entry;
       return null;
     },
+    load(id) {
+      const r = rel(id);
+      return r && r in PHASER_STUBS ? PHASER_STUBS[r]! : null;
+    },
     transform(code, id) {
-      if (!id.replace(/\\/g, '/').includes('/node_modules/phaser/src/')) return null;
-      return { code: code.replace(flagRe, (_m, k: string) => String(PHASER_FLAGS[k])), map: null };
+      const r = rel(id);
+      if (r === null) return null;
+      let out = code.replace(flagRe, (_m, k: string) => String(PHASER_FLAGS[k]));
+      if (r === 'renderer/webgl/PipelineManager.js') {
+        const n = out.match(PIPELINE_DROP_RE)?.length ?? 0;
+        if (n !== 6) throw new Error('phaser-custom: PipelineManager 패턴 불일치(' + n + '/6). Phaser 버전 확인 필요');
+        out = out.replace(PIPELINE_DROP_RE, '');
+      }
+      return { code: out, map: null };
     },
   };
 }

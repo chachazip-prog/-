@@ -2347,13 +2347,18 @@ if LIVE_:
 # ── T-286 로컬 긴장 요소 4종(REQ-041, D-211, design/local-tension-spec.md) ──
 TEN_ = T.get("tension")
 TEN_REPORT = []
+TEN_LAUNCH_ = "긴장 끔"
 if TEN_ is None:
     err("tension.json 없음(T-286)")
     TEN_ = {}
 if TEN_:
     OR_, WC_, GZ_, HD_ = (TEN_.get(k_, {}) or {} for k_ in ("overtimeReturn", "waitCall", "graze", "hide"))
-    if any(f_ is not False for f_ in (TEN_.get("enabled"), OR_.get("enabled"), WC_.get("enabled"), GZ_.get("enabled"), HD_.get("enabled"))):
-        err("tension: enabled·overtimeReturn·waitCall·graze·hide 기본 false(D-211 기능 플래그 기본 꺼짐)")
+    # T-299(D-214): 출시 설정 = 플래그. ①②③ 켬 허용, ④는 BUG-060·062 수정(pattern·missionTimers) 전제
+    if HD_.get("enabled") and (HD_.get("check", {}).get("fake", {}).get("mode") != "pattern" or HD_.get("whileHidden", {}).get("missionTimers") != "paused"):
+        err("tension.hide.enabled: 페이크 pattern·숨은 동안 미션 타이머 정지 필요(D-214, BUG-060·062)")
+    if any(b_.get("enabled") for b_ in (OR_, WC_, GZ_, HD_)) and not TEN_.get("enabled"):
+        warns.append("tension: 블록이 켜져 있지만 전역 enabled false라 동작 안 함")
+    TEN_LAUNCH_ = ("긴장 " + ("켬(" + "·".join(k_ for k_, b_ in (("①", OR_), ("②", WC_), ("③", GZ_), ("④", HD_)) if b_.get("enabled")) + ")" if TEN_.get("enabled") else "끔"))
     FA_ = TEN_.get("fairness", {})
     if FA_.get("minTellSec") != MIN_TELL or FA_.get("fakeCap") != FAKE_CAP or FA_.get("offscreenNoJudgement") is not True or FA_.get("stopIsDisguise") is not True:
         err("tension.fairness: minTellSec·fakeCap = rules 값, offscreenNoJudgement·stopIsDisguise true(공정성 가드 불변)")
@@ -2544,8 +2549,17 @@ if TEN_:
         if c_ not in {b_["id"] for b_ in T["bosses"]["bosses"]} or c_ == "ceo":
             err(f"tension.hide.check.checkers: '{c_}' 상사 id 아님 또는 대표님(CEO 생존율 보호)")
     of_ = CK_.get("onFound", {})
-    if of_.get("suspicionClampMax", 1) >= rules["suspicion"]["max"] or of_.get("suspicionAdd", 1) > 0.5:
-        err("tension.hide.check.onFound: 들킴 즉시 적발 금지(상한 < 1.0)·의심 +0.5 이하")
+    if of_.get("suspicionClampMax", 1) > 0.8 or of_.get("suspicionAdd", 1) > 0.5 or of_.get("talkSec", 0) < 1.0 or of_.get("checkerConeOffUntilSeat") is not True:
+        err("tension.hide.check.onFound: 상한 ≤ 0.8·의심 +0.5 이하·핑계 대화 ≥ 1초·확인 상사 복귀까지 콘 꺼짐(D-214 들킨 뒤 회복 여유)")
+    fk_ = CK_.get("fake", {})
+    if fk_.get("mode") == "pattern":
+        pt_ = fk_.get("pattern", {})
+        md_, dm_, of2_ = pt_.get("mod", 1), pt_.get("dayMul", 0), pt_.get("offset", 0)
+        if md_ < 3 or 1 / md_ > fk_.get("capChance", 0) + 1e-9:
+            err("tension.hide.check.fake.pattern: 비율 1/mod ≤ capChance, mod ≥ 3(같은 날 연속 불가)")
+        first_ = [d_ for d_ in range(HD_.get("fromDay", 6), 65) if (dm_ * d_ + of2_) % md_ == 0]
+        if any(b2_ - a2_ == 1 for a2_, b2_ in zip(first_, first_[1:])):
+            err(f"tension.hide.check.fake.pattern: 첫 확인 페이크가 연속 날 {first_[:8]}(BUG-062)")
     # 기존 fun.json 블록과 이름 겹침 금지
     for k_ in ("overtimeReturn", "waitCall", "graze", "hide"):
         if k_ in T.get("fun", {}):
@@ -2638,6 +2652,7 @@ if TEN_:
     TEN_REPORT.append(f"2차 · 소음 가득 {full_tiles_:.0f}칸 · 엘리베이터 상사 {len(eb_days_)}일 {eb_days_} · 같이 퇴근 {len(cw_days_)}일 · 절전 어둡게 {PS_.get('dimAlpha')} · 문구 tension.* {sum(1 for k_ in S if k_.startswith('tension.'))}")
 # ── T-259 출시 플래그(켬 상태 전제) + 등급 표시 ──
 LAUNCH_REPORT = []
+LAUNCH_REPORT.append(TEN_LAUNCH_)
 SRV_ = T.get("server", {})
 if SRV_.get("enabled") is not False or any(v_ is not False for v_ in SRV_.get("features", {}).values()):
     err("server: enabled·features 전부 false(출시 빌드 서버 끔, D-200)")

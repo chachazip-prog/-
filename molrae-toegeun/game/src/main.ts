@@ -60,6 +60,9 @@ async function start(): Promise<void> {
     roundPixels: true,
     antialias: false,
     disableContextMenu: true,
+    // T-300: 프리·포스트 FX 미사용(빌드에서 FX 모듈 제외, vite.config.ts PHASER_STUBS). 쓰려면 둘 다 되돌릴 것
+    disablePreFX: true,
+    disablePostFX: true,
     // T-170 멀티터치: 패드 1 + 행동 버튼 1(+여유 1). 포인터 이벤트 기반(click 300ms 지연 없음)
     input: { activePointers: 3 },
     scale: {
