@@ -886,7 +886,10 @@ export class GameScene extends Phaser.Scene {
     this.growthFx?.sync(this.player, p.facing);
     let label = '';
     const pk = this.playerKey;
+    // T-295 ④ 숨기(들어가기·숨음·나오기): 가구 뒤 머리끝(<player>/hide). 아틀라스에 없으면 위장 자세
+    const hideV = sim.localTension?.hideView ?? null;
     if (sim.phase === 'ended' && sim.result?.outcome === 'caught') this.playAnim(this.player, `${pk}/caught`, `${pk}/caught`);
+    else if (hideV && hideV.state !== 'exit') this.playAnim(this.player, `${pk}/hide`, `${pk}/disguise`);
     else if (p.mode === 'moving') this.playAnim(this.player, `${pk}/walk_${pdir}`);
     else if (p.mode === 'talked') {
       this.playAnim(this.player, `${pk}/idle_${pdir}`);
@@ -956,7 +959,17 @@ export class GameScene extends Phaser.Scene {
       v.sprite.setPosition(sx, sy).setDepth(sy).setVisible(npc.mode !== 'spawn');
       const dir: Facing4 = npc.tellKind === 'turn' && npc.pendingFacing !== null ? facing4(npc.pendingFacing) : facing4(npc.facing);
       const isFrozen = sim.frozen && npc !== sim.ceoOnFloor;
-      if (isFrozen) {
+      // T-295 ④ 확인하러 오는 상사(붙잡힘: 걷기·들여다보기 lean_right, 왼쪽은 좌우 반전)
+      const chkV = sim.localTension?.checkView;
+      const checking = !!chkV && chkV.npc === npc;
+      const leanKey = `${v.base}/lean_right`;
+      const leaning = checking && (chkV.stage === 'peekTell' || chkV.stage === 'peek') && (this.anims.exists(leanKey) || this.atlasHas(leanKey));
+      v.sprite.setFlipX(leaning && chkV!.leanLeft);
+      if (checking) {
+        if (leaning) this.playAnim(v.sprite, leanKey, leanKey);
+        else if (chkV.moving) this.playAnim(v.sprite, `${v.base}/walk_${dir}`);
+        else this.playAnim(v.sprite, `${v.base}/idle_${dir}`);
+      } else if (isFrozen) {
         // 얼음(H3·H4): 모두 멈추고 고개 듦(정면). 배경 동료도 연출로 얼음
         v.sprite.anims.stop();
         const f = `${v.base}/idle_down`;

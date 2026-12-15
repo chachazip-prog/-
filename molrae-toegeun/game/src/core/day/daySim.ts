@@ -137,7 +137,7 @@ export interface ExcuseView {
 }
 
 /** 행동 버튼 상태(control-dpad §4-2, 위가 먼저) */
-export type ActionKind = 'greet' | 'nod' | 'activity' | 'gate' | 'pack' | 'accept' | 'use' | 'start' | 'sneak' | 'none';
+export type ActionKind = 'greet' | 'nod' | 'activity' | 'gate' | 'pack' | 'accept' | 'use' | 'start' | 'sneak' | 'hide' | 'unhide' | 'none';
 
 export interface ActionState {
   readonly kind: ActionKind;
@@ -196,6 +196,11 @@ export interface DaySimOptions {
   readonly helper?: DayHelper;
   /** T-205 QA 봇: 추궁 타임이 뜨면 즉시 정답/오답을 고름(없으면 chooseExcuse 호출 또는 시간 초과) */
   readonly excuseAuto?: 'correct' | 'wrong';
+  /**
+   * T-295 ④ QA·개발 봇 숨기 정책(사양 §4 'QA 봇 정책'). 'disguise' = 의심 ≥ minSuspicion(기본 0.4)이고 경로 maxTiles(기본 3)칸 안에 숨는 곳이 있으면
+   * 걸어가 숨고, 답답 경고·확인 전조가 뜨면 나옴. 없거나 'none' = 숨지 않음(대충 봇). 숨는 곳이 없는 날은 아무 일 없음
+   */
+  readonly hideBot?: 'disguise' | 'none' | { readonly minSuspicion: number; readonly maxTiles: number };
 }
 
 /** 동료 효과(rules.helper, 확률 0: 효과는 사용자가 고르고 등장 시각만 시드로 정함) */
@@ -481,6 +486,8 @@ export class DaySim {
   private lt: LocalTensionRuntime | null = null;
   /** T-293 ③: 마지막 fun.safe 연출 시각(스침 연출 겹침 방지). 판정 무관 */
   private lastSafeAt = -Infinity;
+  /** T-295 ④ QA 봇 숨기 정책(없으면 null) */
+  private hideBot: { minSuspicion: number; maxTiles: number } | null = null;
 
   // ── 이어하기(D-050) ──
   continued = false;
@@ -494,6 +501,8 @@ export class DaySim {
     if (opts.items?.cloak) { this.cloakRules = opts.items.cloak; this.cloakAutoAt = opts.items.cloakAutoAtSec ?? null; }
     this.itemsOn = opts.items ?? null;
     this.excuseAuto = opts.excuseAuto ?? null;
+    const hb = opts.hideBot;
+    if (hb && hb !== 'none') this.hideBot = hb === 'disguise' ? { minSuspicion: 0.4, maxTiles: 3 } : { minSuspicion: hb.minSuspicion, maxTiles: hb.maxTiles };
     this.v5Walker = content.v5?.walker ?? null;
     if (content.v5?.longLook) this.llRng = createRng(`${seed}|longlook`);
     if (content.v5?.gifts) {
@@ -517,8 +526,8 @@ export class DaySim {
         settleExempt: () => this.atGateWaiting(),
         blockedForPlayer: (x, y) => this.gateBlocked(x, y),
         onNpcEnded: (npc) => this.onNpcEnded(npc),
-        npcFrozen: (npc) => this.frozenAll && npc !== this.ceoNpc,
-        extraGaze: () => (this.v5Walker?.peek ? Math.max(this.followerGaze(), this.peekGaze()) : this.followerGaze()),
+        npcFrozen: (npc) => (this.frozenAll && npc !== this.ceoNpc) || (this.lt?.holdsNpc(npc) ?? false),
+        extraGaze: () => (this.lt?.hidden ? 0 : this.v5Walker?.peek ? Math.max(this.followerGaze(), this.peekGaze()) : this.followerGaze()),
         lanyardOf: (npc) => { if (npc.def.role === 'walker') return 'walker'; if (isReturnee(npc)) return 'returnee'; const a = npc.def.actorId; return a ? this.content.actors[a]?.lanyard : undefined; },
       },
     });
@@ -565,6 +574,18 @@ export class DaySim {
         || (this.phase === 'leave' && this.leaveStage === 'gate') || f.outcome !== 'playing',
       lastSafeAt: () => this.lastSafeAt,
       inPlay: () => this.phase === 'day' || this.phase === 'leave',
+      canHideNow: () => {
+        const hd = def.hide;
+        if (!hd || f.outcome !== 'playing' || this.gateOpen) return false;
+        if (!(this.phase === 'day' || (this.phase === 'leave' && (this.leaveStage === 'pack' || this.leaveStage === 'walk')))) return false;
+        if (hd.noEnterWhileActivity && this.activity) return false;
+        if (this.qteActive || this.frozenAll || this.excuseRun !== null || this.offer || f.player.onPath) return false;
+        if (f.player.mode === 'talked' || f.talkingNpc !== null || f.npcs.some((n) => n.mode === 'tell' && n.tellKind === 'talk')) return false;
+        return !this.lt?.waitView;
+      },
+      hideInterrupted: () => this.qteActive || this.frozenAll || this.excuseRun !== null || f.player.mode === 'talked' || f.talkingNpc !== null,
+      markFromHide: () => { if (this.content.fun?.marked) this.enterMarked(); },
+      gazeCounts: (n) => this.gazeAllowedBase(n),
       push: (e) => this.push(e as DayEvent),
       hint: (k) => this.hint(k),
     });
@@ -782,7 +803,7 @@ export class DaySim {
   /** 패드 잠김: 미션 행동 중(화장실 제외), 자동 연출(게이트 → 엘리베이터, 사용 칸 1칸 보정) */
   get padLocked(): boolean {
     if (this.phase === 'intro' || this.phase === 'ended') return true;
-    if (this.lt?.padLocked) return true;
+    if (this.lt?.padLocked || this.lt?.hideBusy) return true;
     if (this.phase === 'leave' && (this.gateOpen || this.leaveStage === 'lobby' || this.leaveStage === 'elevator' || this.leaveStage === 'done')) return true;
     if (this.floor.player.onPath) return true;
     if (this.activity && this.controls.lockedDuringActivity && !this.restroomPadExit()) return true;
@@ -967,6 +988,17 @@ export class DaySim {
       const a = this.activityIcon(this.activeMission);
       return { kind: 'activity', rank: 3, ...a, missionIcon: this.activeMission.def.iconSprite, missionId: this.activeMission.def.id, focus: focusOn('activity'), enabled: true };
     }
+    // T-295 ④ 숨기 중 = '나가기', 숨는 곳 버튼 칸 = '숨기'(하루 상한이면 흐림). 꺼진 날 lt = null
+    const hv = this.lt?.hideView;
+    if (hv) {
+      const hd = this.content.localTension!.hide!;
+      return { kind: 'unhide', rank: 3, icon: 'unhide', missionIcon: 'ui/action_icon/exit', labelKey: hd.ui.exitBtnKey, focus: false, enabled: hv.state === 'in' || hv.state === 'enter' };
+    }
+    const ho = this.lt?.hideOffer();
+    if (ho) {
+      const hd = this.content.localTension!.hide!;
+      return { kind: 'hide', rank: 5, icon: 'hide', missionIcon: 'ui/action_icon/breath', labelKey: hd.ui.enterBtnKey, focus: false, enabled: !ho.limited };
+    }
     if (this.phase === 'leave') {
       if (this.leaveStage === 'gate') return { kind: 'gate', rank: 4, icon: 'tag', labelKey: 'action.tag', focus: focusOn('gate'), enabled: true };
       if (this.leaveStage === 'pack' && this.playerAtSeat && this.floor.playerStill && this.content.leave.packTapPauses) {
@@ -1011,6 +1043,8 @@ export class DaySim {
       }
       case 'start': { const m = this.seatStartMission(); if (!m) return 'none'; this.startActivity(m); break; }
       case 'sneak': if (!this.sneakLeave()) return 'none'; break;
+      case 'hide': if (!this.lt?.enterHide()) return 'none'; break;
+      case 'unhide': if (!this.lt?.exitHide()) return 'none'; break;
       case 'none': return 'none';
     }
     this.push({ t: this.time, type: 'action', kind: st.kind, source });
@@ -1275,7 +1309,7 @@ export class DaySim {
     if (this.phase === 'day') { this.zoneRevealStep(); this.dayAfterStep(dt); }
     else if (this.phase === 'leave') this.leaveAfterStep(dt);
     if ((this.phase as DayPhase) === 'ended') return;
-    if (this.lt) this.lt.step(dt);
+    if (this.lt) { this.lt.step(dt); if (this.hideBot) this.lt.botStep(this.hideBot.minSuspicion, this.hideBot.maxTiles); }
     this.afterInterrupts(dt);
     this.facilityStopStep();
     if (this.facCueLeft > 0) this.facCueLeft = Math.max(0, this.facCueLeft - dt);
@@ -1346,6 +1380,12 @@ export class DaySim {
   }
 
   private gazeAllowed(npc: PatrolNpc): boolean {
+    // T-295 ④ 숨은 동안 콘에 안 잡힘(coneImmune). 꺼진 날 lt = null
+    if (this.lt?.hidden) return false;
+    return this.gazeAllowedBase(npc);
+  }
+
+  private gazeAllowedBase(npc: PatrolNpc): boolean {
     if (this.gateOpen && this.content.leave.safeAfterGate) return false;
     // 얼음 중 대표님 시선은 전역 규칙(ceoPostStep)이 대신함. 대화 구간 팀장·본부장 OFF(H5)는 얼음이 덮음
     if (npc === this.ceoNpc && (this.ceoState === 'tell' || this.ceoState === 'freeze' || this.ceoState === 'qte')) return false;
@@ -1379,6 +1419,8 @@ export class DaySim {
     if (st && this.time - st.lastAt < int.cooldownSec) return false;
     // T-291 ② 잠깐만! 진행 중·해소 뒤 N초는 팀장 말걸기(INT-01) 새 시작 금지(int01Guard). 꺼진 날 lt = null
     if (intId === 'INT-01' && this.lt?.blocksInt01) return false;
+    // T-295 ④ 숨기 동작 중 말걸기 시작 없음(talkCannotStart)
+    if (this.lt?.blocksTalk) return false;
     if (this.cloakLeft > 0) { this.cloakBlockTalk(npc, intId); return false; }
     return true;
   }
@@ -2938,7 +2980,7 @@ export class DaySim {
       const states = actor?.spot?.triggerStates ?? [];
       const posture = this.posture;
       const trig = (posture === 'activity' && states.includes('activity')) || (this.carryingBag && states.includes('leaving_with_bag'));
-      const sees = snitch && snitch.coneActive && this.floor.isOnScreen(snitch) && seesPlayer(this.floor, snitch);
+      const sees = snitch && snitch.coneActive && this.floor.isOnScreen(snitch) && seesPlayer(this.floor, snitch) && !this.lt?.blocksSnitch;
       const td = this.content.fun?.tattle;
       if (td && this.tattleTell !== null) {
         // T-228 §1 전조(벌떡 일어남 + '!' + 경로 표시) 뒤 출발. 동료가 사라지면 취소

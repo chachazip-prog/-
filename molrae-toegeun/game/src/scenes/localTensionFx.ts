@@ -13,12 +13,18 @@ import { addPixelText, placeText, setPixelText, type UIText } from '../ui/pixelT
  * - ① 예고·화면 밖 복귀자 = 회색 가장자리 화살표(기존 edge_boss 프레임에 회색 칠, 걷는 동료와 같은 방식) + 발소리(볼륨 데이터, 좌우 패닝)
  * - ② 부르는 사람이 화면 밖이면 그쪽 가장자리 화살표 맥동 + 부름 문구 토스트, sfx_hey
  * - ③ 스침(T-293): 표시 시간 0.6배 슬로(판정은 고정 스텝 그대로) + 줌 1.06(플레이어 기준, '동작 줄이기'면 끔) + 숨소리 페이드 인 + 머리 위 캡션
+ *   T-295: 줌은 월드만. 줌 동안 UI 카메라(스크롤·줌 없음)를 하나 더 두고 화면 고정 객체(scrollFactor 0 = HUD·조작대·화살표)는 그 카메라로만 그림 → HUD 불변
+ * - ④ 숨는 곳(T-295): 바닥 반짝임(fx/cover_glint 재사용) + 숨은 동안 플레이어 둘레 남은 시간 고리 + 확인 상사 '?'·전조음(sfx_senior_hmm)·들여다보기 전조음(sfx_footstep_stop),
+ *   화면 밖 확인 상사 = 가장자리 화살표 + 발소리
  * 이 객체는 content.localTension이 있는 판에서만 만들어진다(꺼진 판 = 생성 안 함).
  */
 const ARROW_MARGIN = 9;
 const FOOT_GAP_SEC = 0.5;
 const PULSE_HZ = 3; // 깜빡임 ≤ 3Hz(번쩍임 금지)
 const ARROW_POOL = 4;
+/** ④ 화면 밖 확인 상사 발소리(에셋 이름, [임시] 데이터에 키 없음 → 기존 발소리 재사용) */
+const CHECK_FOOT_SFX = 'sfx_footsteps_1';
+const CHECK_FOOT_VOL = 0.3;
 
 /** 복귀자 외형(배경 동료 그림 재사용, 회차마다 남녀 번갈아 = D-088) */
 export const RETURNEE_SPRITES: readonly string[] = ['bg_b_f', 'bg_c_m', 'bg_a_f', 'bg_b_m'];
@@ -34,6 +40,13 @@ export class LocalTensionFx {
   private caption: UIText | null = null;
   private captionLeft = 0;
   private readonly reduceMotion: boolean;
+  // ③ 줌 동안 UI 카메라(HUD 불변)
+  private uiCam: Phaser.Cameras.Scene2D.Camera | null = null;
+  // ④ 숨는 곳
+  private hideGlints: Phaser.GameObjects.Sprite[] = [];
+  private ring: Phaser.GameObjects.Graphics | null = null;
+  private qMark: UIText | null = null;
+  private checkFootAt = 0;
 
   constructor(private readonly scene: Phaser.Scene, private readonly sim: DaySim, private readonly offsetX: () => number,
     private readonly cameraLeft: () => number, private readonly cameraTop: () => number, private readonly toast: (text: string, sec?: number) => void,
@@ -42,6 +55,17 @@ export class LocalTensionFx {
     try { rm = typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { rm = false; }
     this.reduceMotion = rm;
     for (let i = 0; i < ARROW_POOL; i++) this.arrows.push(scene.add.image(0, 0, ATLAS_KEY, 'edge_boss/down_2').setScrollFactor(0).setDepth(9000).setVisible(false));
+    const hd = sim.content.localTension?.hide;
+    if (hd) {
+      const tex = scene.textures.exists(ATLAS_KEY) ? scene.textures.get(ATLAS_KEY) : null;
+      for (const sp of hd.spots) {
+        const g = scene.add.sprite(offsetX() + sp.tile.x * TILE + TILE / 2, sp.tile.y * TILE + TILE / 2, ATLAS_KEY, tex?.has('fx/cover_glint_0') ? 'fx/cover_glint_0' : undefined).setDepth(sp.tile.y * TILE + 1);
+        if (scene.anims.exists('fx/cover_glint')) g.play({ key: 'fx/cover_glint', startFrame: (sp.tile.x + sp.tile.y + 2) % 4 });
+        this.hideGlints.push(g);
+      }
+      this.ring = scene.add.graphics().setDepth(8500);
+      this.qMark = addPixelText(scene, 0, 0, '?', { role: 'body', color: color('point') }).setDepth(8001).setVisible(false);
+    }
   }
 
   onDayEvent(e: DayEvent): void {
@@ -57,6 +81,11 @@ export class LocalTensionFx {
       if (audio.knows(w.tellSfx)) audio.sfx(w.tellSfx, Math.min(lt.fairness.maxSfxVolume, 0.5));
       const ck = e.again ? w.int01.recentCallKey : w.callKey;
       if (e.offscreen && ck && str.has(ck)) this.toast(str.t(ck), w.tellSec + w.decideSec);
+    } else if (e.type === 'hideCheck' && lt.hide) {
+      const c = lt.hide.check, vmax = lt.fairness.maxSfxVolume;
+      if (e.stage === 'tell' && c.tellSfx && audio.knows(c.tellSfx)) audio.sfxFade(c.tellSfx, Math.min(vmax, 0.45), lt.fairness.minSfxFadeInSec);
+      if (e.stage === 'peekTell' && c.peekTellSfx && audio.knows(c.peekTellSfx)) audio.sfxFade(c.peekTellSfx, Math.min(vmax, 0.45), lt.fairness.minSfxFadeInSec);
+      if (e.stage === 'walk') this.checkFootAt = 0;
     } else if (e.type === 'graze' && lt.graze) {
       const g = lt.graze;
       this.slowLeft = g.slowMoSec;
@@ -93,8 +122,34 @@ export class LocalTensionFx {
     else { z = 1; this.zoomAge = -1; }
     const p = this.playerPos();
     cam.setOrigin(Phaser.Math.Clamp((p.x - cam.scrollX) / cam.width, 0, 1), Phaser.Math.Clamp((p.y - cam.scrollY) / cam.height, 0, 1));
+    if (z !== 1) this.splitUi(); // 줌 전에 화면 고정 객체를 UI 카메라로
     cam.setZoom(z);
-    if (z === 1) cam.setOrigin(0.5, 0.5);
+    if (z === 1) { cam.setOrigin(0.5, 0.5); this.joinUi(); }
+  }
+
+  /** 줌 동안: 화면 고정(scrollFactor 0) 객체 = UI 카메라만, 나머지 = 메인 카메라만. 매 프레임 다시 나눔(줌 중 새로 생긴 객체 포함) */
+  private splitUi(): void {
+    const sc = this.scene, main = sc.cameras.main;
+    if (!this.uiCam) this.uiCam = sc.cameras.add(main.x, main.y, main.width, main.height, false, 'lt_ui').setScroll(0, 0);
+    const ui = this.uiCam;
+    for (const o of sc.children.list) {
+      const sf = o as unknown as { scrollFactorX?: number; scrollFactorY?: number; cameraFilter: number };
+      const fixed = sf.scrollFactorX === 0 && sf.scrollFactorY === 0;
+      sf.cameraFilter = (sf.cameraFilter & ~(main.id | ui.id)) | (fixed ? main.id : ui.id);
+    }
+  }
+
+  /** 줌 끝: UI 카메라 제거, 필터 원래대로(메인 카메라 하나) */
+  private joinUi(): void {
+    const ui = this.uiCam;
+    if (!ui) return;
+    const main = this.scene.cameras.main;
+    for (const o of this.scene.children.list) {
+      const sf = o as unknown as { cameraFilter: number };
+      sf.cameraFilter &= ~(main.id | ui.id);
+    }
+    this.scene.cameras.remove(ui, true);
+    this.uiCam = null;
   }
 
   /** 화면 좌표(가장자리) 화살표: 위·아래(가로 스크롤 층은 좌우도) */
@@ -131,6 +186,36 @@ export class LocalTensionFx {
     }
     const sim = this.sim, rt = sim.localTension, def = sim.content.localTension;
     let n = 0;
+    // ④ 숨는 곳·고리·확인 상사
+    if (rt && def?.hide) {
+      const hv = rt.hideView, cv = rt.checkView;
+      const p = this.playerPos();
+      this.ring?.clear();
+      if (hv && def.hide.ui.timerRing && !overlayOn && this.ring) {
+        const k = Math.min(1, hv.sec / Math.max(0.1, hv.maxSec));
+        const warn = hv.sec >= def.hide.stuffyWarnSec;
+        const a0 = -Math.PI / 2;
+        this.ring.lineStyle(2, color('light'), 0.7).beginPath().arc(Math.round(p.x), Math.round(p.y) - 10, 9, a0, a0 + Math.PI * 2 * (1 - k), false).strokePath();
+        this.ring.lineStyle(2, color(warn ? 'point' : 'cool'), 0.9).beginPath().arc(Math.round(p.x), Math.round(p.y) - 10, 9, a0 + Math.PI * 2 * (1 - k), a0 + Math.PI * 2, false).strokePath();
+      }
+      const showQ = !!cv && (cv.stage === 'tell' || cv.stage === 'wait') && !overlayOn && sim.floor.isOnScreen(cv.npc);
+      if (this.qMark) {
+        this.qMark.setVisible(showQ);
+        if (showQ && cv) placeText(this.qMark, this.offsetX() + cv.npc.x * TILE, cv.npc.y * TILE - 26, 0.5, 1);
+      }
+      // 화면 밖 확인 상사: 가장자리 화살표(맥동) + 걷는 동안 발소리
+      const off = rt.checkArrow();
+      if (off && !overlayOn) {
+        const on = Math.floor(this.t * PULSE_HZ * 2) % 2 === 0;
+        if (this.placeArrow(n, off.x, off.y, on ? 1 : 0.6)) n++;
+        this.checkFootAt -= dt;
+        if (cv?.moving && this.checkFootAt <= 0 && audio.knows(CHECK_FOOT_SFX)) {
+          const w = sim.floor.map.width;
+          audio.sfx(CHECK_FOOT_SFX, Math.min(def.fairness.maxSfxVolume, CHECK_FOOT_VOL), Phaser.Math.Clamp((off.x / Math.max(1, w)) * 2 - 1, -1, 1) * 0.8);
+          this.checkFootAt = FOOT_GAP_SEC;
+        }
+      }
+    }
     if (rt && def && !overlayOn && (sim.phase === 'leave')) {
       const cam = sim.floor.camera;
       // ① 회색 화살표
@@ -162,6 +247,11 @@ export class LocalTensionFx {
 
   destroy(): void {
     if (this.zoomAge >= 0) { this.scene.cameras.main.setZoom(1); this.scene.cameras.main.setOrigin(0.5, 0.5); }
+    this.joinUi();
+    for (const g of this.hideGlints) g.destroy();
+    this.hideGlints = [];
+    this.ring?.destroy(); this.ring = null;
+    this.qMark?.destroy(); this.qMark = null;
     this.caption?.destroy();
     for (const a of this.arrows) a.destroy();
     this.arrows = [];

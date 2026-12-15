@@ -26,7 +26,7 @@ for (const f of readdirSync(join(ROOT, 'data'))) if (f.endsWith('.json')) tables
 
 // T-170: 조작대 72px = 4.5칸(config/display.ts)
 const VIEW = CAMERA_VIEW;
-/** T-288: --tension = tension.json ①② 강제 켬(기본 실행은 데이터 그대로 = 꺼짐, 출력 불변) */
+/** T-288: --tension = tension.json ①②③④ 강제 켬 + ④ 위장 봇 숨기 정책(기본 실행은 데이터 그대로 = 꺼짐, 출력 불변) */
 const TENSION = process.argv.includes('--tension');
 const BUILD: BuildOptions = TENSION ? { localTension: ['all'] } : {};
 let failures = 0;
@@ -39,7 +39,7 @@ function check(name: string, ok: boolean, detail = ''): void {
 function play(day: number, seed?: string, opts: { continueOnce?: boolean; skipCeo?: boolean; workBeforeMission?: number; build?: BuildOptions } = {}): { sim: DaySim; log: string[] } {
   const warnings: string[] = [];
   const content = buildDayContent(tables as Tables, day, warnings, opts.build ?? BUILD);
-  const sim = new DaySim(content, { view: VIEW, ...(opts.skipCeo ? { skipCeoVisit: true } : {}) }, seed);
+  const sim = new DaySim(content, { view: VIEW, ...(opts.skipCeo ? { skipCeoVisit: true } : {}), ...(TENSION ? { hideBot: 'disguise' as const } : {}) }, seed);
   const log: string[] = [...warnings.map((w) => `warn ${w}`)];
   const bot = new PadBot(sim, { workBeforeMission: opts.workBeforeMission ?? 0.5 });
   for (let i = 0; i < 60 * 260; i++) {
@@ -138,6 +138,19 @@ function tensionChecks(maxDay: number): void {
       check(`${d}일차 ① 화살표 선행 ≥ 0.6초`, o.leads.every((x) => x >= 0.6 - 1e-9), o.leads.map((x) => x.toFixed(2)).join(','));
     }
     if (w?.tellToDecideSec !== null && w?.tellToDecideSec !== undefined) check(`${d}일차 ② 예고→선택 ≥ 0.6초`, w.tellToDecideSec >= 0.6 - 1e-9);
+    const hd = st.hide;
+    if (hd) {
+      const ch = hd.checks;
+      console.log(`     ④ 숨는 곳 ${hd.spots}(${hd.spotTiles.join(' ')}${hd.placementShort ? ` 부족 ${hd.placementShort}` : ''}) 숨기 ${hd.entries}회(봇 ${hd.botEnters}) ${hd.totalSec.toFixed(2)}초 최장 ${hd.maxSessionSec.toFixed(2)} 추가감소 ${hd.extraDecay.toFixed(3)}`
+        + ` 확인 ${ch.map((x) => `${x.reason}/${x.result ?? '-'}${x.fake ? '(페이크)' : ''} 여유${x.escapeSec.toFixed(2)}`).join(',') || '-'} 생략 ${JSON.stringify(hd.checkSkip)} 들킴 ${hd.found}`);
+      check(`${d}일차 ④ 하루 ≤ 15초·4회, 1회 ≤ 6초`, hd.totalSec <= 15 + 1e-6 && hd.entries <= 4 && hd.maxSessionSec <= 6 + 1e-6, `${hd.totalSec.toFixed(2)}초 ${hd.entries}회`);
+      check(`${d}일차 ④ 전조·여유·화면 밖·숨은 동안 상승 위반 0`, hd.tellViolations === 0 && hd.escapeViolations === 0 && hd.offscreenPeekJudged === 0 && hd.riseWhileHidden === 0
+        && ch.every((x) => x.tellSec >= 0.6 - 1e-9 && (x.fake || x.escapeSec >= 1.6 - 1e-9)), `${hd.tellViolations}/${hd.escapeViolations}/${hd.offscreenPeekJudged}/${hd.riseWhileHidden}`);
+      check(`${d}일차 ④ 들킴 의심 ≤ 0.9·하루 확인 ≤ 3`, hd.foundSus.every(([a, b]) => b <= Math.max(a, 0.9) + 1e-9) && ch.length <= 3 && hd.extraDecay <= 0.45 + 1e-9);
+      // D-087: 같은 시드 남/여 지표 동일
+      const fv = play(d, undefined, { build: { ...BUILD, playerVariant: 'f' } });
+      check(`${d}일차 ④ 남/여 같은 시드 차이 0`, JSON.stringify(fv.sim.localTensionStats?.hide) === JSON.stringify(hd) && JSON.stringify(fv.sim.result) === JSON.stringify(r.sim.result));
+    }
     if (st.graze) {
       const gz = st.graze;
       check(`${d}일차 ③ 쿨다운·하루 상한`, gz.count <= 5 && gz.at.every((x, i) => i === 0 || x - gz.at[i - 1]! >= 5 - 1e-9));
