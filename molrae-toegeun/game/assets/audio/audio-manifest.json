@@ -422,6 +422,20 @@
         "design/tension-spec.md ④"
       ],
       "visual": "화면 가장자리 비네트 맥동(박마다 같은 타이밍)"
+    },
+    {
+      "key": "sfx_breath_hold",
+      "category": "feedback",
+      "files": {
+        "mp3": "sfx/sfx_breath_hold.mp3"
+      },
+      "durationSec": 0.55,
+      "loop": false,
+      "play": "긴장 스펙 ③ 아슬아슬 연출 진입 시 1회. 볼륨 0.35, 페이드 인 0.15초(파일 앞 0.1초 이상 이미 서서히 커짐). 점프스케어 가드 안. 단발이라 rate 1.0 고정. sfx_heartbeat 대체",
+      "dataRefs": [
+        "design/local-tension-spec.md ③"
+      ],
+      "visual": "머리 위 '(숨 참는 중…)' 캡션 0.8초(visualCues.alwaysOn)"
     }
   ],
   "bgm": {

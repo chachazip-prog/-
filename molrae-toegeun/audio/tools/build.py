@@ -45,7 +45,7 @@ ENCODE = {
 # T-287(D-209·D-210 용량 확보): 합성 SR(SR)과 별개로 mp3 출력 샘플레이트를 낮춤. 효과음 12kHz(고음 에너지 대부분 4.5kHz 이하),
 # BGM 16kHz CBR 16kbps(길이·루프 지점 불변). 예외는 OUT_SR_KEY.
 OUT_SR = {"sfx": 12000, "bgm": 16000}
-OUT_SR_KEY = {k: 8000 for k in ("sfx_chatter", "sfx_cough", "sfx_door_clipboard", "sfx_hey", "sfx_meeting_end", "sfx_suspicion_loop", "sfx_heartbeat", "sfx_pop", "sfx_tap", "sfx_footsteps_1", "sfx_footsteps_2")}  # 4.5kHz 이상 에너지 0.5% 미만인 비전조음
+OUT_SR_KEY = {k: 8000 for k in ("sfx_chatter", "sfx_cough", "sfx_door_clipboard", "sfx_hey", "sfx_meeting_end", "sfx_suspicion_loop", "sfx_heartbeat", "sfx_breath_hold", "sfx_pop", "sfx_tap", "sfx_footsteps_1", "sfx_footsteps_2")}  # 4.5kHz 이상 에너지 0.5% 미만인 비전조음
 # D-082(T-147): 오디오 전체 상한 200KB -> 220KB(v3 새 효과음 4종 수용)
 LIMITS = {"sfx": 20 * 1024, "bgm": 300 * 1024, "total": 220 * 1024}
 # 별칭(aliases) rate 허용 범위: Phaser WebAudio/HTML5 공통으로 안전한 구간

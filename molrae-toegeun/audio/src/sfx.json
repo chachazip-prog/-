@@ -1806,6 +1806,38 @@
         "design/tension-spec.md ④"
       ],
       "visual": "화면 가장자리 비네트 맥동(박마다 같은 타이밍)"
+    },
+    {
+      "key": "sfx_breath_hold",
+      "category": "feedback",
+      "seed": 371,
+      "loop": false,
+      "peakDb": -3.0,
+      "hp": 150,
+      "desc": "아슬아슬 연출 '숨 참았다 내쉬기'(들이쉬는 숨이 서서히 커졌다 짧은 '후'). 공감 코미디 톤, 공포 요소 없음",
+      "recipe": "composite",
+      "params": {
+        "dur": 0.55,
+        "parts": [
+          {
+            "recipe": "swish",
+            "at": 0.0,
+            "gain": 0.8,
+            "params": {"dur": 0.3, "f0": 700, "f1": 1500, "q": 0.9, "peakAt": 0.95, "decay": 8.0}
+          },
+          {
+            "recipe": "swish",
+            "at": 0.3,
+            "gain": 1.0,
+            "params": {"dur": 0.25, "f0": 1300, "f1": 500, "q": 0.8, "peakAt": 0.2, "decay": 6.0}
+          }
+        ]
+      },
+      "play": "긴장 스펙 ③ 아슬아슬 연출 진입 시 1회. 볼륨 0.35, 페이드 인 0.15초(파일 앞 0.1초 이상 이미 서서히 커짐). 점프스케어 가드 안. 단발이라 rate 1.0 고정. sfx_heartbeat 대체",
+      "dataRefs": [
+        "design/local-tension-spec.md ③"
+      ],
+      "visual": "머리 위 '(숨 참는 중…)' 캡션 0.8초(visualCues.alwaysOn)"
     }
   ],
   "aliases": [
