@@ -21,6 +21,7 @@ for (let d = 6; d <= 30; d++) for (let i = 0; i < nS; i++) {
   const h = sim.localTensionStats?.hide; if (!h) continue; n++;
   for (const x of h.checks) res[x.result ?? 'null'] = (res[x.result ?? 'null'] ?? 0) + 1;
   sus.push(...h.foundSus); rise += h.riseWhileHidden; off += h.offscreenPeekJudged; tv += h.tellViolations; ev += h.escapeViolations;
+  if (h.found > 0) console.log('들킴판', d, seed, 'found', h.found, 'checks', JSON.stringify(h.checks.map((x) => [x.at.toFixed(1), x.npc, x.result])), 'foundAt', foundAt.toFixed(2), '결과', sim.result?.outcome, 'caughtBy', sim.result?.caughtBy, 't', sim.floor.time.toFixed(2), 'sus', JSON.stringify(h.foundSus));
   if (h.found > 0 && sim.result?.outcome === 'caught') caughtAfterFound++;
   for (const [a, b] of h.foundSus) if (b > Math.max(a, 0.9 * sim.floor.rules.suspicion.max) + 1e-9) pv++;
 }
