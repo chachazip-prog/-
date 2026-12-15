@@ -348,14 +348,8 @@
     },
     "kinds": [
       {
-        "id": "cabinet_gap",
-        "anchorSpot": "storage_corner_use",
-        "coverKind": "cabinet_tall",
-        "nameKey": "tension.hide.kind.cabinet_gap"
-      },
-      {
         "id": "copier_back",
-        "anchorSpot": "printer_use",
+        "anchorSpot": "copier_use",
         "coverKind": "printer",
         "nameKey": "tension.hide.kind.copier_back"
       },
@@ -364,6 +358,24 @@
         "anchorSpot": "meeting_inside",
         "coverKind": "meeting",
         "nameKey": "tension.hide.kind.meeting_table"
+      },
+      {
+        "id": "whiteboard_back",
+        "anchorSpot": "tour_whiteboard",
+        "coverKind": "whiteboard",
+        "nameKey": "tension.hide.kind.whiteboard_back"
+      },
+      {
+        "id": "pantry_fridge",
+        "anchorSpot": "coffee_use",
+        "coverKind": "pantry",
+        "nameKey": "tension.hide.kind.pantry_fridge"
+      },
+      {
+        "id": "cabinet_gap",
+        "anchorSpot": "storage_corner_use",
+        "coverKind": "cabinet_tall",
+        "nameKey": "tension.hide.kind.cabinet_gap"
       }
     ],
     "placement": {
@@ -482,7 +494,8 @@
       "spotMarker": "floor_sparkle"
     },
     "tutorialKey": "tension.hide.tutorial",
-    "_qa": "🧪 확인 전조 ≥ 0.6초·탈출 여유 ≥ 1.6초 위반 0, 화면 밖 들여다보기 판정 0, 하루 숨기 ≤ 15초·4회, 남/여 같은 시드 지표 차이 0, 숨는 곳이 시설 안·문 2칸 안 0곳, 40시드(D-211) 6~15일 위장 봇 칼퇴 하락 ≤ 5%p·적발 ≤ 8%, 대충 봇 적발 ≥ 12%"
+    "_qa": "🧪 확인 전조 ≥ 0.6초·탈출 여유 ≥ 1.6초 위반 0, 화면 밖 들여다보기 판정 0, 하루 숨기 ≤ 15초·4회, 남/여 같은 시드 지표 차이 0, 숨는 곳이 시설 안·문 2칸 안 0곳, 40시드(D-211) 6~15일 위장 봇 칼퇴 하락 ≤ 5%p·적발 ≤ 8%, 대충 봇 적발 ≥ 12%",
+    "_kindsNote": "T-296: 앵커를 모든 층에 있는 스팟 위주로 교체. 이전 printer_use·storage_corner_use는 일부 모듈에만 있어 6~40일 대부분 회의실 1곳, 8·14·29·40일 0곳이었음. copier_use·tour_whiteboard(팀 모듈, 매일), coffee_use(탕비실, 매일), meeting_inside(회의실)·storage_corner_use(창고, 있을 때만). 종류마다 최대 1곳, 순서는 시드. 📐 scratch 측정(6~64일): 하루 2곳 이상 59/59일(0곳·1곳 0일), 남/여 배치 완전 동일. 출현 화이트보드 44·탕비실 43·복합기 31·회의실 29·캐비닛 6일. 시설 구역·문 2칸 제외(D-087)는 placement 그대로"
   },
   "targets": {
     "_note": "REQ-041 지표. 비교 기준 = 같은 시드·4종 끔. 요소 하나씩 켜서 측정, 마지막에 4종 모두 켬",

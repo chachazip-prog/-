@@ -959,6 +959,8 @@
     "tension.hide.kind.cabinet_gap": "캐비닛 틈",
     "tension.hide.kind.copier_back": "복합기 뒤",
     "tension.hide.kind.meeting_table": "회의실 책상 밑",
+    "tension.hide.kind.whiteboard_back": "화이트보드 뒤",
+    "tension.hide.kind.pantry_fridge": "탕비실 냉장고 옆",
     "tension.hide.btn_enter": "숨기",
     "tension.hide.btn_exit": "나가기",
     "tension.hide.stuffy": "슬슬 답답하다…",

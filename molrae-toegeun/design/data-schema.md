@@ -1492,3 +1492,13 @@ interface TensionTable {
   - 복귀자 콘: 거리 ≤ 3, 반각 ≤ 25°, 배율 ≤ 팀장
   - startClock 17:48~18:05, 간격 ≥ 2초
   - 모든 직급이 0명이면 오류. 켜진 직급끼리만 오를수록 인원 감소 금지
+
+### 28-3. T-296 ④ 숨는 곳 앵커 교체 + ① 직급별 콘 배율 (2026-12-15)
+
+| 대상 | 변경 |
+|---|---|
+| `hide.kinds` | 5종: `copier_back`(`copier_use`), `meeting_table`(`meeting_inside`), `whiteboard_back`(`tour_whiteboard`, 새), `pantry_fridge`(`coffee_use`, 새), `cabinet_gap`(`storage_corner_use`). 이전 `copier_back.anchorSpot` `printer_use`는 일부 모듈에만 있었음 |
+| `strings.ko.json` | `tension.hide.kind.whiteboard_back`, `tension.hide.kind.pantry_fridge` 추가 |
+| `overtimeReturn.walker.cone.gazeMultiplierByRank` | 새 선택 필드 `Record<RankId, number>`(개발 T-295 지원). 있으면 그 직급 값, 없으면 `gazeMultiplier` |
+
+- 검사기: `gazeMultiplierByRank`의 각 값이 팀장 배율 이하인지, 직급 id가 올바른지 확인합니다.

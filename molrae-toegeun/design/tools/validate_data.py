@@ -2415,6 +2415,9 @@ if TEN_:
     tlc_ = next(b_ for b_ in T["bosses"]["bosses"] if b_["id"] == "team_lead")["sim"]
     if wk_.get("cone", {}).get("range", 9) > 3 or wk_.get("cone", {}).get("gazeMultiplier", 9) > tlc_.get("gazeMultiplier", 1.0) or wk_.get("cone", {}).get("halfAngleDeg", 99) > 25:
         err("tension.overtimeReturn.walker.cone: 거리 ≤ 3·반각 ≤ 25°·배율 ≤ 팀장(T-294 정면 대면형, 팀장 콘 5칸보다 작게)")
+    for r_, g_ in (wk_.get("cone", {}).get("gazeMultiplierByRank") or {}).items():
+        if r_ not in RANK_IDS_ or not isinstance(g_, (int, float)) or not (0 < g_ <= tlc_.get("gazeMultiplier", 1.0)):
+            err(f"tension.overtimeReturn.walker.cone.gazeMultiplierByRank.{r_}: 직급 id·0 < 배율 ≤ 팀장(T-296)")
     if not (hhmm_ := OR_.get("startClock", "18:00")) or not ("17:48" <= hhmm_ <= "18:05"):
         err("tension.overtimeReturn.startClock: 17:48(퇴근 구간 시작)~18:05")
     if not (OR_.get("caps", {}).get("countsTowardFloorCap") and OR_.get("caps", {}).get("countsTowardScreenCap")):
