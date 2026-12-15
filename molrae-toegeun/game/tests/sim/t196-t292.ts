@@ -30,7 +30,7 @@ if (wi >= 0) {
   for (let j = k; j < units.length; j += of) {
     const [day, i] = units[j]!; const seed = `qa168-${day}-${i}`;
     const cOff = build(day, false), cOn = build(day, true);
-    for (const cfg of ['off', 'on'] as const) for (const bn of ['disguise', 'careless'] as const) {
+    for (const cfg of (process.env['QA_CFGS'] ?? 'off,on').split(',') as ('off' | 'on')[]) for (const bn of ['disguise', 'careless'] as const) {
       let row: object;
       try {
         const c = cfg === 'on' ? cOn : cOff;
