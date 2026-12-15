@@ -78,7 +78,8 @@ const legend: Record<string, LegendEntry> = {
   check('대각 틈 정확 모서리 통과 차단(먼 목표)', !hasLineOfSight(diag, { x: 0.5, y: 0.5 }, { x: 2.5, y: 2.5 }));
   check('열린 대각선은 보임', hasLineOfSight(diag, { x: 1.5, y: 1.5 }, { x: 2.5, y: 2.5 }));
   const poly = conePolygon(m, o, 0, cone, 9);
-  const mid = poly[5]!; // 정면 광선
+  // T-304: 다각형이 촘촘한 광선+모서리 광선으로 바뀜 → 방향이 정면(0)에 가장 가까운 꼭짓점
+  const mid = poly.slice(1).reduce((b, q) => (Math.abs(Math.atan2(q.y - o.y, q.x - o.x)) < Math.abs(Math.atan2(b.y - o.y, b.x - o.x)) ? q : b));
   check('콘 다각형 정면 광선이 파티션에서 잘림', mid.x < 4.01 && mid.x > 3.99, `x=${mid.x.toFixed(3)}`);
 }
 

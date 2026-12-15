@@ -6,7 +6,7 @@ import { HUD_TOP_PX, LOGICAL_HEIGHT, LOGICAL_WIDTH, deckBottomPx } from '../conf
 import { color } from '../render/palette';
 import { ATLAS_KEY, spriteKeyFor } from '../render/sprites';
 import { TILE } from '../render/tilemap';
-import { addPixelText, placeText, setPixelText, type UIText } from '../ui/pixelText';
+import { addPixelText, fitPanel, placeText, setPixelText, type UIText } from '../ui/pixelText';
 
 /**
  * T-288 로컬 긴장 ①② 연출(design/local-tension-spec.md §1·§2). 판정은 DaySim(core/day/localTension.ts), 여기는 그리기·소리만. 새 그림 0.
@@ -53,6 +53,8 @@ export class LocalTensionFx {
   private slowLeft = 0;
   private zoomAge = -1;
   private caption: UIText | null = null;
+  /** T-304(BUG-064): 캡션 바탕(인물 그림 위에서도 읽히게, 토스트와 같은 흰 상자) */
+  private captionBg: Phaser.GameObjects.Rectangle | null = null;
   private captionLeft = 0;
   private readonly reduceMotion: boolean;
   // ③ 줌 동안 UI 카메라(HUD 불변)
@@ -139,7 +141,10 @@ export class LocalTensionFx {
       audio.sfxFade(sfx, g.breathVolume, g.breathFadeInSec);
       // 무음 짝(visualCues.alwaysOn): 머리 위 캡션
       if (g.captionKey && str.has(g.captionKey)) {
-        if (!this.caption) this.caption = addPixelText(this.scene, 0, 0, '', { role: 'label', color: color('outline') }).setDepth(8000);
+        if (!this.caption) {
+          this.captionBg = this.scene.add.rectangle(0, 0, 1, 1, 0xffffff, 0.9).setDepth(7999).setVisible(false);
+          this.caption = addPixelText(this.scene, 0, 0, '', { role: 'label', color: color('outline') }).setDepth(8000);
+        }
         setPixelText(this.caption, str.t(g.captionKey));
         this.captionLeft = g.captionSec;
       }
@@ -227,6 +232,7 @@ export class LocalTensionFx {
       const p = this.playerPos();
       this.caption.setVisible(this.captionLeft > 0 && !overlayOn);
       if (this.captionLeft > 0) placeText(this.caption, p.x, p.y - 38, 0.5, 1); // 기존 머리 위 표식·반응 문구(약 −24px) 위
+      if (this.captionBg) { this.captionBg.setVisible(this.caption.visible); if (this.caption.visible) fitPanel(this.captionBg, this.caption, 3, 2); }
     }
     const sim = this.sim, rt = sim.localTension, def = sim.content.localTension;
     let n = 0;
@@ -350,6 +356,7 @@ export class LocalTensionFx {
 
   /** BUG-064: 말풍선 겹침 정리용(GameScene). 지금 보이는 캡션 */
   get captionText(): UIText | null { return this.caption && this.caption.visible ? this.caption : null; }
+  get captionPanel(): Phaser.GameObjects.Rectangle | null { return this.captionBg; }
 
   destroy(): void {
     this.noiseBar?.destroy(); this.noiseBar = null;
@@ -363,6 +370,7 @@ export class LocalTensionFx {
     this.ring?.destroy(); this.ring = null;
     this.qMark?.destroy(); this.qMark = null;
     this.caption?.destroy();
+    this.captionBg?.destroy();
     for (const a of this.arrows) a.destroy();
     this.arrows = [];
   }

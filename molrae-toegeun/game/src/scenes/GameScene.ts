@@ -1164,34 +1164,50 @@ export class GameScene extends Phaser.Scene {
    */
   private declutterBubbles(): void {
     type Box = { l: number; r: number; top: number; bot: number };
-    type It = { t: UIText; bg: Phaser.GameObjects.Rectangle | null; below: number | null };
+    type It = { t: UIText; bg: Phaser.GameObjects.Rectangle | null; below: number | null; down: boolean };
     const items: It[] = [];
-    for (const v of this.views.values()) if (v.bubble.visible && v.bubbleBg.visible) items.push({ t: v.bubble, bg: v.bubbleBg, below: v.sprite.y + 3 });
-    if (this.toast.visible && this.toastBg.visible) items.push({ t: this.toast, bg: this.toastBg, below: null });
+    for (const v of this.views.values()) if (v.bubble.visible && v.bubbleBg.visible) items.push({ t: v.bubble, bg: v.bubbleBg, below: v.sprite.y + 3, down: false });
+    // T-304(BUG-064): 플레이어 토스트·캡션도 안내 상자에 걸리면 플레이어 발밑으로(차례로 아래에 쌓음)
+    const feet = this.player.y + 3;
+    if (this.toast.visible && this.toastBg.visible) items.push({ t: this.toast, bg: this.toastBg, below: feet, down: false });
     const cap = this.ltFx?.captionText;
-    if (cap) items.push({ t: cap, bg: null, below: null });
+    if (cap) items.push({ t: cap, bg: this.ltFx?.captionPanel ?? null, below: feet, down: false });
     if (items.length === 0) return;
     const PAD_X = 3, PAD_Y = 2;
     const box = (it: It): Box => { const b = textBox(it.t); const px = it.bg ? PAD_X : 0, py = it.bg ? PAD_Y : 0; return { l: b.x - px, r: b.x + b.w + px, top: b.y - py, bot: b.y + b.h + py }; };
+    const hit = (b: Box, q: Box) => b.l < q.r && q.l < b.r && b.top < q.bot && q.top < b.bot;
     const hb = this.hud.hintBottomPx();
     const camTop = this.cameraTop();
+    const placed: Box[] = [];
     if (hb !== null) {
       for (const it of items) {
         if (it.below === null) continue;
-        const b = box(it);
-        if (b.top - camTop < hb) { placeText(it.t, (b.l + b.r) / 2, it.below + PAD_Y, 0.5, 0); if (it.bg) fitPanel(it.bg, it.t, PAD_X, PAD_Y); }
+        let b = box(it);
+        if (b.top - camTop >= hb) continue;
+        placeText(it.t, (b.l + b.r) / 2, it.below + PAD_Y, 0.5, 0);
+        b = box(it);
+        // 내린 것끼리는 아래로 비킴
+        for (let guard = 0; guard < 6; guard++) {
+          const h = placed.find((q) => hit(b, q));
+          if (!h) break;
+          it.t.y += Math.ceil(h.bot + 1 - b.top);
+          b = box(it);
+        }
+        if (it.bg) fitPanel(it.bg, it.t, PAD_X, PAD_Y);
+        it.down = true;
+        placed.push(b);
       }
     }
-    if (items.length < 2) return;
+    const rest = items.filter((it) => !it.down);
+    if (items.length < 2 || rest.length === 0) return;
     // 아래(바닥 y가 큰 것)부터 자리 잡고, 겹치면 위로 올림
-    items.sort((a, b) => box(b).bot - box(a).bot);
-    const placed: Box[] = [];
-    for (const it of items) {
+    rest.sort((a, b) => box(b).bot - box(a).bot);
+    for (const it of rest) {
       let b = box(it);
       for (let guard = 0; guard < 6; guard++) {
-        const hit = placed.find((q) => b.l < q.r && q.l < b.r && b.top < q.bot && q.top < b.bot);
-        if (!hit) break;
-        it.t.y += Math.floor(hit.top - 1 - b.bot);
+        const h = placed.find((q) => hit(b, q));
+        if (!h) break;
+        it.t.y += Math.floor(h.top - 1 - b.bot);
         b = box(it);
       }
       if (it.bg) fitPanel(it.bg, it.t, PAD_X, PAD_Y);

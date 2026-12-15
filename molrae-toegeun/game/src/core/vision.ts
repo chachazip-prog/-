@@ -134,18 +134,62 @@ export function canSee(map: GridMap, origin: Vec, facing: number, cone: ConeDef,
   return darkClip(map, origin.x, origin.y, ddx / dist, ddy / dist, dist, cone.range) >= dist - 1e-9;
 }
 
+/** 그리기 다각형 균일 광선 최대 간격(라디안, 1°) */
+const POLY_MAX_STEP = Math.PI / 180;
+/** 모서리 광선 좌우 간격(라디안) */
+const CORNER_EPS = 1e-5;
+/** 콘 가장자리 각을 아주 조금 바깥으로(경계 위 점이 그림 밖으로 떨어지지 않게) */
+const EDGE_EPS = 1e-7;
+/** 꼭짓점을 뒤로 물리는 거리(칸) */
+const APEX_BACK = 0.01;
+/** 호 바깥 여유(칸, 1픽셀 미만): 범위 끝 정확히 위 점이 경계에 걸리지 않게 */
+const ARC_PAD = 0.002;
+
 /**
  * 렌더링용 콘 다각형: [origin, 광선 끝점들...]. 엄폐물에서 광선이 잘린다.
- * rays는 최소 2.
+ * T-304(BUG-066): 판정(canSee)으로 보이는 곳이 그림 밖으로 빠지지 않게(그림 ⊇ 판정)
+ *  - 광선 간격 ≤ 1°(rays는 최소 개수), 범위 안 시야 차단 칸·③ 움직이는 가림 칸·⑧ 어두운 칸의 네 모서리 방향에 좌우 광선 추가
+ *    → 이웃 광선이 서로 다른 벽에 닿아 생기던 '광선 사이 쐐기'가 없어짐(이웃 광선 사이 경계 = 한 직선 벽면)
+ *  - 끝까지 닿은 광선은 반지름 / cos(간격/2)로 밀어 현(弦)이 호 바깥에 있게 함
+ *  - ⑧ 어둠으로 잘린 광선은 표본 간격(DARK_STEP)만큼 여유(벽까지)
+ * 판정 함수는 그대로라 그림이 판정보다 아주 조금(1픽셀 미만) 넓을 수는 있어도 판정으로 보이는데 그림 밖인 경우는 없게 한다.
  */
 export function conePolygon(map: GridMap, origin: Vec, facing: number, cone: ConeDef, rays: number): Vec[] {
-  const half = (cone.halfAngleDeg * Math.PI) / 180;
-  const n = Math.max(2, rays);
-  const pts: Vec[] = [{ x: origin.x, y: origin.y }];
-  for (let i = 0; i < n; i++) {
-    const a = facing - half + (2 * half * i) / (n - 1);
+  const half = (cone.halfAngleDeg * Math.PI) / 180 + EDGE_EPS;
+  const span = 2 * half;
+  const n = Math.max(2, rays, Math.ceil(span / POLY_MAX_STEP) + 1);
+  const step = span / (n - 1);
+  const rel: number[] = [];
+  for (let i = 0; i < n; i++) rel.push(step * i);
+  // 모서리 광선: 범위 안 차단·가림·어두운 칸의 네 꼭짓점
+  const R = cone.range;
+  const dyn = map.dyn;
+  const x0 = Math.max(0, Math.floor(origin.x - R - 1)), x1 = Math.min(map.width - 1, Math.floor(origin.x + R + 1));
+  const y0 = Math.max(0, Math.floor(origin.y - R - 1)), y1 = Math.min(map.height - 1, Math.floor(origin.y + R + 1));
+  const W = map.width;
+  for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+    const i = ty * W + tx;
+    if (!(map.sight[i] === 1 || (dyn && (dyn.block === i || (dyn.dark && dyn.dark[i] === 1))))) continue;
+    for (const [cx, cy] of [[tx, ty], [tx + 1, ty], [tx, ty + 1], [tx + 1, ty + 1]] as const) {
+      const ddx = cx - origin.x, ddy = cy - origin.y;
+      if (Math.hypot(ddx, ddy) > R + 1e-6) continue;
+      const r0 = normAngle(Math.atan2(ddy, ddx) - facing) + half;
+      for (const r of [r0 - CORNER_EPS, r0, r0 + CORNER_EPS]) if (r > 0 && r < span) rel.push(r);
+    }
+  }
+  rel.sort((a, b) => a - b);
+  const grow = 1 / Math.cos(step / 2);
+  // 꼭짓점을 주인 위치보다 아주 조금 뒤로(주인과 겹친 점·바로 앞 점이 다각형 경계에 걸리지 않게, 1픽셀 미만)
+  const pts: Vec[] = [{ x: origin.x - Math.cos(facing) * APEX_BACK, y: origin.y - Math.sin(facing) * APEX_BACK }];
+  let last = -1;
+  for (const r of rel) {
+    if (r - last < 1e-9) continue;
+    last = r;
+    const a = facing - half + r;
     const dx = Math.cos(a), dy = Math.sin(a);
-    const d = darkClip(map, origin.x, origin.y, dx, dy, rayDistance(map, origin.x, origin.y, dx, dy, cone.range), cone.range);
+    const rd = rayDistance(map, origin.x, origin.y, dx, dy, R);
+    const dc = darkClip(map, origin.x, origin.y, dx, dy, rd, R);
+    const d = dc < rd - 1e-9 ? Math.min(rd, dc + DARK_STEP) : rd >= R - 1e-9 ? R * grow + ARC_PAD : rd;
     pts.push({ x: origin.x + dx * d, y: origin.y + dy * d });
   }
   return pts;

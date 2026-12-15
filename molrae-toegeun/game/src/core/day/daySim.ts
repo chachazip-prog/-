@@ -2069,7 +2069,8 @@ export class DaySim {
         this.giftSign = null; this.stats.asksDone = (this.stats.asksDone ?? 0) + 1; end(sg.id, 'ask', sg.npc, 'done');
       } else if (this.phase === 'leave') { this.giftSign = null; end(sg.id, 'ask', sg.npc, 'end'); }
       else {
-        sg.left -= dt;
+        // T-304(BUG-060): 숨기 동작·핑계 대화 중 부탁 기한 정지(꺼진 날 lt = null)
+        if (!this.lt?.pausesMissions) sg.left -= dt;
         if (sg.left <= 0) {
           this.giftSign = null;
           this.stats.asksFailed = (this.stats.asksFailed ?? 0) + 1;
