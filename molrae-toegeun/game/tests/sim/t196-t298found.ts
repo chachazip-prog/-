@@ -12,7 +12,9 @@ for (let d = 6; d <= 30; d++) for (let i = 0; i < nS; i++) {
   const sim = new DaySim(c, { view: VIEW, hideBot: 'disguise' } as any, seed); const bot = new Bot({ ...BOTS['disguise']!, waitReact: 'stop' }, sim, seed);
   const s = sim as any; const hb = s.hideBot; let foundAt = -1;
   for (let k = 0; k < 260 * 60 && sim.phase !== 'ended'; k++) {
-    bot.act(); sim.step();
+    const f0 = sim.localTensionStats?.hide?.found ?? 0; bot.act(); sim.step();
+    if ((sim.localTensionStats?.hide?.found ?? 0) > f0) foundAt = sim.floor.time;
+    if (foundAt >= 0 && sim.floor.time - foundAt < 1.5 && (k % 6 === 0)) { const fl = sim.floor; const cv = sim.localTension?.checkView; if (process.env['QA_TRACE']) console.log('  t', fl.time.toFixed(2), 'sus', fl.suspicion.value.toFixed(3), 'mode', fl.player.mode, 'posture', sim.posture, 'chk', cv?.stage ?? '-', 'seeing', fl.npcs.filter((n, j) => fl.seeing[j]).map((n) => n.def.id + ':' + n.mode).join(','), 'excuse', !!s.excuseRun); }
     const hv = sim.localTension?.hideView?.state ?? null;
     s.hideBot = hv === 'in' || hv === 'enter' ? null : hb;
     for (const e of sim.drainEvents() as any[]) { if (e.type === 'hideCheck' && e.stage === 'peek' && e.result === 'found') foundAt = sim.floor.time; if (e.type === 'marked') marked++; }
