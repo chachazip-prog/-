@@ -157,8 +157,8 @@
     "slowMoSec": 0.6,
     "zoom": {"scale": 1.06, "inSec": 0.15, "outSec": 0.3, "center": "player", "respectReduceMotion": true},
     "breath": {
-      "sfx": "sfx_heartbeat",
-      "_sfxRequest": "새 소리 sfx_breath_hold(숨 참기 0.5초, 약 3KB, 페이드 인 ≥ 0.1초) 생기면 교체. 그 전에는 sfx_heartbeat 1회",
+      "sfx": "sfx_breath_hold",
+      "_sfxNote": "T-294: 사운드 T-289에서 만든 sfx_breath_hold(숨 참기 약 0.5초, 페이드 인 ≥ 0.1초, 매니페스트 등록)로 교체. 이전 임시값 sfx_heartbeat",
       "volume": 0.35,
       "fadeInSec": 0.15,
       "captionKey": "tension.graze.caption",
