@@ -2568,9 +2568,9 @@ if TEN_:
 # ── T-299 로컬 긴장 2차 4종(REQ-042, D-213, design/local-tension-spec.md §8~) ──
 if TEN_:
     NG_, EB_, CW_, PS_ = (TEN_.get(k_, {}) or {} for k_ in ("noiseGauge", "elevatorBoss", "coWalk", "powerSave"))
-    # T-305(D-215): ⑤⑥ 출시 켬 허용. ⑦⑧은 BUG-065·066 재측정 전 끔 유지
-    if CW_.get("enabled") or PS_.get("enabled"):
-        err("tension: coWalk·powerSave는 끔 유지(D-215, BUG-065·066 수정·재측정 전)")
+    # T-306(D-217): ④⑤⑥⑧ 출시 켬 허용. ⑦은 출시 설정과 함께 16~30일 적발 +1.2p라 끔 유지
+    if CW_.get("enabled"):
+        err("tension: coWalk는 끔 유지(D-217, 출시 설정 동반 시 16~30일 적발 기준 초과)")
     NH_ = FA_.get("noHorror", {})
     if NH_.get("maxDimAlpha", 1) > 0.35 or not (NH_.get("bossesAlwaysVisible") and NH_.get("conesAlwaysVisible") and NH_.get("noFlicker")):
         err("tension.fairness.noHorror: 어둡게 ≤ 0.35·상사/콘 항상 보임·깜빡임 금지(REQ-042 ④)")
