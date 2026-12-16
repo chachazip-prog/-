@@ -37,6 +37,7 @@ import { SceneKey } from './keys';
 import type { PrepSceneData } from './PrepScene';
 import type { StageSelectData } from './StageSelectScene';
 import { scenarioDisplay } from './scenarioUi';
+import { debugParam } from '../config/debugQuery';
 
 export interface CrackdownSceneData { day: number; playerVariant?: PlayerVariant | null }
 
@@ -45,8 +46,9 @@ const CONE_RAYS = 14;
 const OV = 12000;
 const D = { ground: -1000, cone: -800 } as const;
 
+/** T-329: 디버그 쿼리(?seed·?qaBot)는 개발 서버·미리보기 전용 빌드만 */
 function urlParam(name: string): string | null {
-  try { return new URLSearchParams(window.location.search).get(name); } catch { return null; }
+  return debugParam(name);
 }
 
 interface MView { sp: Phaser.GameObjects.Sprite; fx: Phaser.GameObjects.Sprite; base: string; body: 'a' | 'b'; bubble: UIText; bubbleBg: Phaser.GameObjects.Rectangle; sayLeft: number }

@@ -11,6 +11,7 @@ import {
 } from '../meta/config';
 import { computeV4Flags, type V4Flags } from '../meta/flags';
 import { loadProfile } from './progress';
+import { debugParam } from '../config/debugQuery';
 
 export interface V4 {
   readonly flags: V4Flags;
@@ -25,7 +26,7 @@ export interface V4 {
 let cached: V4 | null = null;
 
 function urlParam(name: string): string | null {
-  try { return new URLSearchParams(typeof location !== 'undefined' ? location.search : '').get(name); } catch { return null; }
+  return debugParam(name); // T-329: 개발·미리보기 빌드만
 }
 
 export function v4(): V4 {

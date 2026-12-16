@@ -6,6 +6,7 @@ import { cloud } from '../cloud';
 import { getDataTables } from '../data/loader';
 import { getPlatform } from '../platform';
 import { GHOST_ID_RE, compareChallenge, counterText, socialConfig, type SocialConfig } from './config';
+import { debugParam } from '../config/debugQuery';
 
 let cached: SocialConfig | null = null;
 
@@ -14,7 +15,7 @@ function devForce(): boolean {
   let mock = false;
   try { mock = getPlatform().name === 'mock'; } catch { /* 초기화 전 */ }
   if (!mock && !import.meta.env.DEV) return false;
-  try { return new URLSearchParams(location.search).get('social') === '1'; } catch { return false; }
+  return debugParam('social') === '1'; // T-329: 개발·미리보기 빌드만
 }
 
 export function social(): SocialConfig {

@@ -12,6 +12,7 @@ import { kstDay } from '../social/config';
 import { liveDailyConfig, parseDailyIds, resolveDaily, type DailyIds, type DailyVariant, type LiveDailyConfig } from './daily';
 import { raceConfig, type RaceConfig } from './raceConfig';
 import type { RacePick } from './race';
+import { debugParam } from '../config/debugQuery';
 
 export const LIVE_DAILY_KEY = 'live.daily';
 
@@ -23,7 +24,7 @@ let fetching: Promise<DailyIds | null> | null = null;
 function isMock(): boolean { try { return getPlatform().name === 'mock'; } catch { return false; } }
 function devParam(name: string): string | null {
   if (!isMock() && !import.meta.env.DEV) return null; // 토스 환경에서는 무시
-  try { return new URLSearchParams(location.search).get(name); } catch { return null; }
+  return debugParam(name); // T-329: 개발·미리보기 빌드만
 }
 
 export function liveDaily(): LiveDailyConfig {

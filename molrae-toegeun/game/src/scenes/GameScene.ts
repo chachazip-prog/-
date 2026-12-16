@@ -51,6 +51,7 @@ import { tk } from '../ui/v4ui';
 import type { CinePlayer, CineHost } from './cinePlayer';
 import { cineOn, startCine } from './cineFlow';
 import { scenarioDisplay } from './scenarioUi';
+import { debugParam } from '../config/debugQuery';
 
 /** v4 결과 화면을 쓰는가(출근부·랭킹·회사 이름·아이템·동료 중 하나라도 켜짐). 모두 꺼져 있으면 지금 결과 화면 그대로 */
 function v4ResultOn(): boolean { const f = v4().flags; return f.stages || f.leaderboard || f.company || f.items || f.helper; }
@@ -106,8 +107,9 @@ interface ActorView {
   bgIdle?: { anims: readonly string[]; next: number; range: readonly [number, number] };
 }
 
+/** T-329: 디버그 쿼리(?day·?seed·?qaEnd·?qaBot 등)는 개발 서버·미리보기 전용 빌드만 */
 function urlParam(name: string): string | null {
-  try { return new URLSearchParams(window.location.search).get(name); } catch { return null; }
+  return debugParam(name);
 }
 
 /**

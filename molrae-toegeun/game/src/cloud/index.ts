@@ -7,6 +7,7 @@
 import { getDataTables, replaceTables } from '../data/loader';
 import { getPlatform } from '../platform';
 import { cloudSettings, type CloudFeature, type CloudSettings } from './settings';
+import { debugParam } from '../config/debugQuery';
 
 export const REMOTE_KEY = 'mt.cloud.remote.v1';
 export const STAGED_KEY = 'mt.cloud.staged.v1';
@@ -14,7 +15,7 @@ export const STAGED_KEY = 'mt.cloud.staged.v1';
 let cached: CloudSettings | null = null;
 
 function urlParam(name: string): string | null {
-  try { return new URLSearchParams(typeof location !== 'undefined' ? location.search : '').get(name); } catch { return null; }
+  return debugParam(name); // T-329: 개발·미리보기 빌드만
 }
 
 export function cloud(): CloudSettings {

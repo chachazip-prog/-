@@ -25,6 +25,7 @@ import { refreshCompanyName } from './state/v4';
 import { patchTouchCancel } from './input/touchCancelPatch';
 import { cloudStartBackground, cloudStartupLocal } from './cloud';
 import { liveStartupLocal } from './live';
+import { debugParam } from './config/debugQuery';
 
 const PARENT_ID = 'game';
 
@@ -43,8 +44,7 @@ async function start(): Promise<void> {
   // T-312 연출 설정(전체/짧게/끄기). 로컬 mock QA: ?scenario=1|0, ?cine=1|0 강제(데이터 enabled false여도)
   await loadCineSetting(platform.storage).catch(() => null);
   if (platform.name === 'mock') {
-    const q = new URLSearchParams(location.search);
-    const sc = q.get('scenario'), ci = q.get('cine');
+    const sc = debugParam('scenario'), ci = debugParam('cine'); // T-329: 개발·미리보기 빌드만
     if (sc === '1' || sc === '0') forceScenario(sc === '1');
     if (ci === '1' || ci === '0') forceCinematics(ci === '1');
   }
@@ -59,7 +59,8 @@ async function start(): Promise<void> {
     const letterbox = Math.max(0, (ph - LOGICAL_HEIGHT * z) / 2);
     const inset = platform.safeAreaInsets().bottom;
     const lift = Math.ceil(Math.max(0, inset - letterbox) / z);
-    setDeckLiftPx(new URLSearchParams(location.search).has('deckLift') ? Number(new URLSearchParams(location.search).get('deckLift')) || 0 : lift);
+    const dl = debugParam('deckLift'); // T-329: 개발·미리보기 빌드만
+    setDeckLiftPx(dl !== null ? Number(dl) || 0 : lift);
   }
   patchTouchCancel(); // BUG-030: 취소 불가 touchcancel에 preventDefault 하지 않게
   const game = new Phaser.Game({
@@ -85,7 +86,7 @@ async function start(): Promise<void> {
     scene: [BootScene, AudioScene, TitleScene, CharSelectScene, PrepScene, GameScene, StageSelectScene, CompanyScene, SettingsScene, InviteScene, ShopScene, GhostScene, CrackdownScene],
   });
   // 소리 설정(꺼도 시각 신호는 그대로, rules.visualCues.alwaysOn)
-  void loadProgress(platform.storage).then((p) => audio.setMuted(!p.soundOn || new URLSearchParams(location.search).get('sound') === 'off'));
+  void loadProgress(platform.storage).then((p) => audio.setMuted(!p.soundOn || debugParam('sound') === 'off'));
 
   // 정수 배율 유지: 리사이즈(회전·주소창 변화) 시 배율 재계산
   const applyZoom = () => {

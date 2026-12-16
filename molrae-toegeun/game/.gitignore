@@ -2,3 +2,4 @@ node_modules
 dist
 *.ait
 tests/.out
+dist-qa

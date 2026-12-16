@@ -1,5 +1,6 @@
 import { createMockPlatform } from './mock';
 import type { AdUnitConfig, Platform } from './types';
+import { DEBUG_QUERY } from '../config/debugQuery';
 
 export type * from './types';
 
@@ -9,11 +10,12 @@ let current: Platform | null = null;
  * 플랫폼 선택:
  * - VITE_PLATFORM=mock → 항상 mock (dev 서버 기본값, .env 없을 때 dev에서 mock)
  * - VITE_PLATFORM=toss 또는 production 빌드 → 토스 SDK 어댑터를 동적 로드, 실패 시 mock으로 폴백
- * - URL ?platform=mock / ?ads=off 로 로컬에서 강제·광고 미지원 시뮬레이션
+ * - URL ?platform=mock / ?ads=off 로 로컬에서 강제·광고 미지원 시뮬레이션(T-329: 개발 서버·VITE_DEBUG_QUERY=1 빌드만)
  */
 export async function initPlatform(units: AdUnitConfig = {}): Promise<Platform> {
   if (current) return current;
-  const params = new URLSearchParams(typeof location !== 'undefined' ? location.search : '');
+  // T-329: URL 쿼리(?platform·?ads·?adResult·?iapResult)는 개발 서버·미리보기 전용 빌드에서만. 기본 프로덕션 빌드는 무시(토스 밖이면 아래 mock 대체는 그대로)
+  const params = new URLSearchParams(DEBUG_QUERY && typeof location !== 'undefined' ? location.search : '');
   const env = import.meta.env.VITE_PLATFORM as string | undefined;
   const forced = params.get('platform') === 'mock' ? 'mock' : env;
   const wantToss = forced === 'toss' || (forced !== 'mock' && import.meta.env.PROD && hasNativeBridge());

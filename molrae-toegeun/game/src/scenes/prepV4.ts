@@ -28,6 +28,7 @@ import { SceneKey } from './keys';
 import { scenarioDisplay } from './scenarioUi';
 import type { CrackdownSceneData } from './CrackdownScene';
 import type { ShopSceneData } from './ShopScene';
+import { debugParam } from '../config/debugQuery';
 
 const SLOT_W = 52, SLOT_H = 56;
 
@@ -113,7 +114,7 @@ export function createPrepV4(scene: Phaser.Scene, day: number, variant: PlayerVa
   let inv: InventoryV1 | null = null;
   let equipped: ItemId[] = [];
   let selected: ItemId | null = null;
-  const devItems = plat.name === 'mock' ? new URLSearchParams(location.search).get('items') : null;
+  const devItems = plat.name === 'mock' ? debugParam('items') : null;
   const itemsOn = f.items && itemsUnlocked(V.items, day) && !crack;
   const slotObjs: Phaser.GameObjects.GameObject[] = [];
   const g = scene.add.graphics().setDepth(5);

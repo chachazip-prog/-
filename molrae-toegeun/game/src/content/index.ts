@@ -10,6 +10,7 @@ import { missionsEnabledInData } from './missionsV3';
 import { Strings, dataPlaceholderVars, mergedStrings } from './strings';
 import { isPlayerVariant, type PlayerVariant } from './gender';
 import type { DailyVariant } from '../live/daily';
+import { DEBUG_QUERY, debugParam } from '../config/debugQuery';
 
 export { buildDayContent, generateDay, dayPlan, authoredDayCount, DEFAULTS, hhmm, type Tables, type BuildOptions } from './buildDay';
 export { createLevelProvider, authoredMapBundle, rankComplexity, layoutEnabledInData, type LevelProvider, type MapBundle, type LevelRequest } from './levelProvider';
@@ -24,7 +25,8 @@ export { Strings, mergedStrings, dataPlaceholderVars, supersededKeys, readDataPa
  */
 function devBuildOptions(): { key: string; opts: BuildOptions } {
   let q: URLSearchParams;
-  try { q = new URLSearchParams(typeof location !== 'undefined' ? location.search : ''); } catch { q = new URLSearchParams(''); }
+  // T-329: 개발 서버·미리보기 전용 빌드만(기본 프로덕션 빌드 = 데이터 기본값)
+  try { q = new URLSearchParams(DEBUG_QUERY && typeof location !== 'undefined' ? location.search : ''); } catch { q = new URLSearchParams(''); }
   const v3 = q.get('v3') === '1';
   // T-288: ?lt=1(1차 4종) 또는 ?lt=overtimeReturn,waitCall — tension.json 블록 강제 켬(개발·QA, 앱인토스 실행 환경에는 URL 파라미터 없음)
   // T-302: ?lt=2(2차 4종 noiseGauge·elevatorBoss·coWalk·powerSave), ?lt=8(8종 모두)
@@ -46,7 +48,7 @@ function devBuildOptions(): { key: string; opts: BuildOptions } {
 
 /** 개발 파라미터 ?pv=m|f (없으면 null) */
 export function devPlayerVariant(): PlayerVariant | null {
-  try { const v = new URLSearchParams(typeof location !== 'undefined' ? location.search : '').get('pv'); return isPlayerVariant(v) ? v : null; } catch { return null; }
+  const v = debugParam('pv'); return isPlayerVariant(v) ? v : null;
 }
 
 const cache = new Map<string, DayContent>();

@@ -8,6 +8,7 @@
     "dev:host": "vite --host",
     "build": "npm run fonts && tsc --noEmit && vite build",
     "build:ait": "npm run build && ait build",
+    "build:qa": "npm run fonts && tsc --noEmit && VITE_DEBUG_QUERY=1 vite build --outDir dist-qa",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
     "test": "node -e \"console.log('test runner 미구성: QA(game/tests/) 합의 후 연결 예정')\"",

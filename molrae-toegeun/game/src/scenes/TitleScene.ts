@@ -18,6 +18,7 @@ import { createTitleV4 } from './titleV4';
 import { incomingGhost } from '../social';
 import { ratingConfig, ratingShown } from '../meta/rating';
 import { showRatingSplash } from '../ui/ratingSplash';
+import { debugParam } from '../config/debugQuery';
 
 export interface TitleSceneData { toastKey?: string | undefined }
 
@@ -56,7 +57,7 @@ export class TitleScene extends Phaser.Scene {
     const start = addPixelText(this, 0, 0, str.t('ui.tap_to_start'), { role: 'body', color: color('dark') });
     placeText(start, cx, LOGICAL_HEIGHT * 0.65, 0.5, 0.5);
     let forced = 0;
-    try { forced = Number(new URLSearchParams(window.location.search).get('day')) || 0; } catch { /* noop */ }
+    forced = Number(debugParam('day')) || 0; // T-329: 개발·미리보기 빌드만
     // 설정 > 내 캐릭터(D-088: 다음 판부터 적용). 외형을 고른 뒤에만 보임
     let settings: UiButton | null = null;
     const storage = getPlatform().storage;

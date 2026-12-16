@@ -19,6 +19,7 @@ import { submitCareerIfNeeded } from '../state/services';
 import { v4 } from '../state/v4';
 import { CLOAK_HIT, type HudV4 } from '../ui/hud';
 import type { GameSceneData } from './GameScene';
+import { debugParam } from '../config/debugQuery';
 
 const TILE = 16;
 const FOOT_PX = 6;
@@ -81,7 +82,7 @@ export class GameV4 {
 
   /** 망토를 켠 순간 가방에서 1개 소모(판 밖 화면이 아니라도 Storage 쓰기만, 광고·결제 없음). QA 자동 켬(?items)은 소모 안 함 */
   private async consumeCloak(): Promise<void> {
-    if (this.data.cloakAutoAtSec !== undefined || new URLSearchParams(location.search).get('items')) return;
+    if (this.data.cloakAutoAtSec !== undefined || debugParam('items')) return;
     const { updateInventory } = await import('../state/progress');
     const { consumeCloak } = await import('../meta/inventory');
     await updateInventory(getPlatform().storage, consumeCloak);

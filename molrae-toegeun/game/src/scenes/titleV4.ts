@@ -22,6 +22,7 @@ import type { CharSelectData } from './CharSelectScene';
 import { SceneKey } from './keys';
 import type { PrepSceneData } from './PrepScene';
 import type { StageSelectData } from './StageSelectScene';
+import { debugParam } from '../config/debugQuery';
 
 export function createTitleV4(scene: Phaser.Scene, toastKey: string | undefined): void {
   const str = getStrings();
@@ -32,7 +33,7 @@ export function createTitleV4(scene: Phaser.Scene, toastKey: string | undefined)
   scene.cameras.main.setBackgroundColor(color('wall'));
   const toast = new Toast(scene, 200);
   let forced = 0;
-  try { forced = Number(new URLSearchParams(window.location.search).get('day')) || 0; } catch { /* noop */ }
+  forced = Number(debugParam('day')) || 0; // T-329: 개발·미리보기 빌드만
   const storage = getPlatform().storage;
   const buttons: { b: UiButton; act: () => void }[] = [];
   let ready = false;
