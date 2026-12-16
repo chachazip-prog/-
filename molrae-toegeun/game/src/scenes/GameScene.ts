@@ -355,7 +355,7 @@ export class GameScene extends Phaser.Scene {
     this.v5fx?.destroy();
     this.v5fx = new V5Fx(this, this.sim, () => this.offsetX, (t, sec) => this.showToast(t, sec));
     this.tensionFx?.destroy();
-    this.tensionFx = new TensionFx(this, this.sim, () => this.offsetX, () => this.cameraLeft(), (t, sec) => this.showToast(t, sec));
+    this.tensionFx = new TensionFx(this, this.sim, () => this.offsetX, () => this.cameraLeft(), (t, sec) => this.showToast(t, sec), () => this.hud.hintBottomPx());
     this.ltFx?.destroy();
     this.ltFx = content.localTension ? new LocalTensionFx(this, this.sim, () => this.offsetX, () => this.cameraLeft(), () => this.cameraTop(), (t, sec) => this.showToast(t, sec), () => ({ x: this.player.x, y: this.player.y })) : null;
     this.ownedTitles = null;

@@ -39,9 +39,18 @@ export class TensionFx {
   private foot: { vol: number; pan: number; idx: number } | null = null;
 
   constructor(private readonly scene: Phaser.Scene, private readonly sim: DaySim, private readonly offsetX: () => number,
-    private readonly cameraLeft: () => number, private readonly toast: (text: string, sec?: number) => void) {
+    private readonly cameraLeft: () => number, private readonly toast: (text: string, sec?: number) => void,
+    /** T-307(BUG-064): 상단 안내 상자 바닥(화면 px, 없으면 null). 떠 있으면 찍힘 배지·카운트다운 띠를 그 아래로 */
+    private readonly hintBottom: () => number | null = () => null) {
     this.g = scene.add.graphics().setDepth(4.5);
     this.ui = scene.add.graphics().setScrollFactor(0).setDepth(11500); // 안내 상자보다 위, 오버레이(12000)보다 아래
+  }
+
+  /** 상단 한 줄 표시(찍힘 배지·카운트다운 띠) 세로 중심: 평소 HUD 바로 아래, 안내 상자가 떠 있으면 그 아래(상자 테두리 4px + 여백) */
+  private topRowY(): number {
+    const base = HUD_TOP_PX + 10;
+    const hb = this.hintBottom();
+    return hb !== null && hb + 10 > base ? Math.ceil(hb) + 10 : base;
   }
 
   private line(key: string | null | undefined, fallback: string, vars: Record<string, string | number> = {}): string {
@@ -106,7 +115,7 @@ export class TensionFx {
       if (!this.badge) {
         this.badge = addPixelText(this.scene, 0, 0, this.line(f.marked!.hudBadgeKey, '찍힘'), { role: 'label', color: color('white') }).setScrollFactor(0).setDepth(11501);
       }
-      placeText(this.badge, 6, HUD_TOP_PX + 10, 0, 0.5);
+      placeText(this.badge, 6, this.topRowY(), 0, 0.5);
       const b = this.badge.getBounds();
       ui.fillStyle(color('point'), 0.9).fillRect(Math.floor(b.left) - 3, Math.floor(b.top) - 2, Math.ceil(b.width) + 6, Math.ceil(b.height) + 4);
       this.badge.setVisible(true);
@@ -126,7 +135,7 @@ export class TensionFx {
       const txt = left > 0 ? this.line(er.countdownKey, `엘리베이터 ${n}초`, { sec: n, n }) : '엘리베이터 출발…';
       if (!this.countdown) this.countdown = addPixelText(this.scene, 0, 0, txt, { role: 'label', color: color('outline'), align: 'center' }).setScrollFactor(0).setDepth(11501);
       else setPixelText(this.countdown, txt);
-      placeText(this.countdown, LOGICAL_WIDTH / 2, HUD_TOP_PX + 10, 0.5, 0.5);
+      placeText(this.countdown, LOGICAL_WIDTH / 2, this.topRowY(), 0.5, 0.5);
       const warn = left < er.warnUnderSec;
       const on = !warn || Math.floor(this.t * er.blinkHz * 2) % 2 === 0;
       const b = this.countdown.getBounds();
