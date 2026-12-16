@@ -2782,6 +2782,9 @@ if SCN_ is not None:
     acts_ = cr_.get("acts", [])
     if {a_["id"] for a_ in acts_} != {"away", "coffee", "phone"}:
         err("scenario.crackdown.acts: id = away·coffee·phone(D-220 'leave' 금지)")
+    aw_ = next((a_ for a_ in acts_ if a_["id"] == "away"), {})
+    if aw_ and (aw_.get("returnToSeat") is not True or not (3 <= aw_.get("staySec", 0) <= 8)):
+        err("scenario.crackdown.acts.away: returnToSeat true·staySec 3~8초(D-221 잠시 뒤 자리 복귀, 고정값)")
     for a_ in acts_:
         if a_.get("tellSec", 0) < 0.4:
             err(f"scenario.crackdown.acts.{a_['id']}: 전조 {a_.get('tellSec')} < 0.4초")

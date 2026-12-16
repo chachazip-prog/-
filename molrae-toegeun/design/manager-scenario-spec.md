@@ -46,7 +46,7 @@
 
 | 행동 | 내용 | 전조(플레이어에게 보이는 예고) | 수치 |
 |---|---|---|---|
-| 자리 비움(`away`) | 근무 중 로비 쪽으로 슬쩍 걸어감(가방 없음, 퇴근 아님) | 휴대폰을 주머니에 넣기 0.6초 + 머리 위 '…' | 걷기 2.2칸/초 |
+| 자리 비움(`away`) | 근무 중 로비 쪽으로 슬쩍 걸어가 5초 머문 뒤 자기 자리로 돌아옴(가방 없음, 퇴근 아님, D-221) | 휴대폰을 주머니에 넣기 0.6초 + 머리 위 '…' | 걷기 2.2칸/초, 로비 5초 |
 | 커피 땡땡이 | 탕비실로 가서 4초 머물다 돌아옴 | 기지개 0.5초 | 2.2칸/초 |
 | 자리 딴짓 | 자리에서 휴대폰 게임 3초 | 주변 두리번 0.4초 | 제자리 |
 
@@ -73,7 +73,7 @@
 | 전조 | 팀원의 행동 시작 전조 ≥ 0.4초(위 표). 화면 밖에서 시작하는 행동은 가장자리 화살표가 0.4초 이상 먼저 뜸 |
 | 화면 밖 | 화면 밖 팀원의 게이지는 오르지 않음 |
 | 들킴 | 게이지 1.0 → "아 맞다, 이것만 보내고요 ㅎㅎ"(또는 "아 참, 그거 제 차례였죠 ㅎㅎ") 하고 웃으며 자리로 돌아감. 그 팀원은 6초 동안 행동하지 않음. 점수 없음(업무 게이지가 다시 오르는 효과뿐) |
-| 자리 비움 확정 | `away` 중인 팀원이 로비에 닿으면 17:48 마감까지 자리에 없음(업무 기여 0). 감점 없이 '아쉬움' 말풍선만 |
+| 자리 비움 확정 | `away` 중인 팀원이 로비에 닿으면 5초 머문 뒤 자리로 돌아옴(D-221). 비운 동안 업무 기여 0, 감점 없음, '아쉬움' 말풍선만. 📐 한 번 약 10.5초(편도 2.7초 × 2 + 5초) = 3명 팀 게이지 약 −0.15. 근무 후반(약 0.66 이후)에 나가면 17:48 전에 못 돌아와 ★3 '함께 마감'만 놓침 |
 
 ### 2-5. 승패·별·점수
 
@@ -163,7 +163,7 @@ interface ScenarioTable {
     actsPerMemberRange: [2, 3]; windowFrac: [0.15, 0.9]; minGapSec: 2; maxConcurrent: 2;
     window: { startClock: '09:00'; endClock: '17:48'; mustEndBefore: '18:00' };        // D-220 추가
     assignIgnore: ('gender'|'generation'|'rank')[];                                  // D-220 추가
-    acts: { id: 'away'|'coffee'|'phone'; tellSec: number; tellVisual: string; speedTilesPerSec?: number; staySec?: number; tellKey: string }[]; // D-220 leave→away
+    acts: { id: 'away'|'coffee'|'phone'; tellSec: number; tellVisual: string; speedTilesPerSec?: number; staySec?: number; returnToSeat?: boolean; tellKey: string }[]; // D-220 leave→away, D-221 away staySec 5·returnToSeat
     fake: { chance: 0.2; capChance: 0.3; noConsecutiveSameMember: true };
     reactSecRange: [0.25, 0.55];
     catch: { gainPerSecInCone: 0.9; offscreenNoGain: true; stoppedIsDisguised: true; cooldownAfterCatchSec: 6; lineKeys: string[] };
@@ -193,6 +193,7 @@ interface ScenarioTable {
 | `crackdown.titles` | 없음(§4 표에만) | 추가(`team_first.rule = 'allTogether'`) |
 | `crackdown.ui.shareKey`·`modeSubKey` | 없음 | 추가(`crack.share`, `crack.mode.sub`) |
 | 문구 키 | `crack.tell.leave` | `crack.tell.away` |
+| `crackdown.acts[away]` (D-221, T-316) | 로비 도착 후 마감까지 없음 | `staySec 5`·`returnToSeat true` 추가: 로비 5초 뒤 자기 자리 복귀 |
 | 판정 | 탈출 수로 별 결정 | 업무 게이지로 별 결정. '함께 마감' = 17:48에 팀원 모두 자리 + 업무 ≥ 1.0 |
 
 ## 8. QA 수용 기준
