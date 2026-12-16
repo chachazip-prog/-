@@ -514,13 +514,15 @@ export class CrackdownScene extends Phaser.Scene {
       if (sx + half > LOGICAL_WIDTH - 22) { y += Math.max(...row.map((b) => b.h)) + 5; row.length = 0; }
       row.push(this.button(row.length === 0 ? 22 : sx, y, half, str.t('result.to_select'), () => { void this.finish('select'); }));
     }
-    y += Math.max(...row.map((b) => b.h));
-    // T-318 결과 공유(보상 없음, D-021): 기존 일반 공유 어댑터(shareText·createLink)만. 미지원이면 버튼 없음
+    // T-318 결과 공유(보상 없음, D-021): 기존 일반 공유 어댑터(shareText·createLink)만. 미지원이면 버튼 없음. 줄에 빈칸이 있으면 같은 줄에
     const share = getPlatform().share;
     const shareKey = ui['shareKey'];
     if (share.isSupported() && typeof shareKey === 'string' && str.has(shareKey)) {
+      const sx = 22 + row.length * (half + 6);
+      const same = sx + half <= LOGICAL_WIDTH - 22;
+      if (!same) { y += Math.max(...row.map((b) => b.h)) + 5; row.length = 0; }
       let sending = false;
-      const sb = this.button(22, y + 5, LOGICAL_WIDTH - 44, str.t('ui.share'), () => {
+      const sb = this.button(same ? sx : 22, y, same ? half : LOGICAL_WIDTH - 44, str.t('ui.share'), () => {
         if (sending) return;
         sending = true; sb.setEnabled(false);
         void (async () => {
@@ -532,8 +534,9 @@ export class CrackdownScene extends Phaser.Scene {
           if (!ok && str.has('share.failed')) void this.toast(str.t('share.failed'), 1.6);
         })();
       });
-      y += 5 + sb.h;
+      row.push(sb);
     }
+    y += Math.max(...row.map((b) => b.h));
     const px = Math.min(panelBg.x, 16), pr = Math.max(panelBg.x + panelBg.width, LOGICAL_WIDTH - 16);
     panelBg.setPosition(px, panelBg.y).setSize(pr - px, Math.ceil(y + 8 - panelBg.y));
     this.resultAge = 0;

@@ -96,6 +96,13 @@ for (const d of [...SPEC, 65, 67]) {
   console.log(`   ${d}일차 ${line.join(' | ')}`);
 }
 check('② 그린 콘 = 판정(판정 보임·그림 밖 0)', mismatch === 0, `${mismatch}/${samples}`);
+{
+  // D-222: 플레이어 콘 = crackdown.playerCone.copyFrom 경로의 콘(그리기·판정 같은 값)
+  const path = String(((T['scenario'] as Record<string, any>)['crackdown']?.['playerCone']?.['copyFrom']) ?? '');
+  let src: any = T; for (const k of path.split('.')) src = src?.[k];
+  const c = runCrackdown(T, 29, { policy: 'idle' }).sim.cone;
+  check('② 플레이어 콘 = playerCone.copyFrom', !!src && c.range === src.range && Math.abs(c.halfAngleDeg - src.halfAngleDeg) < 1e-9, `${path} → ${c.range}칸·${c.halfAngleDeg}°`);
+}
 for (const p of ['active', 'idle'] as const) {
   const a = agg[p];
   console.log(`   ${p === 'active' ? '마감 봇' : '자리 고정 봇'} ${a.n}판: ★2+ ${(100 * a.s2 / a.n).toFixed(1)}% ★3 ${(100 * a.s3 / a.n).toFixed(1)}% 평균 ${Math.round(a.score / a.n)}점 업무 ${(a.work / a.n).toFixed(2)} [밸런스 판단은 QA]`);
