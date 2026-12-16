@@ -107,6 +107,7 @@ function accompliceEffectOf(e: O): NonNullable<MissionDef['accompliceEffect']> {
 import { hhmm } from './time';
 import { buildFun } from './funRules';
 import { buildLocalTension, forceTension } from './tensionRules';
+import { applyLeadSneak, scenarioModeOf } from './scenarioRules';
 import { applyGrowth, growthOf } from './growthRules';
 import { applyWalkers, clockRushOf, giftsOf, longLookOf } from './v5Rules';
 import { applyLeadVariant, applyRoamingVariant, lookEnvelope, roamingChanges, variantAppliesTo, type DailyVariant } from '../live/daily';
@@ -319,6 +320,8 @@ export interface BuildOptions {
   readonly dailyVariant?: DailyVariant | null;
   /** T-288 개발·QA 강제: tension.json 블록 켬('all' = 1단계 ①②). 없으면 데이터(D-211 기본 꺼짐) */
   readonly localTension?: readonly string[];
+  /** T-312 개발·QA 강제: scenario.json 켬(true)/끔(false). 없으면 데이터(enabled) 또는 forceScenario() */
+  readonly scenario?: boolean;
 }
 
 export interface PlanOptions { readonly missionsV3?: boolean }
@@ -589,7 +592,11 @@ export function buildDayContent(tables: Tables, day: number, warn: BuildWarnings
   const g = applyGrowth(c, growthOf(tables, c.rankId, warn));
   // T-288 로컬 긴장(REQ-041): 꺼져 있으면 키 자체가 없음(콘텐츠 불변)
   const lt = buildLocalTension(opts.localTension?.length ? forceTension(tables, opts.localTension) : tables, g, warn);
-  return lt ? { ...g, localTension: lt } : g;
+  const out = lt ? { ...g, localTension: lt } : g;
+  // T-312 몰래 퇴근하는 날(28일~, scenario.json 켜짐 또는 opts.scenario): 팀장 그림·이름 → 본부장, 걷는 동료 = 팀원. 꺼져 있으면 콘텐츠 불변
+  if ((opts.scenario === undefined ? scenarioModeOf(tables, day) : scenarioModeOf(tables, day, opts.scenario)) !== 'leadSneak') return out;
+  const ls = applyLeadSneak(tables, out);
+  return { ...ls.content, scenario: ls.info };
 }
 
 function buildDayContentBase(tables: Tables, day: number, warn: BuildWarnings = { push: () => {} }, opts: BuildOptions = {}): DayContent {

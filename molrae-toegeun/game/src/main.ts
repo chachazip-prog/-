@@ -16,6 +16,10 @@ import { SettingsScene } from './scenes/SettingsScene';
 import { InviteScene } from './scenes/InviteScene';
 import { ShopScene } from './scenes/ShopScene';
 import { GhostScene } from './scenes/GhostScene';
+import { CrackdownScene } from './scenes/CrackdownScene';
+import { forceScenario } from './content/scenarioRules';
+import { forceCinematics } from './content/cinematics';
+import { loadCineSetting } from './state/cine';
 import { intakeInviteLink, startupIap } from './state/services';
 import { refreshCompanyName } from './state/v4';
 import { patchTouchCancel } from './input/touchCancelPatch';
@@ -36,6 +40,14 @@ async function start(): Promise<void> {
   const parent = document.getElementById(PARENT_ID) ?? document.body;
   // T-170 조작대 손잡이 설정(저장값) + 세이프 에어리어: 캔버스 아래 레터박스가 홈 표시줄보다 좁으면 그 차이만큼 조작대를 올림(control-dpad §8-4)
   await loadControlHand(platform.storage).catch(() => null);
+  // T-312 연출 설정(전체/짧게/끄기). 로컬 mock QA: ?scenario=1|0, ?cine=1|0 강제(데이터 enabled false여도)
+  await loadCineSetting(platform.storage).catch(() => null);
+  if (platform.name === 'mock') {
+    const q = new URLSearchParams(location.search);
+    const sc = q.get('scenario'), ci = q.get('cine');
+    if (sc === '1' || sc === '0') forceScenario(sc === '1');
+    if (ci === '1' || ci === '0') forceCinematics(ci === '1');
+  }
   // T-175: 받은 동료 링크(?inv=숫자 코드) 저장 + 회사 이름 읽기(기능이 꺼져 있으면 아무것도 안 함). 결제 미지급 주문 재지급은 뒤에서
   await intakeInviteLink().catch(() => null);
   await refreshCompanyName().catch(() => null);
@@ -70,7 +82,7 @@ async function start(): Promise<void> {
       autoCenter: Phaser.Scale.CENTER_BOTH,
       zoom: integerZoomFor(parent.clientWidth || window.innerWidth, parent.clientHeight || window.innerHeight),
     },
-    scene: [BootScene, AudioScene, TitleScene, CharSelectScene, PrepScene, GameScene, StageSelectScene, CompanyScene, SettingsScene, InviteScene, ShopScene, GhostScene],
+    scene: [BootScene, AudioScene, TitleScene, CharSelectScene, PrepScene, GameScene, StageSelectScene, CompanyScene, SettingsScene, InviteScene, ShopScene, GhostScene, CrackdownScene],
   });
   // 소리 설정(꺼도 시각 신호는 그대로, rules.visualCues.alwaysOn)
   void loadProgress(platform.storage).then((p) => audio.setMuted(!p.soundOn || new URLSearchParams(location.search).get('sound') === 'off'));

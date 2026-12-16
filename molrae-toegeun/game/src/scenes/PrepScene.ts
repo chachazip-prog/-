@@ -14,6 +14,8 @@ import type { GameSceneData } from './GameScene';
 import { SceneKey } from './keys';
 import { v4 } from '../state/v4';
 import { createPrepV4 } from './prepV4';
+import { scenarioDisplay } from './scenarioUi';
+import type { CrackdownSceneData } from './CrackdownScene';
 
 export interface PrepSceneData { day?: number; playerVariant?: PlayerVariant | null }
 
@@ -119,6 +121,8 @@ export class PrepScene extends Phaser.Scene {
     this.input.on(Phaser.Input.Events.POINTER_DOWN, (ptr: Phaser.Input.Pointer) => {
       if (this.busy) return;
       if (go.contains(ptr.x, ptr.y)) {
+        // T-312 마감 챙기는 날은 단속 판 씬
+        if (scenarioDisplay.mode(this.day) === 'crackdown') { this.scene.start(SceneKey.Crackdown, { day: this.day, playerVariant: this.variant } satisfies CrackdownSceneData); return; }
         this.scene.start(SceneKey.Game, { day: this.day, skipCeo: this.skipCeo, seenHints: this.seenHints, playerVariant: this.variant } satisfies GameSceneData);
         return;
       }

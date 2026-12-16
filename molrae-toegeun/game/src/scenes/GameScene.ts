@@ -48,6 +48,9 @@ import { armGhostRun, challengeLine, counterShareN, social, takeGhostRun, type G
 import { buildResultShare } from '../meta/resultShare';
 import type { SocialFx } from '../social/fx';
 import { tk } from '../ui/v4ui';
+import type { CinePlayer, CineHost } from './cinePlayer';
+import { cineOn, startCine } from './cineFlow';
+import { scenarioDisplay } from './scenarioUi';
 
 /** v4 결과 화면을 쓰는가(출근부·랭킹·회사 이름·아이템·동료 중 하나라도 켜짐). 모두 꺼져 있으면 지금 결과 화면 그대로 */
 function v4ResultOn(): boolean { const f = v4().flags; return f.stages || f.leaderboard || f.company || f.items || f.helper; }
@@ -88,7 +91,7 @@ export interface GameSceneData {
   rewardedBefore?: boolean;
 }
 
-type Overlay = 'none' | 'cutin' | 'offer' | 'result' | 'busy' | 'excuse';
+type Overlay = 'none' | 'cutin' | 'offer' | 'result' | 'busy' | 'excuse' | 'cine';
 
 interface ActorView {
   sprite: Phaser.GameObjects.Sprite;
@@ -423,6 +426,64 @@ export class GameScene extends Phaser.Scene {
     this.events.emit('v4-ready');
     this.startSocialFx();
     this.syncView(0);
+    // T-312 인트로 연출(체험·레이스 판 제외). 끝나면 기존 introSec 흐름
+    this.cine = null;
+    this.outroDone = false;
+    this.subSay = new Map();
+    if (!this.practice && !this.raceRun && cineOn()) {
+      this.cine = 'wait';
+      void startCine('intro', this.day, this.cineHost('intro'), () => { this.cine = null; this.player.setVisible(true); }).then((p) => { if (p && p.active) this.cine = p; else if ((this.cine as unknown) === 'wait') this.cine = null; });
+    }
+  }
+
+  /** T-312 연출 호스트: 초점(스팟·플레이어·데뷔 상사), 그림 키(성별 변형 그대로), 문구(키만) */
+  private cineHost(slot: 'intro' | 'outro', outcome?: string): CineHost {
+    const c = this.sim.content;
+    const has = (f: string) => this.atlasHas(f);
+    const tileFoot = (t: { x: number; y: number }) => ({ x: this.offsetX + t.x * TILE + TILE / 2, y: t.y * TILE + TILE / 2 + FOOT_PX });
+    const actorKey = (id: string | null | undefined): string => {
+      if (!id) return this.playerKey;
+      const sk = c.skins;
+      const cand = [sk?.byActor[id], id === 'team_lead_2' ? sk?.byPatrol['p_tl2_seat'] : undefined, c.actors[id]?.spriteKey, id === 'team_lead_2' ? 'teamlead' : id];
+      return cand.find((k): k is string => !!k && has(`${k}/idle_down`)) ?? 'player';
+    };
+    const debut = scenarioDisplay.debutBoss(this.day);
+    const str = getStrings();
+    return {
+      scene: this,
+      focusPx: (name) => {
+        if (name === 'player') return { x: this.player.x, y: this.player.y };
+        if (name === 'debut_boss') {
+          const n = this.sim.floor.findNpc((x) => (debut === 'team_lead_2' ? x.def.patrolId === 'p_tl2_seat' : x.def.actorId === debut));
+          if (n) return { x: this.offsetX + n.x * TILE, y: n.y * TILE + FOOT_PX };
+          const sp = c.spots[debut === 'team_lead_2' ? 'tl2_seat' : 'exec_seat'];
+          return sp ? tileFoot(sp.tile) : null;
+        }
+        if (name === 'team') return tileFoot(c.spots['player_seat']?.tile ?? c.playerSeat);
+        const sp = c.spots[name];
+        return sp ? tileFoot(sp.tile) : null;
+      },
+      spriteKey: (name) => {
+        if (name === 'player') return this.playerKey;
+        if (name === '{caughtBy}') return actorKey(this.sim.result?.caughtBy);
+        if (name === '{debutBoss}') return actorKey(debut);
+        if (name === 'teamlead') return actorKey('team_lead');
+        if (name === 'accomplice') return actorKey('accomplice');
+        const bgk = c.skins?.background ? Object.values(c.skins.background).find((k) => k.startsWith(name)) : undefined;
+        return bgk && has(`${bgk}/idle_down`) ? bgk : name;
+      },
+      text: (key, card) => {
+        if (key === 'day.intro') {
+          const title = str.variants(c.titleKey) > 1 ? str.t(c.titleKey, undefined, c.day) : str.t(c.titleKey);
+          const mode = scenarioDisplay.modeLine(str, this.day);
+          return [str.t('day.intro', { n: c.day, weekday: str.t(`day.weekday.${c.weekday}`) }), mode ?? title].join('\n');
+        }
+        if (!str.has(key)) return '';
+        const v = { name: str.t('ui.player_default_name'), n: c.day };
+        return card && key.startsWith('promo.look.') ? str.t(key) : str.t(key, v);
+      },
+      sky: slot === 'intro' ? 'wall' : outcome === 'overtime' || outcome === 'caught' ? 'dark' : outcome === 'leave' ? 'point2' : 'light',
+    };
   }
 
   /** T-242: 고스트 재생·경로 기록·쪽지 표시. 도전 판이 아니고 고스트·쪽지가 모두 꺼져 있으면 아무것도 안 함 */
@@ -490,6 +551,8 @@ export class GameScene extends Phaser.Scene {
 
   private onPointerDown(pointer: Phaser.Input.Pointer): void {
     const sim = this.sim;
+    // T-312 연출 중: 아무 곳 1탭 = 건너뛰기(시작 0.2초 안 탭은 무시). 판 입력 없음
+    if (this.cine) { if (this.cine !== 'wait') this.cine.tap(); return; }
     if (this.modal) { this.modal.hit(pointer.x, pointer.y); return; }
     // T-212 층 안내도: 톡 = 건너뛰기
     if (this.v5fx?.guideHit()) return;
@@ -602,7 +665,7 @@ export class GameScene extends Phaser.Scene {
     // T-199 F2 세이프 슬로모도 같은 방식(표시 시간 배율, 작은 쪽). 소리는 원래 속도
     const scale = Math.min(this.sim.timeScale, this.fun.timeScale, this.ltFx?.timeScale ?? 1);
     // T-205 F8: 추궁 중에도 판은 진행 호출(판 자체가 멈추고 고르기 제한 시간만 흐름, 슬로모 없음)
-    const run = this.overlay === 'none' || this.overlay === 'excuse';
+    const run = (this.overlay === 'none' || this.overlay === 'excuse') && this.cine === null;
     const sc = this.overlay === 'excuse' ? 1 : scale;
     if (run && this.qaBot) {
       this.qaBot.acc += sc;
@@ -618,6 +681,35 @@ export class GameScene extends Phaser.Scene {
     this.overlayAge += dt;
     if (this.overlay === 'cutin') { this.cutinLeft -= dt; if (this.cutinLeft <= 0) void this.afterCutin(); }
     this.syncView(dt);
+    // T-312: 연출은 판 화면 위에 그림(카메라를 연출이 덮어씀). floor 장면이면 실제 플레이어는 숨김(연출 인물이 그림)
+    const cp = this.cine;
+    if (cp && cp !== 'wait') {
+      cp.update(dt);
+      this.player.setVisible(cp.active ? !cp.floorScene : true);
+    }
+    // 인트로 날짜 배너·층 안내도는 연출이 끝난 뒤에(겹침 방지). 연출이 없으면 그대로
+    if (this.sim.phase === 'intro') { const on = this.cine === null; this.banner.setVisible(on); this.bannerBg.setVisible(on); this.v5fx?.holdGuide(!on); }
+    this.syncLeadSneak(dt);
+  }
+
+  /** T-312 몰래 퇴근하는 날: 퇴근 단계에서 팀원(아래 눈치)이 가까이 보이면 전조 뒤 말풍선 한 번. 표시만(의심은 콘 규칙 그대로) */
+  private syncLeadSneak(dt: number): void {
+    const sc = this.sim.content.scenario;
+    if (!sc || sc.mode !== 'leadSneak' || this.sim.phase !== 'leave') return;
+    const p = this.sim.floor.player;
+    for (const id of sc.subordinates) {
+      const left = this.subSay.get(id);
+      if (left !== undefined && left < 0) continue;
+      const n = this.sim.floor.findNpc((x) => x.def.id === id);
+      if (!n || !this.sim.floor.isOnScreen(n)) continue;
+      const near = Math.hypot(n.x - p.x, n.y - p.y) <= (n.def.cone?.range ?? 2) + 1;
+      if (left === undefined) { if (near) this.subSay.set(id, sc.tellSec); continue; }
+      const l2 = left - dt;
+      if (l2 > 0) { this.subSay.set(id, l2); continue; }
+      this.subSay.set(id, -1);
+      const str = getStrings();
+      if (str.has(sc.lineKey)) this.npcSay(n, str.t(sc.lineKey), 1.6);
+    }
   }
 
   private onDayEvent(e: DayEvent): void {
@@ -775,6 +867,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   private sayLeft = new Map<PatrolNpc, number>();
+  /** T-312 연출(인트로·결과). 'wait' = 변형 고르는 중(판 진행 멈춤) */
+  private cine: CinePlayer | 'wait' | null = null;
+  private outroDone = false;
+  /** T-312 몰래 퇴근하는 날 팀원 말풍선(전조 → 한 번) */
+  private subSay = new Map<string, number>();
   private playerKey = 'player';
   private followerSay = 0;
   private followerBubble!: UIText;
@@ -1634,7 +1731,7 @@ export class GameScene extends Phaser.Scene {
     await this.ads.recordFreeContinue();
     if (!this.scene.isActive()) return;
     this.clearOverlay();
-    if (this.sim.continueFromCheckpoint()) { this.overlay = 'none'; this.result = null; return; }
+    if (this.sim.continueFromCheckpoint()) { this.overlay = 'none'; this.result = null; this.outroDone = false; return; }
     this.showResult();
   }
 
@@ -1650,6 +1747,7 @@ export class GameScene extends Phaser.Scene {
       this.rewardedThisGame = true;
       this.overlay = 'none';
       this.result = null;
+      this.outroDone = false;
       return;
     }
     // ⑤ 중도 종료·실패: 결과 화면 + 안내(자동 재시도·다른 광고 없음)
@@ -1665,6 +1763,17 @@ export class GameScene extends Phaser.Scene {
   private showResult(): void {
     if (this.raceRun) { this.showRaceResult(this.raceRun); return; }
     if (this.practice) { this.showPracticeResult(); return; }
+    // T-312 결과 연출: 컷인·이어하기 제안 뒤, 결과 화면 앞에 한 번(입력 보호 0.6초는 결과 화면에서 그대로)
+    const r0 = this.sim.result;
+    if (r0 && !this.outroDone && cineOn()) {
+      this.outroDone = true;
+      this.overlay = 'cine';
+      this.cine = 'wait';
+      const done = () => { this.cine = null; this.player.setVisible(true); this.overlay = 'none'; this.showResult(); };
+      void startCine('outro', this.day, this.cineHost('outro', r0.outcome), done, { outcome: r0.outcome, stars: r0.stars, caughtBy: r0.caughtBy })
+        .then((p) => { if (p && p.active) this.cine = p; });
+      return;
+    }
     if (v4ResultOn()) { this.showResultV4(); return; }
     const r = this.sim.result;
     if (!r) return;

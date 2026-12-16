@@ -13,7 +13,7 @@ export function registerSpritePack(scene: Phaser.Scene): void {
   const tex = scene.textures.get(ATLAS_KEY);
   const defs: AnimDef[] = [];
   const mk = (key: string, frameRate: number, rep: number, frames: string[]): void => {
-    defs.push({ key, frameRate, repeat: rep === 0 ? -1 : 0, defaultTextureKey: ATLAS_KEY, frames: frames.map((frame) => ({ frame })) });
+    defs.push({ key, frameRate, repeat: rep === 0 ? -1 : rep - 1, defaultTextureKey: ATLAS_KEY, frames: frames.map((frame) => ({ frame })) });
   };
   for (const [g, si] of pack.g) {
     const [names, xy, runs, anims] = pack.s[si]!;

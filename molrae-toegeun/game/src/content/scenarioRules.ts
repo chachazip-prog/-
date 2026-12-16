@@ -321,7 +321,7 @@ export function applyLeadSneak(tables: Tables, c: DayContent): { content: DayCon
   const sk = c.skins;
   const skins = sk && sk.byActor[from] ? { ...sk, byActor: { ...sk.byActor, team_lead: sk.byActor[from]! } } : sk;
   const tlInfo = c.actors['team_lead'], up = c.actors[from];
-  const actors = tlInfo && up ? { ...c.actors, team_lead: { ...tlInfo, nameKey: up.nameKey, spriteKey: up.spriteKey ?? tlInfo.spriteKey } } : c.actors;
+  const actors = tlInfo && up ? { ...c.actors, team_lead: { ...tlInfo, nameKey: up.nameKey, ...(up.spriteKey ? { spriteKey: up.spriteKey } : {}) } } : c.actors;
   const level = { ...c.floor.level, npcs: c.floor.level.npcs.map((n) => (ids.includes(n.id) ? background.find((b) => b.npc.id === n.id)!.npc : n)) };
   const content: DayContent = { ...c, background, actors, floor: { ...c.floor, level }, ...(skins ? { skins } : {}) };
   return { content, info: { mode: 'leadSneak', subordinates: ids, lineKey: str(sub['lineKey'], 'lead.sub_line'), tellSec: Math.max(MIN_TELL_SEC, num(sub['tellSec'], 0.5)) } };

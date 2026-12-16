@@ -25,6 +25,8 @@ import { addPixelText, placeText, setPixelText, setWrap, type UIText } from '../
 import { ART, Toast, addArt, frameOf } from '../ui/v4ui';
 import type { GameSceneData } from './GameScene';
 import { SceneKey } from './keys';
+import { scenarioDisplay } from './scenarioUi';
+import type { CrackdownSceneData } from './CrackdownScene';
 import type { ShopSceneData } from './ShopScene';
 
 const SLOT_W = 52, SLOT_H = 56;
@@ -58,13 +60,19 @@ export function createPrepV4(scene: Phaser.Scene, day: number, variant: PlayerVa
     const t = addPixelText(scene, 0, 0, text, { role: 'label', color: col, lineSpacing: 2 }); setWrap(t, wrap); placeText(t, 12, y, 0, 0);
     y = Math.round(t.getBounds().bottom) + 4; return t;
   };
+  // T-312 직책자 시나리오: 오늘 모드 표시. 마감 챙기는 날은 미션·대표님 줄 대신 부제, 아이템·동료 잠금
+  const smode = scenarioDisplay.mode(day);
+  const crack = smode === 'crackdown';
+  const modeLine = scenarioDisplay.modeLine(str, day);
+  if (modeLine) line(modeLine, color('point'));
   line(str.variants(c.titleKey) > 1 ? str.t(c.titleKey, undefined, c.day) : str.t(c.titleKey));
-  line(`${str.t('prep.missions', { n: c.missions.length, total: c.missionsRequired })} · ${str.t('prep.quota', { n: Math.round(c.work.quota * 100) })}`, color('dark'));
-  const ceoLine = line(str.t(c.ceoVisit ? 'prep.ceo_forecast' : 'prep.ceo_none'), c.ceoVisit ? color('point') : color('dark'));
-  if (c.facility?.mineHintKey && c.missions.some((m) => m.facilityMission) && str.has(c.facility.mineHintKey)) line(str.t(c.facility.mineHintKey), color('dark'));
+  if (crack) { const sub = scenarioDisplay.modeSub(str, day); if (sub) line(sub, color('dark')); }
+  else line(`${str.t('prep.missions', { n: c.missions.length, total: c.missionsRequired })} · ${str.t('prep.quota', { n: Math.round(c.work.quota * 100) })}`, color('dark'));
+  const ceoLine = crack ? line('', color('dark')) : line(str.t(c.ceoVisit ? 'prep.ceo_forecast' : 'prep.ceo_none'), c.ceoVisit ? color('point') : color('dark'));
+  if (!crack && c.facility?.mineHintKey && c.missions.some((m) => m.facilityMission) && str.has(c.facility.mineHintKey)) line(str.t(c.facility.mineHintKey), color('dark'));
   // T-271 오늘의 사무실 소식 1~2줄(6일차 이상·대표님 날 아님일 때만 = 변형이 실제로 적용되는 판). 꺼짐·서버 실패면 줄 없음(지금 화면 그대로)
   {
-    const n = c.ceoVisit ? null : newsLines(str, day);
+    const n = c.ceoVisit || crack ? null : newsLines(str, day);
     if (n) {
       // 이름 줄은 항상, 설명 줄은 아래 칸(아이템·동료·출근 버튼)을 밀어내지 않을 때만(좁은 화면 겹침 방지)
       const nm = line(n.head ? `${n.head} · ${n.names}` : n.names, color('point'));
@@ -78,7 +86,7 @@ export function createPrepV4(scene: Phaser.Scene, day: number, variant: PlayerVa
     } else void ensureDaily();
   }
   // CEO 순시 패스(기존 D-027 그대로)
-  if (c.prep?.ceoPassAvailable) {
+  if (c.prep?.ceoPassAvailable && !crack) {
     const py = y; y += 30;
     void flow.canOffer('ceo_pass').then((ok) => {
       if (!ok || !scene.scene.isActive()) return;
@@ -106,7 +114,7 @@ export function createPrepV4(scene: Phaser.Scene, day: number, variant: PlayerVa
   let equipped: ItemId[] = [];
   let selected: ItemId | null = null;
   const devItems = plat.name === 'mock' ? new URLSearchParams(location.search).get('items') : null;
-  const itemsOn = f.items && itemsUnlocked(V.items, day);
+  const itemsOn = f.items && itemsUnlocked(V.items, day) && !crack;
   const slotObjs: Phaser.GameObjects.GameObject[] = [];
   const g = scene.add.graphics().setDepth(5);
   let desc: UIText | null = null;
@@ -122,7 +130,7 @@ export function createPrepV4(scene: Phaser.Scene, day: number, variant: PlayerVa
       y += Math.round(n.getBounds().height) + 4;
     }
     y += 14;
-    if (!itemsOn) { line(str.t('item.locked_tutorial'), color('dark')); }
+    if (!itemsOn) { line(str.t(crack && str.has('crack.locked') ? 'crack.locked' : 'item.locked_tutorial'), color('dark')); }
     else {
       slotY = y;
       y += SLOT_H + 3;
@@ -235,6 +243,8 @@ export function createPrepV4(scene: Phaser.Scene, day: number, variant: PlayerVa
   const startDay = async () => {
     busy = true;
     go.setEnabled(false);
+    // T-312 마감 챙기는 날: 아이템 소모·동료 없이 단속 판으로
+    if (crack) { scene.scene.start(SceneKey.Crackdown, { day, playerVariant: variant } satisfies CrackdownSceneData); return; }
     let ids: ItemId[] = [];
     let cloakAt: number | undefined;
     if (devItems) { const p = parseItemsArg(devItems); ids = p.ids; cloakAt = p.cloakAtSec; } // 로컬 QA: 재고 소모 없음
@@ -270,7 +280,7 @@ export function createPrepV4(scene: Phaser.Scene, day: number, variant: PlayerVa
     drawSlots();
     if (f.helper) {
       helpers = hs?.received ?? [];
-      helperBlockKey = day < V.helper.unlockDay ? 'helper.locked_tutorial'
+      helperBlockKey = crack ? 'crack.locked' : day < V.helper.unlockDay ? 'helper.locked_tutorial'
         : V.helper.blockedOnCeoDay && c.ceoVisit ? 'helper.ceo_day'
           : helpers.length === 0 ? 'helper.empty_hint'
             : cur.helperUsedToday >= V.helper.perRealDayMax ? 'helper.daily_done' : null;

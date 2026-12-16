@@ -50,7 +50,7 @@ function minifyJsonAssets(): Plugin {
 
 /**
  * T-210: 스프라이트 아틀라스(sheet.json)·애니메이션(anims.json)을 빌드 시 압축형으로 바꿔 가상 모듈로 내보낸다(원본은 그대로).
- * 형식: { a: 앵커[[x,y]..], s: 모양[[이름[], xy[], 크기·앵커 런[w,h,앵커idx(-1=없음),개수..], 애니[[상대키,fps,repeat(-1이면 0 아니면 1),[그룹 내 idx..]]..]]..],
+ * 형식: { a: 앵커[[x,y]..], s: 모양[[이름[], xy[], 크기·앵커 런[w,h,앵커idx(-1=없음),개수..], 애니[[상대키,fps,repeat(-1이면 0, n이면 n+1),[그룹 내 idx..]]..]]..],
  *        g: [[그룹, 모양idx]..](원본 프레임 순서 유지), x: 그룹을 넘나드는 애니[[키,fps,repeat,[전체 프레임명..]]..] }
  * 같은 모양(캐릭터 변형 등)은 한 번만 담는다. 런타임 복원은 src/render/spritePack.ts. 개발 서버·빌드 모두 같은 경로를 쓴다.
  */
@@ -94,8 +94,9 @@ function spritePack(): Plugin {
       }
       const cross: unknown[] = [];
       for (const a of anims.anims) {
-        if (a.repeat !== -1 && a.repeat !== 0) throw new Error('sprite-pack: repeat 값 확인 필요 ' + a.key);
-        const rep = a.repeat === -1 ? 0 : 1;
+        if (!Number.isInteger(a.repeat) || a.repeat < -1) throw new Error('sprite-pack: repeat 값 확인 필요 ' + a.key);
+        // T-312: 반복 횟수(1회 이상) 지원. 부호화 -1 → 0, n ≥ 0 → n + 1(기존 0 → 1 그대로)
+        const rep = a.repeat === -1 ? 0 : a.repeat + 1;
         const locs = a.frames.map((fr) => { const w = where.get(fr.frame); if (!w) throw new Error('sprite-pack: 없는 프레임 ' + fr.frame); return w; });
         const g = locs[0]?.[0];
         if (g && g.name && locs.every((w) => w[0] === g) && a.key.startsWith(g.name + '/')) g.anims.push([a.key.slice(g.name.length + 1), a.frameRate, rep, locs.map((w) => w[1])]);
@@ -134,6 +135,13 @@ const PHASER_FLAGS: Record<string, boolean> = {
 const PHASER_STUBS: Record<string, string> = {
   'fx/index.js': 'module.exports = {};',
   'renderer/webgl/pipelines/fx/index.js': 'module.exports = {};',
+  // T-312: PathFollower 게임 오브젝트(커브·경로)를 안 쓰므로 그 믹스인도 빈 객체로(Components 색인에서만 참조)
+  'gameobjects/components/PathFollower.js': 'module.exports = {};',
+  // T-312: 압축 텍스처(KTX·PVR)·XML 아틀라스·Unity 아틀라스 파서는 TextureManager의 해당 add 메서드에서만 쓰인다(게임은 JSON 아틀라스·이미지만 로드)
+  'textures/parsers/KTXParser.js': "module.exports = function () { throw new Error('KTX 제외됨'); };",
+  'textures/parsers/PVRParser.js': "module.exports = function () { throw new Error('PVR 제외됨'); };",
+  'textures/parsers/AtlasXML.js': "module.exports = function () { throw new Error('AtlasXML 제외됨'); };",
+  'textures/parsers/UnityYAML.js': "module.exports = function () { throw new Error('UnityYAML 제외됨'); };",
   'renderer/webgl/pipelines/FXPipeline.js': "module.exports = function () { throw new Error('FXPipeline 제외됨(disablePreFX)'); };",
 };
 const PIPELINE_DROP_RE = /^\s*(var (LightPipeline|PointLightPipeline|RopePipeline) = require\([^)]*\);|\[ CONST\.(ROPE_PIPELINE, RopePipeline|LIGHT_PIPELINE, LightPipeline|POINTLIGHT_PIPELINE, PointLightPipeline) \],)\s*$/gm;

@@ -21,6 +21,8 @@ import { liveLeague, liveRace } from '../live';
 import type { CharSelectData } from './CharSelectScene';
 import type { CompanySceneData } from './CompanyScene';
 import { SceneKey } from './keys';
+import { cinematicsOf, type CineSetting } from '../content/cinematics';
+import { cineSettingNow, saveCineSetting } from '../state/cine';
 
 export interface SettingsSceneData { toastKey?: string }
 
@@ -51,6 +53,14 @@ export class SettingsScene extends Phaser.Scene {
         let hand: ControlHand = controlHandOr(lr.defaultHand === 'left' ? 'left' : 'right');
         const label = () => `${str.t('settings.control_hand')}: ${str.t(`settings.control_hand.${hand}`)}`;
         const b = add(label(), () => { hand = hand === 'right' ? 'left' : 'right'; b.setText(label()); void saveControlHand(storage, hand); });
+      }
+      // T-312(C4): 연출 전체/짧게/끄기. 연출이 켜져 있고 문구 키가 있을 때만(키: settings.cine, settings.cine.full|short|off)
+      const cdef = cinematicsOf(getDataTables());
+      if (cdef && str.has('settings.cine')) {
+        const order: CineSetting[] = ['full', 'short', 'off'];
+        let cur = cineSettingNow(cdef.settingDefault);
+        const label = () => `${str.t('settings.cine')}: ${str.t(`settings.cine.${cur}`)}`;
+        const b = add(label(), () => { cur = order[(order.indexOf(cur) + 1) % order.length]!; b.setText(label()); void saveCineSetting(storage, cur); });
       }
       if (V.flags.company) add(`${str.t('company.settings_button')} (${companyNameNow()})`, () => this.scene.start(SceneKey.Company, { mode: 'settings' } satisfies CompanySceneData));
       if (V.flags.iapRemoveAds && getPlatform().iap.isSupported()) {

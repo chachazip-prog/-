@@ -1,0 +1,164 @@
+/// <reference types="node" />
+/**
+ * T-312 연출·직책자 시나리오 스모크(개발자용, QA 정식 테스트 아님). `npm run smoke:scenario`
+ * 기존 smoke·smoke:live·smoke:tension 출력에는 영향 없음(따로 실행).
+ * ① 일정 = 사양 표(28~64일 단속 13일, 데이터 enabled와 무관하게 강제 켬으로 확인)
+ * ② 마감 챙기는 날: 마감 봇·자리 고정 봇 별·점수, 공정성 불변식(전조 ≥ 0.4초·화면 밖/멈춤 상승 0·페이크 ≤ 0.3·연속 0·그린 콘 = 판정), 결정론, 남녀 동일
+ * ③ 몰래 퇴근하는 날 콘텐츠(팀장 그림 = 본부장, 팀원 수), 28일 미만·꺼짐 불변
+ * ④ 연출 데이터 검사(길이·볼륨·확대·마지막 card·문구 키) + 변형 결정론·같은 그룹 연속 0
+ */
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildDayContent, type Tables } from '../src/content/buildDay';
+import { crackdownDays, scenarioModeOf } from '../src/content/scenarioRules';
+import { ceoScheduledDay } from '../src/content/tensionRules';
+import { cinematicsOf, forceCinematics, introFacts, pickVariant, type CineFacts } from '../src/content/cinematics';
+import { runCrackdown } from '../src/dev/crackdownRun';
+import { canSee, conePolygon } from '../src/core/vision';
+
+function findRoot(start: string): string {
+  let d = start;
+  for (let i = 0; i < 6; i++) {
+    try { readdirSync(join(d, 'data')); readFileSync(join(d, 'package.json')); return d; } catch { d = resolve(d, '..'); }
+  }
+  throw new Error('game 루트를 찾지 못함');
+}
+const ROOT = findRoot(dirname(fileURLToPath(import.meta.url)));
+const tables: Record<string, unknown> = {};
+for (const f of readdirSync(join(ROOT, 'data'))) if (f.endsWith('.json')) tables[f.replace(/\.json$/, '')] = JSON.parse(readFileSync(join(ROOT, 'data', f), 'utf8'));
+const T = tables as Tables;
+const SEEDS = Math.max(1, Number(process.argv[2] ?? 4));
+
+let failures = 0;
+function check(name: string, ok: boolean, detail = ''): void {
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  — ${detail}` : ''}`);
+  if (!ok) failures++;
+}
+
+function pointInPoly(p: { x: number; y: number }, poly: readonly { x: number; y: number }[]): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i]!, b = poly[j]!;
+    if ((a.y > p.y) !== (b.y > p.y) && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
+}
+
+// ① 일정
+const SPEC = [29, 31, 35, 37, 39, 45, 47, 49, 51, 55, 57, 59, 61];
+const cd = crackdownDays(T, 28, 64, true);
+check('① 마감 챙기는 날 일정 = 사양 표(28~64일, 강제 켬)', cd.join(',') === SPEC.join(','), cd.join(','));
+check('① 대표님 정기 순시·41일은 몰래 퇴근', [28, 33, 38, 41, 43, 48, 53, 58, 63].every((d) => scenarioModeOf(T, d, true) === 'leadSneak'));
+check('① 27일 이하 normal(강제 켬)', Array.from({ length: 27 }, (_, i) => i + 1).every((d) => scenarioModeOf(T, d, true) === 'normal'));
+check('① 데이터 enabled 그대로면 일정 영향 없음', (T['scenario'] as { enabled?: boolean } | undefined)?.enabled === true || crackdownDays(T, 28, 64, false).length === 0);
+
+// ② 마감 챙기는 날
+const agg = { active: { n: 0, s2: 0, s3: 0, score: 0, work: 0 }, idle: { n: 0, s2: 0, s3: 0, score: 0, work: 0 } };
+let mismatch = 0, samples = 0;
+for (const d of [...SPEC, 65, 67]) {
+  const line: string[] = [];
+  for (let k = 0; k < SEEDS; k++) {
+    const seed = k === 0 ? undefined : `day-${d}-crackdown#${k}`;
+    for (const policy of ['active', 'idle'] as const) {
+      const r = runCrackdown(T, d, {
+        policy, ...(seed ? { seed } : {}),
+        ...(policy === 'active' && k === 0 ? { onStep: (sim: import('../src/core/scenario/crackdown').CrackdownSim) => {
+          // 그린 콘(conePolygon) ⊇ 판정(canSee): 판정으로 보이는 팀원 위치가 그림 밖이면 불일치
+          const poly = conePolygon(sim.map, sim.eye, sim.facing, sim.cone, 14);
+          for (const m of sim.members) {
+            if (m.state === 'gone') continue;
+            samples++;
+            if (canSee(sim.map, sim.eye, sim.facing, sim.cone, { x: m.x, y: m.y }) && !pointInPoly({ x: m.x, y: m.y }, poly)) mismatch++;
+          }
+        } } : {}),
+      });
+      const res = r.sim.result!, f = r.sim.fairness;
+      const a = agg[policy];
+      a.n++; a.score += res.score; a.work += res.work; if (res.stars >= 2) a.s2++; if (res.stars >= 3) a.s3++;
+      if (k === 0) {
+        line.push(`${policy === 'active' ? '마감봇' : '고정봇'} ★${res.stars} ${res.score}점 업무 ${res.work.toFixed(2)} 함께 ${res.allTogether ? 'O' : 'X'} 기침 ${res.coughs} 들킴 ${res.caught} 막음 ${res.blockReturns} 비움 ${res.aways} 페이크무시 ${res.ignoredFakes}`);
+        const ok = (f.tellMinSec === null || f.tellMinSec >= 0.4 - 1e-6) && f.tellViolations === 0 && f.offscreenGainTicks === 0 && f.stoppedGainTicks === 0 && f.startedWhileSeen === 0
+          && f.fakeConsecutiveSameMember === 0 && f.fakesPlanned <= Math.floor(0.3 * f.actsPlanned + 1e-9);
+        check(`② ${d}일차 ${policy} 공정성 불변식`, ok, `전조최소 ${f.tellMinSec?.toFixed(2) ?? '-'} 화면밖 ${f.offscreenGainTicks} 멈춤 ${f.stoppedGainTicks} 페이크 ${f.fakesPlanned}/${f.actsPlanned} 연속 ${f.fakeConsecutiveSameMember} 화면밖전조 ${f.offscreenTells}`);
+        const again = runCrackdown(T, d, { policy });
+        check(`② ${d}일차 ${policy} 결정론`, again.sim.fingerprint() === r.sim.fingerprint());
+        if (policy === 'active') {
+          const fv = runCrackdown(T, d, { policy, playerVariant: 'f' }), mv = runCrackdown(T, d, { policy, playerVariant: 'm' });
+          check(`② ${d}일차 남/여 같은 시드 결과 동일`, fv.sim.fingerprint() === mv.sim.fingerprint());
+          const w = (T['scenario'] as { crackdown?: { window?: { endClock?: string } } }).crackdown?.window?.endClock ?? '17:48';
+          const [hh, mm] = w.split(':').map(Number);
+          check(`② ${d}일차 17:48 팀 마감(정시 전 종료)`, Math.round(res.clockMin) === hh! * 60 + mm! && res.clockMin < 18 * 60);
+        }
+      }
+    }
+  }
+  console.log(`   ${d}일차 ${line.join(' | ')}`);
+}
+check('② 그린 콘 = 판정(판정 보임·그림 밖 0)', mismatch === 0, `${mismatch}/${samples}`);
+for (const p of ['active', 'idle'] as const) {
+  const a = agg[p];
+  console.log(`   ${p === 'active' ? '마감 봇' : '자리 고정 봇'} ${a.n}판: ★2+ ${(100 * a.s2 / a.n).toFixed(1)}% ★3 ${(100 * a.s3 / a.n).toFixed(1)}% 평균 ${Math.round(a.score / a.n)}점 업무 ${(a.work / a.n).toFixed(2)} [밸런스 판단은 QA]`);
+}
+
+// ③ 몰래 퇴근하는 날
+const c28 = buildDayContent(T, 28, [], { scenario: true });
+const off28 = buildDayContent(T, 28, [], { scenario: false });
+check('③ 28일 몰래 퇴근: 팀장 그림 = 본부장', !!c28.scenario && c28.skins?.byActor['team_lead'] === off28.skins?.byActor['director'], `${c28.skins?.byActor['team_lead']} / 팀원 ${c28.scenario?.subordinates.join(',')}`);
+check('③ 28일 몰래 퇴근: 팀원 2명 이하·걷는 동료', (c28.scenario?.subordinates.length ?? 0) <= 2 && (c28.scenario?.subordinates ?? []).every((id) => c28.background.some((b) => b.npc.id === id && b.npc.role === 'walker')));
+check('③ 27일 이하 강제 켬 = 끔(콘텐츠 동일)', [1, 6, 16, 27].every((d) => JSON.stringify(buildDayContent(T, d, [], { scenario: true })) === JSON.stringify(buildDayContent(T, d))));
+check('③ 데이터 그대로(끔) 28일 콘텐츠에 scenario 없음', (T['scenario'] as { enabled?: boolean }).enabled === true || !buildDayContent(T, 28).scenario);
+
+// ④ 연출
+forceCinematics(true);
+const def = cinematicsOf(T);
+check('④ cinematics.json 읽힘', !!def);
+if (def) {
+  const strs = ((T['strings.ko'] as { strings?: Record<string, string> } | undefined)?.strings ?? {}) as Record<string, string>;
+  const all = [...def.intro, ...def.outro];
+  const bad: string[] = [];
+  for (const v of all) {
+    const end = Math.max(...v.cuts.map((c) => c.atSec + c.durSec));
+    if (v.fullSec < 3 - 1e-9 || v.fullSec > 4.5 + 1e-9) bad.push(`${v.id} 길이 ${v.fullSec}`);
+    if (Math.abs(end - v.fullSec) > 0.05) bad.push(`${v.id} 컷 끝 ${end} ≠ ${v.fullSec}`);
+    if (v.cuts[v.cuts.length - 1]?.scene !== 'card') bad.push(`${v.id} 마지막 card 아님`);
+    for (const c of v.cuts) {
+      if (c.lineKey && !strs[c.lineKey]) bad.push(`${v.id} 문구 키 없음 ${c.lineKey}`);
+      if ((c.volume ?? 0) > 0.6 + 1e-9 || (c.camera?.zoom ?? 1) > 1.1 + 1e-9) bad.push(`${v.id} 볼륨·확대 상한`);
+    }
+  }
+  check('④ 변형 데이터 검사(길이 3.0~4.5·마지막 card·문구 키·볼륨 ≤ 0.6·확대 ≤ 1.1)', bad.length === 0, bad.slice(0, 6).join(' / '));
+  const cineKeys = Object.keys(strs).filter((k) => k.startsWith('cine.'));
+  check('④ cine.* 문구 24개 이내', cineKeys.length <= 24, String(cineKeys.length));
+  for (const mode of [false, true]) {
+    const modeOf = (d: number) => scenarioModeOf(T, d, mode);
+    const facts = (d: number): CineFacts => introFacts(T, d, modeOf, (x) => ceoScheduledDay(T, x));
+    const picks: string[] = [];
+    let repeat = 0, none = 0;
+    const lastByGroup = new Map<string, string>();
+    for (let d = 1; d <= 70; d++) {
+      const v = pickVariant(def, 'intro', d, facts);
+      const v2 = pickVariant(def, 'intro', d, facts);
+      if (!v || v.id !== v2?.id) { none++; continue; }
+      if (lastByGroup.get(v.group) === v.id && def.intro.filter((x) => x.group === v.group).length > 1) repeat++;
+      lastByGroup.set(v.group, v.id);
+      picks.push(`${d}:${v.id.replace('in_', '')}`);
+    }
+    check(`④ 인트로 변형 1~70일(시나리오 ${mode ? '켬' : '끔'}) 결정론·누락 0·같은 그룹 연속 0`, none === 0 && repeat === 0, `누락 ${none} 연속 ${repeat}`);
+    if (mode) console.log(`   ${picks.slice(26, 42).join(' ')}`);
+  }
+  let orep = 0;
+  for (const oc of [{ outcome: 'leave', stars: 2 }, { outcome: 'overtime', stars: 0 }, { outcome: 'caught', stars: 0 }]) {
+    let prev = '';
+    for (let d = 2; d <= 40; d++) {
+      const f = (x: number): CineFacts => ({ ...introFacts(T, x, () => 'normal', () => false), ...oc, caughtBy: 'team_lead' });
+      const v = pickVariant(def, 'outro', d, f)!;
+      if (v.id === prev && def.outro.filter((x) => x.group === v.group).length > 1) orep++;
+      prev = v.id;
+    }
+  }
+  check('④ 결과 변형 연속한 날 같은 변형 0(같은 결과 가정)', orep === 0, String(orep));
+}
+
+console.log(failures === 0 ? '\nsmoke:scenario 모두 통과' : `\nsmoke:scenario 실패 ${failures}건`);
+process.exit(failures === 0 ? 0 : 1);

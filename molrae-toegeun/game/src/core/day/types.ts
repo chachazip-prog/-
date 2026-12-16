@@ -589,6 +589,8 @@ export interface DayContent {
   readonly v5?: import('./v5').V5Def;
   /** T-225 직급 외형·가벼운 성장. 없으면 기존 판 */
   readonly growth?: import('./growth').GrowthDef;
+  /** T-312 직책자 시나리오(scenario.json, 28일~). 몰래 퇴근하는 날 = 팀원 말풍선(표시 전용). 없으면 기존 판. 단속하는 날은 CrackdownSim이 따로 돌림 */
+  readonly scenario?: import('../../content/scenarioRules').LeadSneakInfo;
 }
 
 export type DayPhase = 'intro' | 'day' | 'leave' | 'ended';

@@ -119,6 +119,13 @@ export class V5Fx {
   }
 
   private guideBot = 0;
+  private guideHeld = false;
+  /** T-312: 인트로 연출 동안 안내도를 숨기고 시간도 멈춤(연출이 끝나면 원래대로) */
+  holdGuide(on: boolean): void {
+    if (this.guideHeld === on) return;
+    this.guideHeld = on;
+    for (const o of this.guideObjs) (o as unknown as { setVisible(v: boolean): unknown }).setVisible(!on);
+  }
   /** 안내도 패널 아래 y(없으면 null) — 인트로 배너 배치용 */
   get guideBottom(): number | null { return this.guideObjs.length > 0 ? this.guideBot : null; }
 
@@ -207,7 +214,7 @@ export class V5Fx {
   sync(dt: number, overlayOn: boolean, npcSprite: (npc: PatrolNpc) => Phaser.GameObjects.Sprite | undefined): void {
     this.t += dt;
     const sim = this.sim, floor = sim.floor, c = sim.content;
-    if (this.guideLeft > 0) { this.guideLeft -= dt; if (this.guideLeft <= 0) this.closeGuide(); }
+    if (this.guideLeft > 0 && !this.guideHeld) { this.guideLeft -= dt; if (this.guideLeft <= 0) this.closeGuide(); }
     const playing = sim.phase === 'day' || sim.phase === 'leave';
     // 미니맵
     if (this.miniDyn && this.miniStatic) {

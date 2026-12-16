@@ -86,9 +86,19 @@ import Scale from 'phaser/src/scale/index.js';
 import ScaleModes from 'phaser/src/renderer/ScaleModes.js';
 import Scene from 'phaser/src/scene/Scene.js';
 import Scenes from 'phaser/src/scene/index.js';
-import Structs from 'phaser/src/structs/index.js';
+// T-312: structs/index.js 대신 필요한 것만(RTree는 물리 전용이라 제외). time/index.js 대신 Clock·TimerEvent만(Timeline 미사용, this.add.timeline 없음)
+import StructsEvents from 'phaser/src/structs/events/index.js';
+import List from 'phaser/src/structs/List.js';
+import StructsMap from 'phaser/src/structs/Map.js';
+import ProcessQueue from 'phaser/src/structs/ProcessQueue.js';
+import StructsSet from 'phaser/src/structs/Set.js';
+import Size from 'phaser/src/structs/Size.js';
+const Structs = { Events: StructsEvents, List, Map: StructsMap, ProcessQueue, Set: StructsSet, Size };
 import Textures from 'phaser/src/textures/index.js';
-import Time from 'phaser/src/time/index.js';
+import Clock from 'phaser/src/time/Clock.js';
+import TimeEvents from 'phaser/src/time/events/index.js';
+import TimerEvent from 'phaser/src/time/TimerEvent.js';
+const Time = { Clock, Events: TimeEvents, TimerEvent };
 import Sound from 'phaser/src/sound/index.js';
 
 let Phaser = {
