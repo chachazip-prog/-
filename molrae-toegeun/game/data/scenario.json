@@ -13,6 +13,9 @@
   },
   "crackdown": {
     "seed": "day-{day}-crackdown",
+    "startRule": "teamExit",
+    "exitGapTiles": 3,
+    "_startRuleNote": "T-321(D-224) 🔧 개발 신규: 'teamExit' = 팀장 시작 칸을 '팀원 첫 자리 → 로비' 최단 경로 위에서 모든 팀원 자리와 체비셰프 거리 exitGapTiles(3) 이상인 첫 칸으로, 시선은 팀원 자리 평균 쪽(큰 축). 없으면 기존 tl_seat. 'tl_seat' = 기존. 📐 원인: 층마다 팀장 자리가 팀과 로비 사이(35·45·49·57·59일, ★3 60~85%)거나 팀 뒤(나머지, ★3 0~10%)라 날마다 운이 갈림. 모든 날 '팀 출입구 쪽에 서서 시작'으로 맞춤. 거리 2면 너무 쉬움(★3 52%), 4면 ★3 5%",
     "window": {
       "startClock": "09:00",
       "endClock": "17:48",
@@ -138,6 +141,12 @@
       "escapedKey": "crack.escaped",
       "lockedKey": "crack.locked",
       "shareKey": "crack.share",
+      "shareKeys": [
+        "crack.share.s0",
+        "crack.share.s1",
+        "crack.share.s2"
+      ],
+      "_shareKeysRule": "T-321(BUG-070): 공유 문구 = shareKeys[별 개수], 별이 배열보다 많으면 마지막 키(★2·★3 같은 문구). shareKey는 예전 코드 대비 대체 문구",
       "resultKeys": [
         "crack.result.s0",
         "crack.result.s1",
@@ -158,15 +167,54 @@
         "_rule": "D-220: '함께 마감'(17:48 모두 자리 + 업무 ≥ 1.0) 5회. 게임 안 표시만, 아이템·재화 지급 없음"
       }
     },
-    "_t317Measure": "🧪 T-317 scratchpad 측정(28~64일 마감 챙기는 날 13일 + 65·67일, 시드 12개, game/src/dev/crackdownRun.ts): 전 마감 봇 ★2+ 38.3%·★3 16.7% / 자리 고정 ★2+ 83.3% → 후 마감 봇 ★2+ 62.8%·★3 25.6%·평균 565점·업무 1.04 / 자리 고정 ★2+ 7.8%·★3 0%·업무 0.85(★1). 직급별 마감 봇 ★2+: 과장 53%·차장 81%·부장 69%·임원 38%(4명). 공정성 불변식 smoke 전부 PASS"
+    "_t317Measure": "🧪 T-317 scratchpad 측정(28~64일 마감 챙기는 날 13일 + 65·67일, 시드 12개, game/src/dev/crackdownRun.ts): 전 마감 봇 ★2+ 38.3%·★3 16.7% / 자리 고정 ★2+ 83.3% → 후 마감 봇 ★2+ 62.8%·★3 25.6%·평균 565점·업무 1.04 / 자리 고정 ★2+ 7.8%·★3 0%·업무 0.85(★1). 직급별 마감 봇 ★2+: 과장 53%·차장 81%·부장 69%·임원 38%(4명). 공정성 불변식 smoke 전부 PASS",
+    "byRank": {
+      "_rule": "T-321(D-224) 🔧 개발 신규: 직급별 덮어쓰기. 키 = rankId, 값 = crackdown의 같은 이름 블록(객체면 얕은 병합, 아니면 교체). 없는 직급은 기본값 그대로. 현재 코드는 이 블록을 읽지 않으므로 기본값(s2NeedWork 1.0)으로 동작",
+      "manager": {
+        "stars": {
+          "s2NeedWork": 1.06
+        }
+      },
+      "deputy_general_manager": {
+        "stars": {
+          "s2NeedWork": 1.04
+        }
+      },
+      "general_manager": {
+        "stars": {
+          "s2NeedWork": 1.04
+        }
+      },
+      "executive": {
+        "stars": {
+          "s2NeedWork": 1.01
+        }
+      },
+      "_why": "📐 teamExit 뒤 s2NeedWork 1.0이면 과장 84%·차장 72%·부장 79%·임원 61%(★2+) → 직급별로 1.01~1.06. 임원은 4명·짧은 판(23초) 날이 있어 낮게"
+    },
+    "_t321Measure": "🧪 T-321 scratchpad 프로토타입(startRule·byRank를 src 사본에 구현, QA 하니스 t319cd.ts 사본, 13일 + 65·67일 × 40시드, 마감 봇/자리 고정 봇): 직급별 ★2+/★3/자리 고정 ★2+ = 과장 69/19/0·차장 64/22/1·부장 69/19/2·임원 60/21/9(전 56/18/2.5·75/40/7.5·74/36/11.9·41/5/7.5). 일차별 마감 봇 ★3 10~35%(전 0~85%), ★2+ 42~92%(전 25~100%), 자리 고정 최대 12%(59일 25% → 12%). 공정성 불변식 위반 0/1200"
   },
   "leadSneak": {
     "upperActorSpriteFrom": "director",
     "subordinates": {
       "count": 2,
       "coneFrom": "npcs.walkerV5.cone",
-      "gazeMultiplier": 0.5,
-      "lineKey": "lead.sub_line"
+      "gazeMultiplier": 1.0,
+      "lineKey": "lead.sub_line",
+      "_t321GazeNote": "T-321(D-224): 0.5 → 1.0. 0.5는 기존 걷는 동료와 같아 켬/끔 결과가 1,920쌍 모두 같았음(T-319). 🧪 scratchpad 8시드 × 28~64일 몰래 퇴근하는 날(192판): 배수 1.0·2.0, 콘 senior(4칸)·director(6칸) 모두 위장 칼퇴 변화 −0.5~+2.6p, 적발 −1.6~+1.0p로 잡음 수준(걷는 동료가 퇴근 길과 잘 안 만남). 데이터만으로는 기준(칼퇴 −1~−5p) 불가 → farewellGlance(개발 신규)로 만남을 만듦",
+      "farewellGlance": {
+        "enabled": true,
+        "phase": "leave",
+        "triggerRangeTiles": 3,
+        "onScreenOnly": true,
+        "tellSec": 0.6,
+        "lookSec": 0.8,
+        "oncePerSubordinate": true,
+        "tellLineKey": "lead.sub_line",
+        "afterLineKey": "lead.sub_line_after",
+        "_rule": "T-321(D-224) 🔧 개발 신규: 퇴근 단계에서 플레이어가 화면 안 팀원(부하) 3칸 안에 들어오면 그 팀원이 멈춰 전조(말풍선 '팀장님 벌써 가세요…?' + 고개 돌림 0.6초) 뒤 플레이어 쪽으로 0.8초 바라봄(자기 콘·gazeMultiplier 그대로, 가림 반영). 팀원마다 하루 한 번. 끝나면 '(못 본 척해 드릴게요…)' 말풍선. 멈춤·위장 = 0/초, 화면 밖 무판정 그대로. 지금 GameScene syncLeadSneak 말풍선(표시만)을 판정 있는 힐끔으로 바꾸는 것",
+        "_why": "📐 위장 봇은 전조를 보고 0.6~1.4초 멈추므로 시간만 잃고(칼퇴 −1~−5p 목표), 전조 0.6초 ≥ 0.4초라 적발은 거의 늘지 않음(≤ +1p 목표). 대충 봇(위협 50% 무시)은 적발이 늘어 '아래 눈치' 차이가 남. 🧪 개발 구현 뒤 QA t196-t319 son/soff로 확인"
+      }
     },
     "modeKey": "crack.mode.sneak",
     "_why": "사양 §3. 팀장 역할 수치는 그 직급 값 그대로, 그림·이름만 본부장. 팀원 2명은 걷는 동료 콘(2칸·25°)·배율 0.5부터, QA 후 0.3~0.5에서 조정"

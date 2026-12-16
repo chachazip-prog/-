@@ -2808,11 +2808,33 @@ if SCN_ is not None:
     st_ = cr_.get("stars", {})
     if not (0 < st_.get("s1NeedWork", 0) <= st_.get("s2NeedWork", 0) <= st_.get("s3NeedWork", 0)) or {"s1MaxEscaped", "s3MaxEscaped"} & set(st_):
         err("scenario.crackdown.stars: 업무 게이지 기준 s1 ≤ s2 ≤ s3, 탈출 수 기준 금지(D-220)")
+    shk_ = cr_.get("ui", {}).get("shareKeys")
+    if not (isinstance(shk_, list) and len(shk_) == 3):
+        err("scenario.crackdown.ui.shareKeys: [★0, ★1, ★2+] 3개(BUG-070, 별 = 인덱스, 넘치면 마지막)")
+    for k_ in (shk_ or []) + list(cr_.get("ui", {}).get("resultKeys", [])) + list(cr_.get("catch", {}).get("lineKeys", [])):
+        if k_ not in S:
+            err(f"scenario.crackdown: 문구 키 없음 '{k_}'")
+    if cr_.get("startRule", "tl_seat") not in ("tl_seat", "teamExit") or not (2 <= cr_.get("exitGapTiles", 3) <= 5):
+        err("scenario.crackdown.startRule: tl_seat|teamExit, exitGapTiles 2~5(T-321)")
+    for rk_, ov_ in (cr_.get("byRank") or {}).items():
+        if rk_.startswith("_"):
+            continue
+        if rk_ not in RANK_ORDER:
+            err(f"scenario.crackdown.byRank.{rk_}: 직급 없음")
+        st2_ = {**st_, **(ov_.get("stars") or {})}
+        if not (0 < st2_.get("s1NeedWork", 0) <= st2_.get("s2NeedWork", 0) <= st2_.get("s3NeedWork", 0)):
+            err(f"scenario.crackdown.byRank.{rk_}.stars: s1 ≤ s2 ≤ s3")
+        cg_ = (ov_.get("catch") or {})
+        if cg_ and (cg_.get("offscreenNoGain") is False or cg_.get("stoppedIsDisguised") is False):
+            err(f"scenario.crackdown.byRank.{rk_}.catch: 공정성 가드 덮어쓰기 금지")
     if cr_.get("titles", {}).get("team_first", {}).get("rule") != "allTogether":
         err("scenario.crackdown.titles.team_first: rule 'allTogether'(D-220 함께 마감)")
     gm_ = SCN_.get("leadSneak", {}).get("subordinates", {}).get("gazeMultiplier", 0)
-    if not (0.3 <= gm_ <= 0.5):
-        err("scenario.leadSneak.subordinates.gazeMultiplier: 0.3~0.5(사양 §3)")
+    if not (0.3 <= gm_ <= 1.0):
+        err("scenario.leadSneak.subordinates.gazeMultiplier: 0.3~1.0(사양 §3, T-321)")
+    fg2_ = SCN_.get("leadSneak", {}).get("subordinates", {}).get("farewellGlance") or {}
+    if fg2_ and (fg2_.get("tellSec", 0) < 0.4 or fg2_.get("onScreenOnly") is not True or fg2_.get("oncePerSubordinate") is not True or not (0 < fg2_.get("lookSec", 0) <= 1.5)):
+        err("scenario.leadSneak.subordinates.farewellGlance: 전조 ≥ 0.4초·화면 안만·팀원마다 하루 한 번·보기 ≤ 1.5초(공정성 가드)")
     SCN_REPORT = f"시나리오 {'켬' if SCN_.get('enabled') else '끔'}(마감 챙기는 날 {len(got_)}일/28~64일)"
 # 톤 금칙어: cine.*·crack.*·lead.*(공통 금칙어 + D-220 + 성별·나이 연상)
 for k_ in [k_ for k_ in S if k_.startswith(("cine.", "crack.", "lead."))]:
