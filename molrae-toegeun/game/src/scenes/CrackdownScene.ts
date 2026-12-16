@@ -372,7 +372,13 @@ export class CrackdownScene extends Phaser.Scene {
     placeText(this.workT, 52, HUD_TOP_PX / 2, 0, 0.5);
     const bx = 56 + Math.ceil(this.workT.width), bw = LOGICAL_WIDTH - bx - 8;
     g.fillStyle(color('light'), 1).fillRect(bx, 9, bw, 6);
-    g.fillStyle(color(sim.work >= 1 ? 'green' : 'cool'), 1).fillRect(bx, 9, Math.round(bw * Math.min(1, sim.work)), 6);
+    // T-324(D-226): 막대 최대 = max(1, ★2·★3 업무 기준) × 1.1(★3 눈금 너머가 보이게). 기준선 눈금 = byRank 반영값(표시만, 판정 무관)
+    const st = this.sim.content.def.stars;
+    const need = (k: string) => (typeof st[k] === 'number' ? st[k] as number : null);
+    const n2 = need('s2NeedWork'), n3 = need('s3NeedWork');
+    const barMax = Math.max(1, n2 ?? 0, n3 ?? 0) * 1.1;
+    g.fillStyle(color(n2 !== null && sim.work >= n2 ? 'green' : 'cool'), 1).fillRect(bx, 9, Math.round(bw * Math.min(1, sim.work / barMax)), 6);
+    for (const n of [n2, n3]) if (n !== null && n > 0) g.fillStyle(color('outline'), 1).fillRect(bx + Math.round(bw * n / barMax), 7, 1, 10);
     g.lineStyle(1, color('outline'), 1).strokeRect(bx + 0.5, 9.5, bw - 1, 5);
     // 조작대(행동 버튼 = 헛기침)
     const cg = this.sim.content.def.cough;
@@ -479,7 +485,7 @@ export class CrackdownScene extends Phaser.Scene {
       str.has(r.titleKey) ? str.t(r.titleKey) : '',
       str.t('result.stars', { n: r.stars }),
       str.has(sk) ? str.t(sk, { n: r.score }) : '',
-      str.has(wl) ? `${str.t(wl)} ${Math.round(Math.min(1, r.work) * 100)}%` : '',
+      str.has(wl) ? `${str.t(wl)} ${Math.round(r.work * 100)}%` : '',
       V.flags.leaderboard ? (res.careerDelta > 0 ? str.t('lb.career_up', { n: res.careerDelta }) : str.t('lb.career_same', { n: res.progress.bestRankedSlack[String(this.day)] ?? 0 })) : '',
       res.promotedTo ? str.t('result.promotion_ready') : res.promoWaitStars ? str.t('result.promotion_short', { n: res.promoWaitStars }) : '',
     ].filter((x) => x !== '');

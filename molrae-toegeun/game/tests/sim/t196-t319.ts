@@ -56,7 +56,7 @@ if (wi >= 0) {
       for (const bn of ['disguise', 'careless'] as const) {
         let row: object;
         try {
-          let eb: string | null = null; const runOnce = () => { let st: LtStats | null = null; const r = runDay(c, BOT[bn], seed, { maxSec: 260, hideBot: HIDEBOT[bn], coWalkBot: COWALK[bn], onSim: (s) => { st = s.localTensionStats; eb = (s as any).elevatorBoarding ?? null; } }); return { r, st: st as LtStats | null, eb }; };
+          let eb: string | null = null; let fw: any = null; const runOnce = () => { let st: LtStats | null = null; const r = runDay(c, BOT[bn], seed, { maxSec: 260, hideBot: HIDEBOT[bn], coWalkBot: COWALK[bn], onSim: (s) => { st = s.localTensionStats; eb = (s as any).elevatorBoarding ?? null; fw = (s as any).farewellStats ?? null; } }); return { r, st: st as LtStats | null, eb }; };
           const { r, st } = runOnce(); const f = r.fair; const elevB = eb;
           const sig = fnv(JSON.stringify([r.outcome, r.stars, r.timeSec, r.peak, r.work, r.caughtCause]));
           const sigFull = fnv(JSON.stringify([sig, f.susHash, r.slack]));
@@ -67,7 +67,7 @@ if (wi >= 0) {
             fakes: f.fakes, unexplained: f.unexplainedRiseTicks, unexplainedBy: f.unexplainedBy, uxs: f.unexplainedSamples,
             ceoVisit: r.ceo.visit, ceoCaught: r.ceo.caughtDuring, elevAttempts: r.gateAttempts,
             hasLt: !!(c as any).localTension, hidePlan: ((c as any).localTension?.hide?.spots ?? null)?.map((s: any) => `${s.kind ?? s.id}@${s.tile?.x ?? s.x},${s.tile?.y ?? s.y}`) ?? null,
-            st, elevB, cone: f.coneCheck, leaveSec: r.leaveSec, sig, sigFull, sigLt: (cfg === 'a8' || cfg === 'rall' || cfg === 'rel' || cfg === 'son') ? fnv(JSON.stringify([fnv(JSON.stringify([r.outcome, r.stars, r.timeSec, r.peak, r.work, r.caughtCause])), f.susHash, r.slack, st])) : null, sig2 };
+            st, elevB, fw: fw ? { n: fw.triggered, tell: Number.isFinite(fw.tellMinSec) ? fw.tellMinSec : null } : null, cone: f.coneCheck, leaveSec: r.leaveSec, sig, sigFull, sigLt: (cfg === 'a8' || cfg === 'rall' || cfg === 'rel' || cfg === 'son') ? fnv(JSON.stringify([fnv(JSON.stringify([r.outcome, r.stars, r.timeSec, r.peak, r.work, r.caughtCause])), f.susHash, r.slack, st])) : null, sig2 };
         } catch (e) { row = { error: String((e as Error).stack ?? e).slice(0, 400), day, cfg, bot: bn, seed }; }
         buf.push(JSON.stringify(row));
         if (buf.length >= 40) { appendFileSync(file, buf.join('\n') + '\n'); buf = []; }
