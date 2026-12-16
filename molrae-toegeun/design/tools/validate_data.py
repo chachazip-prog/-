@@ -2816,6 +2816,18 @@ if SCN_ is not None:
             err(f"scenario.crackdown: 문구 키 없음 '{k_}'")
     if cr_.get("startRule", "tl_seat") not in ("tl_seat", "teamExit") or not (2 <= cr_.get("exitGapTiles", 3) <= 5):
         err("scenario.crackdown.startRule: tl_seat|teamExit, exitGapTiles 2~5(T-321)")
+    _rk_of = lambda d_: next((r_ for r_, rg_ in _RANK_RANGES if rg_[0] <= d_ and (rg_[1] is None or d_ <= rg_[1])), None)
+    for dk_, ov_ in (cr_.get("byDay") or {}).items():
+        if dk_.startswith("_"):
+            continue
+        if not dk_.isdigit() or _t311_mode(int(dk_)) != "crackdown":
+            err(f"scenario.crackdown.byDay.{dk_}: 마감 챙기는 날이 아님")
+            continue
+        st3_ = {**st_, **((cr_.get("byRank") or {}).get(_rk_of(int(dk_)), {}).get("stars") or {}), **(ov_.get("stars") or {})}
+        if not (0 < st3_.get("s1NeedWork", 0) <= st3_.get("s2NeedWork", 0) <= st3_.get("s3NeedWork", 0)):
+            err(f"scenario.crackdown.byDay.{dk_}.stars: s1 ≤ s2 ≤ s3")
+        if any(k_ in ov_ for k_ in ("catch", "fake", "acts", "disabled", "window")):
+            err(f"scenario.crackdown.byDay.{dk_}: 공정성·규칙 블록 덮어쓰기 금지(stars·exitGapTiles만)")
     for rk_, ov_ in (cr_.get("byRank") or {}).items():
         if rk_.startswith("_"):
             continue
