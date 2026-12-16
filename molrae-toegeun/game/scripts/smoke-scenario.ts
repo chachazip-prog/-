@@ -16,6 +16,10 @@ import { ceoScheduledDay } from '../src/content/tensionRules';
 import { cinematicsOf, forceCinematics, introFacts, pickVariant, type CineFacts } from '../src/content/cinematics';
 import { runCrackdown } from '../src/dev/crackdownRun';
 import { crackShareKey } from '../src/meta/resultShare';
+import { DaySim } from '../src/core';
+import { PadBot } from '../src/dev/padBot';
+import { CAMERA_VIEW } from '../src/config/display';
+import { buildCrackdown, crackdownDefOf, crackdownRawFor } from '../src/content/scenarioRules';
 import { canSee, conePolygon } from '../src/core/vision';
 
 function findRoot(start: string): string {
@@ -116,6 +120,77 @@ check('③ 28일 몰래 퇴근: 팀장 그림 = 본부장', !!c28.scenario && c2
 check('③ 28일 몰래 퇴근: 팀원 2명 이하·걷는 동료', (c28.scenario?.subordinates.length ?? 0) <= 2 && (c28.scenario?.subordinates ?? []).every((id) => c28.background.some((b) => b.npc.id === id && b.npc.role === 'walker')));
 check('③ 27일 이하 강제 켬 = 끔(콘텐츠 동일)', [1, 6, 16, 27].every((d) => JSON.stringify(buildDayContent(T, d, [], { scenario: true })) === JSON.stringify(buildDayContent(T, d))));
 check('③ 데이터 그대로(끔) 28일 콘텐츠에 scenario 없음', (T['scenario'] as { enabled?: boolean }).enabled === true || !buildDayContent(T, 28).scenario);
+
+// ③-2 T-323(D-225) 배웅 힐끔(farewellGlance): 헤드리스 DaySim 판정, 하루 한 번·전조 ≥ 0.4초·결정론
+{
+  const days: number[] = [];
+  for (let d = 28; d <= 64 && days.length < 6; d++) if (scenarioModeOf(T, d) === 'leadSneak') days.push(d);
+  let trig = 0, tellMin = Infinity, overOnce = 0, detBad = 0, games = 0, afterSaid = 0;
+  for (const d of days) {
+    for (let k = 0; k < Math.min(2, SEEDS); k++) {
+      const seed = k === 0 ? undefined : `fg-${d}#${k}`;
+      const run = () => {
+        const sim = new DaySim(buildDayContent(T, d, []), { view: CAMERA_VIEW }, seed);
+        const bot = new PadBot(sim, { workBeforeMission: 0.5 });
+        const log: string[] = [];
+        for (let i = 0; i < 60 * 260 && sim.phase !== 'ended'; i++) {
+          bot.beforeStep(); sim.step();
+          for (const e of sim.drainEvents()) log.push(JSON.stringify(e));
+          sim.drainFloorEvents(); bot.afterStep(i);
+        }
+        return { sim, log };
+      };
+      const a = run(), b = run();
+      games++;
+      if (a.log.join('\n') !== b.log.join('\n')) detBad++;
+      const fs = a.sim.farewellStats;
+      trig += fs.triggered; tellMin = Math.min(tellMin, fs.tellMinSec);
+      const subs = a.sim.content.scenario?.subordinates.length ?? 0;
+      if (fs.triggered > subs) overOnce++;
+      const ak = a.sim.content.scenario?.farewell?.afterLineKey;
+      afterSaid += a.log.filter((l) => ak && l.includes(`"key":"${ak}"`)).length;
+    }
+  }
+  check('③ 배웅 힐끔: 전조 ≥ 0.4초·팀원마다 하루 한 번', tellMin >= 0.4 - 1e-9 && overOnce === 0, `${games}판(${days.join(',')}) 발동 ${trig} 뒤 대사 ${afterSaid} 전조 최소 ${Number.isFinite(tellMin) ? tellMin : '-'}`);
+  check('③ 배웅 힐끔: 같은 시드 = 같은 하루', detBad === 0, `${detBad}/${games}`);
+  check('③ 배웅 힐끔: 27일 이하 콘텐츠에 없음', [1, 16, 27].every((d) => !buildDayContent(T, d).scenario));
+}
+
+// ②-2 T-323(D-225) byRank·startRule
+{
+  const raw = (T['scenario'] as Record<string, any>)['crackdown'] ?? {};
+  const br = raw['byRank'] ?? {};
+  const rankIds = Object.keys(br).filter((k) => !k.startsWith('_'));
+  const okRank = rankIds.every((r) => {
+    const want = br[r]?.['stars'] ?? {};
+    const def = crackdownDefOf(T, r)!;
+    return Object.entries(want).filter(([k]) => !k.startsWith('_')).every(([k, v]) => def.stars[k] === v);
+  });
+  const baseDef = crackdownDefOf(T)!;
+  check('② byRank: 직급별 블록 얕은 병합', okRank && rankIds.length > 0, rankIds.map((r) => `${r} s2 ${crackdownDefOf(T, r)!.stars['s2NeedWork']}`).join(' · ') + ` (기본 ${baseDef.stars['s2NeedWork']})`);
+  // 가드: 가짜 byRank로 화면 밖 무판정·멈춤=위장·페이크 상한을 덮어쓰려 해도 그대로
+  const evil = JSON.parse(JSON.stringify(T['scenario']));
+  evil.crackdown.byRank = { manager: { catch: { offscreenNoGain: false, stoppedIsDisguised: false, gainPerSecInCone: 9 }, fake: { capChance: 0.9, noConsecutiveSameMember: false } } };
+  const T2 = { ...T, scenario: evil } as Tables;
+  const w: string[] = [];
+  const g = crackdownDefOf(T2, 'manager', { push: (m) => w.push(m) })!;
+  check('② byRank: 공정성 가드 값 덮어쓰기 막음', g.catch.offscreenNoGain && g.catch.stoppedIsDisguised && g.fake.capChance <= 0.3 + 1e-9 && g.fake.noConsecutiveSameMember && g.catch.gainPerSecInCone === 9 && w.length === 4, `경고 ${w.length}`);
+  void crackdownRawFor;
+  // startRule teamExit: 시작 칸이 모든 팀원 자리와 exitGapTiles 이상(체비셰프), 아니면 tl_seat
+  const gap = Number(raw['exitGapTiles'] ?? 3);
+  let bad = 0, fallback = 0;
+  const lines: string[] = [];
+  for (const d of [...SPEC, 65, 67]) {
+    const c = buildCrackdown(T, buildDayContent(T, d, []))!;
+    const tl = buildDayContent(T, d, []).spots['tl_seat']?.tile;
+    const isTl = !!tl && tl.x === c.playerStart.x && tl.y === c.playerStart.y;
+    const far = c.members.every((m) => Math.max(Math.abs(m.seat.x - c.playerStart.x), Math.abs(m.seat.y - c.playerStart.y)) >= gap);
+    if (raw['startRule'] === 'teamExit' && !far && !isTl) bad++;
+    if (isTl) fallback++;
+    lines.push(`${d}:${c.playerStart.x},${c.playerStart.y}${c.playerFacing[0]}`);
+  }
+  check('② startRule teamExit: 시작 칸 = 팀원 자리와 간격 이상(없으면 tl_seat)', bad === 0, `대체 ${fallback} · ${lines.join(' ')}`);
+}
 
 // ④ 연출
 forceCinematics(true);

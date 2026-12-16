@@ -1329,7 +1329,7 @@ export class DaySim {
     this.tripStep(dt);
     this.trackSeat();
     if (this.phase === 'day') { this.zoneRevealStep(); this.dayAfterStep(dt); }
-    else if (this.phase === 'leave') this.leaveAfterStep(dt);
+    else if (this.phase === 'leave') { this.leaveAfterStep(dt); if (this.content.scenario?.farewell) this.farewellStep(); }
     if ((this.phase as DayPhase) === 'ended') return;
     if (this.lt) { this.lt.step(dt); if (this.hideBot) this.lt.botStep(this.hideBot.minSuspicion, this.hideBot.maxTiles); if (this.coWalkBot) this.lt.coWalkBotStep(); }
     this.afterInterrupts(dt);
@@ -1356,6 +1356,43 @@ export class DaySim {
     if ((this.phase as DayPhase) !== 'ended' && this.content.fun?.excuse && this.maybeExcuse()) return;
     // 즉시 가산(미션 실패·보고·게이트 삐빅 등)으로 100%가 된 경우
     if ((this.phase as DayPhase) !== 'ended' && this.floor.suspicion.value >= this.content.floor.rules.suspicion.max) this.end('caught');
+  }
+
+  // ── T-323(D-225) 몰래 퇴근하는 날 배웅 힐끔(leadSneak.subordinates.farewellGlance) ──
+
+  /** 팀원(부하)별 단계: 없음 = 대기, glance = 전조·바라보는 중, done = 끝(하루 한 번) */
+  private farewellState = new Map<string, 'glance' | 'done'>();
+  /** QA 집계: 발동 횟수·전조 최소(초) */
+  readonly farewellStats = { triggered: 0, tellMinSec: Infinity };
+
+  /**
+   * 퇴근 단계에서 플레이어가 화면 안 팀원 triggerRangeTiles 안에 들어오면 그 팀원이 전조(tellSec ≥ 0.4) → 플레이어 쪽 lookSec 바라봄.
+   * 판정은 기존 콘 규칙 그대로(자기 콘·gazeMultiplier·가림, 멈춤 = 위장, 화면 밖 무판정). forceLook은 길이를 넘기므로 RNG를 쓰지 않는다
+   */
+  private farewellStep(): void {
+    const sc = this.content.scenario;
+    const fg = sc?.farewell;
+    if (!sc || !fg) return;
+    const p = this.floor.player.pos;
+    for (const id of sc.subordinates) {
+      const st = this.farewellState.get(id);
+      if (st === 'done') continue;
+      const n = this.floor.findNpc((x) => x.def.id === id);
+      if (!n) continue;
+      if (st === 'glance') {
+        if (n.mode === 'tell' || n.mode === 'look') continue;
+        if (fg.oncePerSubordinate) this.farewellState.set(id, 'done'); else this.farewellState.delete(id);
+        if (fg.afterLineKey) this.push({ t: this.time, type: 'say', npc: id, key: fg.afterLineKey, sec: 1.6 });
+        continue;
+      }
+      if (fg.onScreenOnly && !this.floor.isOnScreen(n)) continue;
+      if (Math.hypot(n.x - p.x, n.y - p.y) > fg.triggerRangeTiles) continue;
+      if (!n.forceLook(Math.atan2(p.y - n.y, p.x - n.x), this.floor.rng, { tellSec: fg.tellSec, lookSec: fg.lookSec })) continue;
+      this.farewellState.set(id, 'glance');
+      this.farewellStats.triggered++;
+      this.farewellStats.tellMinSec = Math.min(this.farewellStats.tellMinSec, fg.tellSec);
+      if (fg.tellLineKey) this.push({ t: this.time, type: 'say', npc: id, key: fg.tellLineKey, sec: Math.max(1, fg.tellSec + fg.lookSec) });
+    }
   }
 
   // ── FloorSim 훅 ──────────────────────────────────────

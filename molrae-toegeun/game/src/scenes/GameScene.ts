@@ -73,6 +73,9 @@ const TOAST_SEC = 1.4;
 const D = { ground: -1000, cover: -950, shadow: -900, cone: -800, path: -700, overhead: 5000 } as const;
 /** 오버레이(컷인·이어하기 제안·결과) 깊이 */
 const OV = 12000;
+/** 결과 화면: 광고 버튼 줄 높이(두 줄 문구 기준)·글자 아래 필요한 높이(월급 20 + 광고 32 + 4 + 버튼 두 줄 32·6·32) */
+const RESULT_AD_ROW_PX = 32;
+const RESULT_BELOW_PX = 20 + RESULT_AD_ROW_PX + 4 + 32 + 6 + 32;
 /** 의심 루프 시작 임계·rate 식(sound-list: 0.5부터, rate = 1 + (의심 − 0.5) × 0.8, 최대 1.4) */
 const SUSP_LOOP_FROM = 0.5;
 /** 화면 안에 들어오는 가운데 x(토스트 폭 기준) */
@@ -429,7 +432,6 @@ export class GameScene extends Phaser.Scene {
     // T-312 인트로 연출(체험·레이스 판 제외). 끝나면 기존 introSec 흐름
     this.cine = null;
     this.outroDone = false;
-    this.subSay = new Map();
     if (!this.practice && !this.raceRun && cineOn()) {
       this.cine = 'wait';
       void startCine('intro', this.day, this.cineHost('intro'), () => { this.cine = null; this.player.setVisible(true); }).then((p) => { if (p && p.active) this.cine = p; else if ((this.cine as unknown) === 'wait') this.cine = null; });
@@ -689,27 +691,6 @@ export class GameScene extends Phaser.Scene {
     }
     // 인트로 날짜 배너·층 안내도는 연출이 끝난 뒤에(겹침 방지). 연출이 없으면 그대로
     if (this.sim.phase === 'intro') { const on = this.cine === null; this.banner.setVisible(on); this.bannerBg.setVisible(on); this.v5fx?.holdGuide(!on); }
-    this.syncLeadSneak(dt);
-  }
-
-  /** T-312 몰래 퇴근하는 날: 퇴근 단계에서 팀원(아래 눈치)이 가까이 보이면 전조 뒤 말풍선 한 번. 표시만(의심은 콘 규칙 그대로) */
-  private syncLeadSneak(dt: number): void {
-    const sc = this.sim.content.scenario;
-    if (!sc || sc.mode !== 'leadSneak' || this.sim.phase !== 'leave') return;
-    const p = this.sim.floor.player;
-    for (const id of sc.subordinates) {
-      const left = this.subSay.get(id);
-      if (left !== undefined && left < 0) continue;
-      const n = this.sim.floor.findNpc((x) => x.def.id === id);
-      if (!n || !this.sim.floor.isOnScreen(n)) continue;
-      const near = Math.hypot(n.x - p.x, n.y - p.y) <= (n.def.cone?.range ?? 2) + 1;
-      if (left === undefined) { if (near) this.subSay.set(id, sc.tellSec); continue; }
-      const l2 = left - dt;
-      if (l2 > 0) { this.subSay.set(id, l2); continue; }
-      this.subSay.set(id, -1);
-      const str = getStrings();
-      if (str.has(sc.lineKey)) this.npcSay(n, str.t(sc.lineKey), 1.6);
-    }
   }
 
   private onDayEvent(e: DayEvent): void {
@@ -870,8 +851,6 @@ export class GameScene extends Phaser.Scene {
   /** T-312 연출(인트로·결과). 'wait' = 변형 고르는 중(판 진행 멈춤) */
   private cine: CinePlayer | 'wait' | null = null;
   private outroDone = false;
-  /** T-312 몰래 퇴근하는 날 팀원 말풍선(전조 → 한 번) */
-  private subSay = new Map<string, number>();
   private playerKey = 'player';
   private followerSay = 0;
   private followerBubble!: UIText;
@@ -1901,31 +1880,39 @@ export class GameScene extends Phaser.Scene {
         ...extra,
         this.handSettingLine(),
       ].filter((l) => l !== '');
-      // BUG-069: 칭호 띠(패널 위 끝에 걸침)가 화면 위로 잘리지 않게, 아래 월급·버튼 3줄(약 116px, 두 줄 버튼 포함)도 화면 안에
-      const bottom = this.panel(lines.join('\n'), LOGICAL_HEIGHT * 0.32, 96, { minTop: titleName ? this.ribbonOverhang() + 1 : 2, below: 116 });
+      // BUG-069: 칭호 띠(패널 위 끝에 걸침)가 화면 위로 잘리지 않게, 아래 월급·광고·버튼 2줄(RESULT_BELOW_PX, 두 줄 버튼 포함)도 화면 안에
+      const bottom = this.panel(lines.join('\n'), LOGICAL_HEIGHT * 0.32, 96, { minTop: titleName ? this.ribbonOverhang() + 1 : 2, below: RESULT_BELOW_PX });
       this.placeTitleRibbon(titleName);
       const sal = addPixelText(this, 0, 0, str.t('result.salary', { n: this.salaryNow() }), { role: 'body', color: color('outline') }).setScrollFactor(0).setDepth(OV + 1);
       placeText(sal, LOGICAL_WIDTH / 2, bottom + 10, 0.5, 0.5);
       this.ovObjects.push(sal);
       this.salaryText = sal;
       const adY = bottom + 20;
-      const nav = adY + 30;
+      // T-322(BUG-069): 광고 버튼(두 줄 문구 가능, 높이 약 32) 자리를 두고, 줄마다 실제 버튼 높이대로 쌓는다(두 줄 '다음 날 출근' 겹침 방지)
+      const nav = adY + RESULT_AD_ROW_PX + 4;
       const half = Math.floor((LOGICAL_WIDTH - 44 - 6) / 2);
       const nextOk = res.progress.unlockedDay >= this.day + 1;
+      const rowBottom = (from: number) => Math.max(0, ...this.buttons.slice(from).map((b) => b.b.y + b.b.h));
       // T-263: 결과 공유(보상 없음)는 첫 줄 오른쪽 절반. 다음 날이 막혀 있으면 [다시 하기][출근부] 아래 줄 전체(줄 수는 그대로 2줄)
       if (V.flags.stages) {
+        let ry = nav;
         if (nextOk) {
+          const n0 = this.buttons.length;
           this.addButtonAt(22, nav, half, str.t('ui.next_day'), () => { void this.finishDay('next'); });
           this.addShareButton(22 + half + 6, nav, half, titleName);
+          ry = rowBottom(n0) + 6;
         }
-        const ry = nextOk ? nav + 32 : nav;
+        const n1 = this.buttons.length;
         this.addButtonAt(22, ry, half, str.t('result.replay'), () => { void this.finishDay('replay'); });
         this.addButtonAt(22 + half + 6, ry, half, str.t('result.to_select'), () => { void this.finishDay('select'); });
-        if (!nextOk) this.addShareButton(22, nav + 32, LOGICAL_WIDTH - 44, titleName);
+        if (!nextOk) this.addShareButton(22, rowBottom(n1) + 6, LOGICAL_WIDTH - 44, titleName);
       } else {
         this.addButtonAt(22, nav, half, str.t(r.stars >= 1 ? 'ui.next_day' : 'ui.retry'), () => { void this.finishDay(r.stars >= 1 ? 'next' : 'replay'); });
         this.addShareButton(22 + half + 6, nav, half, titleName);
       }
+      // 패널 배경을 마지막 버튼 아래까지(BUG-069)
+      const lp = this.lastPanel;
+      if (lp) lp.setSize(lp.width, Math.max(lp.height, Math.ceil(rowBottom(0) + 6 - lp.y)));
       this.mountSocial();
       // 보상형 버튼은 하나만: 야근 결과 = 야식(아이템 해금 뒤), 아니면 월급 2배. 팝업 자동 제안 없음(버튼만)
       const snack = r.outcome === 'overtime' && V.flags.items && this.day >= V.items.unlockDay && (await this.canNightSnack());

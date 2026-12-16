@@ -139,10 +139,43 @@ function coneFrom(tables: Tables, path: string): ConeDef {
   return { range: num(c['range'], 5), halfAngleDeg: num(c['halfAngleDeg'], 30) };
 }
 
-export function crackdownDefOf(tables: Tables): CrackdownDef | null {
+/**
+ * T-323(D-225) 공정성 가드: byRank로 덮어쓸 수 없는 값(블록 → 키). 전조 ≥ 0.4초·페이크 상한은 읽을 때 따로 묶는다(MIN_TELL_SEC·FAKE_CAP_MAX)
+ */
+export const BYRANK_GUARDED: Readonly<Record<string, readonly string[]>> = {
+  catch: ['offscreenNoGain', 'stoppedIsDisguised'],
+  fake: ['capChance', 'noConsecutiveSameMember'],
+};
+
+/**
+ * crackdown.byRank[rankId] 적용: 같은 이름 블록을 객체면 얕은 병합, 아니면 교체. '_' 키·byRank 자신·가드 값은 무시(warn)
+ */
+export function crackdownRawFor(tables: Tables, rankId: string | null, warn: { push(m: string): void } = { push: () => {} }): O | null {
   const s = scenarioTable(tables);
   if (!s) return null;
-  const c = obj(s['crackdown']);
+  const base = obj(s['crackdown']);
+  const ov = rankId ? obj(obj(base['byRank'])[rankId]) : {};
+  const out: O = { ...base };
+  for (const [k, v] of Object.entries(ov)) {
+    if (k.startsWith('_') || k === 'byRank') continue;
+    const guard = BYRANK_GUARDED[k];
+    if (isObj(v) && isObj(out[k])) {
+      const merged: O = { ...(out[k] as O) };
+      for (const [kk, vv] of Object.entries(v)) {
+        if (kk.startsWith('_')) continue;
+        if (guard?.includes(kk)) { warn.push(`crackdown.byRank.${rankId}.${k}.${kk}: 공정성 가드 값이라 무시`); continue; }
+        merged[kk] = vv;
+      }
+      out[k] = merged;
+    } else if (guard) warn.push(`crackdown.byRank.${rankId}.${k}: 가드 값이 있는 블록은 통째로 바꿀 수 없음(얕은 병합만)`);
+    else out[k] = v;
+  }
+  return out;
+}
+
+export function crackdownDefOf(tables: Tables, rankId: string | null = null, warn?: { push(m: string): void }): CrackdownDef | null {
+  const c = crackdownRawFor(tables, rankId, warn);
+  if (!c) return null;
   const w = obj(c['window']);
   const fk = obj(c['fake']), ct = obj(c['catch']), co = obj(c['cough']), bl = obj(c['block']), wk = obj(c['work']);
   const acts: CrackActDef[] = arr(c['acts']).map(obj).filter((a) => typeof a['id'] === 'string').map((a) => {
@@ -236,8 +269,9 @@ export function crackMemberSprites(skins: RenderSkins | undefined, n: number): s
  * 팀원 자리: player_seat → accomplice_seat → snitch_seat → 그 밖의 의자(내 자리에서 가까운 순, 팀장·임원 자리 제외)
  */
 export function buildCrackdown(tables: Tables, c: DayContent, warn: { push(m: string): void } = { push: () => {} }, seedOverride?: string): CrackdownContent | null {
-  const def = crackdownDefOf(tables);
+  const def = crackdownDefOf(tables, c.rankId, warn);
   if (!def) return null;
+  const raw = obj(scenarioTable(tables)?.['crackdown']);
   const lv = c.floor.level;
   const grid: GridMap = buildGridMap(lv.rows, lv.legend);
   const sp = (k: string) => c.spots[k];
@@ -271,6 +305,21 @@ export function buildCrackdown(tables: Tables, c: DayContent, warn: { push(m: st
   }
   if (members.length < n) warn.push(`crackdown: 팀원 자리 ${members.length}/${n}`);
   if (members.length === 0) return null;
+  // T-323(D-225) startRule 'teamExit': '첫 팀원 자리 → 로비' 최단 경로 위, 모든 팀원 자리와 체비셰프 거리 exitGapTiles 이상인 첫 칸.
+  // 시선 = 팀원 자리 평균 쪽(큰 축, 같으면 세로). 없으면 tl_seat(기존)
+  let pStart = start, pLook: Dir = tlLook;
+  if (str(raw['startRule'], 'tl_seat') === 'teamExit') {
+    const gap = Math.max(0, num(raw['exitGapTiles'], 3));
+    const route = findPath(grid, members[0]!.seat, lobby);
+    const far = (t: Tile) => members.every((m) => Math.max(Math.abs(m.seat.x - t.x), Math.abs(m.seat.y - t.y)) >= gap);
+    const cand = route?.find((t) => isWalkable(grid, t.x, t.y) && far(t));
+    if (cand) {
+      pStart = cand;
+      const dx = members.reduce((a, m) => a + m.seat.x, 0) / members.length - cand.x;
+      const dy = members.reduce((a, m) => a + m.seat.y, 0) / members.length - cand.y;
+      pLook = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+    } else warn.push('crackdown.startRule teamExit: 맞는 칸 없음 → tl_seat');
+  }
   let coffee: Tile | null = null;
   for (const k of ['coffee_use', 'tour_pantry', 'cafe_use', 'tour_water']) {
     const s = sp(k);
@@ -283,7 +332,7 @@ export function buildCrackdown(tables: Tables, c: DayContent, warn: { push(m: st
     seed: seedOverride ?? def.seed.replace('{day}', String(c.day)),
     rows: lv.rows, legend: lv.legend, fixedStepSec: r.fixedStepSec,
     introSec: c.introSec, dayPhaseSec: c.dayPhaseSec,
-    playerStart: start, playerFacing: tlLook,
+    playerStart: pStart, playerFacing: pLook,
     members, lobby, coffee, camera: c.camera,
     manual: {
       speedTilesPerSec: r.playerSpeedTilesPerSec, firstTileCommit: d.firstTileCommit !== false,
@@ -302,6 +351,34 @@ export interface LeadSneakInfo {
   readonly subordinates: readonly string[];
   readonly lineKey: string;
   readonly tellSec: number;
+  /** T-323(D-225) 퇴근 단계 배웅 힐끔(없거나 꺼지면 null). 판정은 DaySim.farewellStep(헤드리스 동일) */
+  readonly farewell: FarewellGlanceDef | null;
+}
+
+export interface FarewellGlanceDef {
+  /** 화면 안(onScreenOnly) 팀원과 거리(타일, 유클리드) ≤ 이 값이면 발동 */
+  readonly triggerRangeTiles: number;
+  readonly onScreenOnly: boolean;
+  /** 전조(≥ 0.4초, 공정성 가드) */
+  readonly tellSec: number;
+  readonly lookSec: number;
+  readonly oncePerSubordinate: boolean;
+  readonly tellLineKey: string | null;
+  readonly afterLineKey: string | null;
+}
+
+function farewellOf(v: unknown): FarewellGlanceDef | null {
+  const f = obj(v);
+  if (!isObj(v) || f['enabled'] === false || str(f['phase'], 'leave') !== 'leave') return null;
+  return {
+    triggerRangeTiles: Math.max(0, num(f['triggerRangeTiles'], 3)),
+    onScreenOnly: f['onScreenOnly'] !== false,
+    tellSec: Math.max(MIN_TELL_SEC, num(f['tellSec'], 0.6)),
+    lookSec: Math.max(0, num(f['lookSec'], 0.8)),
+    oncePerSubordinate: f['oncePerSubordinate'] !== false,
+    tellLineKey: typeof f['tellLineKey'] === 'string' ? f['tellLineKey'] : null,
+    afterLineKey: typeof f['afterLineKey'] === 'string' ? f['afterLineKey'] : null,
+  };
 }
 
 /**
@@ -324,5 +401,5 @@ export function applyLeadSneak(tables: Tables, c: DayContent): { content: DayCon
   const actors = tlInfo && up ? { ...c.actors, team_lead: { ...tlInfo, nameKey: up.nameKey, ...(up.spriteKey ? { spriteKey: up.spriteKey } : {}) } } : c.actors;
   const level = { ...c.floor.level, npcs: c.floor.level.npcs.map((n) => (ids.includes(n.id) ? background.find((b) => b.npc.id === n.id)!.npc : n)) };
   const content: DayContent = { ...c, background, actors, floor: { ...c.floor, level }, ...(skins ? { skins } : {}) };
-  return { content, info: { mode: 'leadSneak', subordinates: ids, lineKey: str(sub['lineKey'], 'lead.sub_line'), tellSec: Math.max(MIN_TELL_SEC, num(sub['tellSec'], 0.5)) } };
+  return { content, info: { mode: 'leadSneak', subordinates: ids, lineKey: str(sub['lineKey'], 'lead.sub_line'), tellSec: Math.max(MIN_TELL_SEC, num(sub['tellSec'], 0.5)), farewell: ids.length > 0 ? farewellOf(sub['farewellGlance']) : null } };
 }
