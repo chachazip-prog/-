@@ -60,7 +60,7 @@
 | 조작 | 입력 | 효과 | 📐 근거 |
 |---|---|---|---|
 | 이동 | 패드 | 3.0칸/초(기존 그대로) | |
-| 보기(시선) | 마지막 이동 방향을 바라봄. 멈추면 그 방향 유지 | 플레이어에게 **팀장 콘(5칸·30°, 가림 반영)**이 생기고 화면에 그려짐 | 기존 팀장 콘을 그대로 써서 '그동안 나를 보던 시선'을 체험 |
+| 보기(시선) | 마지막 이동 방향을 바라봄. 멈추면 그 방향 유지 | 플레이어에게 **짧은 콘(2칸·25°, 가림 반영, 걷는 동료 콘 재사용)**이 생기고 화면에 그려짐(T-317) | 팀장 콘(5칸)은 자리에서 팀 전체를 덮어 아무 일도 안 일어났음. 짧은 콘이라 걸어가서 챙겨야 보임 = 가만히 있으면 손해 |
 | 헛기침 | 행동 버튼 | 반경 4칸 안 팀원이 0.4초 뒤 1.5초 동안 그 자리에서 멈춤. 쿨다운 6초. 전조 '흠흠' 말풍선 + `sfx_cough` | 기존 공범 헛기침 재사용. 쿨다운으로 연타 방지 |
 | 길 막기 | 이동으로 통로 칸에 서기 | 팀원은 플레이어를 통과하지 못하고 돌아가거나(경로 +) 2초 기다린 뒤 자리로 돌아감 | 기존 `playerPassesThreatNpc: false`와 대칭 |
 
@@ -68,7 +68,7 @@
 
 | 규칙 | 내용 |
 |---|---|
-| 들킴 게이지 | 팀원마다 0~1. 행동 중(걷기·땡땡이)에 플레이어 콘 안이면 초당 0.9 오름(= 기존 이동 0.45 × 2, 1.1초면 들킴) |
+| 들킴 게이지 | 팀원마다 0~1. 행동 중(걷기·땡땡이)에 플레이어 콘 안이면 초당 2.75 오름(0.36초면 들킴, T-317). 위장 중에는 오르지 않고 남아 있으므로 반응이 빠른 팀원도 두 번 보면 잡힘 |
 | 정지 = 위장 | 팀원이 멈춰 위장 자세(서류 보기)면 0/초. 팀원은 플레이어가 고개를 돌리면 **반응 시간 뒤 멈춤**. 반응 시간은 팀원별 0.25~0.55초(시드). 사람의 반응과 비슷한 범위라 '빠르게 돌아보면 잡힌다'가 성립 |
 | 전조 | 팀원의 행동 시작 전조 ≥ 0.4초(위 표). 화면 밖에서 시작하는 행동은 가장자리 화살표가 0.4초 이상 먼저 뜸 |
 | 화면 밖 | 화면 밖 팀원의 게이지는 오르지 않음 |
@@ -83,7 +83,7 @@
 | ★0 '마감은 내일 같이' | 업무 게이지 < 0.6 |
 | ★1 '반쯤 마감' | 업무 게이지 ≥ 0.6 |
 | ★2 '마감 성공' | 업무 게이지 ≥ 1.0 |
-| ★3 '완벽한 마감' | 업무 게이지 ≥ 1.0 + 17:48에 모두 자리('함께 마감') + 헛기침 3회 이하 |
+| ★3 '완벽한 마감' | 업무 게이지 ≥ 1.15(T-317) + 17:48에 모두 자리('함께 마감') + 헛기침 3회 이하 |
 | 마감 점수(땡땡이 점수 칸에 기록) | 업무 게이지 0.1당 +40(1.0에서 멈춤, 최대 400) + 1.0 달성 +200 + 함께 마감 +150 + 페이크에 헛기침 안 쓴 행동 1건 +20. **들킴·막기 건수는 점수 없음**(D-220). 📐 과장 3명 보통 600~790점으로 땡땡이 점수(600~900)와 같은 범위. 자리 비움 팀원은 게이지를 0으로 만들 뿐 직접 감점 없음 |
 
 - 판정 결과 이름은 결과 화면에만 쓰고, 성공 여부는 별로 통일합니다(승진·도감·칭호가 별을 읽음).
@@ -98,6 +98,18 @@
 | 판 길이 | 40~55초(근무 구간 + 연출 제외) |
 | 아무것도 안 하는 봇(자리 고정) ★2 이상 | ≤ 15%(조작이 의미 있음) |
 | 차장 이상(4명) | ★2 이상 45~65% |
+
+### 2-7. T-317 측정 결과(scratchpad, `game/src/dev/crackdownRun.ts`, 28~64일 13일 + 65·67일, 시드 12개)
+
+| 봇 | 전(T-311 값) | 후(T-317 값) | 목표 |
+|---|---|---|---|
+| 마감 봇 ★2 이상 | 38.3% | 62.8% | 55~75% |
+| 마감 봇 ★3 | 16.7% | 25.6% | 15~30% |
+| 자리 고정 봇 ★2 이상 | 83.3% | 7.8% (★1 고정, 업무 0.85) | ≤ 15% |
+| 마감 봇 평균 점수 | 483 | 565 | (자리 고정 354) |
+
+- 직급별 마감 봇 ★2 이상: 과장 53%·차장 81%·부장 69%·임원 38%(4명). 과장·임원은 목표 아래쪽이라 QA 정식 측정에서 다시 봅니다.
+- 원인과 처방: 팀장 콘이 자리에서 팀을 덮어 행동이 시작되지 않았고(시선 없을 때만 시작), 들킴 속도가 느려 오래 볼수록 위장만 이어졌습니다. 콘을 짧게 해 돌아다녀야 보이게 하고, 들킴을 빠르게 해 '보면 잡힌다'를 살렸습니다. 공정성 가드(전조 ≥ 0.4초·화면 밖 무판정·멈춤 = 위장·페이크 ≤ 0.3)는 그대로이고 smoke:scenario 불변식 전부 통과입니다.
 
 ## 3. 몰래 퇴근하는 날 (`leadSneak`)
 
@@ -166,12 +178,12 @@ interface ScenarioTable {
     acts: { id: 'away'|'coffee'|'phone'; tellSec: number; tellVisual: string; speedTilesPerSec?: number; staySec?: number; returnToSeat?: boolean; tellKey: string }[]; // D-220 leave→away, D-221 away staySec 5·returnToSeat
     fake: { chance: 0.2; capChance: 0.3; noConsecutiveSameMember: true };
     reactSecRange: [0.25, 0.55];
-    catch: { gainPerSecInCone: 0.9; offscreenNoGain: true; stoppedIsDisguised: true; cooldownAfterCatchSec: 6; lineKeys: string[] };
-    playerCone: { copyFrom: 'bosses.team_lead.sim.cone' };
+    catch: { gainPerSecInCone: 2.75;   /* T-317 0.9 → 2.75 */ offscreenNoGain: true; stoppedIsDisguised: true; cooldownAfterCatchSec: 6; lineKeys: string[] };
+    playerCone: { copyFrom: 'npcs.walkerV5.cone' };   // T-317: 팀장 콘 → 걷는 동료 콘(2칸·25°)
     cough: { radiusTiles: 4; tellSec: 0.4; freezeSec: 1.5; cooldownSec: 6; sfx: 'sfx_cough'; buttonKey: string; lineKey: string };
     block: { waitSec: 2; thenReturnToSeat: true; lineKey: string };
     work: { sitShareForFull: 0.75; labelKey: string };
-    stars: { s1NeedWork: 0.6; s2NeedWork: 1.0; s3NeedWork: 1.0; s3AllTogether: true; s3MaxCoughs: 3 };   // D-220 재구성
+    stars: { s1NeedWork: 0.6; s2NeedWork: 1.0; s3NeedWork: 1.15 /* T-317 */; s3AllTogether: true; s3MaxCoughs: 3 };   // D-220 재구성
     points: { workPerTenth: 40; workDone: 200; togetherAll: 150; ignoredFake: 20 };            // D-220 재구성(catch·blockReturn·remainingMember 삭제)
     ui: { modeKey; modeSubKey; scoreLabelKey; escapedKey; lockedKey; shareKey; resultKeys: string[4] };   // 문구 키
     titles: { quiet_leader: { needStars: 3; count: 3 }; team_first: { rule: 'allTogether'; count: 5 } };
@@ -193,6 +205,10 @@ interface ScenarioTable {
 | `crackdown.titles` | 없음(§4 표에만) | 추가(`team_first.rule = 'allTogether'`) |
 | `crackdown.ui.shareKey`·`modeSubKey` | 없음 | 추가(`crack.share`, `crack.mode.sub`) |
 | 문구 키 | `crack.tell.leave` | `crack.tell.away` |
+| `crackdown.playerCone.copyFrom` (T-317) | `bosses.team_lead.sim.cone`(5칸·30°) | `npcs.walkerV5.cone`(2칸·25°) |
+| `crackdown.catch.gainPerSecInCone` (T-317) | 0.9 | 2.75 |
+| `crackdown.stars.s3NeedWork` (T-317) | 1.0 | 1.15 |
+| `scenario.enabled`·`cinematics.enabled` (T-317) | false | true |
 | `crackdown.acts[away]` (D-221, T-316) | 로비 도착 후 마감까지 없음 | `staySec 5`·`returnToSeat true` 추가: 로비 5초 뒤 자기 자리 복귀 |
 | 판정 | 탈출 수로 별 결정 | 업무 게이지로 별 결정. '함께 마감' = 17:48에 팀원 모두 자리 + 업무 ≥ 1.0 |
 

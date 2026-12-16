@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "_comment": "T-311(REQ-043, D-218·D-219) 스테이지 인트로·결과 연출. 사양 design/stage-cinematics-spec.md(§6 초안 필드 그대로). 🔧 개발 구현 중. 판정·시계와 무관한 연출만. 동영상 파일 없음, 장면은 기존 층·스프라이트 + 사양 §5 새 그림",
-  "enabled": false,
+  "enabled": true,
   "skip": {
     "tapAnywhere": true,
     "ignoreFirstSec": 0.2
