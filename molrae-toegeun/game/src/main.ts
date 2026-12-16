@@ -26,6 +26,7 @@ import { patchTouchCancel } from './input/touchCancelPatch';
 import { cloudStartBackground, cloudStartupLocal } from './cloud';
 import { liveStartupLocal } from './live';
 import { debugParam } from './config/debugQuery';
+import { awaitFirstStorage } from './boot/stallNotice';
 
 const PARENT_ID = 'game';
 
@@ -33,6 +34,8 @@ async function start(): Promise<void> {
   // 광고 단위 ID는 콘솔 발급 후 주입 (현재 비어 있음 → 토스 환경에서도 광고는 not_loaded)
   const platform = await initPlatform({});
   console.info(`[platform] ${platform.name}`);
+  // T-331(D-228): Storage 첫 응답 확인(읽기만). 약 8초 안에 안 오면 '연결 중' 안내 + [다시 시도], 오면 그대로 부팅 계속
+  await awaitFirstStorage(platform.storage.getItem('mt.progress.v1'));
   // T-216(D-182): 서버 기능(기본 꺼짐). 받아 둔 원격 설정·미룬 복원만 기기 Storage에서 적용(네트워크 기다림 없음)
   await cloudStartupLocal().catch(() => null);
   // T-271: 받아 둔 오늘의 변형 id(원격 킬 스위치 적용 뒤에 읽음). 꺼져 있으면 아무것도 안 함

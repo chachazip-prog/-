@@ -954,6 +954,8 @@
     "settings.cine.full": "전체",
     "settings.cine.short": "짧게",
     "settings.cine.off": "끔",
+    "boot.stall": "연결 중이에요… 잠시 후 다시 시도해 주세요",
+    "boot.retry": "다시 시도",
     "cine.in.first.badge": "사원증 목걸이 장착. 오늘부터 회사원",
     "cine.in.promo.plate": "명패가 바뀌었다. 책임도 바뀌었다",
     "cine.in.promo.clap": "\"축하해요! (오늘도 칼퇴하실 거죠?)\"",
