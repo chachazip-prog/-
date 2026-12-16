@@ -851,8 +851,27 @@
             "gte": 2
           }
         ]
+      },
+      {
+        "id": "quiet_leader",
+        "nameKey": "title.quiet_leader.name",
+        "descKey": "title.quiet_leader.desc",
+        "priority": 38,
+        "when": [],
+        "source": "scenario.crackdown.titles.quiet_leader",
+        "_note": "T-334(D-223 백로그): 마감 챙기는 날 칭호. when 비움 = 하루 판정(earnedTitles)에서 안 나옴. 조건은 source(scenario.json crackdown.titles.quiet_leader: ★3 3회) 누적으로 개발이 해금. 게임 안 표시만, 아이템·재화 없음"
+      },
+      {
+        "id": "team_first",
+        "nameKey": "title.team_first.name",
+        "descKey": "title.team_first.desc",
+        "priority": 36,
+        "when": [],
+        "source": "scenario.crackdown.titles.team_first",
+        "_note": "T-334(D-220 '함께 마감' 기준): scenario.json crackdown.titles.team_first(rule allTogether = 17:48에 팀원 모두 자리 + 업무 ≥ ★3 기준, 5회) 누적으로 해금. 붙잡은·막은 건수와 무관"
       }
-    ]
+    ],
+    "_t334Note": "T-334: 22 → 24종. source 있는 칭호는 날 통계(when)가 아니라 다른 표의 누적 조건으로 해금(도감·결과 리본 표시는 같음)"
   },
   "combo": {
     "enabled": true,

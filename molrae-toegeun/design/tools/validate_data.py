@@ -1851,9 +1851,29 @@ if _fun_on(ti_):
     ids_ = [t_.get("id") for t_ in lst_]
     if len(ids_) != len(set(ids_)):
         err("fun.titles.list: id 중복")
-    if len(lst_) != 22:
-        err(f"fun.titles.list: {len(lst_)}종(기획 20종 + T-206 2종 = 22종, fun-1st.md §4-2)")
+    if len(lst_) != 24:
+        err(f"fun.titles.list: {len(lst_)}종(기획 20종 + T-206 2종 + T-334 마감 날 2종 = 24종)")
     for t_ in lst_:
+        if t_.get("source"):  # T-334: 다른 표의 누적 조건으로 해금(when 비움, 설명 숫자 = 그 조건 값)
+            src_ = t_["source"].split(".")
+            sv_ = T.get(src_[0], {})
+            for k_ in src_[1:]:
+                sv_ = sv_.get(k_, {}) if isinstance(sv_, dict) else {}
+            if not sv_ or t_.get("when"):
+                err(f"fun.titles.{t_.get('id')}: source '{t_['source']}' 없음 또는 when이 비어 있지 않음")
+            _fun_text_ok(t_.get("nameKey", ""))
+            _fun_text_ok(t_.get("descKey", ""))
+            dsc_ = S.get(t_.get("descKey", ""), "")
+            for w_ in ("단속", "지켰", "하나만 더", "막은", "붙잡"):  # D-220 톤(마감 날 칭호)
+                if w_ in dsc_ + S.get(t_.get("nameKey", ""), ""):
+                    err(f"fun.titles.{t_.get('id')}: 금칙어 '{w_}'(D-220)")
+            vals_ = {fmt_num(v_) for v_ in sv_.values() if isinstance(v_, (int, float)) and not isinstance(v_, bool)}
+            for num_ in re.findall(r"\d+(?:\.\d+)?", dsc_):
+                if num_ not in vals_:
+                    err(f"strings.{t_.get('descKey')}: 숫자 {num_}이 source 조건 값({sorted(vals_)})에 없음")
+            if len(S.get(t_.get("nameKey", ""), "")) > 6:
+                err(f"strings.{t_.get('nameKey')}: 칭호 이름 6자 초과(리본 88px)")
+            continue
         _conds_ok(f"fun.titles.{t_.get('id')}", t_.get("when", []))
         _fun_text_ok(t_.get("nameKey", ""))
         if t_.get("descKey"):

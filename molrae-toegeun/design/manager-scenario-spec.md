@@ -171,7 +171,7 @@
 | 일차·승진 | 단속하는 날도 하루로 셈. 별 0~3을 그대로 승진 별(`starsToPromote`·`maxStars`)에 더함. maxStars 계산 불변(하루 최대 3) |
 | 리더보드 | 커리어 점수 = 날짜별 최고 점수 합(D-146)에서, 단속하는 날 점수도 그날의 점수로 들어감. 같은 날 반복은 같은 모드끼리 비교 |
 | 월급 | `rank.salaryBase × starMultiplier[별] + floor(점수 / 10)`(기존 식) |
-| 도감·칭호 | 마감 챙기는 날 칭호 2종(`title.quiet_leader` ★3 3회, `title.team_first` '함께 마감' 5회, D-220). 게임 안 표시만, 아이템·재화 지급 없음 |
+| 도감·칭호 | 마감 챙기는 날 칭호 2종(`title.quiet_leader` '조용한 리더' ★3 3회, `title.team_first` '함께 마감' 5회, D-220). T-334: `fun.titles.list`에 `when: []` + `source: 'scenario.crackdown.titles.*'`로 추가(도감 24종). 하루 판정(earnedTitles)에는 안 걸리고, 마감 날 누적 횟수로 해금. 게임 안 표시만, 아이템·재화 지급 없음 |
 | 이어하기·광고 | 단속하는 날은 이어하기 없음. 결과 화면 월급 2배 광고는 기존 규칙 그대로(결과에 따른 토스포인트 없음) |
 | 공유 카드 | "오늘 마감, 같이 끝냈다"(`crack.share`, D-220) 한 줄. 인원·이름·성별 변수 없음 |
 
