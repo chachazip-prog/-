@@ -6,7 +6,7 @@ import { debugParam } from '../config/debugQuery';
 
 const PREFIX = 'mt-mock:';
 
-class MockStorage implements StorageAdapter {
+export class MockStorage implements StorageAdapter {
   private mem = new Map<string, string>();
   private ls(): Storage | null {
     try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch { return null; }

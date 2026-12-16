@@ -9,7 +9,8 @@ let current: Platform | null = null;
 /**
  * 플랫폼 선택:
  * - VITE_PLATFORM=mock → 항상 mock (dev 서버 기본값, .env 없을 때 dev에서 mock)
- * - VITE_PLATFORM=toss 또는 production 빌드 → 토스 SDK 어댑터를 동적 로드, 실패 시 mock으로 폴백
+ * - VITE_PLATFORM=toss 또는 production 빌드 + 토스 브리지 → 토스 SDK 어댑터를 동적 로드. 실패하면 오프라인 플랫폼(T-330, 광고·결제·리더보드 사용 불가)
+ * - 토스 밖(브리지 없음) production 빌드 = 웹 미리보기 → mock
  * - URL ?platform=mock / ?ads=off 로 로컬에서 강제·광고 미지원 시뮬레이션(T-329: 개발 서버·VITE_DEBUG_QUERY=1 빌드만)
  */
 export async function initPlatform(units: AdUnitConfig = {}): Promise<Platform> {
@@ -26,9 +27,14 @@ export async function initPlatform(units: AdUnitConfig = {}): Promise<Platform> 
       current = createTossPlatform(units);
       return current;
     } catch (e) {
-      console.warn('[platform] 토스 SDK 로드 실패 → mock 사용', e);
+      // T-330: 토스 환경(브리지 있음·toss 강제 빌드)에서 SDK 실패 = 광고 보상·결제·리더보드·공유 '사용 불가'(mock 성공 흉내 금지). 게임·기기 저장은 계속
+      console.warn('[platform] 토스 SDK 로드 실패 → 오프라인(광고·결제·리더보드 사용 불가)', e);
+      const { createOfflineTossPlatform } = await import('./offline');
+      current = createOfflineTossPlatform();
+      return current;
     }
   }
+  // 여기부터 mock: 개발 서버, VITE_PLATFORM=mock 빌드, 토스 밖 웹 미리보기(브리지 없음)만
   const ar = params.get('adResult');
   current = createMockPlatform({ adsSupported: params.get('ads') !== 'off', ...(ar === 'dismiss' || ar === 'fail' ? { adResult: ar } : {}), iapResult: params.get('iapResult') });
   return current;
