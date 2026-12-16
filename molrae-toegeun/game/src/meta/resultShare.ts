@@ -43,3 +43,8 @@ export function buildResultShare(str: Str, x: ResultShareInput, link: string | n
   ];
   return lines.filter((l) => l !== '').join('\n');
 }
+
+/** T-318 마감 챙기는 날 공유: crackdown.ui.shareKey 한 줄 + 링크(인원·이름·성별 변수 없음, manager-scenario-spec §2 공유 카드) */
+export function buildCrackShare(str: Str, shareKey: string, link: string | null): string {
+  return [str.has(shareKey) ? str.t(shareKey) : '', link ?? ''].filter((l) => l !== '').join('\n');
+}

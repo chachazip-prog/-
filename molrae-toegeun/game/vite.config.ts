@@ -132,9 +132,28 @@ const PHASER_FLAGS: Record<string, boolean> = {
  *  - 기본 파이프라인 중 Rope·Light2D·PointLight: 로프·포인트라이트 오브젝트·조명(lights)을 쓰지 않으므로 등록 목록에서 뺀다(셰이더 컴파일도 줄어듦).
  *  새로 preFX/postFX·setPipeline('Light2D')·Rope·PointLight를 쓰면 이 목록을 되돌려야 한다(없으면 프로덕션에서만 실패).
  */
+const CAMERA_FX_STUB = `function E(c){this.camera=c;this.isRunning=false;this.isComplete=false;}
+E.prototype.start=function(){throw new Error('카메라 효과 제외됨');};
+E.prototype.reset=E.prototype.update=E.prototype.preRender=E.prototype.postRenderCanvas=E.prototype.postRenderWebGL=E.prototype.effectComplete=function(){return false;};
+E.prototype.destroy=function(){this.camera=null;};
+module.exports={Fade:E,Flash:E,Pan:E,RotateTo:E,Shake:E,Zoom:E};`;
 const PHASER_STUBS: Record<string, string> = {
   'fx/index.js': 'module.exports = {};',
   'renderer/webgl/pipelines/fx/index.js': 'module.exports = {};',
+  // T-318: 카메라 효과(fade·flash·shake·pan·rotateTo·zoom)를 쓰지 않음 → Camera가 만들고 매 프레임 부르는 메서드만 가진 빈 효과(isRunning 항상 false)
+  'cameras/2d/effects/index.js': CAMERA_FX_STUB,
+  // T-318: 마스크(setMask·createBitmapMask·createGeometryMask) 미사용 → 마스크 클래스(Mask 컴포넌트에서만 참조)와 BitmapMask 파이프라인 제외
+  'display/mask/BitmapMask.js': "module.exports = function () { throw new Error('BitmapMask 제외됨'); };",
+  'display/mask/GeometryMask.js': "module.exports = function () { throw new Error('GeometryMask 제외됨'); };",
+  // T-318: 비트맵 폰트는 bitmapFonts.ts가 직접 캐시에 등록 → BitmapText의 정적 파서 2개(XML·아틀라스) 미사용
+  'gameobjects/bitmaptext/ParseXMLBitmapFont.js': "module.exports = function () { throw new Error('ParseXMLBitmapFont 제외됨'); };",
+  'gameobjects/bitmaptext/ParseFromAtlas.js': "module.exports = function () { throw new Error('ParseFromAtlas 제외됨'); };",
+  // T-318: 스프라이트시트(load.spritesheet·addSpriteSheet*) 미사용(JSON 아틀라스만)
+  'textures/parsers/SpriteSheet.js': "module.exports = function () { throw new Error('SpriteSheet 제외됨'); };",
+  'textures/parsers/SpriteSheetFromAtlas.js': "module.exports = function () { throw new Error('SpriteSheetFromAtlas 제외됨'); };",
+  // T-318: math/index.js(Math 전체 색인: 이징·보간·퍼지·각도 등)는 core/Config.js(RND 생성)와 GetAdvancedValue(RND 사용)만 require한다.
+  //  둘이 쓰는 RandomDataGenerator·RND만 남긴다(게임 코드의 Phaser.Math는 phaser-custom.js가 개별 모듈로 따로 내보냄)
+  'math/index.js': "module.exports = { RandomDataGenerator: require('./random-data-generator/RandomDataGenerator'), RND: null };",
   // T-312: PathFollower 게임 오브젝트(커브·경로)를 안 쓰므로 그 믹스인도 빈 객체로(Components 색인에서만 참조)
   'gameobjects/components/PathFollower.js': 'module.exports = {};',
   // T-312: 압축 텍스처(KTX·PVR)·XML 아틀라스·Unity 아틀라스 파서는 TextureManager의 해당 add 메서드에서만 쓰인다(게임은 JSON 아틀라스·이미지만 로드)
@@ -145,6 +164,7 @@ const PHASER_STUBS: Record<string, string> = {
   'renderer/webgl/pipelines/FXPipeline.js': "module.exports = function () { throw new Error('FXPipeline 제외됨(disablePreFX)'); };",
 };
 const PIPELINE_DROP_RE = /^\s*(var (LightPipeline|PointLightPipeline|RopePipeline) = require\([^)]*\);|\[ CONST\.(ROPE_PIPELINE, RopePipeline|LIGHT_PIPELINE, LightPipeline|POINTLIGHT_PIPELINE, PointLightPipeline) \],)\s*$/gm;
+const BITMAPMASK_DROP_RE = /^\s*(var BitmapMaskPipeline = require\([^)]*\);|\[ CONST\.BITMAPMASK_PIPELINE, BitmapMaskPipeline \],)\s*$/gm;
 function phaserCustomBuild(): Plugin {
   const entry = fileURLToPath(new URL('./phaser-custom/phaser-custom.js', import.meta.url));
   const flagRe = new RegExp(`typeof (${Object.keys(PHASER_FLAGS).join('|')})\\b`, 'g');
@@ -170,6 +190,10 @@ function phaserCustomBuild(): Plugin {
         const n = out.match(PIPELINE_DROP_RE)?.length ?? 0;
         if (n !== 6) throw new Error('phaser-custom: PipelineManager 패턴 불일치(' + n + '/6). Phaser 버전 확인 필요');
         out = out.replace(PIPELINE_DROP_RE, '');
+        // T-318: BitmapMask 파이프라인(마스크 미사용) 등록 제외. get()은 undefined → BITMAPMASK_PIPELINE = undefined(마스크를 안 쓰므로 참조 없음)
+        const m = out.match(BITMAPMASK_DROP_RE)?.length ?? 0;
+        if (m !== 2) throw new Error('phaser-custom: BitmapMask 패턴 불일치(' + m + '/2). Phaser 버전 확인 필요');
+        out = out.replace(BITMAPMASK_DROP_RE, '');
       }
       return { code: out, map: null };
     },

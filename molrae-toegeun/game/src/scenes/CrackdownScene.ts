@@ -18,6 +18,7 @@ import { CrackdownSim, type CrackEvent, type CrackMemberRt } from '../core/scena
 import type { DayContent } from '../core/day/types';
 import { getDataTables } from '../data/loader';
 import { applyDayResultV2 } from '../meta/career';
+import { buildCrackShare } from '../meta/resultShare';
 import { getPlatform } from '../platform';
 import { color, overlay } from '../render/palette';
 import { ATLAS_KEY, facing4 } from '../render/sprites';
@@ -514,10 +515,40 @@ export class CrackdownScene extends Phaser.Scene {
       row.push(this.button(row.length === 0 ? 22 : sx, y, half, str.t('result.to_select'), () => { void this.finish('select'); }));
     }
     y += Math.max(...row.map((b) => b.h));
+    // T-318 결과 공유(보상 없음, D-021): 기존 일반 공유 어댑터(shareText·createLink)만. 미지원이면 버튼 없음
+    const share = getPlatform().share;
+    const shareKey = ui['shareKey'];
+    if (share.isSupported() && typeof shareKey === 'string' && str.has(shareKey)) {
+      let sending = false;
+      const sb = this.button(22, y + 5, LOGICAL_WIDTH - 44, str.t('ui.share'), () => {
+        if (sending) return;
+        sending = true; sb.setEnabled(false);
+        void (async () => {
+          const link = await share.createLink('').catch(() => null);
+          const ok = await share.shareText(buildCrackShare(str, shareKey, link)).catch(() => false);
+          sending = false;
+          if (!this.scene.isActive()) return;
+          sb.setEnabled(true);
+          if (!ok && str.has('share.failed')) void this.toast(str.t('share.failed'), 1.6);
+        })();
+      });
+      y += 5 + sb.h;
+    }
     const px = Math.min(panelBg.x, 16), pr = Math.max(panelBg.x + panelBg.width, LOGICAL_WIDTH - 16);
     panelBg.setPosition(px, panelBg.y).setSize(pr - px, Math.ceil(y + 8 - panelBg.y));
     this.resultAge = 0;
     this.busy = false;
+  }
+
+  /** 화면 위쪽 짧은 안내(광고 예고·공유 실패) */
+  private toast(text: string, sec: number): Promise<void> {
+    return new Promise<void>((res) => {
+      const t = addPixelText(this, 0, 0, text, { role: 'label', color: color('outline'), align: 'center' }).setScrollFactor(0).setDepth(OV + 11);
+      setWrap(t, LOGICAL_WIDTH - 40); placeText(t, LOGICAL_WIDTH / 2, HUD_TOP_PX + 14, 0.5, 0);
+      const bg = this.add.rectangle(0, 0, 1, 1, 0xffffff, 0.97).setScrollFactor(0).setDepth(OV + 10).setStrokeStyle(1, color('point2'));
+      fitPanel(bg, t, 5, 4);
+      this.time.delayedCall(sec * 1000, () => { t.destroy(); bg.destroy(); res(); });
+    });
   }
 
   private async finish(target: 'next' | 'replay' | 'select'): Promise<void> {
@@ -527,13 +558,7 @@ export class CrackdownScene extends Phaser.Scene {
     const prog = await loadProgress(platform.storage);
     await saveProgress(platform.storage, { ...prog, wallet: prog.wallet + this.salary * (this.salaryDoubled ? 2 : 1) });
     this.game.events.emit('mt-day-finished', { day: this.day, result: this.sim.result });
-    await this.ads.afterGame(this.rewarded, (key, sec) => new Promise<void>((res) => {
-      const t = addPixelText(this, 0, 0, getStrings().t(key), { role: 'label', color: color('outline'), align: 'center' }).setScrollFactor(0).setDepth(OV + 11);
-      setWrap(t, LOGICAL_WIDTH - 40); placeText(t, LOGICAL_WIDTH / 2, HUD_TOP_PX + 14, 0.5, 0);
-      const bg = this.add.rectangle(0, 0, 1, 1, 0xffffff, 0.97).setScrollFactor(0).setDepth(OV + 10).setStrokeStyle(1, color('point2'));
-      fitPanel(bg, t, 5, 4);
-      this.time.delayedCall(sec * 1000, () => { t.destroy(); bg.destroy(); res(); });
-    }), await removeAdsEntitled(), this.sim.result?.timeSec ?? 0);
+    await this.ads.afterGame(this.rewarded, (key, sec) => this.toast(getStrings().t(key), sec), await removeAdsEntitled(), this.sim.result?.timeSec ?? 0);
     if (!this.scene.isActive()) return;
     const day = target === 'next' ? this.day + 1 : this.day;
     if (target === 'select') this.scene.start(SceneKey.StageSelect, { playerVariant: this.variant, day: this.day } satisfies StageSelectData);
