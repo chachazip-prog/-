@@ -15,6 +15,7 @@ import { crackdownDays, scenarioModeOf } from '../src/content/scenarioRules';
 import { ceoScheduledDay } from '../src/content/tensionRules';
 import { cinematicsOf, forceCinematics, introFacts, pickVariant, type CineFacts } from '../src/content/cinematics';
 import { runCrackdown } from '../src/dev/crackdownRun';
+import { crackShareKey } from '../src/meta/resultShare';
 import { canSee, conePolygon } from '../src/core/vision';
 
 function findRoot(start: string): string {
@@ -119,6 +120,19 @@ check('③ 데이터 그대로(끔) 28일 콘텐츠에 scenario 없음', (T['sce
 // ④ 연출
 forceCinematics(true);
 const def = cinematicsOf(T);
+{
+  // BUG-070: 공유 문구 키 = shareKeys[별](끝 넘으면 마지막), strings에 없으면 shareKey
+  const has = new Set(['s.base', 's.0', 's.1', 's.2']);
+  const fs = { has: (k: string) => has.has(k), t: (k: string) => k };
+  const ui3 = { shareKey: 's.base', shareKeys: ['s.0', 's.1', 's.2'] };
+  const okIdx = [0, 1, 2, 3].map((n) => crackShareKey(fs, ui3, n)).join(',') === 's.0,s.1,s.2,s.2';
+  const okFb = crackShareKey(fs, { shareKey: 's.base', shareKeys: ['x.0', 'x.1'] }, 1) === 's.base' && crackShareKey(fs, { shareKey: 's.base' }, 3) === 's.base' && crackShareKey(fs, {}, 0) === null;
+  const ui = (T['scenario'] as Record<string, any>)['crackdown']?.['ui'] ?? {};
+  const strs0 = ((T['strings.ko'] as { strings?: Record<string, string> } | undefined)?.strings ?? {}) as Record<string, string>;
+  const str = { has: (k: string) => k in strs0, t: (k: string) => k };
+  const real = [0, 1, 2, 3].map((n) => crackShareKey(str, ui, n));
+  check('④ 마감 날 공유 키 = 별별 키(없으면 shareKey)', okIdx && okFb && real.every((k) => k !== null), real.join(','));
+}
 check('④ cinematics.json 읽힘', !!def);
 if (def) {
   const strs = ((T['strings.ko'] as { strings?: Record<string, string> } | undefined)?.strings ?? {}) as Record<string, string>;

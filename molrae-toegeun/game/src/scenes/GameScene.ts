@@ -1684,12 +1684,23 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** 중앙 패널 + 여러 줄 글자. 반환: 글자 아래 y */
-  private panel(text: string, cy: number, extraBottom = 0): number {
+  /**
+   * fit(T-322 BUG-069): 패널 위 끝이 minTop보다 위로 나가면 아래로 내리고, 그래도 글자 아래 + below가 화면 아래를 넘으면
+   * 줄 간격을 줄이고 그래도 넘으면 위로 다시 올린다(위 끝은 minTop 유지). 주지 않으면 기존 배치 그대로
+   */
+  private panel(text: string, cy: number, extraBottom = 0, fit?: { minTop: number; below: number }): number {
     const bg = this.add.rectangle(0, 0, 1, 1, 0xffffff, 0.96).setScrollFactor(0).setDepth(OV).setStrokeStyle(1, color('dark'));
     const t = addPixelText(this, 0, 0, text, { role: 'label', color: color('outline'), align: 'center', lineSpacing: 3 }).setScrollFactor(0).setDepth(OV + 1);
     setWrap(t, LOGICAL_WIDTH - 36);
     placeText(t, LOGICAL_WIDTH / 2, cy, 0.5, 0.5);
     fitPanel(bg, t, 10, 8);
+    if (fit) {
+      const PAD_Y = 8;
+      const fits = () => textBox(t).y + textBox(t).h + fit.below <= LOGICAL_HEIGHT - 2;
+      if (bg.y < fit.minTop) { placeText(t, LOGICAL_WIDTH / 2, fit.minTop + PAD_Y, 0.5, 0); fitPanel(bg, t, 10, PAD_Y); }
+      if (!fits() && 'setLineSpacing' in t) { (t as Phaser.GameObjects.BitmapText).setLineSpacing(1); placeText(t, LOGICAL_WIDTH / 2, Math.max(fit.minTop + PAD_Y, textBox(t).y), 0.5, 0); fitPanel(bg, t, 10, PAD_Y); }
+      if (!fits()) { placeText(t, LOGICAL_WIDTH / 2, Math.max(fit.minTop + PAD_Y, LOGICAL_HEIGHT - 2 - fit.below - textBox(t).h), 0.5, 0); fitPanel(bg, t, 10, PAD_Y); }
+    }
     bg.setSize(bg.width, bg.height + extraBottom);
     this.ovObjects.push(bg, t);
     this.lastPanel = bg;
@@ -1890,7 +1901,8 @@ export class GameScene extends Phaser.Scene {
         ...extra,
         this.handSettingLine(),
       ].filter((l) => l !== '');
-      const bottom = this.panel(lines.join('\n'), LOGICAL_HEIGHT * 0.32, 96);
+      // BUG-069: 칭호 띠(패널 위 끝에 걸침)가 화면 위로 잘리지 않게, 아래 월급·버튼 3줄(약 116px, 두 줄 버튼 포함)도 화면 안에
+      const bottom = this.panel(lines.join('\n'), LOGICAL_HEIGHT * 0.32, 96, { minTop: titleName ? this.ribbonOverhang() + 1 : 2, below: 116 });
       this.placeTitleRibbon(titleName);
       const sal = addPixelText(this, 0, 0, str.t('result.salary', { n: this.salaryNow() }), { role: 'body', color: color('outline') }).setScrollFactor(0).setDepth(OV + 1);
       placeText(sal, LOGICAL_WIDTH / 2, bottom + 10, 0.5, 0.5);
@@ -2141,6 +2153,14 @@ export class GameScene extends Phaser.Scene {
   private titleShown: string | null = null;
 
   /** 칭호 리본을 결과 패널 위 테두리 가운데에(ui/title_ribbon, 없으면 도형) */
+  /** 칭호 띠가 패널 위 끝 위로 튀어나오는 높이(px). 띠 그림 중심 = 패널 위 + 4 */
+  private ribbonOverhang(): number {
+    const frame = this.sim.content.fun?.titles?.badgeFrame ?? 'ui/title_ribbon';
+    const tex = this.textures.exists(ATLAS_KEY) ? this.textures.get(ATLAS_KEY) : null;
+    const h = tex?.has(frame) ? tex.get(frame).height : 14;
+    return Math.max(0, Math.ceil(h / 2) - 4);
+  }
+
   private placeTitleRibbon(name: string): void {
     const bg = this.lastPanel;
     if (!name || !bg) return;

@@ -18,7 +18,7 @@ import { CrackdownSim, type CrackEvent, type CrackMemberRt } from '../core/scena
 import type { DayContent } from '../core/day/types';
 import { getDataTables } from '../data/loader';
 import { applyDayResultV2 } from '../meta/career';
-import { buildCrackShare } from '../meta/resultShare';
+import { buildCrackShare, crackShareKey } from '../meta/resultShare';
 import { getPlatform } from '../platform';
 import { color, overlay } from '../render/palette';
 import { ATLAS_KEY, facing4 } from '../render/sprites';
@@ -516,8 +516,8 @@ export class CrackdownScene extends Phaser.Scene {
     }
     // T-318 결과 공유(보상 없음, D-021): 기존 일반 공유 어댑터(shareText·createLink)만. 미지원이면 버튼 없음. 줄에 빈칸이 있으면 같은 줄에
     const share = getPlatform().share;
-    const shareKey = ui['shareKey'];
-    if (share.isSupported() && typeof shareKey === 'string' && str.has(shareKey)) {
+    const shareKey = crackShareKey(str, ui, r.stars);
+    if (share.isSupported() && shareKey) {
       const sx = 22 + row.length * (half + 6);
       const same = sx + half <= LOGICAL_WIDTH - 22;
       if (!same) { y += Math.max(...row.map((b) => b.h)) + 5; row.length = 0; }

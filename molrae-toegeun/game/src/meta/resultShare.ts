@@ -44,7 +44,21 @@ export function buildResultShare(str: Str, x: ResultShareInput, link: string | n
   return lines.filter((l) => l !== '').join('\n');
 }
 
-/** T-318 마감 챙기는 날 공유: crackdown.ui.shareKey 한 줄 + 링크(인원·이름·성별 변수 없음, manager-scenario-spec §2 공유 카드) */
+/**
+ * T-322(BUG-070) 마감 챙기는 날 공유 문구 키: crackdown.ui.shareKeys[별](배열 끝을 넘으면 마지막 = '★2+' 같은 묶음)가
+ * strings에 있으면 그것, 없으면 crackdown.ui.shareKey(기존 한 줄). 둘 다 없으면 null(공유 버튼 없음)
+ */
+export function crackShareKey(str: Str, ui: Readonly<Record<string, unknown>>, stars: number): string | null {
+  const list = Array.isArray(ui['shareKeys']) ? (ui['shareKeys'] as unknown[]) : [];
+  if (list.length > 0) {
+    const k = list[Math.max(0, Math.min(list.length - 1, Math.floor(stars)))];
+    if (typeof k === 'string' && str.has(k)) return k;
+  }
+  const base = ui['shareKey'];
+  return typeof base === 'string' && str.has(base) ? base : null;
+}
+
+/** 마감 챙기는 날 공유: 문구 키 한 줄 + 링크(인원·이름·성별 변수 없음, manager-scenario-spec §2 공유 카드) */
 export function buildCrackShare(str: Str, shareKey: string, link: string | null): string {
   return [str.has(shareKey) ? str.t(shareKey) : '', link ?? ''].filter((l) => l !== '').join('\n');
 }
