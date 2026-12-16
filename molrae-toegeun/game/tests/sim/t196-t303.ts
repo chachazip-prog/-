@@ -24,7 +24,7 @@ const HF = process.env['QA_FOLLOW'] === 'harness';
 const COWALK = { disguise: !HF, careless: false } as const;
 if (HF) (BOT.disguise as any).coFollow = true;
 const CFG: Record<string, { lt: string[]; pv: 'm' | 'f'; base: 'off' | 'data' }> = {
-  off: { lt: [], pv: 'm', base: 'off' }, rel: { lt: [], pv: 'm', base: 'data' },
+  off: { lt: [], pv: 'm', base: 'off' }, rel: { lt: [], pv: 'm', base: 'data' }, relf: { lt: [], pv: 'f', base: 'data' },
   ng: { lt: ['noiseGauge'], pv: 'm', base: 'off' }, eb: { lt: ['elevatorBoss'], pv: 'm', base: 'off' }, cw: { lt: ['coWalk'], pv: 'm', base: 'off' }, ps: { lt: ['powerSave'], pv: 'm', base: 'off' },
   a2: { lt: ['all2'], pv: 'm', base: 'off' }, a8: { lt: ['all8'], pv: 'm', base: 'off' }, a8f: { lt: ['all8'], pv: 'f', base: 'off' }, offf: { lt: [], pv: 'f', base: 'off' },
   hd: { lt: ['hide'], pv: 'm', base: 'off' },
@@ -59,13 +59,13 @@ if (wi >= 0) {
           const sig = fnv(JSON.stringify([r.outcome, r.stars, r.timeSec, r.peak, r.work, r.caughtCause]));
           const sigFull = fnv(JSON.stringify([sig, f.susHash, r.slack]));
           let sig2: string | null = null;
-          if ((cfg === 'a8' || cfg === 'rall') && i < 8) { const o = runOnce(); sig2 = fnv(JSON.stringify([fnv(JSON.stringify([o.r.outcome, o.r.stars, o.r.timeSec, o.r.peak, o.r.work, o.r.caughtCause])), o.r.fair.susHash, o.r.slack, o.st])); }
+          if ((cfg === 'a8' || cfg === 'rall' || cfg === 'rel') && i < 8) { const o = runOnce(); sig2 = fnv(JSON.stringify([fnv(JSON.stringify([o.r.outcome, o.r.stars, o.r.timeSec, o.r.peak, o.r.work, o.r.caughtCause])), o.r.fair.susHash, o.r.slack, o.st])); }
           row = { day, cfg, bot: bn, seed, rank: r.rank, ceo: isCeoDay(c), outcome: r.outcome, stars: r.stars, timeSec: r.timeSec, caughtCause: r.caughtCause, slack: r.slack,
             peak: r.peak, onsetNoLead: f.onsetNoLead, onsets: f.onsets, lookShortTell: f.lookShortTell, lookWithoutTell: f.lookWithoutTell, offGaze: f.offscreenGazeTicks,
             fakes: f.fakes, unexplained: f.unexplainedRiseTicks, unexplainedBy: f.unexplainedBy, uxs: f.unexplainedSamples,
             ceoVisit: r.ceo.visit, ceoCaught: r.ceo.caughtDuring, elevAttempts: r.gateAttempts,
             hasLt: !!(c as any).localTension, hidePlan: ((c as any).localTension?.hide?.spots ?? null)?.map((s: any) => `${s.kind ?? s.id}@${s.tile?.x ?? s.x},${s.tile?.y ?? s.y}`) ?? null,
-            st, elevB, cone: f.coneCheck, leaveSec: r.leaveSec, sig, sigFull, sigLt: (cfg === 'a8' || cfg === 'rall') ? fnv(JSON.stringify([fnv(JSON.stringify([r.outcome, r.stars, r.timeSec, r.peak, r.work, r.caughtCause])), f.susHash, r.slack, st])) : null, sig2 };
+            st, elevB, cone: f.coneCheck, leaveSec: r.leaveSec, sig, sigFull, sigLt: (cfg === 'a8' || cfg === 'rall' || cfg === 'rel') ? fnv(JSON.stringify([fnv(JSON.stringify([r.outcome, r.stars, r.timeSec, r.peak, r.work, r.caughtCause])), f.susHash, r.slack, st])) : null, sig2 };
         } catch (e) { row = { error: String((e as Error).stack ?? e).slice(0, 400), day, cfg, bot: bn, seed }; }
         buf.push(JSON.stringify(row));
         if (buf.length >= 40) { appendFileSync(file, buf.join('\n') + '\n'); buf = []; }

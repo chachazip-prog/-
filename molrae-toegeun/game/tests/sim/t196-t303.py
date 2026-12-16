@@ -60,7 +60,7 @@ for c in ('eb', 'a2', 'a8', 'rel'):
     ch = sum(1 for r in L if r['elevB'] != idx[('off', r['day'], r['seed'], r['bot'])]['elevB']); print(f'   같은 판 끔 대비 탑승 구분 다른 판 {ch}/{len(L)}, 결과서명 다른 판 {sum(r["sig"] != idx[("off", r["day"], r["seed"], r["bot"])]["sig"] for r in L)}')
 def board(L):
     c = sum(r['elevB'] == 'caught' for r in L); m = sum(r['elevB'] == 'missed' for r in L); return f'{pct(c, c+m):.1f}%({c}/{c+m})'
-for c in ['off', 'rel', 'eb', 'a2', 'a8', 'r4', 'r7c', 'rall']:
+for c in ['off', 'rel', 'relf', 'eb', 'a2', 'a8', 'r4', 'r7c', 'rall']:
     if not any(r['cfg'] == c for r in R): continue
     print(f' 탑승률 {c}: ' + ' '.join(f'{a}~{b}일 {board([r for r in R if r["cfg"]==c and r["bot"]=="disguise" and a<=r["day"]<=b])}' for a, b in [(6, 10), (11, 15), (16, 20), (21, 25), (26, 30)]))
 print('=== ⑦ 같이 퇴근')
@@ -97,7 +97,7 @@ for c in ('hd', 'a8', 'r4', 'rall'):
     for r in R:
         if r['cfg'] == c and st(r, 'hide').get('riseWhileHidden'): print('  riseWhileHidden 판', c, r['day'], r['seed'], r['bot'])
 print('=== 남녀(a8 vs a8f, off vs offf)')
-for x, y in (('a8', 'a8f'), ('off', 'offf'), ('rall', 'rallf')):
+for x, y in (('a8', 'a8f'), ('off', 'offf'), ('rall', 'rallf'), ('rel', 'relf')):
     m = [(r, idx.get((y, r['day'], r['seed'], r['bot']))) for r in R if r['cfg'] == x]; m = [(a, b) for a, b in m if b]
     print(f' {x}/{y}: 판 {len(m)} 결과서명 다른 판 {sum(a["sig"] != b["sig"] for a, b in m)} 의심시계열 다른 판 {sum(a["sigFull"] != b["sigFull"] for a, b in m)}')
 print('=== 결정론(a8 재실행)'); d = [r for r in R if r['sig2']]; print(' 재실행', len(d), '불일치', sum(r['sig2'] != r['sigLt'] for r in d))
