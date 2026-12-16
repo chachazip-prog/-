@@ -1573,8 +1573,9 @@ powerSave: { enabled; fromDay; startClock: 'HH:MM'; fadeSec; dimAlpha; zonesByRa
 ### 29-3. T-308 대리 엘리베이터 여유 (2026-12-16, D-217 후속)
 - `fun.elevatorRush.departByRank.assistant_manager.extraSec` 10.0→10.5. 출시 설정에서 21~25일 탑승률이 56.5%에서 65.2%로, 16~20일은 87.2%가 됐습니다(scratch 20시드). 적발과 칼퇴는 바뀌지 않았습니다.
 
-## 30. T-310 새 테이블 초안 (REQ-043·044, D-218, 미작성)
+## 30. 연출·직책자 시나리오 테이블 (T-311, REQ-043·044, D-218~D-220)
 
-- `cinematics.json`: 초안은 `design/stage-cinematics-spec.md` §6에 있습니다. 인트로·결과 연출 변형, 건너뛰기, 반복 피로 규칙을 담습니다.
-- `scenario.json`: 초안은 `design/manager-scenario-spec.md` §7에 있습니다. 직책자 모드 일정, 단속하는 날, 몰래 퇴근하는 날을 담습니다.
-- 두 테이블 모두 사양 확정·개발 착수 때 game/data에 만듭니다(schemaVersion 2, `enabled` 기본 false). 이 절은 그때 실제 필드로 바꿉니다.
+- `cinematics.json`(schemaVersion 2, `enabled` false): 필드는 `design/stage-cinematics-spec.md` §6 초안과 같습니다. 추가 필드: `fatigue._rule`·`pick._rule`·`_stats`(설명, 빌드에서 제거). when의 `debutBoss` 값은 `bossId`이고, 두 번째 팀장(instance 2)은 `team_lead_2`. actors.sprite의 `{debutBoss}`·`{caughtBy}`는 그 인물 스프라이트로 바꿔 넣습니다.
+- `scenario.json`(schemaVersion 2, `enabled` false): 필드는 `design/manager-scenario-spec.md` §7 초안과 같고, D-220으로 바뀐 필드는 같은 문서 §7-1 표에 있습니다(`acts.id leave→away`, `stars`·`points` 재구성, `window`·`assignIgnore`·`titles`·`ui` 추가, 각 블록 `*Key` 문구 키).
+- `fatigue.storageKey`는 앱 Storage 키라 문자열 키 검사에서 뺍니다(검사기 NON_STRING_KEYS).
+- 검사기(T-311 블록): 인트로 group 연속(우선순위), 1~64일 고르기 재현(결정론)·전날 같은 변형 0, fullSec 3.0~4.5·컷 연속·마지막 card·zoom ≤ 1.1·volume ≤ 0.6, 마감 챙기는 날 13일 표 일치·순시/데뷔 날 제외, 전조 ≥ 0.4·페이크 ≤ 상한 ≤ 0.35·화면 밖 무판정·정지 = 위장, 붙잡은·막은 건수 점수 금지, 17:48 < 18:00, `cine.*`·`crack.*`·`lead.*` 금칙어(공통 + '단속'·'지켰'·'하나만 더'·성별·나이 연상)·글꼴.

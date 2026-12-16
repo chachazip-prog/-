@@ -83,7 +83,7 @@ def walk_json(o, path=""):
 
 
 # 1) 문자열 키 (spriteKey류는 아트 키라 §T-134에서 따로 검사)
-NON_STRING_KEYS = {"key", "spriteKey", "playerSpriteKey"}
+NON_STRING_KEYS = {"key", "spriteKey", "playerSpriteKey", "storageKey"}  # T-311: cinematics.fatigue.storageKey = 앱 Storage 키
 for name, t in T.items():
     if name == "strings.ko":
         continue
@@ -2651,6 +2651,176 @@ if TEN_:
     if PS_.get("sensor", {}).get("onAfterMovingSec", 0) < 0.4:
         err("tension.powerSave.sensor: 센서등 켜짐 ≥ 0.4초(예고)")
     TEN_REPORT.append(f"2차 · 소음 가득 {full_tiles_:.0f}칸 · 엘리베이터 상사 {len(eb_days_)}일 {eb_days_} · 같이 퇴근 {len(cw_days_)}일 · 절전 어둡게 {PS_.get('dimAlpha')} · 문구 tension.* {sum(1 for k_ in S if k_.startswith('tension.'))}")
+# ── T-311(REQ-043·044, D-218~D-220) 연출(cinematics)·직책자 시나리오(scenario) ──
+CIN_ = T.get("cinematics")
+SCN_ = T.get("scenario")
+SCN_CRACK_DAYS = [29, 31, 35, 37, 39, 45, 47, 49, 51, 55, 57, 59, 61]  # 사양 manager-scenario §1 표(28~64일)
+_RANK_RANGES = [(r["id"], r.get("dayRange", [1, None])) for r in T["ranks"]["ranks"]]
+_RANK_FIRST = {rg[0] for _, rg in _RANK_RANGES if rg and rg[0] and rg[0] > 1}
+_DEBUTS = {d_["day"]: (d_["bossId"] + ("_2" if d_.get("instance") == 2 else "")) for d_ in T["days"]["generator"].get("debuts", []) if d_.get("type") == "boss_debut"}
+_CEO_FROM = T["days"]["generator"].get("ceo", {}).get("debutDay", 28)
+def _t311_ceo(day_):
+    return day_ >= _CEO_FROM and (day_ - 1) % 5 == 2
+def _t311_mode(day_):
+    if not SCN_:
+        return "normal"
+    sd_ = SCN_.get("schedule", {})
+    if day_ < sd_.get("fromDay", 28):
+        return "normal"
+    force_ = ("ceo_scheduled" in sd_.get("forceSneakOn", []) and _t311_ceo(day_)) or ("debut" in sd_.get("forceSneakOn", []) and day_ in _DEBUTS and day_ >= sd_.get("fromDay", 28))
+    return "crackdown" if (not force_ and (day_ - 28) % 2 == 1) else "leadSneak"
+_T311_BANNED = ["단속", "지켰", "하나만 더", "육아", "결혼", "엄마", "아빠", "남편", "아내", "와이프", "막내", "나이", "젊", "어린", "벌금", "혼나", "야근시"]
+if CIN_ is not None:
+    if CIN_.get("pick", {}).get("hash") != "fnv1a32_fmix32" or CIN_.get("pick", {}).get("seedFormat") != "cine-{slot}-{day}":
+        err("cinematics.pick: hash fnv1a32_fmix32·seedFormat 'cine-{slot}-{day}'(결정론, 사양 §6)")
+    sk_ = CIN_.get("skip", {})
+    if sk_.get("tapAnywhere") is not True or not (0 <= sk_.get("ignoreFirstSec", 9) <= 0.3):
+        err("cinematics.skip: 화면 아무 곳 탭 건너뛰기·처음 무시 ≤ 0.3초")
+    fg_ = CIN_.get("fatigue", {})
+    if fg_.get("noRepeatPrevDay") is not True or not (0.8 <= fg_.get("shortSec", 0) <= 1.5) or fg_.get("settingDefault") not in ("full", "short", "off"):
+        err("cinematics.fatigue: noRepeatPrevDay true·짧은 판 0.8~1.5초·설정 기본값 full|short|off")
+    _SCENES = {"floor_lobby", "floor_seat", "street", "transit", "card"}
+    cine_warn_ = set()
+    for slot_ in ("intro", "outro"):
+        vs_ = CIN_.get(slot_, [])
+        ids_ = [v_["id"] for v_ in vs_]
+        if len(ids_) != len(set(ids_)):
+            err(f"cinematics.{slot_}: 변형 id 중복")
+        seen_g_, last_g_ = set(), None
+        for v_ in vs_:  # 우선순위: 같은 group은 붙어 있어야 함(위에서부터 첫 일치 → 그 group 안에서 해시)
+            g_ = v_.get("group")
+            if g_ != last_g_ and g_ in seen_g_:
+                err(f"cinematics.{slot_}.{v_['id']}: group '{g_}'가 떨어져 있음(우선순위 표 깨짐)")
+            seen_g_.add(g_); last_g_ = g_
+            w_ = f"cinematics.{slot_}.{v_['id']}"
+            if not v_.get("when"):
+                err(f"{w_}: when 비어 있음")
+            fs_ = v_.get("fullSec", 0)
+            if not (3.0 <= fs_ <= 4.5):
+                err(f"{w_}: fullSec {fs_} (3.0~4.5, 사양 §2)")
+            cuts_ = v_.get("cuts", [])
+            t_ = 0.0
+            for c_ in cuts_:
+                if abs(c_["atSec"] - t_) > 1e-6 or c_["durSec"] <= 0:
+                    err(f"{w_}: 컷 시각이 이어지지 않음(at {c_['atSec']}, 기대 {t_:.2f})")
+                t_ = c_["atSec"] + c_["durSec"]
+                if c_.get("scene") not in _SCENES:
+                    err(f"{w_}: scene '{c_.get('scene')}' 없음")
+                if c_.get("camera", {}).get("zoom", 1.0) > 1.1:
+                    err(f"{w_}: 카메라 zoom > 1.1(흔들림·급확대 금지)")
+                if c_.get("volume", 0) > 0.6:
+                    err(f"{w_}: volume > 0.6(점프스케어 금지)")
+                sf_ = c_.get("sfx")
+                if sf_ and os.path.exists(AUDIO) and sf_ not in akeys:
+                    if not sf_.startswith("sfx_"):  # sfx_ 키는 위 일반 검사가 ERROR. 새 소리(sting_overtime)는 사운드 후속이라 WARN
+                        cine_warn_.add(f"소리 {sf_}")
+                for a_ in c_.get("actors", []):
+                    if "{" not in a_["sprite"] and os.path.exists(ANIMS) and f"{a_['sprite']}/{a_['anim']}" not in anim_keys:
+                        cine_warn_.add(f"{a_['sprite']}/{a_['anim']}")
+            if abs(t_ - fs_) > 1e-6:
+                err(f"{w_}: 컷 합 {t_:.2f} ≠ fullSec {fs_}")
+            if not cuts_ or cuts_[-1].get("scene") != "card":
+                err(f"{w_}: 마지막 컷은 card(짧은 판 = 마지막 card만)")
+    if cine_warn_:
+        warns.append(f"T-311 연출 새 포즈·소리 {len(cine_warn_)}종 아직 없음(아트·사운드 후속): {', '.join(sorted(cine_warn_)[:6])}{' …' if len(cine_warn_) > 6 else ''}")
+    # 결정론 + 전날 중복 금지: 1~64일 인트로 고르기 재현
+    def _t311_ctx(day_):
+        return {"day": day_, "weekday": (day_ - 1) % 5, "rankFirstDay": day_ in _RANK_FIRST, "ceoScheduled": _t311_ceo(day_),
+                "debutBoss": _DEBUTS.get(day_), "scenarioMode": _t311_mode(day_)}
+    def _t311_match(v_, ctx_):
+        for c_ in v_["when"]:
+            x_ = ctx_.get(c_["stat"])
+            if "eq" in c_ and x_ != c_["eq"]:
+                return False
+            if "in" in c_ and x_ not in c_["in"]:
+                return False
+        return True
+    def _t311_pick(day_, prev_):
+        vs_ = CIN_["intro"]; ctx_ = _t311_ctx(day_)
+        first_ = next((v_ for v_ in vs_ if _t311_match(v_, ctx_)), None)
+        if first_ is None:
+            return None
+        grp_ = [v_ for v_ in vs_ if v_["group"] == first_["group"]]
+        i_ = fmix32(fnv1a32(f"cine-intro-{day_}")) % len(grp_)
+        if grp_[i_]["id"] == prev_:
+            i_ = (i_ + 1) % len(grp_)
+        return grp_[i_]["id"]
+    picks_, prev_ = [], None
+    for d_ in range(1, 65):
+        p_ = _t311_pick(d_, prev_)
+        if p_ is None:
+            err(f"cinematics.intro: {d_}일차에 맞는 변형 없음")
+        elif p_ == prev_:
+            err(f"cinematics.intro: {d_}일차가 전날과 같은 변형 {p_}(noRepeatPrevDay)")
+        picks_.append(p_); prev_ = p_
+    if [_t311_pick(d_, picks_[d_ - 2] if d_ > 1 else None) for d_ in range(1, 65)] != picks_:
+        err("cinematics.intro: 같은 날 재계산 결과가 다름(결정론)")
+    for d_, want_ in ((1, "in_first_day"), (6, "in_promo"), (16, "in_promo"), (28, "in_promo"), (41, "in_promo"), (53, "in_promo"), (33, "in_ceo_day")):
+        if picks_[d_ - 1] != want_:
+            err(f"cinematics.intro: {d_}일차 {picks_[d_ - 1]} (기대 {want_}, 우선순위)")
+    CIN_REPORT = f"연출 {'켬' if CIN_.get('enabled') else '끔'}(인트로 {len(CIN_.get('intro', []))}·결과 {len(CIN_.get('outro', []))}, 1~64일 고름 {len(set(picks_))}종, 전날 중복 0)"
+    n_cine_ = len([k_ for k_ in S if k_.startswith("cine.")])
+    if n_cine_ > 24:
+        err(f"strings cine.* {n_cine_}키 > 24(용량, 사양 §5)")
+if SCN_ is not None:
+    sd_ = SCN_.get("schedule", {})
+    if sd_.get("fromDay") != 28 or sd_.get("crackdownIf") != "(day-28)%2==1" or set(sd_.get("forceSneakOn", [])) != {"ceo_scheduled", "debut"}:
+        err("scenario.schedule: fromDay 28·crackdownIf '(day-28)%2==1'·forceSneakOn ceo_scheduled+debut(D-219)")
+    got_ = [d_ for d_ in range(28, 65) if _t311_mode(d_) == "crackdown"]
+    if got_ != SCN_CRACK_DAYS:
+        err(f"scenario: 마감 챙기는 날 {got_} ≠ 사양 표 {SCN_CRACK_DAYS}")
+    if any(_t311_mode(d_) == "crackdown" for d_ in range(28, 65) if _t311_ceo(d_) or d_ in _DEBUTS):
+        err("scenario: 대표님 정기 순시·데뷔 날에 마감 챙기는 날이 걸림(D-219 몰래 퇴근 고정)")
+    cr_ = SCN_.get("crackdown", {})
+    wn_ = cr_.get("window", {})
+    if not (wn_.get("endClock", "99:99") < wn_.get("mustEndBefore", "00:00") <= "18:00"):
+        err("scenario.crackdown.window: 17:48 마감이 정시(18:00) 전이어야 함(D-220 근무 중 자리 비움만)")
+    if not {"gender", "generation"} <= set(cr_.get("assignIgnore", [])):
+        err("scenario.crackdown.assignIgnore: gender·generation 필수(D-220 성별·나이 고르게)")
+    if cr_.get("seed") != "day-{day}-crackdown":
+        err("scenario.crackdown.seed: 'day-{day}-crackdown'(결정론)")
+    acts_ = cr_.get("acts", [])
+    if {a_["id"] for a_ in acts_} != {"away", "coffee", "phone"}:
+        err("scenario.crackdown.acts: id = away·coffee·phone(D-220 'leave' 금지)")
+    for a_ in acts_:
+        if a_.get("tellSec", 0) < 0.4:
+            err(f"scenario.crackdown.acts.{a_['id']}: 전조 {a_.get('tellSec')} < 0.4초")
+    fk_ = cr_.get("fake", {})
+    if not (0 <= fk_.get("chance", 1) <= fk_.get("capChance", 1) <= 0.35) or fk_.get("noConsecutiveSameMember") is not True:
+        err("scenario.crackdown.fake: chance ≤ capChance ≤ 0.35·같은 팀원 연속 금지")
+    rr_ = cr_.get("reactSecRange", [0, 0])
+    if not (0.2 <= rr_[0] <= rr_[1] <= 0.6):
+        err("scenario.crackdown.reactSecRange: 0.2~0.6초 안(사람 반응 범위)")
+    ct_ = cr_.get("catch", {})
+    if ct_.get("offscreenNoGain") is not True or ct_.get("stoppedIsDisguised") is not True:
+        err("scenario.crackdown.catch: 화면 밖 무판정·정지 = 위장 필수(공정성 가드)")
+    co_ = cr_.get("cough", {})
+    if co_.get("tellSec", 0) < 0.4 or co_.get("cooldownSec", 0) < co_.get("freezeSec", 99):
+        err("scenario.crackdown.cough: 전조 ≥ 0.4초·쿨다운 ≥ 멈춤 시간")
+    if not {"items", "helper", "continueAd", "localTension", "interrupts"} <= set(cr_.get("disabled", [])):
+        err("scenario.crackdown.disabled: items·helper·continueAd·localTension·interrupts 모두 필요(D-219)")
+    pt_ = cr_.get("points", {})
+    if {"catch", "blockReturn", "remainingMember"} & set(pt_):
+        err("scenario.crackdown.points: 붙잡은·막은·남긴 인원 점수 금지(D-220)")
+    st_ = cr_.get("stars", {})
+    if not (0 < st_.get("s1NeedWork", 0) <= st_.get("s2NeedWork", 0) <= st_.get("s3NeedWork", 0)) or {"s1MaxEscaped", "s3MaxEscaped"} & set(st_):
+        err("scenario.crackdown.stars: 업무 게이지 기준 s1 ≤ s2 ≤ s3, 탈출 수 기준 금지(D-220)")
+    if cr_.get("titles", {}).get("team_first", {}).get("rule") != "allTogether":
+        err("scenario.crackdown.titles.team_first: rule 'allTogether'(D-220 함께 마감)")
+    gm_ = SCN_.get("leadSneak", {}).get("subordinates", {}).get("gazeMultiplier", 0)
+    if not (0.3 <= gm_ <= 0.5):
+        err("scenario.leadSneak.subordinates.gazeMultiplier: 0.3~0.5(사양 §3)")
+    SCN_REPORT = f"시나리오 {'켬' if SCN_.get('enabled') else '끔'}(마감 챙기는 날 {len(got_)}일/28~64일)"
+# 톤 금칙어: cine.*·crack.*·lead.*(공통 금칙어 + D-220 + 성별·나이 연상)
+for k_ in [k_ for k_ in S if k_.startswith(("cine.", "crack.", "lead."))]:
+    _fun_text_ok(k_)
+    for t_ in (S[k_] if isinstance(S[k_], list) else [S[k_]]):
+        for w_ in _T311_BANNED:
+            if w_ in t_:
+                err(f"strings.{k_}: 금칙어 '{w_}'(D-220 톤)")
+        if not font_ok(t_):
+            err(f"strings.{k_}: 비트맵 글꼴(EUC-KR) 밖 글자")
+
 # ── T-259 출시 플래그(켬 상태 전제) + 등급 표시 ──
 LAUNCH_REPORT = []
 LAUNCH_REPORT.append(TEN_LAUNCH_)
@@ -2723,5 +2893,8 @@ for w in warns:
     print("WARN", w)
 for e in errors:
     print("ERROR", e)
+for r_ in (globals().get("CIN_REPORT"), globals().get("SCN_REPORT")):
+    if r_:
+        print("T-311 " + r_)
 print("OK" if not errors else f"{len(errors)} error(s)")
 sys.exit(1 if errors else 0)

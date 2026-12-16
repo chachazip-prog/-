@@ -1,7 +1,7 @@
 # 직책자 시나리오 사양 (T-310, REQ-044, D-218)
 
 - 범위: 과장(28일)부터 날마다 번갈아 두 모드가 나옵니다.
-  - **단속하는 날**: 플레이어가 팀장이 되어, 몰래 나가려는 팀원을 붙잡거나 길을 막습니다.
+  - **마감 챙기는 날**(데이터 id `crackdown`, D-220): 플레이어가 팀장이 되어, 정시 전 근무 중 자리를 비우려는 팀원을 눈치로 챙겨 팀 마감을 함께 끝냅니다.
   - **몰래 퇴근하는 날**: 위로는 임원, 아래로는 팀원의 눈치를 봅니다.
 - 데이터: `game/data/scenario.json`(새 테이블) 초안을 §7에 적었습니다. game/data에는 아직 쓰지 않았습니다.
 - 표기: 📐 = 근거, 🧪 = QA 기준, [추정] = 측정 전 값, ⚠️ = PM·오너 확인.
@@ -32,23 +32,26 @@
 - 📐 28~64일 37일 중 단속은 13일(29·31·35·37·39·45·47·49·51·55·57·59·61), 몰래 퇴근은 24일입니다. 정기 순시 수요일(28·33·38·43·48·53·58·63)과 41일 데뷔가 단속 자리를 3번 가져갑니다(33·41·53일).
 - ⚠️ 번갈이가 끊기는 곳(32~34·40~44·52~54일)이 생깁니다. 끊김 없이 번갈게 하려면 '단속 자리였던 날이 막히면 다음 날로 넘김'을 쓸 수 있는데, 그러면 일정이 앞날에 따라 달라져 검사 표가 복잡해지므로 기본안은 넘기지 않음입니다.
 
-## 2. 단속하는 날 (`crackdown`)
+## 2. 마감 챙기는 날 (`crackdown`)
+
+> D-220(2026-12-16) 반영: 화면 이름 '마감 챙기는 날', 무대는 정시(18:00) 전 '근무 중 자리 비움'만, 별·점수는 팀 마감 달성 중심, 붙잡은·막은 건수 자체 점수 없음. 아래 본문의 '단속'은 데이터 id(`crackdown`)를 가리키는 내부 용어이고, 플레이어에게 보이는 문구에는 쓰지 않습니다(검사기 금칙어).
 
 ### 2-1. 무대
 - 같은 층 생성을 씁니다. 플레이어는 **팀장 자리**(`tl_seat`)에서 시작하고, 팀원은 원래 플레이어 자리·동료 자리에 앉습니다.
 - 팀원은 과장 3명, 차장 이상 4명입니다. 배경 동료·공범·정의로운 동료 그림을 쓰고, 회전 규칙은 그대로입니다.
-- 시간: 근무 구간 = 그 직급 `dayPhaseSec`(과장 31초)이고, 시계는 09:00 → 17:48입니다. 17:48에 '팀 마감'으로 판이 끝나므로 퇴근 구간은 없습니다.
+- 시간: 근무 구간 = 그 직급 `dayPhaseSec`(과장 31초)이고, 시계는 09:00 → 17:48입니다. 17:48에 '팀 마감'으로 판이 끝나므로 퇴근 구간은 없습니다. **정시(18:00) 이후 팀원을 붙잡는 장면·대사는 금지**합니다(D-220, `crackdown.window`, 검사기 endClock < mustEndBefore).
 - 다른 위협(본부장·인사팀·고자질·긴장 요소 ①~⑧)은 단속하는 날에는 **나오지 않습니다**. 판을 단순하게 유지하고 '보는 쪽'에 집중하게 합니다.
 
 ### 2-2. 팀원의 '몰래' 행동(결정론 일정)
 
 | 행동 | 내용 | 전조(플레이어에게 보이는 예고) | 수치 |
 |---|---|---|---|
-| 슬쩍 퇴근 | 가방을 메고 출구로 걸어감 | 가방 만지작 0.6초 + 머리 위 '…' | 걷기 2.2칸/초 |
+| 자리 비움(`away`) | 근무 중 로비 쪽으로 슬쩍 걸어감(가방 없음, 퇴근 아님) | 휴대폰을 주머니에 넣기 0.6초 + 머리 위 '…' | 걷기 2.2칸/초 |
 | 커피 땡땡이 | 탕비실로 가서 4초 머물다 돌아옴 | 기지개 0.5초 | 2.2칸/초 |
 | 자리 딴짓 | 자리에서 휴대폰 게임 3초 | 주변 두리번 0.4초 | 제자리 |
 
 - 일정: 시드 `day-{day}-crackdown`으로 근무 구간 `[0.15, 0.9]` 안에 팀원당 2~3회를 배치합니다. 서로 2초 이상 떨어뜨리고, 동시에 진행되는 행동은 최대 2개입니다.
+- 행동·대사 배정은 시드로만 하고 성별·세대·직급과 연결하지 않습니다(`assignIgnore`, D-220). 행동 대사는 팀원 공통 1종이라 누가 하든 같고, 육아·회식·결혼 같은 성별 연상 사유는 쓰지 않습니다.
 - **팀원은 플레이어의 시선이 자기에게 없을 때만** 행동을 시작합니다(플레이어 쪽 '상사 idle'과 대칭).
 - 페이크: 전조만 하고 안 가는 경우가 있습니다. 비율 0.2, 상한 0.3 ≤ 0.35, 같은 팀원 연속 금지.
 
@@ -69,26 +72,26 @@
 | 정지 = 위장 | 팀원이 멈춰 위장 자세(서류 보기)면 0/초. 팀원은 플레이어가 고개를 돌리면 **반응 시간 뒤 멈춤**. 반응 시간은 팀원별 0.25~0.55초(시드). 사람의 반응과 비슷한 범위라 '빠르게 돌아보면 잡힌다'가 성립 |
 | 전조 | 팀원의 행동 시작 전조 ≥ 0.4초(위 표). 화면 밖에서 시작하는 행동은 가장자리 화살표가 0.4초 이상 먼저 뜸 |
 | 화면 밖 | 화면 밖 팀원의 게이지는 오르지 않음 |
-| 들킴 | 게이지 1.0 → "앗, 이거 하나만 더 하고 갈게요!" 하고 자리로 돌아감. 그 팀원은 6초 동안 행동하지 않음 |
-| 탈출 | 슬쩍 퇴근 중인 팀원이 게이트에 닿으면 탈출. 그날 다시 오지 않음 |
+| 들킴 | 게이지 1.0 → "아 맞다, 이것만 보내고요 ㅎㅎ"(또는 "아 참, 그거 제 차례였죠 ㅎㅎ") 하고 웃으며 자리로 돌아감. 그 팀원은 6초 동안 행동하지 않음. 점수 없음(업무 게이지가 다시 오르는 효과뿐) |
+| 자리 비움 확정 | `away` 중인 팀원이 로비에 닿으면 17:48 마감까지 자리에 없음(업무 기여 0). 감점 없이 '아쉬움' 말풍선만 |
 
 ### 2-5. 승패·별·점수
 
 | 지표 | 정의 |
 |---|---|
 | 팀 업무 게이지 | 자리에서 일하는 팀원 1명당 초당 1/(인원 × 근무초 × 0.75). 행동 중·탈출한 팀원은 0. 📐 모두 75% 시간만 앉아 있으면 딱 1.0 |
-| ★0 '팀 해산' | 탈출 2명 이상 |
-| ★1 '반쯤 마감' | 탈출 1명 이하 |
-| ★2 '마감 성공' | 탈출 1명 이하 + 업무 게이지 ≥ 1.0 |
-| ★3 '완벽한 마감' | 탈출 0명 + 업무 게이지 ≥ 1.0 + 헛기침 3회 이하('조용한 리더십') |
-| 단속 점수(땡땡이 점수 칸에 기록) | 들킴 1건 +60, 막아서 돌아간 팀원 1건 +40, 업무 게이지 1.0 달성 +200, 17:48에 남은 팀원 1명당 +80, 페이크에 헛기침 안 쓴 행동 1건 +20. 📐 과장 3명 기준 보통 600~850점으로 몰래 퇴근하는 날 땡땡이 점수(600~900)와 같은 범위 |
+| ★0 '마감은 내일 같이' | 업무 게이지 < 0.6 |
+| ★1 '반쯤 마감' | 업무 게이지 ≥ 0.6 |
+| ★2 '마감 성공' | 업무 게이지 ≥ 1.0 |
+| ★3 '완벽한 마감' | 업무 게이지 ≥ 1.0 + 17:48에 모두 자리('함께 마감') + 헛기침 3회 이하 |
+| 마감 점수(땡땡이 점수 칸에 기록) | 업무 게이지 0.1당 +40(1.0에서 멈춤, 최대 400) + 1.0 달성 +200 + 함께 마감 +150 + 페이크에 헛기침 안 쓴 행동 1건 +20. **들킴·막기 건수는 점수 없음**(D-220). 📐 과장 3명 보통 600~790점으로 땡땡이 점수(600~900)와 같은 범위. 자리 비움 팀원은 게이지를 0으로 만들 뿐 직접 감점 없음 |
 
 - 판정 결과 이름은 결과 화면에만 쓰고, 성공 여부는 별로 통일합니다(승진·도감·칭호가 별을 읽음).
 - 이어하기 광고는 없습니다(들킴 상태가 없음). 아이템 3종은 이날 효과가 없어 출근 준비 화면에서 장착 칸을 잠급니다. 동료 링크(helper)도 막습니다.
 
 ### 2-6. 난이도 목표 [추정, QA 측정]
 
-| 지표(단속 봇: 콘을 팀원 쪽으로 돌리고, 전조를 보면 그쪽으로 이동, 헛기침은 2명 이상 행동 중일 때) | 목표 |
+| 지표(마감 봇: 콘을 팀원 쪽으로 돌리고, 전조를 보면 그쪽으로 이동, 헛기침은 2명 이상 행동 중일 때) | 목표 |
 |---|---|
 | ★2 이상 | 55~75% |
 | ★3 | 15~30% |
@@ -114,9 +117,9 @@
 | 일차·승진 | 단속하는 날도 하루로 셈. 별 0~3을 그대로 승진 별(`starsToPromote`·`maxStars`)에 더함. maxStars 계산 불변(하루 최대 3) |
 | 리더보드 | 커리어 점수 = 날짜별 최고 점수 합(D-146)에서, 단속하는 날 점수도 그날의 점수로 들어감. 같은 날 반복은 같은 모드끼리 비교 |
 | 월급 | `rank.salaryBase × starMultiplier[별] + floor(점수 / 10)`(기존 식) |
-| 도감·칭호 | 단속 전용 칭호 2종 제안(`title.quiet_leader` ★3 3회, `title.team_first` 탈출 0명 5회). 게임 안 표시만 |
+| 도감·칭호 | 마감 챙기는 날 칭호 2종(`title.quiet_leader` ★3 3회, `title.team_first` '함께 마감' 5회, D-220). 게임 안 표시만, 아이템·재화 지급 없음 |
 | 이어하기·광고 | 단속하는 날은 이어하기 없음. 결과 화면 월급 2배 광고는 기존 규칙 그대로(결과에 따른 토스포인트 없음) |
-| 공유 카드 | "오늘은 팀원 {n}명을 지켰다" 한 줄. 팀원 이름·성별 변수 없음 |
+| 공유 카드 | "오늘 마감, 같이 끝냈다"(`crack.share`, D-220) 한 줄. 인원·이름·성별 변수 없음 |
 
 ## 5. 필요 에셋·용량
 
@@ -158,21 +161,39 @@ interface ScenarioTable {
     seed: 'day-{day}-crackdown';
     teamSizeByRank: Record<RankId, number>;           // manager 3, 그 위 4
     actsPerMemberRange: [2, 3]; windowFrac: [0.15, 0.9]; minGapSec: 2; maxConcurrent: 2;
-    acts: { id: 'leave'|'coffee'|'phone'; tellSec: number; tellVisual: string; speedTilesPerSec?: number; staySec?: number }[];
+    window: { startClock: '09:00'; endClock: '17:48'; mustEndBefore: '18:00' };        // D-220 추가
+    assignIgnore: ('gender'|'generation'|'rank')[];                                  // D-220 추가
+    acts: { id: 'away'|'coffee'|'phone'; tellSec: number; tellVisual: string; speedTilesPerSec?: number; staySec?: number; tellKey: string }[]; // D-220 leave→away
     fake: { chance: 0.2; capChance: 0.3; noConsecutiveSameMember: true };
     reactSecRange: [0.25, 0.55];
-    catch: { gainPerSecInCone: 0.9; offscreenNoGain: true; stoppedIsDisguised: true; cooldownAfterCatchSec: 6 };
+    catch: { gainPerSecInCone: 0.9; offscreenNoGain: true; stoppedIsDisguised: true; cooldownAfterCatchSec: 6; lineKeys: string[] };
     playerCone: { copyFrom: 'bosses.team_lead.sim.cone' };
-    cough: { radiusTiles: 4; tellSec: 0.4; freezeSec: 1.5; cooldownSec: 6; sfx: 'sfx_cough' };
-    block: { waitSec: 2; thenReturnToSeat: true };
-    work: { sitShareForFull: 0.75 };
-    stars: { s1MaxEscaped: 1; s2NeedWork: 1.0; s3MaxEscaped: 0; s3MaxCoughs: 3 };
-    points: { catch: 60; blockReturn: 40; workDone: 200; remainingMember: 80; ignoredFake: 20 };
+    cough: { radiusTiles: 4; tellSec: 0.4; freezeSec: 1.5; cooldownSec: 6; sfx: 'sfx_cough'; buttonKey: string; lineKey: string };
+    block: { waitSec: 2; thenReturnToSeat: true; lineKey: string };
+    work: { sitShareForFull: 0.75; labelKey: string };
+    stars: { s1NeedWork: 0.6; s2NeedWork: 1.0; s3NeedWork: 1.0; s3AllTogether: true; s3MaxCoughs: 3 };   // D-220 재구성
+    points: { workPerTenth: 40; workDone: 200; togetherAll: 150; ignoredFake: 20 };            // D-220 재구성(catch·blockReturn·remainingMember 삭제)
+    ui: { modeKey; modeSubKey; scoreLabelKey; escapedKey; lockedKey; shareKey; resultKeys: string[4] };   // 문구 키
+    titles: { quiet_leader: { needStars: 3; count: 3 }; team_first: { rule: 'allTogether'; count: 5 } };
     disabled: ('items'|'helper'|'continueAd'|'localTension'|'interrupts')[];
   };
-  leadSneak: { upperActorSpriteFrom: 'director'; subordinates: { count: 2; coneFrom: 'npcs.walkerV5.cone'; gazeMultiplier: number; lineKey: string } };
+  leadSneak: { upperActorSpriteFrom: 'director'; subordinates: { count: 2; coneFrom: 'npcs.walkerV5.cone'; gazeMultiplier: number; lineKey: string }; modeKey: string };
 }
 ```
+
+### 7-1. D-220으로 바뀐 필드(개발 전달용, T-311)
+
+| 위치 | 전 | 후 |
+|---|---|---|
+| `crackdown.acts[].id` | `'leave'` | `'away'`(근무 중 자리 비움). `tellVisual` `bag_fidget` → `phone_pocket` |
+| `crackdown.stars` | `s1MaxEscaped`, `s3MaxEscaped` | 삭제 → `s1NeedWork 0.6`, `s3NeedWork 1.0`, `s3AllTogether true` 추가(`s2NeedWork`·`s3MaxCoughs` 유지) |
+| `crackdown.points` | `catch`, `blockReturn`, `remainingMember` | 삭제 → `workPerTenth 40`, `togetherAll 150` 추가(`workDone`·`ignoredFake` 유지) |
+| `crackdown.window` | 없음 | 추가(시계 09:00~17:48, 정시 18:00 전 종료) |
+| `crackdown.assignIgnore` | 없음 | 추가(행동 배정이 성별·세대·직급과 무관) |
+| `crackdown.titles` | 없음(§4 표에만) | 추가(`team_first.rule = 'allTogether'`) |
+| `crackdown.ui.shareKey`·`modeSubKey` | 없음 | 추가(`crack.share`, `crack.mode.sub`) |
+| 문구 키 | `crack.tell.leave` | `crack.tell.away` |
+| 판정 | 탈출 수로 별 결정 | 업무 게이지로 별 결정. '함께 마감' = 17:48에 팀원 모두 자리 + 업무 ≥ 1.0 |
 
 ## 8. QA 수용 기준
 
@@ -184,12 +205,12 @@ interface ScenarioTable {
 | 난이도 | §2-6 표, §3 목표 |
 | 결정론 | 같은 시드 재실행 불일치 0 |
 | 남녀 | 같은 시드 남/여 결과·점수 차이 0 |
-| 진행 | 단속하는 날 별이 승진 별에 더해짐, 리더보드 점수가 날짜별 최고로 반영, 이어하기·아이템·helper 잠금 |
-| 톤 | `crack.*`·`lead.*` 금칙어 0(폭언·비하·성별·나이), 컴플라이언스 검수 통과 |
+| 진행 | 마감 챙기는 날 별이 승진 별에 더해짐, 리더보드 점수가 날짜별 최고로 반영, 이어하기·아이템·helper 잠금 |
+| 톤 | `crack.*`·`lead.*`·`cine.*` 금칙어 0(폭언·비하·성별·나이·'단속'·'지켰'·'하나만 더'), 컴플라이언스 검수 통과(문구 확정본 재검토, D-220) |
 | 용량·성능 | dist ≤ 1,990,000B, 저사양 60fps, 콘솔 오류 0 |
 
 ## 9. PM·오너 확인 ⚠️
 
 1. 단속하는 날에는 긴장 요소 ①~⑧과 방해 이벤트를 모두 끕니다(단순화). 대신 '단속 중 본부장이 지나가면 플레이어도 일하는 척' 같은 역방향 긴장은 backlog로 둡니다.
 2. 과장~ 밸런스는 몰래 퇴근하는 날만 기존 값을 쓰므로, 28~40일 QA 기준을 날 종류별로 나눠 다시 잡아야 합니다(단속 ★2+ 55~75%, 몰래 퇴근은 기존).
-3. 단속 점수가 리더보드 커리어 점수에 들어갑니다. 단속을 잘하면 점수가 오르는 구조라, '부하를 잡을수록 랭킹이 오른다'로 읽히지 않게 점수 이름은 '마감 점수'로 표시하자고 제안합니다(톤 검수 대상).
+3. (D-219·D-220 확정: 화면 '마감 점수', 들킴·막기 점수 없음) 단속 점수가 리더보드 커리어 점수에 들어갑니다. 단속을 잘하면 점수가 오르는 구조라, '부하를 잡을수록 랭킹이 오른다'로 읽히지 않게 점수 이름은 '마감 점수'로 표시하자고 제안합니다(톤 검수 대상).
