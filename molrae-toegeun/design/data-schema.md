@@ -1572,3 +1572,9 @@ powerSave: { enabled; fromDay; startClock: 'HH:MM'; fadeSec; dimAlpha; zonesByRa
 
 ### 29-3. T-308 대리 엘리베이터 여유 (2026-12-16, D-217 후속)
 - `fun.elevatorRush.departByRank.assistant_manager.extraSec` 10.0→10.5. 출시 설정에서 21~25일 탑승률이 56.5%에서 65.2%로, 16~20일은 87.2%가 됐습니다(scratch 20시드). 적발과 칼퇴는 바뀌지 않았습니다.
+
+## 30. T-310 새 테이블 초안 (REQ-043·044, D-218, 미작성)
+
+- `cinematics.json`: 초안은 `design/stage-cinematics-spec.md` §6에 있습니다. 인트로·결과 연출 변형, 건너뛰기, 반복 피로 규칙을 담습니다.
+- `scenario.json`: 초안은 `design/manager-scenario-spec.md` §7에 있습니다. 직책자 모드 일정, 단속하는 날, 몰래 퇴근하는 날을 담습니다.
+- 두 테이블 모두 사양 확정·개발 착수 때 game/data에 만듭니다(schemaVersion 2, `enabled` 기본 false). 이 절은 그때 실제 필드로 바꿉니다.
