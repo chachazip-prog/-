@@ -1,0 +1,328 @@
+/**
+ * T-312 직책자 시나리오(REQ-044, D-218·D-219·D-220·D-221, design/manager-scenario-spec.md, data/scenario.json).
+ * - 모드 일정(M1): 28일부터 단속(마감 챙기는 날, 내부 id crackdown) / 몰래 퇴근(leadSneak) 번갈아. 대표님 정기 순시·데뷔 날은 몰래 퇴근 고정
+ * - 단속 판 입력(CrackdownContent) 조립: 같은 층(layout 시드 그대로), 팀장 자리 시작, 팀원 자리·목적지, 콘은 bosses.team_lead.sim.cone 복사
+ * - 몰래 퇴근하는 날(M5): 팀장 → 본부장 그림·이름, 팀원 2명 = 걷는 동료(같은 약한 콘, 배율 데이터)
+ * 렌더링 무관 순수 TS. 수치는 모두 데이터. 데이터가 없거나 enabled false면 모두 'normal'(기존 판 그대로).
+ */
+import type { CameraRules } from '../core/camera';
+import type { DayContent, RenderSkins } from '../core/day/types';
+import { buildGridMap, isWalkable, type GridMap, type Tile } from '../core/grid';
+import { distanceField, findPath } from '../core/pathfinding';
+import type { ManualMoveRules } from '../core/player';
+import type { ConeDef, Dir } from '../core/vision';
+import { ceoScheduledDay } from './tensionRules';
+
+type O = Record<string, unknown>;
+type Tables = Readonly<Record<string, unknown>>;
+const isObj = (v: unknown): v is O => !!v && typeof v === 'object' && !Array.isArray(v);
+const obj = (v: unknown): O => (isObj(v) ? v : {});
+const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+const num = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+const str = (v: unknown, d: string): string => (typeof v === 'string' && v !== '' ? v : d);
+const strList = (v: unknown): string[] => arr(v).filter((x): x is string => typeof x === 'string' && x !== '');
+const pair = (v: unknown, d: readonly [number, number]): [number, number] => {
+  const a = arr(v);
+  return [num(a[0], d[0]), num(a[1], d[1])];
+};
+
+export type ScenarioMode = 'normal' | 'crackdown' | 'leadSneak';
+
+/** 공정성 하한(사양 §0, 플레이어가 받던 규칙 그대로): 전조 ≥ 0.4초, 페이크 상한 0.35 */
+export const MIN_TELL_SEC = 0.4;
+export const FAKE_CAP_MAX = 0.35;
+
+// ── 개발·QA 강제 켬(데이터 enabled:false여도) ──
+let forced: boolean | null = null;
+/** 개발·QA: 시나리오 강제 켬/끔(null = 데이터). 로컬 mock ?scenario=1, 헤드리스 스크립트에서만 */
+export function forceScenario(v: boolean | null): void { forced = v; }
+
+export function scenarioTable(tables: Tables): O | null {
+  const s = tables['scenario'];
+  return isObj(s) ? s : null;
+}
+
+export function scenarioOn(tables: Tables, force: boolean | null = forced): boolean {
+  if (force !== null) return force && !!scenarioTable(tables);
+  return scenarioTable(tables)?.['enabled'] === true;
+}
+
+/** '(day-28)%2==1' 꼴만 해석(그 외 형식은 사양 기본식) */
+function crackdownFormula(expr: unknown, from: number): (day: number) => boolean {
+  const m = typeof expr === 'string' ? /^\(day-(\d+)\)%(\d+)==(\d+)$/.exec(expr.replace(/\s+/g, '')) : null;
+  const base = m ? Number(m[1]) : from, mod = m ? Math.max(1, Number(m[2])) : 2, eq = m ? Number(m[3]) : 1;
+  return (day) => (((day - base) % mod) + mod) % mod === eq;
+}
+
+/** 상사 데뷔 날(days.generator.debuts의 모든 항목) */
+function debutDays(tables: Tables): Set<number> {
+  return new Set(arr(obj(obj(tables['days'])['generator'])['debuts']).map(obj).map((d) => num(d['day'], -1)).filter((d) => d > 0));
+}
+
+/** 그날 모드(M1). 시나리오가 꺼져 있으면 'normal' */
+export function scenarioModeOf(tables: Tables, day: number, force: boolean | null = forced): ScenarioMode {
+  if (!scenarioOn(tables, force)) return 'normal';
+  const sc = obj(scenarioTable(tables)!['schedule']);
+  const from = num(sc['fromDay'], 28);
+  if (day < from) return 'normal';
+  const force2 = strList(sc['forceSneakOn']);
+  if (force2.includes('ceo_scheduled') && ceoScheduledDay(tables, day)) return 'leadSneak';
+  if (force2.includes('debut') && debutDays(tables).has(day)) return 'leadSneak';
+  return crackdownFormula(sc['crackdownIf'], from)(day) ? 'crackdown' : 'leadSneak';
+}
+
+export function crackdownDays(tables: Tables, from: number, to: number, force: boolean | null = forced): number[] {
+  const out: number[] = [];
+  for (let d = from; d <= to; d++) if (scenarioModeOf(tables, d, force) === 'crackdown') out.push(d);
+  return out;
+}
+
+// ── 단속하는 날(마감 챙기는 날) 정의 ──
+
+export interface CrackActDef {
+  readonly id: string;
+  /** 전조(≥ MIN_TELL_SEC로 보정) */
+  readonly tellSec: number;
+  readonly tellVisual: string;
+  readonly tellKey: string | null;
+  /** 걷는 행동만 */
+  readonly speedTilesPerSec: number | null;
+  /** 머무는 행동(커피·휴대폰) */
+  readonly staySec: number;
+  /** D-221: 목적지(로비·탕비실)에서 staySec 머문 뒤 같은 속도로 자기 자리 복귀. false = 마감까지 안 돌아옴(D-220 초안) */
+  readonly returnToSeat: boolean;
+}
+
+export interface CrackdownDef {
+  readonly seed: string;
+  readonly window: { readonly startMin: number; readonly endMin: number };
+  readonly teamSizeByRank: Readonly<Record<string, number>>;
+  readonly actsPerMemberRange: readonly [number, number];
+  readonly windowFrac: readonly [number, number];
+  readonly minGapSec: number;
+  readonly maxConcurrent: number;
+  readonly acts: readonly CrackActDef[];
+  readonly fake: { readonly chance: number; readonly capChance: number; readonly noConsecutiveSameMember: boolean };
+  readonly reactSecRange: readonly [number, number];
+  readonly catch: { readonly gainPerSecInCone: number; readonly offscreenNoGain: boolean; readonly stoppedIsDisguised: boolean; readonly cooldownAfterCatchSec: number; readonly lineKeys: readonly string[] };
+  readonly cone: ConeDef;
+  readonly cough: { readonly radiusTiles: number; readonly tellSec: number; readonly freezeSec: number; readonly cooldownSec: number; readonly sfx: string; readonly buttonKey: string; readonly lineKey: string };
+  readonly block: { readonly waitSec: number; readonly thenReturnToSeat: boolean; readonly lineKey: string };
+  readonly work: { readonly sitShareForFull: number; readonly labelKey: string };
+  /** 별 규칙(데이터 키 그대로, 없는 키는 규칙 없음) */
+  readonly stars: Readonly<Record<string, number | boolean>>;
+  /** 점수 규칙(데이터 키 그대로). 집계 이름은 crackdown.ts POINT_COUNTS */
+  readonly points: Readonly<Record<string, number>>;
+  readonly ui: Readonly<Record<string, string | readonly string[]>>;
+  readonly titles: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+  readonly disabled: readonly string[];
+}
+
+function hhmmToMin(v: unknown, d: number): number {
+  const m = typeof v === 'string' ? /^(\d{1,2}):(\d{2})$/.exec(v) : null;
+  return m ? Number(m[1]) * 60 + Number(m[2]) : d;
+}
+
+/** bosses.json 경로 'bosses.team_lead.sim.cone' → 콘 */
+function coneFrom(tables: Tables, path: string): ConeDef {
+  const parts = path.split('.');
+  let v: unknown = undefined;
+  if (parts[0] === 'bosses') {
+    const b = arr(obj(tables['bosses'])['bosses']).map(obj).find((x) => x['id'] === parts[1]);
+    v = b;
+    for (const p of parts.slice(2)) v = obj(v)[p];
+  } else if (parts[0] === 'npcs') {
+    v = tables['npcs'];
+    for (const p of parts.slice(1)) v = obj(v)[p];
+  }
+  const c = obj(v);
+  return { range: num(c['range'], 5), halfAngleDeg: num(c['halfAngleDeg'], 30) };
+}
+
+export function crackdownDefOf(tables: Tables): CrackdownDef | null {
+  const s = scenarioTable(tables);
+  if (!s) return null;
+  const c = obj(s['crackdown']);
+  const w = obj(c['window']);
+  const fk = obj(c['fake']), ct = obj(c['catch']), co = obj(c['cough']), bl = obj(c['block']), wk = obj(c['work']);
+  const acts: CrackActDef[] = arr(c['acts']).map(obj).filter((a) => typeof a['id'] === 'string').map((a) => {
+    return {
+      id: a['id'] as string,
+      tellSec: Math.max(MIN_TELL_SEC, num(a['tellSec'], MIN_TELL_SEC)),
+      tellVisual: str(a['tellVisual'], ''),
+      tellKey: typeof a['tellKey'] === 'string' ? a['tellKey'] : null,
+      speedTilesPerSec: typeof a['speedTilesPerSec'] === 'number' ? a['speedTilesPerSec'] : null,
+      staySec: num(a['staySec'], 0),
+      returnToSeat: a['returnToSeat'] !== false,
+    };
+  });
+  const numRec = (v: unknown): Record<string, number> => Object.fromEntries(Object.entries(obj(v)).filter(([k, x]) => !k.startsWith('_') && typeof x === 'number')) as Record<string, number>;
+  const starRec = Object.fromEntries(Object.entries(obj(c['stars'])).filter(([k, x]) => !k.startsWith('_') && (typeof x === 'number' || typeof x === 'boolean'))) as Record<string, number | boolean>;
+  const ui = Object.fromEntries(Object.entries(obj(c['ui'])).filter(([k, x]) => !k.startsWith('_') && (typeof x === 'string' || Array.isArray(x))).map(([k, x]) => [k, typeof x === 'string' ? x : strList(x)]));
+  const titles = Object.fromEntries(Object.entries(obj(c['titles'])).filter(([k, x]) => !k.startsWith('_') && isObj(x))) as Record<string, O>;
+  return {
+    seed: str(c['seed'], 'day-{day}-crackdown'),
+    window: { startMin: hhmmToMin(w['startClock'], 540), endMin: Math.min(hhmmToMin(w['endClock'], 1068), hhmmToMin(w['mustEndBefore'], 1080) - 1) },
+    teamSizeByRank: numRec(c['teamSizeByRank']),
+    actsPerMemberRange: pair(c['actsPerMemberRange'], [2, 3]),
+    windowFrac: pair(c['windowFrac'], [0.15, 0.9]),
+    minGapSec: num(c['minGapSec'], 2),
+    maxConcurrent: Math.max(1, Math.floor(num(c['maxConcurrent'], 2))),
+    acts,
+    fake: { chance: Math.max(0, num(fk['chance'], 0.2)), capChance: Math.min(FAKE_CAP_MAX, Math.max(0, num(fk['capChance'], 0.3))), noConsecutiveSameMember: fk['noConsecutiveSameMember'] !== false },
+    reactSecRange: pair(c['reactSecRange'], [0.25, 0.55]),
+    catch: {
+      gainPerSecInCone: num(ct['gainPerSecInCone'], 0.9), offscreenNoGain: ct['offscreenNoGain'] !== false, stoppedIsDisguised: ct['stoppedIsDisguised'] !== false,
+      cooldownAfterCatchSec: num(ct['cooldownAfterCatchSec'], 6), lineKeys: strList(ct['lineKeys']),
+    },
+    cone: coneFrom(tables, str(obj(c['playerCone'])['copyFrom'], 'bosses.team_lead.sim.cone')),
+    cough: {
+      radiusTiles: num(co['radiusTiles'], 4), tellSec: Math.max(0, num(co['tellSec'], 0.4)), freezeSec: num(co['freezeSec'], 1.5), cooldownSec: num(co['cooldownSec'], 6),
+      sfx: str(co['sfx'], 'sfx_cough'), buttonKey: str(co['buttonKey'], 'crack.cough_btn'), lineKey: str(co['lineKey'], 'crack.cough_line'),
+    },
+    block: { waitSec: num(bl['waitSec'], 2), thenReturnToSeat: bl['thenReturnToSeat'] !== false, lineKey: str(bl['lineKey'], 'crack.blocked') },
+    work: { sitShareForFull: Math.max(0.05, num(wk['sitShareForFull'], 0.75)), labelKey: str(wk['labelKey'], 'crack.work_gauge') },
+    stars: starRec,
+    points: numRec(c['points']),
+    ui,
+    titles,
+    disabled: strList(c['disabled']),
+  };
+}
+
+export interface CrackMember {
+  /** 판 안 순번 id(m0, m1, …). 그림·성별과 무관(assignIgnore) */
+  readonly id: string;
+  readonly seat: Tile;
+  readonly seatFacing: Dir;
+}
+
+/** CrackdownSim 입력(판정 재료만, 그림 없음) */
+export interface CrackdownContent {
+  readonly day: number;
+  readonly rankId: string;
+  readonly seed: string;
+  readonly rows: readonly string[];
+  readonly legend: DayContent['floor']['level']['legend'];
+  readonly fixedStepSec: number;
+  readonly introSec: number;
+  readonly dayPhaseSec: number;
+  readonly playerStart: Tile;
+  readonly playerFacing: Dir;
+  readonly members: readonly CrackMember[];
+  /** 자리 비움(away) 목적지 = 로비 쪽(게이트 앞·서비스 엘리베이터 앞 중 가까운 곳) */
+  readonly lobby: Tile;
+  /** 커피 목적지(없으면 커피 행동은 자리 딴짓으로) */
+  readonly coffee: Tile | null;
+  readonly camera: CameraRules;
+  readonly manual: ManualMoveRules;
+  readonly def: CrackdownDef;
+}
+
+const DIRS: readonly Dir[] = ['up', 'down', 'left', 'right'];
+const asDir = (v: unknown): Dir | null => (typeof v === 'string' && (DIRS as readonly string[]).includes(v) ? v as Dir : null);
+
+/** 그림 전용: 팀원 순번 → 그림 키 후보(성별 회전 그대로, 판정 무관). 아트가 없으면 씬이 기본 그림으로 */
+export function crackMemberSprites(skins: RenderSkins | undefined, n: number): string[] {
+  const pool = [skins?.byActor['accomplice'] ?? 'accomplice', skins?.byActor['snitch'] ?? 'snitch', ...Object.values(skins?.background ?? {}), 'bg_a', 'bg_b', 'bg_c'];
+  const out: string[] = [];
+  for (const k of pool) { if (out.length >= n) break; if (!out.includes(k)) out.push(k); }
+  while (out.length < n) out.push('bg_a');
+  return out;
+}
+
+/**
+ * 단속 판 입력 조립. 층·자리는 그날 DayContent(같은 일차 = 같은 층) 그대로.
+ * 팀원 자리: player_seat → accomplice_seat → snitch_seat → 그 밖의 의자(내 자리에서 가까운 순, 팀장·임원 자리 제외)
+ */
+export function buildCrackdown(tables: Tables, c: DayContent, warn: { push(m: string): void } = { push: () => {} }, seedOverride?: string): CrackdownContent | null {
+  const def = crackdownDefOf(tables);
+  if (!def) return null;
+  const lv = c.floor.level;
+  const grid: GridMap = buildGridMap(lv.rows, lv.legend);
+  const sp = (k: string) => c.spots[k];
+  const tl = sp('tl_seat');
+  const start = tl && isWalkable(grid, tl.tile.x, tl.tile.y) ? tl.tile : c.playerSeat;
+  const tlLook = asDir(arr((tl as unknown as O | undefined)?.['lookDirs'])[0]) ?? tl?.facing ?? 'down';
+  // 자리 비움 목적지 '로비 쪽'(D-220): 게이트 앞·서비스 엘리베이터 앞 중 팀장 자리에서 길이 가장 짧은 곳 [추측: 사양 '로비까지 약 6칸']
+  const fromTl = distanceField(grid, start);
+  const lobbyCands = ['gate_use', 'elevator_service_spawn'].map((k) => sp(k)?.tile).filter((t): t is Tile => !!t && isWalkable(grid, t.x, t.y) && fromTl[t.y * grid.width + t.x]! >= 0);
+  lobbyCands.sort((a, b) => fromTl[a.y * grid.width + a.x]! - fromTl[b.y * grid.width + b.x]!);
+  const lobby = lobbyCands[0] ?? c.leave.gate.spot;
+  const n = Math.max(1, Math.floor(def.teamSizeByRank[c.rankId] ?? 3));
+  const reach = distanceField(grid, lobby);
+  const ok = (t: Tile) => isWalkable(grid, t.x, t.y) && reach[t.y * grid.width + t.x]! >= 0;
+  const used = new Set<string>([`${start.x},${start.y}`]);
+  const members: CrackMember[] = [];
+  const push = (t: Tile, f: Dir) => { used.add(`${t.x},${t.y}`); members.push({ id: `m${members.length}`, seat: t, seatFacing: f }); };
+  for (const k of ['player_seat', 'accomplice_seat', 'snitch_seat']) {
+    const s = sp(k);
+    if (members.length < n && s && ok(s.tile) && !used.has(`${s.tile.x},${s.tile.y}`)) push(s.tile, s.facing ?? 'up');
+  }
+  if (members.length < n) {
+    const excl = new Set(['tl_seat', 'tl2_seat', 'exec_seat', 'guard_post', 'bg_next_team_seat', 'buddy_seat'].map((k) => sp(k)).filter((x) => !!x).map((x) => `${x!.tile.x},${x!.tile.y}`));
+    const home = sp('player_seat')?.tile ?? start;
+    const cands: Tile[] = [];
+    for (let y = 0; y < grid.height; y++) for (let x = 0; x < grid.width; x++) {
+      if (grid.kinds[y * grid.width + x] === 'seat' && !used.has(`${x},${y}`) && !excl.has(`${x},${y}`) && ok({ x, y })) cands.push({ x, y });
+    }
+    cands.sort((a, b) => (Math.abs(a.x - home.x) + Math.abs(a.y - home.y)) - (Math.abs(b.x - home.x) + Math.abs(b.y - home.y)) || a.y - b.y || a.x - b.x);
+    for (const t of cands) { if (members.length >= n) break; push(t, 'up'); }
+  }
+  if (members.length < n) warn.push(`crackdown: 팀원 자리 ${members.length}/${n}`);
+  if (members.length === 0) return null;
+  let coffee: Tile | null = null;
+  for (const k of ['coffee_use', 'tour_pantry', 'cafe_use', 'tour_water']) {
+    const s = sp(k);
+    if (s && ok(s.tile) && findPath(grid, members[0]!.seat, s.tile)) { coffee = s.tile; break; }
+  }
+  const r = c.floor.rules;
+  const d = r.input?.dpad ?? {};
+  return {
+    day: c.day, rankId: c.rankId,
+    seed: seedOverride ?? def.seed.replace('{day}', String(c.day)),
+    rows: lv.rows, legend: lv.legend, fixedStepSec: r.fixedStepSec,
+    introSec: c.introSec, dayPhaseSec: c.dayPhaseSec,
+    playerStart: start, playerFacing: tlLook,
+    members, lobby, coffee, camera: c.camera,
+    manual: {
+      speedTilesPerSec: r.playerSpeedTilesPerSec, firstTileCommit: d.firstTileCommit !== false,
+      releaseSnapMaxSec: d.releaseSnapMaxSec ?? r.suspicion.disguiseSettleSec ?? 0.15,
+      turnAssistAheadTiles: d.turnAssistAheadTiles ?? 1, heldResumeAfterTalkSec: d.heldResumeAfterTalkSec ?? r.movement?.postTalkHoldSec ?? 0.5,
+    },
+    def,
+  };
+}
+
+// ── 몰래 퇴근하는 날(M5) ──
+
+export interface LeadSneakInfo {
+  readonly mode: 'leadSneak';
+  /** 팀원(아래 눈치) NPC id = 걷는 동료 중 앞에서부터 */
+  readonly subordinates: readonly string[];
+  readonly lineKey: string;
+  readonly tellSec: number;
+}
+
+/**
+ * 몰래 퇴근하는 날: 팀장 역할 그림·이름만 본부장으로(수치 그대로), 걷는 동료 중 count명을 '팀원'으로(같은 약한 콘, 배율 데이터).
+ * 걷는 동료가 count보다 적으면 있는 만큼만(새 판정 없음). 반환 = 바뀐 콘텐츠 + 정보
+ */
+export function applyLeadSneak(tables: Tables, c: DayContent): { content: DayContent; info: LeadSneakInfo } {
+  const ls = obj(scenarioTable(tables)?.['leadSneak']);
+  const sub = obj(ls['subordinates']);
+  const from = str(ls['upperActorSpriteFrom'], 'director');
+  const count = Math.max(0, Math.floor(num(sub['count'], 2)));
+  const gm = num(sub['gazeMultiplier'], 0.5);
+  const cone = coneFrom(tables, str(sub['coneFrom'], 'npcs.walkerV5.cone'));
+  const walkers = c.background.filter((b) => b.npc.role === 'walker').slice(0, count);
+  const ids = walkers.map((b) => b.npc.id);
+  const background = c.background.map((b) => (ids.includes(b.npc.id) ? { ...b, npc: { ...b.npc, cone: { range: cone.range, halfAngleDeg: cone.halfAngleDeg }, gazeMultiplier: gm } } : b));
+  const sk = c.skins;
+  const skins = sk && sk.byActor[from] ? { ...sk, byActor: { ...sk.byActor, team_lead: sk.byActor[from]! } } : sk;
+  const tlInfo = c.actors['team_lead'], up = c.actors[from];
+  const actors = tlInfo && up ? { ...c.actors, team_lead: { ...tlInfo, nameKey: up.nameKey, spriteKey: up.spriteKey ?? tlInfo.spriteKey } } : c.actors;
+  const level = { ...c.floor.level, npcs: c.floor.level.npcs.map((n) => (ids.includes(n.id) ? background.find((b) => b.npc.id === n.id)!.npc : n)) };
+  const content: DayContent = { ...c, background, actors, floor: { ...c.floor, level }, ...(skins ? { skins } : {}) };
+  return { content, info: { mode: 'leadSneak', subordinates: ids, lineKey: str(sub['lineKey'], 'lead.sub_line'), tellSec: Math.max(MIN_TELL_SEC, num(sub['tellSec'], 0.5)) } };
+}
