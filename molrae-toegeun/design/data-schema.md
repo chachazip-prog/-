@@ -1569,3 +1569,6 @@ powerSave: { enabled; fromDay; startClock: 'HH:MM'; fadeSec; dimAlpha; zonesByRa
 
 - 필드 구조는 그대로입니다.
 - 검사기: 2차 4종 중 ⑤⑥은 켬을 허용하고 ⑦⑧은 끔이어야 합니다. 출시 줄에 ⑤~⑧ 표시를 추가했습니다.
+
+### 29-3. T-308 대리 엘리베이터 여유 (2026-12-16, D-217 후속)
+- `fun.elevatorRush.departByRank.assistant_manager.extraSec` 10.0→10.5. 출시 설정에서 21~25일 탑승률이 56.5%에서 65.2%로, 16~20일은 87.2%가 됐습니다(scratch 20시드). 적발과 칼퇴는 바뀌지 않았습니다.
