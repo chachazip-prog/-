@@ -11552,6 +11552,165 @@
    "repeat": 0
   },
   {
+   "defaultTextureKey": "sprites",
+   "frameRate": 6,
+   "frames": [
+    {
+     "frame": "accomplice/clap_0"
+    },
+    {
+     "frame": "accomplice/clap_1"
+    }
+   ],
+   "key": "accomplice/clap",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 6,
+   "frames": [
+    {
+     "frame": "accomplice_f/clap_0"
+    },
+    {
+     "frame": "accomplice_f/clap_1"
+    }
+   ],
+   "key": "accomplice_f/clap",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 6,
+   "frames": [
+    {
+     "frame": "accomplice_m/clap_0"
+    },
+    {
+     "frame": "accomplice_m/clap_1"
+    }
+   ],
+   "key": "accomplice_m/clap",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 3,
+   "frames": [
+    {
+     "frame": "fx/phone_pocket/a_0"
+    },
+    {
+     "frame": "fx/phone_pocket/a_1"
+    }
+   ],
+   "key": "fx/phone_pocket/a",
+   "repeat": 0
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 3,
+   "frames": [
+    {
+     "frame": "fx/phone_pocket/b_0"
+    },
+    {
+     "frame": "fx/phone_pocket/b_1"
+    }
+   ],
+   "key": "fx/phone_pocket/b",
+   "repeat": 0
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 3,
+   "frames": [
+    {
+     "frame": "player/stretch_0"
+    },
+    {
+     "frame": "player/stretch_1"
+    }
+   ],
+   "key": "player/stretch",
+   "repeat": 1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "player/slump"
+    }
+   ],
+   "key": "player/slump",
+   "repeat": 0
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 3,
+   "frames": [
+    {
+     "frame": "player_f/stretch_0"
+    },
+    {
+     "frame": "player_f/stretch_1"
+    }
+   ],
+   "key": "player_f/stretch",
+   "repeat": 1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "player_f/slump"
+    }
+   ],
+   "key": "player_f/slump",
+   "repeat": 0
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 3,
+   "frames": [
+    {
+     "frame": "player_m/stretch_0"
+    },
+    {
+     "frame": "player_m/stretch_1"
+    }
+   ],
+   "key": "player_m/stretch",
+   "repeat": 1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "player_m/slump"
+    }
+   ],
+   "key": "player_m/slump",
+   "repeat": 0
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 4,
+   "frames": [
+    {
+     "frame": "cine/prop/plate_shine_0"
+    },
+    {
+     "frame": "cine/prop/plate_shine_1"
+    }
+   ],
+   "key": "cine/prop/plate_shine",
+   "repeat": 1
+  },
+  {
    "delay": 0,
    "frameRate": 1,
    "frames": [

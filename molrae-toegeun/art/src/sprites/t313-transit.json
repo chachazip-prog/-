@@ -1,0 +1,133 @@
+{
+ "name": "t313-transit",
+ "prefix": "cine/bg_transit",
+ "group": "ui",
+ "lean": true,
+ "size": [
+  24,
+  24
+ ],
+ "origin": [
+  0.5,
+  1
+ ],
+ "note": "T-313(REQ-043·044, D-219). 원본 생성: art/tools/t313_src.py. 빨강·글자·로고·반투명 없음. 교통 소품 4종. gate = 개찰구 닫힘(표시등 꺼짐), gate_open = 통과(문 열림 + 초록 표시등, '삑'), bus_stop = 정류장(지붕·벤치·둥근 표지, 글자 없음), bus = 버스 정면(하늘색, 노선판 빈칸). 거리 배경 보도 위에 세움",
+ "frames": [
+  {
+   "name": "gate",
+   "rows": [
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    ".OOOOOOO........OOOOOOO.",
+    ".OLLLLLO........OLLLLLO.",
+    ".OLCCLLO........OLLLLLO.",
+    ".OLccLLO........OLLLLLO.",
+    ".OLLLLLO........OLLLLLO.",
+    ".OOOOOOO........OOOOOOO.",
+    ".OMLLMDO........OMLLMDO.",
+    ".OMMMMDOOOOOOOOOOMMMMDO.",
+    ".OMMMMDOWWWOOWWWOMMMMDO.",
+    ".OMMMMDOWWWOOWWWOMMMMDO.",
+    ".OMMMMDOLLLOOLLLOMMMMDO.",
+    ".OMMMMDOOOOOOOOOOMMMMDO.",
+    ".OMMMMDO........OMMMMDO.",
+    ".OMMMMDO........OMMMMDO.",
+    ".OMMMMDO........OMMMMDO.",
+    ".OMMMMDO........OMMMMDO.",
+    ".OMMMMDO........OMMMMDO.",
+    ".ODDDDDO........ODDDDDO.",
+    ".OOOOOOO........OOOOOOO."
+   ]
+  },
+  {
+   "name": "gate_open",
+   "rows": [
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    ".OOOOOOO........OOOOOOO.",
+    ".OLLLLLO........OLLLLLO.",
+    ".OLCWLLO........OLLLLLO.",
+    ".OLccLLO........OLLLLLO.",
+    ".OLLLLLO........OLLLLLO.",
+    ".OOOOOOO........OOOOOOO.",
+    ".OMGGMDO........OMGGMDO.",
+    ".OMMMMDOO......OOMMMMDO.",
+    ".OMMMMDOW......WOMMMMDO.",
+    ".OMMMMDOW......WOMMMMDO.",
+    ".OMMMMDOL......LOMMMMDO.",
+    ".OMMMMDOO......OOMMMMDO.",
+    ".OMMMMDO........OMMMMDO.",
+    ".OMMMMDO........OMMMMDO.",
+    ".OMMMMDO........OMMMMDO.",
+    ".OMMMMDO........OMMMMDO.",
+    ".OMMMMDO........OMMMMDO.",
+    ".ODDDDDO........ODDDDDO.",
+    ".OOOOOOO........OOOOOOO."
+   ]
+  },
+  {
+   "name": "bus_stop",
+   "rows": [
+    ".................OOOOO..",
+    "................OGGGGGO.",
+    "................OGWWWGO.",
+    "................OGWcWGO.",
+    "................OGOGOGO.",
+    "................OGGGGGO.",
+    "OOOOOOOOOOOOOOOO.OOOOO..",
+    "OCCCCCCCCCCCCCcO...OMO..",
+    "OOOOOOOOOOOOOOOO...OMO..",
+    ".OWLLLLLLLLLLLO....OMO..",
+    ".OLWLLLLLLLLLLO....OMO..",
+    ".OLLLLLLLLLLLLO....OMO..",
+    ".OLLLLLLLLLLLLO....OMO..",
+    ".OLLLLLLLLLLLLO....OMO..",
+    ".OLLLLLLLLLLLLO....OMO..",
+    ".OOOOOOOOOOOOOO....OMO..",
+    ".OTTTTTTTTTTTTO....OMO..",
+    ".OttttttttttttO....OMO..",
+    ".OOOOOOOOOOOOOO....OMO..",
+    ".ODO.OO..OO.ODO....OMO..",
+    ".ODO.OO..OO.ODO....OMO..",
+    ".ODO........ODO....OMO..",
+    ".ODO........ODO...OMMMO.",
+    ".OOO........OOO...OOOOO."
+   ]
+  },
+  {
+   "name": "bus",
+   "rows": [
+    "........................",
+    "........................",
+    "...OOOOOOOOOOOOOOOOOO...",
+    "..OCCCCCCCCCCCCCCCCCCO..",
+    "..OCOOOOOOOOOOOOOOOOCO..",
+    "..OCODDDDDDDDDDDDDDOCO..",
+    "..OCOOOOOOOOOOOOOOOOCO..",
+    "..OCCCCCCCCCCCCCCCCCCO..",
+    "..OCOOOOOOOOOOOOOOOOCO..",
+    ".OOCOWLLLLLLLLLLLLLOCOO.",
+    ".OOCOLWLLLLLLLLLLLLOCOO.",
+    "..OCOLLLLLLLLLLLLLLOCO..",
+    "..OCOMMMMMMMMMMMMMMOCO..",
+    "..OCOOOOOOOOOOOOOOOOCO..",
+    "..OCCCCCCCCCCCCCCCCCCO..",
+    "..OCOYYOCCCCCCCCOYYOCO..",
+    "..OCOOOOCCCCCCCCOOOOCO..",
+    "..OccccccccccccccccccO..",
+    "..OLLLLLLLLLLLLLLLLLLO..",
+    "..OOOOOOOOOOOOOOOOOOOO..",
+    "...ODDO..........ODDO...",
+    "...ODDO..........ODDO...",
+    "...OOOO..........OOOO...",
+    "........................"
+   ]
+  }
+ ]
+}

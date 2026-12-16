@@ -713,3 +713,19 @@ python3 art/tools/pixelgen.py --preview-tag t130   # 미리보기 파일 접두�
 ## 21. T-226 v5 3단계 캐릭터 변화 (D-179, design/v5-spec.md §3)
 
 원본 `art/tools/t226_src.py`, 미리보기 `art/tools/t226_preview.py` → `preview/t226-ranks.png`. 기존 1,450프레임 픽셀 불변, 18프레임 추가(1,468). 직급 소품 `fx/rank_gear/<pen|scarf|epaulet|tablet|case|tumbler>_<down|right>`(16×20, 원점 (0.5, 1), 왼쪽은 flipX, 뒷모습은 숨김), 책상 장식 `fx/desk_deco/<mug|pencup|frame|tray|calendar|nameplate>`(16×16, 원점 (0.5, 1), 서로 안 겹치는 자리라 누적해 겹쳐 그림).
+
+## 22. T-313 연출·직책자 시나리오 아트 (REQ-043·044, D-219·D-220)
+
+원본 `art/tools/t313_src.py`(결정적, 포즈·박수는 기존 idle_down에서 생성 후 swap 구움), 미리보기 `art/tools/t313_preview.py` → `preview/t313-street.png`·`t313-assets.png`. 기존 1,491프레임 불변, 33프레임·12애니 추가(1,524 / 692). 빨강·글자·로고·반투명 없음. 가방 메고 걷기는 D-220으로 제외.
+
+| 키 | 크기·원점 | 내용 |
+|---|---|---|
+| `cine/bg_street` | 176×96 | 건물 밖 거리. 하늘 투명(코드가 낮·노을·밤 색 채움 + tint). 보도 y 64~83(발밑 72~82 권장) |
+| `cine/bg_transit/<gate\|gate_open\|bus_stop\|bus>` | 24×24, (0.5, 1) | 개찰구 닫힘·통과(초록 등)·정류장·버스 정면 |
+| `cine/prop/<paper_stack\|postit\|icecream\|menu>` | 16×16, (0.5, 1) | 서류 더미·포스트잇(웃는 낙서)·아이스크림·메뉴판 |
+| `cine/prop/plate_shine_0·1` + anim `cine/prop/plate_shine`(4fps) | 16×16, (0.5, 1) | `fx/desk_deco/nameplate` 위 반짝 겹침 |
+| `<player\|player_m\|player_f>/stretch_0·1`, `/slump` + anim `stretch`(3fps, 2회)·`slump` | 16×24, (0.5, 1) | 기지개(깍지 → 까치발 하품) · 어깨 축 처짐(맥 빠짐 세로줄) |
+| `<accomplice\|_m\|_f>/clap_0·1` + anim `clap`(6fps) | 16×24, (0.5, 1) | 박수(공범·배경 공용) |
+| `fx/phone_game/<a\|b>` | 16×20, (0.5, 1) | 앉은 뒷모습(`sit_type_0`) 위 휴대폰 게임 겹침(바디 A/B) |
+| `fx/phone_pocket/<a\|b>_0·1` + anim `fx/phone_pocket/<a\|b>`(3fps, 1회) | 16×20, (0.5, 1) | 휴대폰을 주머니에 넣는 전조 겹침(`sit_type_0` 위) |
+| `ui/action_icon/cough` | 16×16 | 헛기침 버튼 아이콘 |
