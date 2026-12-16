@@ -1823,13 +1823,27 @@
             "recipe": "swish",
             "at": 0.0,
             "gain": 0.8,
-            "params": {"dur": 0.3, "f0": 700, "f1": 1500, "q": 0.9, "peakAt": 0.95, "decay": 8.0}
+            "params": {
+              "dur": 0.3,
+              "f0": 700,
+              "f1": 1500,
+              "q": 0.9,
+              "peakAt": 0.95,
+              "decay": 8.0
+            }
           },
           {
             "recipe": "swish",
             "at": 0.3,
             "gain": 1.0,
-            "params": {"dur": 0.25, "f0": 1300, "f1": 500, "q": 0.8, "peakAt": 0.2, "decay": 6.0}
+            "params": {
+              "dur": 0.25,
+              "f0": 1300,
+              "f1": 500,
+              "q": 0.8,
+              "peakAt": 0.2,
+              "decay": 6.0
+            }
           }
         ]
       },
@@ -1838,6 +1852,75 @@
         "design/local-tension-spec.md ③"
       ],
       "visual": "머리 위 '(숨 참는 중…)' 캡션 0.8초(visualCues.alwaysOn)"
+    },
+    {
+      "key": "sting_overtime",
+      "category": "feedback",
+      "seed": 361,
+      "peakDb": -2.0,
+      "desc": "야근 짧은 징글(0.8초, 장조 코믹: 터덜터덜 하강 3음 + 마지막 통통 튀는 두 음)",
+      "recipe": "chip_seq",
+      "params": {
+        "notes": [
+          [
+            0.0,
+            0.14,
+            "E5",
+            "pulse",
+            0.55,
+            0.25
+          ],
+          [
+            0.16,
+            0.14,
+            "D5",
+            "pulse",
+            0.55,
+            0.25
+          ],
+          [
+            0.32,
+            0.14,
+            "C5",
+            "pulse",
+            0.55,
+            0.25
+          ],
+          [
+            0.5,
+            0.1,
+            "G4",
+            "pulse",
+            0.55,
+            0.5
+          ],
+          [
+            0.62,
+            0.18,
+            "C5",
+            "pulse",
+            0.6,
+            0.5
+          ],
+          [
+            0.0,
+            0.45,
+            "C3",
+            "triangle",
+            0.6
+          ],
+          [
+            0.5,
+            0.3,
+            "C3",
+            "triangle",
+            0.6
+          ]
+        ]
+      },
+      "play": "cinematics 야근 컷(overtime) 시작 시 1회(design/stage-cinematics-spec.md §5). 퇴근 실패·상사 판정음 아님",
+      "dataRefs": [],
+      "visual": "야근 컷 자막 + 책상 위 서류 더미 소품(무음 모드 대응)"
     }
   ],
   "aliases": [

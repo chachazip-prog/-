@@ -436,6 +436,18 @@
         "design/local-tension-spec.md ③"
       ],
       "visual": "머리 위 '(숨 참는 중…)' 캡션 0.8초(visualCues.alwaysOn)"
+    },
+    {
+      "key": "sting_overtime",
+      "category": "feedback",
+      "files": {
+        "mp3": "sfx/sting_overtime.mp3"
+      },
+      "durationSec": 0.8,
+      "loop": false,
+      "play": "cinematics 야근 컷(overtime) 시작 시 1회(design/stage-cinematics-spec.md §5). 퇴근 실패·상사 판정음 아님",
+      "dataRefs": [],
+      "visual": "야근 컷 자막 + 책상 위 서류 더미 소품(무음 모드 대응)"
     }
   ],
   "bgm": {
