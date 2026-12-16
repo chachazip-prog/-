@@ -147,34 +147,39 @@ export const BYRANK_GUARDED: Readonly<Record<string, readonly string[]>> = {
   fake: ['capChance', 'noConsecutiveSameMember'],
 };
 
-/**
- * crackdown.byRank[rankId] 적용: 같은 이름 블록을 객체면 얕은 병합, 아니면 교체. '_' 키·byRank 자신·가드 값은 무시(warn)
- */
-export function crackdownRawFor(tables: Tables, rankId: string | null, warn: { push(m: string): void } = { push: () => {} }): O | null {
-  const s = scenarioTable(tables);
-  if (!s) return null;
-  const base = obj(s['crackdown']);
-  const ov = rankId ? obj(obj(base['byRank'])[rankId]) : {};
-  const out: O = { ...base };
+/** byRank·byDay 덮어쓰기 한 단계: 같은 이름 블록을 객체면 얕은 병합, 아니면 교체. '_' 키·byRank·byDay 자신·가드 값은 무시(warn) */
+function overlayCrackdown(out: O, ov: O, where: string, warn: { push(m: string): void }): void {
   for (const [k, v] of Object.entries(ov)) {
-    if (k.startsWith('_') || k === 'byRank') continue;
+    if (k.startsWith('_') || k === 'byRank' || k === 'byDay') continue;
     const guard = BYRANK_GUARDED[k];
     if (isObj(v) && isObj(out[k])) {
       const merged: O = { ...(out[k] as O) };
       for (const [kk, vv] of Object.entries(v)) {
         if (kk.startsWith('_')) continue;
-        if (guard?.includes(kk)) { warn.push(`crackdown.byRank.${rankId}.${k}.${kk}: 공정성 가드 값이라 무시`); continue; }
+        if (guard?.includes(kk)) { warn.push(`crackdown.${where}.${k}.${kk}: 공정성 가드 값이라 무시`); continue; }
         merged[kk] = vv;
       }
       out[k] = merged;
-    } else if (guard) warn.push(`crackdown.byRank.${rankId}.${k}: 가드 값이 있는 블록은 통째로 바꿀 수 없음(얕은 병합만)`);
+    } else if (guard) warn.push(`crackdown.${where}.${k}: 가드 값이 있는 블록은 통째로 바꿀 수 없음(얕은 병합만)`);
     else out[k] = v;
   }
+}
+
+/**
+ * crackdown 원본에 byRank[rankId] → byDay[일차] 순서로 덮어쓰기(T-323 D-225, T-327 D-227). 같은 규칙·같은 가드
+ */
+export function crackdownRawFor(tables: Tables, rankId: string | null, warn: { push(m: string): void } = { push: () => {} }, day: number | null = null): O | null {
+  const s = scenarioTable(tables);
+  if (!s) return null;
+  const base = obj(s['crackdown']);
+  const out: O = { ...base };
+  if (rankId) overlayCrackdown(out, obj(obj(base['byRank'])[rankId]), `byRank.${rankId}`, warn);
+  if (day !== null) overlayCrackdown(out, obj(obj(base['byDay'])[String(day)]), `byDay.${day}`, warn);
   return out;
 }
 
-export function crackdownDefOf(tables: Tables, rankId: string | null = null, warn?: { push(m: string): void }): CrackdownDef | null {
-  const c = crackdownRawFor(tables, rankId, warn);
+export function crackdownDefOf(tables: Tables, rankId: string | null = null, warn?: { push(m: string): void }, day: number | null = null): CrackdownDef | null {
+  const c = crackdownRawFor(tables, rankId, warn, day);
   if (!c) return null;
   const w = obj(c['window']);
   const fk = obj(c['fake']), ct = obj(c['catch']), co = obj(c['cough']), bl = obj(c['block']), wk = obj(c['work']);
@@ -269,9 +274,10 @@ export function crackMemberSprites(skins: RenderSkins | undefined, n: number): s
  * 팀원 자리: player_seat → accomplice_seat → snitch_seat → 그 밖의 의자(내 자리에서 가까운 순, 팀장·임원 자리 제외)
  */
 export function buildCrackdown(tables: Tables, c: DayContent, warn: { push(m: string): void } = { push: () => {} }, seedOverride?: string): CrackdownContent | null {
-  const def = crackdownDefOf(tables, c.rankId, warn);
+  const def = crackdownDefOf(tables, c.rankId, warn, c.day);
   if (!def) return null;
-  const raw = obj(scenarioTable(tables)?.['crackdown']);
+  // startRule·exitGapTiles도 byRank·byDay 반영값
+  const raw = crackdownRawFor(tables, c.rankId, { push: () => {} }, c.day) ?? {};
   const lv = c.floor.level;
   const grid: GridMap = buildGridMap(lv.rows, lv.legend);
   const sp = (k: string) => c.spots[k];

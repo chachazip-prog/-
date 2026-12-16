@@ -239,7 +239,7 @@ export class GameScene extends Phaser.Scene {
 
   private qaEnd: { outcome: 'overtime' | 'caught' | 'leave'; sec: number } | null = null;
   /**
-   * QA 훅(T-199, 로컬 mock 전용): ?qaBot=1|sneak → 개발용 봇(src/dev/padBot, 동적 import라 초기 번들 밖)이 판을 진행.
+   * QA 훅(T-199, 개발 서버 + mock 전용, T-327부터 프로덕션 빌드 제외): ?qaBot=1|sneak → 개발용 봇(src/dev/padBot, 동적 import라 초기 번들 밖)이 판을 진행.
    * 표시 시간 배율(슬로모)을 지키며 1프레임 = 고정 스텝 1개 기준으로 돌림. 재미 이벤트는 콘솔 '[qa] …'로 알림(스크린샷 타이밍용)
    */
   private qaBot: { step: () => void; acc: number } | null = null;
@@ -281,7 +281,8 @@ export class GameScene extends Phaser.Scene {
     this.qaSneakReady = false;
     this.titleShown = null;
     const qb = urlParam('qaBot');
-    if (getPlatform().name === 'mock' && qb) {
+    // T-327: QA 봇은 개발 서버 전용(프로덕션 빌드에서는 분기째 빠져 봇 청크도 없음)
+    if (import.meta.env.DEV && getPlatform().name === 'mock' && qb) {
       const sim = this.sim;
       this.qaBotPending = true;
       void import('../dev/padBot').then(({ PadBot }) => {

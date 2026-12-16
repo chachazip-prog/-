@@ -165,10 +165,10 @@ export class CrackdownScene extends Phaser.Scene {
     this.domCleanup = () => { canvas.removeEventListener('pointercancel', cancel); window.removeEventListener('blur', cancel); document.removeEventListener('visibilitychange', vis); };
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { audio.stopBgm(); this.domCleanup?.(); this.domCleanup = null; this.input.removeAllListeners(); });
     audio.startBgm();
-    // QA 훅(로컬 mock 전용): ?qaBot=crack|idle → 봇이 판 진행(동적 import, 초기 번들 밖)
+    // QA 훅(개발 서버 + mock 전용, T-327): ?qaBot=crack|idle → 봇이 판 진행. 프로덕션 빌드에서는 분기째 빠져 봇 청크도 없음
     const qb = urlParam('qaBot');
     this.qaBot = null; this.qaPending = false;
-    if (getPlatform().name === 'mock' && (qb === 'crack' || qb === 'idle')) {
+    if (import.meta.env.DEV && getPlatform().name === 'mock' && (qb === 'crack' || qb === 'idle')) {
       const sim = this.sim;
       this.qaPending = true;
       void import('../dev/crackdownBot').then(({ CrackdownBot }) => { if (this.sim === sim) { this.qaBot = new CrackdownBot(sim, qb === 'crack' ? 'active' : 'idle'); this.qaPending = false; } }).catch(() => { this.qaPending = false; });

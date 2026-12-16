@@ -176,6 +176,27 @@ check('③ 데이터 그대로(끔) 28일 콘텐츠에 scenario 없음', (T['sce
   const g = crackdownDefOf(T2, 'manager', { push: (m) => w.push(m) })!;
   check('② byRank: 공정성 가드 값 덮어쓰기 막음', g.catch.offscreenNoGain && g.catch.stoppedIsDisguised && g.fake.capChance <= 0.3 + 1e-9 && g.fake.noConsecutiveSameMember && g.catch.gainPerSecInCone === 9 && w.length === 4, `경고 ${w.length}`);
   void crackdownRawFor;
+  // T-327(D-227) byDay: byRank 다음에 같은 얕은 병합(그날 실제 판 def = buildCrackdown), 가드 값은 무시
+  const bd = raw['byDay'] ?? {};
+  const dayKeys = Object.keys(bd).filter((k) => !k.startsWith('_'));
+  const dLines: string[] = [];
+  const okDay = dayKeys.every((k) => {
+    const d = Number(k);
+    const dc = buildDayContent(T, d, []);
+    const def = buildCrackdown(T, dc)!.def;
+    const rankDef = crackdownDefOf(T, dc.rankId)!;
+    const want = bd[k]?.['stars'] ?? {};
+    dLines.push(`${d}:${dc.rankId} s2 ${def.stars['s2NeedWork']}`);
+    // byDay 키는 byDay 값, 나머지 별 키는 byRank 반영값 그대로
+    return Object.entries(rankDef.stars).every(([sk, v]) => def.stars[sk] === (sk in want ? want[sk] : v));
+  });
+  const nonDay = [...SPEC, 65, 67].filter((d) => !dayKeys.includes(String(d))).every((d) => { const dc = buildDayContent(T, d, []); return JSON.stringify(buildCrackdown(T, dc)!.def.stars) === JSON.stringify(crackdownDefOf(T, dc.rankId)!.stars); });
+  check('② byDay: byRank 다음 얕은 병합(없는 날 그대로)', dayKeys.length > 0 && okDay && nonDay, dLines.join(' · '));
+  const evilD = JSON.parse(JSON.stringify(T['scenario']));
+  evilD.crackdown.byDay = { '29': { catch: { offscreenNoGain: false, gainPerSecInCone: 7 }, fake: { capChance: 0.9 }, stars: { s2NeedWork: 1.2 } } };
+  const wd: string[] = [];
+  const gd = crackdownDefOf({ ...T, scenario: evilD } as Tables, 'manager', { push: (m) => wd.push(m) }, 29)!;
+  check('② byDay: 공정성 가드 값 덮어쓰기 막음', gd.catch.offscreenNoGain && gd.fake.capChance <= 0.3 + 1e-9 && gd.catch.gainPerSecInCone === 7 && gd.stars['s2NeedWork'] === 1.2 && wd.length === 2, `경고 ${wd.length}`);
   // startRule teamExit: 시작 칸이 모든 팀원 자리와 exitGapTiles 이상(체비셰프), 아니면 tl_seat
   const gap = Number(raw['exitGapTiles'] ?? 3);
   let bad = 0, fallback = 0;
