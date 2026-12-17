@@ -1579,3 +1579,13 @@ powerSave: { enabled; fromDay; startClock: 'HH:MM'; fadeSec; dimAlpha; zonesByRa
 - `scenario.json`(schemaVersion 2, `enabled` false): 필드는 `design/manager-scenario-spec.md` §7 초안과 같고, D-220으로 바뀐 필드는 같은 문서 §7-1 표에 있습니다(`acts.id leave→away`, `stars`·`points` 재구성, `window`·`assignIgnore`·`titles`·`ui` 추가, 각 블록 `*Key` 문구 키).
 - `fatigue.storageKey`는 앱 Storage 키라 문자열 키 검사에서 뺍니다(검사기 NON_STRING_KEYS).
 - 검사기(T-311 블록): 인트로 group 연속(우선순위), 1~64일 고르기 재현(결정론)·전날 같은 변형 0, fullSec 3.0~4.5·컷 연속·마지막 card·zoom ≤ 1.1·volume ≤ 0.6, 마감 챙기는 날 13일 표 일치·순시/데뷔 날 제외, 전조 ≥ 0.4·페이크 ≤ 상한 ≤ 0.35·화면 밖 무판정·정지 = 위장, 붙잡은·막은 건수 점수 금지, 17:48 < 18:00, `cine.*`·`crack.*`·`lead.*` 금칙어(공통 + '단속'·'지켰'·'하나만 더'·성별·나이 연상)·글꼴.
+
+## 31. 긴장 순간 연출 테이블 (T-337, REQ-045, schemaVersion 2, 2026-12-17)
+
+- 새 테이블 `moments.json`(schemaVersion 2, `enabled` false). 사양: `design/tension-moments-spec.md`. 기존 테이블(cinematics·tension·fun·rules) 스키마는 바꾸지 않았습니다(변경 내역 없음, 새 테이블 추가만).
+- 최상위: `fairness`(검사기 대조 상한), `settings.haptic`·`settings.reduceFx`(설정 2종, Storage 키·문구 키), `fatigue.storageKey`(`mt.moments.v1`), `priority`, 순간 블록 `start`·`win`·`caught`·`spotted`·`brink`·`relief`·`talk`, `newSfx`, `targets`.
+- 소리 필드: `sfx` = 지금 매니페스트에 있는 대체음(검사기가 키 존재 검사), `sfxNew` = 사운드가 만들 새 키(layout.json `sfxNew`와 같은 관례, 개발은 `sfxNew` → `sfx` 순으로 있는 것을 재생). `sfx: null`이면 새 소리 전까지 캡션만.
+- 진동 필드(`haptic`)는 platform/types.ts의 7종(tap·tickWeak·tickMedium·softMedium·basicWeak·basicMedium·success)만 씁니다. null = 진동 없음.
+- 시간 필드는 모두 그 순간 시작 기준 초(`atSec`·`fromSec`)입니다. ①은 introSec 끝에서 거꾸로 센 값(`beatFromEndSec`)입니다.
+- `condensed` = 짧은 판에서 덮어쓸 값. `fullFirstN`·`fullAgainOn`으로 전체 판 여부를 정합니다.
+- 검사기(T-337 블록): 판정 불변·입력 무차단·슬로/정지는 ②③만, 카메라·번쩍임 필드 금지, 볼륨 ≤ 0.5·페이드 인(판 중 0.1·결과 0.05), 맥동 ≤ 2.5Hz, 덮개 ≤ 0.35, 인물 배율 ≤ 1.2, 띠 ≤ 16px, 진동 7종, ① introSec 안·배너 읽기 1초, ② 추가 ≤ 1.5초·짧은 판 ≤ 0.6초, ③ 리액션 읽기 1.5초가 컷인 안, ④ 화면 안·쿨다운·하루 상한·벼랑 끝 히스테리시스(suspicionHigh < exitAt < enterAt < 1), ⑤ 말걸기 규칙 수치 덮어쓰기 금지, 피로 횟수 1~10, 설정 기본값, 새 소리 1~3개·≤ 1초·대체음 존재(새 키 미등록은 WARN), `moment.*` 금칙어·EUC-KR·16자, 보상·확률·성별 필드 금지.

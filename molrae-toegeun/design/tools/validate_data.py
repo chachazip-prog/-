@@ -32,6 +32,9 @@
       T-286: tension.json(플래그 꺼짐·보상/확률 필드 금지·전조 ≥ 0.4/예고 ≥ 0.6·복귀 인원·화면 밖 생성·잠깐만 결정론 발생표·
              스침 판정 불변·점프스케어 가드·숨는 곳 시설 제외(D-087)·확인 여유·들킴 즉시 적발 금지).
       T-299: tension.json 2차(플래그·공포 톤·어둡게 상한·소음 게이지·엘리베이터 상사 일정·같이 퇴근 가림·절전 구역 제외).
+      T-337: moments.json(판정 불변·입력 무차단·슬로/정지는 결과 구간만·카메라 효과 금지·볼륨/페이드 인/맥동/덮개/배율/띠 상한·
+             진동 7종·introSec·컷인 안 읽기 1.5초·성공 추가 시간·흠칫 화면 안·벼랑 끝 히스테리시스·말걸기 규칙 덮어쓰기 금지·
+             피로 횟수·설정 2종·새 소리 1~3개·moment.* 금칙어·글꼴·16자).
       T-269: live.json(플래그 꺼짐·킬 스위치·보상 필드 금지·변형 손잡이 범위·감사×성격 조합 합산·팀장 전조 ≥ 0.4초·페이크 상한 잘림 집계·
              성격 비율·문구 금칙어(개인 탓·비하)·레이스 판정 무관·리그 별 점수 상한·참가 동의·고자질 동료 경로 필터).
 """
@@ -2878,6 +2881,159 @@ for k_ in [k_ for k_ in S if k_.startswith(("cine.", "crack.", "lead."))]:
         if not font_ok(t_):
             err(f"strings.{k_}: 비트맵 글꼴(EUC-KR) 밖 글자")
 
+# ── T-337(REQ-045) 긴장 순간 연출 moments.json ──
+MOM_ = T.get("moments")
+MOM_REPORT = None
+if MOM_ is None:
+    err("moments.json 없음(T-337)")
+else:
+    _mf = MOM_.get("fairness", {})
+    if not all(_mf.get(k_) is True for k_ in ("judgementUnchanged", "inputNeverBlocked", "slowMoOnlyAfterResult", "noCameraFx", "noFullScreenFlash", "drawBelowEdgeArrows")):
+        err("moments.fairness: 판정 불변·입력 무차단·슬로는 결과 뒤만·카메라 효과 없음·전면 번쩍임 없음·화살표 아래 그림 모두 true")
+    _JS = (TEN_ or {}).get("fairness", {}).get("noJumpScare", {})
+    _NH = (TEN_ or {}).get("fairness", {}).get("noHorror", {})
+    if _mf.get("maxSfxVolume", 9) > _JS.get("maxSfxVolume", 0.5) or _mf.get("minSfxFadeInSecInPlay", 0) < _JS.get("minSfxFadeInSec", 0.1) or _mf.get("minSfxFadeInSec", 0) < 0.05:
+        err("moments.fairness: 볼륨 ≤ tension 상한·플레이 중 페이드 인 ≥ tension 하한·결과 구간 ≥ 0.05")
+    if _mf.get("maxPulseHz", 9) > 3 or _mf.get("maxOverlayAlpha", 9) > _NH.get("maxDimAlpha", 0.35) or _mf.get("maxSpriteScale", 9) > 1.2 or _mf.get("maxLetterboxPx", 99) > 16:
+        err("moments.fairness: 맥동 ≤ 3Hz·덮개 ≤ noHorror.maxDimAlpha·스프라이트 배율 ≤ 1.2·띠 ≤ 16px")
+    _MV, _MF, _MFP, _MHZ, _MA, _MS, _MLB = (_mf.get(k_, d_) for k_, d_ in (("maxSfxVolume", 0.5), ("minSfxFadeInSec", 0.05), ("minSfxFadeInSecInPlay", 0.1), ("maxPulseHz", 2.5), ("maxOverlayAlpha", 0.35), ("maxSpriteScale", 1.2), ("maxLetterboxPx", 16)))
+    _HAPTIC = {"tap", "tickWeak", "tickMedium", "softMedium", "basicWeak", "basicMedium", "success"}  # platform/types.ts haptic 타입
+    _IN_PLAY = ("start", "spotted", "brink", "relief", "talk")
+    _mom_banned = re.compile(r"reward|prize|point|bonus|gacha|score|prob|chance|gender|female|male", re.I)
+    for p_, k_, v_ in walk_json(MOM_):
+        if k_.startswith("_"):
+            continue
+        if _mom_banned.search(k_) and not k_.endswith("Unchanged"):
+            err(f"moments{p_}: 보상·점수·확률·성별 필드 금지(연출만, 남녀 대칭)")
+        blk_ = p_.split(".")[1] if p_.count(".") >= 1 else ""
+        if k_ in ("volume",) and isinstance(v_, (int, float)) and v_ > _MV:
+            err(f"moments{p_}: 볼륨 {v_} > {_MV}")
+        if k_ == "fadeInSec" and isinstance(v_, (int, float)) and v_ < (_MFP if blk_ in _IN_PLAY else _MF):
+            err(f"moments{p_}: 페이드 인 {v_} < {_MFP if blk_ in _IN_PLAY else _MF}(갑작스러운 소리 금지)")
+        if (k_.endswith("pulseHz") or k_.endswith("PulseHz")) and isinstance(v_, (int, float)) and v_ > _MHZ:
+            err(f"moments{p_}: 맥동 {v_}Hz > {_MHZ}(광과민)")
+        if k_ in ("alpha", "dimAlpha", "alphaIdle") and isinstance(v_, (int, float)) and v_ > _MA and ".letterbox" not in p_:
+            err(f"moments{p_}: 덮개 진하기 {v_} > {_MA}(라이트 모드·전면 어둡게 금지)")
+        if (k_.endswith("Scale") or k_.startswith("playerScale")) and k_ != "animScale" and isinstance(v_, (int, float)) and v_ > max(_MS, 1.4):
+            err(f"moments{p_}: 배율 {v_} 너무 큼")
+        if k_.startswith("playerScale") and isinstance(v_, (int, float)) and v_ > _MS:
+            err(f"moments{p_}: 인물 배율 {v_} > {_MS}")
+        if k_ == "px" and ".letterbox" in p_ and isinstance(v_, (int, float)) and v_ > _MLB:
+            err(f"moments{p_}: 띠 {v_}px > {_MLB}")
+        if (k_ == "haptic" or k_.endswith("Haptic")) and v_ is not None and isinstance(v_, str) and v_ not in _HAPTIC:
+            err(f"moments{p_}: 진동 타입 '{v_}' 없음(SDK triggerHaptic 7종만)")
+        if blk_ in _IN_PLAY and k_ in ("slowMo", "hitstopSec", "timeScale"):
+            err(f"moments{p_}: 판 진행 중 순간({blk_})에 슬로·정지 프레임 금지(입력·판정 지연)")
+        if k_ in ("flash", "shake", "zoom", "cameraZoom"):
+            err(f"moments{p_}: 카메라·번쩍임 필드 금지(D-114 번들 제거, 광과민)")
+        if (k_.endswith("Keys") and isinstance(v_, list)):
+            for s_ in v_:
+                if s_ not in S:
+                    err(f"moments{p_}: 문구 키 없음 '{s_}'")
+    # ① 시작: introSec 안, 배너 읽기 ≥ 1.0초
+    _st = MOM_.get("start", {})
+    _intro = rules.get("day", {}).get("introSec", 2.0)
+    if _st.get("enabled") and not (0.5 <= _st.get("beatFromEndSec", 0) <= _intro - 1.0):
+        err(f"moments.start.beatFromEndSec: 0.5 ~ introSec−1.0({_intro - 1.0:.1f}) (배너 읽기 1초 보장, 길이 추가 0)")
+    if _st.get("stamp", {}).get("maxAfterDayStartSec", 9) > 0.4:
+        err("moments.start.stamp.maxAfterDayStartSec ≤ 0.4(근무 시작 뒤 화면 가림 최소)")
+    if _st.get("stamp", {}).get("pick") != "fnv1a32_fmix32" or "{day}" not in _st.get("stamp", {}).get("seedFormat", ""):
+        err("moments.start.stamp: 해시 고르기(fnv1a32_fmix32, {day}) 결정론")
+    # ② 성공: 결과 확정 outcome만, 추가 시간 상한
+    _w = MOM_.get("win", {})
+    if _w.get("enabled"):
+        if set(_w.get("outcomes", [])) - {"leave", "leave_short"}:
+            err("moments.win.outcomes: leave·leave_short만")
+        if _w.get("hitstopSec", 9) > 0.2 or (_w.get("slowMo") or {}).get("sec", 0) > 0.8 or not (0.4 <= (_w.get("slowMo") or {}).get("animScale", 0.5) < 1):
+            err("moments.win: 정지 프레임 ≤ 0.2·슬로 ≤ 0.8초·0.4~1배")
+        if not (_w.get("totalSec", 9) <= 1.5 and (_w.get("condensed") or {}).get("totalSec", 9) <= 0.6):
+            err("moments.win.totalSec ≤ 1.5·짧은 판 ≤ 0.6(결과까지 템포)")
+        if max(_w.get("fanfareAtSec", 0), _w.get("title", {}).get("atSec", 0), _w.get("exhale", {}).get("atSec", 0)) >= _w.get("totalSec", 0):
+            err("moments.win: 소리·글자 시각이 totalSec 안")
+    # ③ 들킴: 컷인 안, 리액션 읽기 시간
+    _c = MOM_.get("caught", {})
+    _cut = rules.get("caughtCutin", {}).get("durationSec", 2.0)
+    if _c.get("enabled"):
+        _pn = _c.get("panel", {})
+        if _pn.get("reactionAtSec", 9) + _pn.get("minReadSec", 1.5) > _cut + 1e-9 or _pn.get("minReadSec", 0) < 1.5:
+            err(f"moments.caught.panel: 리액션 시작 + 읽기 1.5초 ≤ 컷인 {_cut}초")
+        if _c.get("hitstopSec", 9) > 0.25 or _c.get("hitstopSec", 9) > _pn.get("titleAtSec", 0) + 1e-9:
+            err("moments.caught.hitstopSec ≤ 0.25·제목보다 먼저 끝남")
+        _sm = _c.get("slowMo") or {}
+        if _sm and (_sm.get("fromSec", 0) + _sm.get("sec", 0) > _cut or _sm.get("sec", 0) > 0.8):
+            err("moments.caught.slowMo: 컷인 안·≤ 0.8초")
+        if (_c.get("condensed") or {}).get("reactionAtSec", 9) > _pn.get("reactionAtSec", 0):
+            err("moments.caught.condensed: 짧은 판 리액션이 더 늦으면 안 됨")
+    # ④ 흠칫·벼랑 끝·안도
+    _sp, _br, _rl = MOM_.get("spotted", {}), MOM_.get("brink", {}), MOM_.get("relief", {})
+    if _sp.get("enabled"):
+        if _sp.get("onScreenOnly") is not True:
+            err("moments.spotted.onScreenOnly true(화면 밖 판정·연출 금지)")
+        if set(_sp.get("sources", [])) - _ACTORS_ALL:
+            err(f"moments.spotted.sources: 없는 인물 {set(_sp.get('sources', [])) - _ACTORS_ALL}")
+        if _sp.get("cooldownSec", 0) < 2 or not (1 <= _sp.get("maxFullPerDay", 0) <= 6):
+            err("moments.spotted: 쿨다운 ≥ 2초·하루 전체 판 1~6회(피로)")
+        if _sp.get("hop", {}).get("px", 9) > 3 or _sp.get("hop", {}).get("sec", 9) > 0.15:
+            err("moments.spotted.hop: ≤ 3px·≤ 0.15초(조작 화면 가림 최소)")
+    _SH = rules.get("visualCues", {}).get("suspicionHigh", {}).get("threshold", 0.7)
+    if _br.get("enabled") and not (_SH < _br.get("exitAt", 0) < _br.get("enterAt", 0) < 1.0):
+        err(f"moments.brink: suspicionHigh({_SH}) < exitAt < enterAt < 1.0(히스테리시스)")
+    if _br.get("enabled") and _br.get("vignette", {}).get("alphaIdle", 9) > _br.get("vignette", {}).get("alpha", 0):
+        err("moments.brink.vignette: alphaIdle ≤ alpha")
+    if _rl.get("enabled") and (_rl.get("cooldownSec", 0) < 3 or _rl.get("maxPerDay", 99) > 5 or not (0.4 <= _rl.get("peakMin", 0) < 1)):
+        err("moments.relief: 쿨다운 ≥ 3·하루 ≤ 5·peakMin 0.4~1")
+    # ⑤ 말걸기: 띠·남은 시간 막대만, 판정 필드 금지
+    _tk = MOM_.get("talk", {})
+    if _tk.get("enabled"):
+        for k_ in ("durationSec", "tellSec", "warnSec", "radius", "catchRadius", "nodShortenSec"):
+            if any(k2_ == k_ for _, k2_, _ in walk_json(_tk)):
+                err(f"moments.talk.{k_}: 말걸기 규칙 수치는 bosses/npcs·rules.talk에만(연출 테이블에서 덮어쓰기 금지)")
+        if not (1 <= _tk.get("hold", {}).get("hintFirstN", 0) <= 5):
+            err("moments.talk.hold.hintFirstN 1~5")
+    # 피로·설정
+    for b_ in ("start", "win", "caught"):
+        n_ = (MOM_.get(b_) or {}).get("fullFirstN", 0)
+        if not (1 <= n_ <= 10):
+            err(f"moments.{b_}.fullFirstN 1~10(반복 피로)")
+    _set = MOM_.get("settings", {})
+    if _set.get("haptic", {}).get("default") not in ("on", "off") or _set.get("haptic", {}).get("minIntervalSec", 0) < 0.3:
+        err("moments.settings.haptic: default on|off·최소 간격 ≥ 0.3초")
+    if _set.get("reduceFx", {}).get("default") not in ("os", "on", "off") or (_set.get("reduceFx", {}).get("whenOn") or {}).get("slowMo") is not False:
+        err("moments.settings.reduceFx: default os|on|off·켜면 슬로 끔")
+    if _set.get("haptic", {}).get("storageKey") == _set.get("reduceFx", {}).get("storageKey") or MOM_.get("fatigue", {}).get("storageKey") in ("cine.seen", "mt.cine.setting.v1"):
+        err("moments: Storage 키 중복")
+    # 새 소리: 1~3개, 짧게, 기존 대체음 있음(없어도 무음이 아니라 화면 신호 유지)
+    _akeys = akeys if "akeys" in globals() else set()
+    _ns = MOM_.get("newSfx", [])
+    if not (1 <= len(_ns) <= 3) or any(x_.get("sec", 9) > 1.0 for x_ in _ns):
+        err("moments.newSfx: 1~3개·각 ≤ 1.0초(번들 여유)")
+    _ns_keys = {x_["key"] for x_ in _ns}
+    for p_, k_, v_ in walk_json(MOM_):
+        if k_ == "sfxNew" and v_ not in _ns_keys:
+            err(f"moments{p_}: sfxNew '{v_}'가 newSfx 목록에 없음")
+    for x_ in _ns:
+        if x_.get("fallback") and _akeys and x_["fallback"] not in _akeys:
+            err(f"moments.newSfx.{x_['key']}: 대체음 '{x_['fallback']}' 매니페스트에 없음")
+    _wait_ = [x_["key"] for x_ in _ns if _akeys and x_["key"] not in _akeys]
+    if _wait_:
+        warns.append(f"moments: 새 소리 대기 {', '.join(_wait_)} (사운드 작업 전까지 fallback 재생)")
+    # 문구: 금칙어·글꼴·길이(도장·캡션 16자)
+    for k_ in [k_ for k_ in S if k_.startswith("moment.")]:
+        _fun_text_ok(k_)
+        for t_ in (S[k_] if isinstance(S[k_], list) else [S[k_]]):
+            for w_ in _T311_BANNED:
+                if w_ in t_:
+                    err(f"strings.{k_}: 금칙어 '{w_}'")
+            if not font_ok(t_):
+                err(f"strings.{k_}: 비트맵 글꼴(EUC-KR) 밖 글자")
+            if len(t_) > 16:
+                err(f"strings.{k_}: {len(t_)}자 > 16(도장·캡션 한 줄)")
+    for k_ in ("settings.haptic", "settings.reduce_fx"):
+        for sfx_ in ("", ".on", ".off"):
+            if k_ + sfx_ not in S:
+                err(f"strings: 설정 문구 키 없음 '{k_ + sfx_}'")
+    MOM_REPORT = f"긴장 순간 {'켬' if MOM_.get('enabled') else '끔'}(" + "·".join(n_ for n_, b_ in (("①시작", "start"), ("②성공", "win"), ("③들킴", "caught"), ("④흠칫", "spotted"), ("④벼랑", "brink"), ("④안도", "relief"), ("⑤말걸기", "talk")) if (MOM_.get(b_) or {}).get("enabled")) + f", 새 소리 {len(_ns)})"
+
 # ── T-259 출시 플래그(켬 상태 전제) + 등급 표시 ──
 LAUNCH_REPORT = []
 LAUNCH_REPORT.append(TEN_LAUNCH_)
@@ -2953,5 +3109,7 @@ for e in errors:
 for r_ in (globals().get("CIN_REPORT"), globals().get("SCN_REPORT")):
     if r_:
         print("T-311 " + r_)
+if globals().get("MOM_REPORT"):
+    print("T-337 " + MOM_REPORT)
 print("OK" if not errors else f"{len(errors)} error(s)")
 sys.exit(1 if errors else 0)
