@@ -448,6 +448,48 @@
       "play": "cinematics 야근 컷(overtime) 시작 시 1회(design/stage-cinematics-spec.md §5). 퇴근 실패·상사 판정음 아님",
       "dataRefs": [],
       "visual": "야근 컷 자막 + 책상 위 서류 더미 소품(무음 모드 대응)"
+    },
+    {
+      "key": "sting_workstart",
+      "category": "feedback",
+      "files": {
+        "mp3": "sfx/sting_workstart.mp3"
+      },
+      "durationSec": 0.7,
+      "loop": false,
+      "play": "긴장 스펙 ① 시작 연출: 날짜 배너 1.1초 지점 '근무 시작' 도장이 찍힐 때 1회. 볼륨 0.45, 페이드 0.1(짧은 판은 0.3). 없으면 sfx_stamp",
+      "dataRefs": [
+        "design/tension-moments-spec.md ①(REQ-045)"
+      ],
+      "visual": "'근무 시작' 도장 글자(무음 모드 대응)"
+    },
+    {
+      "key": "sting_spotted",
+      "category": "feedback",
+      "files": {
+        "mp3": "sfx/sting_spotted.mp3"
+      },
+      "durationSec": 0.33,
+      "loop": false,
+      "play": "긴장 스펙 ④-a 흠칫: 의심이 오르기 시작한 첫 틱 1회. 볼륨 0.4, 페이드 0.1. 쿨다운 3초·하루 4회. 없으면 sfx_heartbeat",
+      "dataRefs": [
+        "design/tension-moments-spec.md §5-1(REQ-045)"
+      ],
+      "visual": "플레이어 머리 위 빨강 '!' 0.5초(무음 모드 대응)"
+    },
+    {
+      "key": "sfx_exhale",
+      "category": "feedback",
+      "files": {
+        "mp3": "sfx/sfx_exhale.mp3"
+      },
+      "durationSec": 0.6,
+      "loop": false,
+      "play": "긴장 스펙 ②·④-c: 칼퇴 성공 0.15초 지점(볼륨 0.4) / 안도 시(볼륨 0.25) 1회. 없으면 sfx_breath_hold",
+      "dataRefs": [
+        "design/tension-moments-spec.md ②,§5-3(REQ-045)"
+      ],
+      "visual": "캡션 '(휴…)' '(휴, 살았다…)'(무음 모드 대응)"
     }
   ],
   "bgm": {

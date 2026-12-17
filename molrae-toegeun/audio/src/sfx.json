@@ -1921,6 +1921,139 @@
       "play": "cinematics 야근 컷(overtime) 시작 시 1회(design/stage-cinematics-spec.md §5). 퇴근 실패·상사 판정음 아님",
       "dataRefs": [],
       "visual": "야근 컷 자막 + 책상 위 서류 더미 소품(무음 모드 대응)"
+    },
+    {
+      "key": "sting_workstart",
+      "category": "feedback",
+      "seed": 381,
+      "peakDb": -3.0,
+      "desc": "'근무 시작' 도장 소리(0.7초): 벽시계 째깍 2번 + 마림바풍 상승 3음(C5 E5 G5). 밝고 코믹, 점프스케어 없음",
+      "recipe": "chip_seq",
+      "params": {
+        "decay": 0.05,
+        "sustain": 0.2,
+        "release": 0.06,
+        "notes": [
+          [
+            0.26,
+            0.16,
+            "C5",
+            "triangle",
+            0.7,
+            0.5
+          ],
+          [
+            0.4,
+            0.16,
+            "E5",
+            "triangle",
+            0.7,
+            0.5
+          ],
+          [
+            0.54,
+            0.16,
+            "G5",
+            "triangle",
+            0.8,
+            0.5
+          ]
+        ],
+        "noiseHits": [
+          [
+            0.0,
+            0.03,
+            2600,
+            0.5
+          ],
+          [
+            0.13,
+            0.03,
+            2200,
+            0.4
+          ]
+        ]
+      },
+      "play": "긴장 스펙 ① 시작 연출: 날짜 배너 1.1초 지점 '근무 시작' 도장이 찍힐 때 1회. 볼륨 0.45, 페이드 0.1(짧은 판은 0.3). 없으면 sfx_stamp",
+      "dataRefs": [
+        "design/tension-moments-spec.md ①(REQ-045)"
+      ],
+      "visual": "'근무 시작' 도장 글자(무음 모드 대응)"
+    },
+    {
+      "key": "sting_spotted",
+      "category": "feedback",
+      "seed": 382,
+      "peakDb": -3.0,
+      "desc": "시선에 걸린 첫 순간 '흠칫'(0.35초): 피치카토 2음 하강 + 아주 짧은 휘슬 내림. 코믹, 낮은 굉음·불협화음 없음",
+      "recipe": "chip_seq",
+      "params": {
+        "decay": 0.04,
+        "sustain": 0.1,
+        "release": 0.04,
+        "notes": [
+          [
+            0.0,
+            0.09,
+            "E5",
+            "triangle",
+            0.7,
+            0.5
+          ],
+          [
+            0.09,
+            0.09,
+            "B4",
+            "triangle",
+            0.7,
+            0.5
+          ],
+          [
+            0.2,
+            0.13,
+            [
+              [
+                0,
+                1500
+              ],
+              [
+                0.13,
+                800
+              ]
+            ],
+            "sine",
+            0.35,
+            0.5
+          ]
+        ]
+      },
+      "play": "긴장 스펙 ④-a 흠칫: 의심이 오르기 시작한 첫 틱 1회. 볼륨 0.4, 페이드 0.1. 쿨다운 3초·하루 4회. 없으면 sfx_heartbeat",
+      "dataRefs": [
+        "design/tension-moments-spec.md §5-1(REQ-045)"
+      ],
+      "visual": "플레이어 머리 위 빨강 '!' 0.5초(무음 모드 대응)"
+    },
+    {
+      "key": "sfx_exhale",
+      "category": "feedback",
+      "seed": 383,
+      "peakDb": -3.0,
+      "hp": 150,
+      "desc": "안도의 '후우~'(0.6초): 목소리 없는 부드러운 바람 노이즈 스윕. sfx_breath_hold와 짝",
+      "recipe": "swish",
+      "params": {
+        "dur": 0.6,
+        "f0": 1400,
+        "f1": 550,
+        "q": 0.7,
+        "peakAt": 0.25,
+        "decay": 3.5
+      },
+      "play": "긴장 스펙 ②·④-c: 칼퇴 성공 0.15초 지점(볼륨 0.4) / 안도 시(볼륨 0.25) 1회. 없으면 sfx_breath_hold",
+      "dataRefs": [
+        "design/tension-moments-spec.md ②,§5-3(REQ-045)"
+      ],
+      "visual": "캡션 '(휴…)' '(휴, 살았다…)'(무음 모드 대응)"
     }
   ],
   "aliases": [
