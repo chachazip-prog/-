@@ -189,7 +189,8 @@ export function createTossPlatform(units: AdUnitConfig): Platform {
         return r && r.type === 'HASH' && typeof r.hash === 'string' && r.hash ? r.hash : null;
       } catch { return null; }
     },
-    haptic: (type) => { try { void Device.triggerHaptic({ type }).catch(() => {}); } catch { /* 미지원 */ } },
+    // T-339: SDK에 triggerHaptic이 있을 때만(없으면 조용히 생략). 설정·간격 가드는 state/fxSettings.vibrate
+    haptic: (type) => { try { const d = Device as unknown as { triggerHaptic?: (o: { type: string }) => Promise<unknown> }; if (typeof d?.triggerHaptic !== 'function') return; void d.triggerHaptic({ type }).catch(() => {}); } catch { /* 미지원 */ } },
     // 딥링크 쿼리(?inv=…) 읽기. [확인 필요] 샌드박스 intoss-private:// 스킴으로 쿼리가 웹뷰 location까지 전달되는지 실측 전 → 둘 다 본다
     initialUrl: () => {
       try { const u = Environment.initialURL; if (u) return u; } catch { /* 미지원 */ }

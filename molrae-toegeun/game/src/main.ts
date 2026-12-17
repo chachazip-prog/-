@@ -20,6 +20,8 @@ import { CrackdownScene } from './scenes/CrackdownScene';
 import { forceScenario } from './content/scenarioRules';
 import { forceCinematics } from './content/cinematics';
 import { loadCineSetting } from './state/cine';
+import { loadFxSettings } from './state/fxSettings';
+import { forceMoments } from './content/momentsRules';
 import { intakeInviteLink, startupIap } from './state/services';
 import { refreshCompanyName } from './state/v4';
 import { patchTouchCancel } from './input/touchCancelPatch';
@@ -46,10 +48,13 @@ async function start(): Promise<void> {
   await loadControlHand(platform.storage).catch(() => null);
   // T-312 연출 설정(전체/짧게/끄기). 로컬 mock QA: ?scenario=1|0, ?cine=1|0 강제(데이터 enabled false여도)
   await loadCineSetting(platform.storage).catch(() => null);
+  // T-339 진동·화면 효과 줄이기 설정 + 긴장 순간 피로 카운터
+  await loadFxSettings(platform.storage).catch(() => null);
   if (platform.name === 'mock') {
-    const sc = debugParam('scenario'), ci = debugParam('cine'); // T-329: 개발·미리보기 빌드만
+    const sc = debugParam('scenario'), ci = debugParam('cine'), mo = debugParam('moments'); // T-329: 개발·미리보기 빌드만
     if (sc === '1' || sc === '0') forceScenario(sc === '1');
     if (ci === '1' || ci === '0') forceCinematics(ci === '1');
+    if (mo === '1' || mo === '0') forceMoments(mo === '1');
   }
   // T-175: 받은 동료 링크(?inv=숫자 코드) 저장 + 회사 이름 읽기(기능이 꺼져 있으면 아무것도 안 함). 결제 미지급 주문 재지급은 뒤에서
   await intakeInviteLink().catch(() => null);

@@ -53,6 +53,9 @@ class AudioController {
   private rampDur = 0;
   private paused = false;
   private wantBgm = false;
+  /** T-339 메인 스템 덕킹(이름별 상한, 가장 낮은 값이 적용). 긴장 스템·심장·효과음은 그대로 */
+  private ducks = new Map<string, number>();
+  private cap = { cur: 1, from: 1, to: 1, t: 0, dur: 0 };
 
   attach(game: Phaser.Game): void { this.game = game; }
 
@@ -110,6 +113,25 @@ class AudioController {
     tick();
   }
 
+  /** T-339: 새 키가 매니페스트에 있으면 그것, 없으면 대체 키(둘 다 없으면 null) */
+  pick(newKey: string | null | undefined, fallback: string | null | undefined): string | null {
+    if (newKey && this.knows(newKey)) return newKey;
+    return fallback && this.knows(fallback) ? fallback : null;
+  }
+
+  /** T-339: 메인 스템 볼륨 상한(id별). sec 동안 선형으로 */
+  duckMain(id: string, vol: number, sec: number): void { this.ducks.set(id, Math.max(0, vol)); this.rampCap(sec); }
+  unduckMain(id: string, sec: number): void { if (this.ducks.delete(id)) this.rampCap(sec); }
+  clearDucks(): void { this.ducks.clear(); this.cap = { cur: 1, from: 1, to: 1, t: 0, dur: 0 }; this.applyVol(); }
+  private rampCap(sec: number): void {
+    const to = Math.min(1, ...this.ducks.values());
+    this.cap = { cur: this.cap.cur, from: this.cap.cur, to, t: 0, dur: Math.max(0.001, sec) };
+  }
+  private applyVol(): void {
+    if (!this.main || !this.tension) return;
+    this.main.setVolume(Math.min(this.cur.main, this.cap.cur)); this.tension.setVolume(this.cur.tension);
+  }
+
   /** 매니페스트(파일 또는 별칭)에 있는 키인가 */
   knows(key: string): boolean { return ALIASES.has(key) || manifest.sfx.some((s) => s.key === key); }
 
@@ -139,6 +161,7 @@ class AudioController {
     if (!this.main!.isPlaying) { this.main!.play(); this.tension!.play(); }
     this.paused = false;
     this.stage = 'off';
+    this.ducks.clear(); this.cap = { cur: 1, from: 1, to: 1, t: 0, dur: 0 };
     this.setStage('calm');
   }
 
@@ -190,6 +213,11 @@ class AudioController {
 
   update(dt: number): void {
     if (!this.main || !this.tension) return;
+    if (this.cap.dur > 0 && this.cap.t < this.cap.dur) {
+      this.cap.t = Math.min(this.cap.dur, this.cap.t + dt);
+      this.cap.cur = this.cap.from + (this.cap.to - this.cap.from) * (this.cap.t / this.cap.dur);
+      this.applyVol();
+    }
     if (this.rampDur > 0 && this.rampT < this.rampDur) {
       this.rampT = Math.min(this.rampDur, this.rampT + dt);
       const k = this.rampT / this.rampDur;
@@ -198,7 +226,7 @@ class AudioController {
         main: this.from.main + (this.to.main - this.from.main) * k,
         tension: this.from.tension + (this.to.tension - this.from.tension) * k,
       };
-      this.main.setVolume(this.cur.main); this.tension.setVolume(this.cur.tension);
+      this.applyVol();
       this.main.setRate(this.cur.rate); this.tension.setRate(this.cur.rate);
       if (k >= 1 && (this.stage === 'freeze' || this.stage === 'stopped')) {
         if (this.stage === 'freeze') { this.main.pause(); this.tension.pause(); this.paused = true; }

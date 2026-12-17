@@ -27,6 +27,8 @@ export interface DeckView {
   readonly actionPressed: boolean;
   /** 튜토리얼 맥동 */
   readonly pulseAction: boolean;
+  /** T-339 행동 버튼 맥동 Hz(없으면 1) */
+  readonly pulseHz?: number | null;
   readonly pulsePad: boolean;
   /** 1일차 ④ '손 떼기' 손가락 그림 */
   readonly handRelease: boolean;
@@ -161,7 +163,7 @@ export class Deck {
       this.btn.setAlpha(dim ? 0.4 : 1);
     } else {
       g.fillStyle(0xffffff, dim ? 0.4 : 1).fillCircle(L.action.cx, L.action.cy + (pressed ? 1 : 0), 19);
-      g.lineStyle(v.pulseAction && Math.floor(t * 2) % 2 === 0 ? 2 : 1, v.pulseAction ? color('point2') : color('cool'), dim ? 0.4 : 1).strokeCircle(L.action.cx, L.action.cy + (pressed ? 1 : 0), 19);
+      g.lineStyle(v.pulseAction && Math.floor(t * 2 * (v.pulseHz ?? 1)) % 2 === 0 ? 2 : 1, v.pulseAction ? color('point2') : color('cool'), dim ? 0.4 : 1).strokeCircle(L.action.cx, L.action.cy + (pressed ? 1 : 0), 19);
     }
     if (this.icon) {
       const want = `ui/action_icon/${a.icon}`;

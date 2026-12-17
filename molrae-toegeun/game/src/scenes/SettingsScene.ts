@@ -23,6 +23,8 @@ import type { CompanySceneData } from './CompanyScene';
 import { SceneKey } from './keys';
 import { cinematicsOf, type CineSetting } from '../content/cinematics';
 import { cineSettingNow, saveCineSetting } from '../state/cine';
+import { momentsTableOf } from '../content/momentsRules';
+import { hapticSettingNow, reduceFxNow, saveHapticSetting, saveReduceSetting } from '../state/fxSettings';
 
 export interface SettingsSceneData { toastKey?: string }
 
@@ -61,6 +63,20 @@ export class SettingsScene extends Phaser.Scene {
         let cur = cineSettingNow(cdef.settingDefault);
         const label = () => `${str.t('settings.cine')}: ${str.t(`settings.cine.${cur}`)}`;
         const b = add(label(), () => { cur = order[(order.indexOf(cur) + 1) % order.length]!; b.setText(label()); void saveCineSetting(storage, cur); });
+      }
+      // T-339(REQ-045): 진동 켬/끔(세이프·변명 진동 포함, D-231), 화면 효과 줄이기(기본 = 기기 '동작 줄이기')
+      const md = momentsTableOf(getDataTables());
+      if (md && str.has(md.settings.haptic.labelKey)) {
+        const h = md.settings.haptic;
+        let on = hapticSettingNow();
+        const label = () => `${str.t(h.labelKey)}: ${str.t(on ? h.onKey : h.offKey)}`;
+        const b = add(label(), () => { on = !on; b.setText(label()); void saveHapticSetting(storage, on); });
+      }
+      if (md && str.has(md.settings.reduceFx.labelKey)) {
+        const r = md.settings.reduceFx;
+        let on = reduceFxNow();
+        const label = () => `${str.t(r.labelKey)}: ${str.t(on ? r.onKey : r.offKey)}`;
+        const b = add(label(), () => { on = !on; b.setText(label()); void saveReduceSetting(storage, on); });
       }
       if (V.flags.company) add(`${str.t('company.settings_button')} (${companyNameNow()})`, () => this.scene.start(SceneKey.Company, { mode: 'settings' } satisfies CompanySceneData));
       if (V.flags.iapRemoveAds && getPlatform().iap.isSupported()) {

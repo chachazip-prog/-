@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "_comment": "T-337(REQ-045) 긴장 순간 연출 5종: ① 근무 시작 ② 칼퇴 성공 ③ 들킴 ④ 시야에 걸림(흠칫·벼랑 끝·안도) ⑤ 말걸기. 사양 design/tension-moments-spec.md, 스키마 design/data-schema.md §31. 🔧 개발 미구현. 그리기·소리·진동만이고 판정·전조·시간 수치는 하나도 바꾸지 않음. 카메라 효과·preFX/postFX·Light2D·트윈·컨테이너 없음(D-114 커스텀 빌드) → 그래픽스 칠·스프라이트 scale/alpha를 매 프레임 직접 보간. 켜지는 조건 = enabled && 블록.enabled",
-  "enabled": false,
+  "enabled": true,
   "fairness": {
     "_note": "검사기 대조. 슬로·정지 프레임은 판정이 끝난 뒤(②③ 결과 구간)만. ①④⑤에는 slowMo·hitstop 필드 자체를 두지 않음",
     "judgementUnchanged": true,

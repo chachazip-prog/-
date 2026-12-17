@@ -200,6 +200,11 @@ export class Hud {
     this.flash = { color: o.color, alpha: o.alpha, left: flashes * (onSec + offSec), on: onSec, off: offSec };
   }
 
+  /** T-339 ⑤ 시계 깜빡임 [색, Hz] 또는 null */
+  clockAlert: [number, number] | null = null;
+  /** T-339 ④ 벼랑 끝 비네트가 danger 테두리를 대신 그리는 중 */
+  suppressDangerBorder = false;
+
   update(dt: number, t: number, stage: BorderStage): void {
     const sim = this.sim, g = this.g;
     g.clear();
@@ -213,6 +218,12 @@ export class Hud {
     if (ot?.clockTint && sim.phase === 'leave' && sim.clockMin >= ot.startClockMin) {
       const b = this.clock.getBounds();
       g.fillStyle(color(ot.clockTint), 0.35).fillRect(Math.floor(b.left) - 2, Math.floor(b.top) - 1, Math.ceil(b.width) + 4, Math.ceil(b.height) + 2);
+    }
+    // T-339 ⑤ 붙잡힌 동안 시계 뒤 붉은 깜빡임(clockAlert = [색, Hz], 1Hz)
+    const ca = this.clockAlert;
+    if (ca && Math.floor(t * ca[1] * 2) % 2 === 0) {
+      const b = this.clock.getBounds();
+      g.fillStyle(ca[0], 0.35).fillRect(Math.floor(b.left) - 2, Math.floor(b.top) - 1, Math.ceil(b.width) + 4, Math.ceil(b.height) + 2);
     }
     placeText(this.rank, 3, 18, 0, 0.5);
     if (this.endlessImg) this.endlessImg.setPosition(Math.round(this.rank.getBounds().right) + 6, 18);
@@ -422,7 +433,7 @@ export class Hud {
     const key = `border_${stage}`;
     const o = overlay(key);
     const wpx = o.widthPx ?? 0;
-    if (stage !== 'calm' && wpx > 0) {
+    if (stage !== 'calm' && wpx > 0 && !(stage === 'danger' && this.suppressDangerBorder)) {
       const a = pulseAlpha(o, t);
       b.fillStyle(o.color, a);
       const top = HUD_TOP_PX, bot = LOGICAL_HEIGHT - deckBottomPx();

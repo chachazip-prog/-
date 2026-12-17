@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { audio } from '../audio/audio';
 import { getStrings } from '../content';
 import type { DayEvent, DaySim, PatrolNpc } from '../core';
-import { getPlatform } from '../platform';
+import { vibrate } from '../state/fxSettings';
 import { color } from '../render/palette';
 import { ATLAS_KEY } from '../render/sprites';
 import { addPixelText, fitPanel, placeText, type UIText } from '../ui/pixelText';
@@ -92,7 +92,7 @@ export class FunFx {
     const str = getStrings();
     // 소리는 슬로모와 무관하게 원래 속도(sfx_safe, 없으면 기존 팝)
     audio.sfx(audio.knows(d.sfx) ? d.sfx : 'sfx_pop');
-    if (d.vibrate) getPlatform().haptic?.('tickMedium');
+    if (d.vibrate) vibrate('tickMedium'); // D-231: 새 '진동' 설정을 따름
     const text = e.nth >= 2
       ? (str.has(d.countTextKey) ? str.t(d.countTextKey, { n: e.nth }) : `세이프 ×${e.nth}`)
       : (str.has(d.textKey) ? str.t(d.textKey) : '세이프!');
@@ -191,7 +191,7 @@ export class FunFx {
     if (e.stage === 'ask') sfxFirst(d.sfxAsk, 'sfx_hey', 'sfx_pop');
     else if (e.stage === 'ok') sfxFirst(d.sfxOk, 'sfx_puzzled', 'sfx_pop');
     else sfxFirst(d.sfxWrong, 'sfx_gasp', 'sfx_tap');
-    if (e.stage === 'ok' && d.okSuspicionRelief > 0) getPlatform().haptic?.('tickWeak');
+    if (e.stage === 'ok' && d.okSuspicionRelief > 0) vibrate('tickWeak'); // D-231
     if (!e.key) return null;
     return str.has(e.key) ? str.t(e.key, { name: str.t('ui.player_default_name') }) : null;
   }

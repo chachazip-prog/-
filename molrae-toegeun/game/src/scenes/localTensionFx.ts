@@ -7,6 +7,7 @@ import { color } from '../render/palette';
 import { ATLAS_KEY, spriteKeyFor } from '../render/sprites';
 import { TILE } from '../render/tilemap';
 import { addPixelText, fitPanel, placeText, setPixelText, type UIText } from '../ui/pixelText';
+import { reduceFxNow } from '../state/fxSettings';
 
 /**
  * T-288 로컬 긴장 ①② 연출(design/local-tension-spec.md §1·§2). 판정은 DaySim(core/day/localTension.ts), 여기는 그리기·소리만. 새 그림 0.
@@ -56,7 +57,6 @@ export class LocalTensionFx {
   /** T-304(BUG-064): 캡션 바탕(인물 그림 위에서도 읽히게, 토스트와 같은 흰 상자) */
   private captionBg: Phaser.GameObjects.Rectangle | null = null;
   private captionLeft = 0;
-  private readonly reduceMotion: boolean;
   // ③ 줌 동안 UI 카메라(HUD 불변)
   private uiCam: Phaser.Cameras.Scene2D.Camera | null = null;
   // ④ 숨는 곳
@@ -76,9 +76,6 @@ export class LocalTensionFx {
   constructor(private readonly scene: Phaser.Scene, private readonly sim: DaySim, private readonly offsetX: () => number,
     private readonly cameraLeft: () => number, private readonly cameraTop: () => number, private readonly toast: (text: string, sec?: number) => void,
     private readonly playerPos: () => { x: number; y: number }) {
-    let rm = false;
-    try { rm = typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { rm = false; }
-    this.reduceMotion = rm;
     for (let i = 0; i < ARROW_POOL; i++) this.arrows.push(scene.add.image(0, 0, ATLAS_KEY, 'edge_boss/down_2').setScrollFactor(0).setDepth(9000).setVisible(false));
     const hd = sim.content.localTension?.hide;
     if (hd) {
@@ -135,7 +132,7 @@ export class LocalTensionFx {
     } else if (e.type === 'graze' && lt.graze) {
       const g = lt.graze;
       this.slowLeft = g.slowMoSec;
-      if (!(g.respectReduceMotion && this.reduceMotion) && g.zoomScale > 1) this.zoomAge = 0;
+      if (!reduceFxNow() && g.zoomScale > 1) this.zoomAge = 0; // T-339(M8): 설정을 따름(respectReduceMotion과 무관하게 사용자 설정 우선)
       // 숨소리: sfx_breath_hold가 매니페스트에 있으면 그것(사양 §3 '생기면 교체'), 없으면 데이터 sfx
       const sfx = audio.knows('sfx_breath_hold') ? 'sfx_breath_hold' : g.breathSfx;
       audio.sfxFade(sfx, g.breathVolume, g.breathFadeInSec);

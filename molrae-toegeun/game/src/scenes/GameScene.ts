@@ -52,6 +52,11 @@ import type { CinePlayer, CineHost } from './cinePlayer';
 import { cineOn, startCine } from './cineFlow';
 import { scenarioDisplay } from './scenarioUi';
 import { debugParam } from '../config/debugQuery';
+import { MomentFx } from './momentFx';
+import { caughtFull, momentsOf, startFull, winFull } from '../content/momentsRules';
+import { bumpFatigue, fatigueNow } from '../state/fxSettings';
+import { cinematicsOf, endlessStartDay, rankFirstDays } from '../content/cinematics';
+import { cineSettingNow } from '../state/cine';
 
 /** v4 결과 화면을 쓰는가(출근부·랭킹·회사 이름·아이템·동료 중 하나라도 켜짐). 모두 꺼져 있으면 지금 결과 화면 그대로 */
 function v4ResultOn(): boolean { const f = v4().flags; return f.stages || f.leaderboard || f.company || f.items || f.helper; }
@@ -95,7 +100,7 @@ export interface GameSceneData {
   rewardedBefore?: boolean;
 }
 
-type Overlay = 'none' | 'cutin' | 'offer' | 'result' | 'busy' | 'excuse' | 'cine';
+type Overlay = 'none' | 'cutin' | 'offer' | 'result' | 'busy' | 'excuse' | 'cine' | 'moment';
 
 interface ActorView {
   sprite: Phaser.GameObjects.Sprite;
@@ -209,6 +214,9 @@ export class GameScene extends Phaser.Scene {
   private growthFx: GrowthFx | null = null;
   /** T-228 긴장 요소 연출(고자질·찍힘·엘리베이터·심장·발소리) */
   private tensionFx: TensionFx | null = null;
+  /** T-339 긴장 순간 연출(moments.enabled일 때만) */
+  private momentFx: MomentFx | null = null;
+  private lastTurnSee = false;
   /** T-288 로컬 긴장 ①② 연출(켜진 판만) */
   private ltFx: LocalTensionFx | null = null;
   /** 마지막 panel() 배경(칭호 리본 위치) */
@@ -415,6 +423,7 @@ export class GameScene extends Phaser.Scene {
     fitPanel(this.bannerBg, this.banner, 10, 7);
 
     this.vignette = this.add.graphics().setScrollFactor(0).setDepth(9500);
+    this.setupMoments();
     this.centerBg = this.add.rectangle(0, 0, 1, 1, 0xffffff, 0.92).setScrollFactor(0).setDepth(9600).setStrokeStyle(1, color('point')).setVisible(false);
     this.centerText = addPixelText(this, 0, 0, '', { role: 'body', color: color('point'), align: 'center', scale: 2 }).setScrollFactor(0).setDepth(9601).setVisible(false);
 
@@ -423,7 +432,7 @@ export class GameScene extends Phaser.Scene {
     this.input.on(Phaser.Input.Events.POINTER_UP, this.onPointerUp, this);
     this.input.on(Phaser.Input.Events.POINTER_UP_OUTSIDE, this.onPointerUp, this);
     this.bindDomInput();
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { audio.stopBgm(); this.domCleanup?.(); this.domCleanup = null; });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { audio.stopBgm(); this.domCleanup?.(); this.domCleanup = null; this.momentFx?.destroy(); this.momentFx = null; });
     if (import.meta.env.DEV) this.debugText = addPixelText(this, 2, HUD_TOP_PX + 1, '', { role: 'label', color: color('outline') }).setScrollFactor(0).setDepth(9700);
     audio.startBgm();
     // 개발 빌드 전용: 자동화(스크린샷·수동 디버그) 훅. 프로덕션 번들에서는 제거됨
@@ -562,6 +571,7 @@ export class GameScene extends Phaser.Scene {
     // T-212 층 안내도: 톡 = 건너뛰기
     if (this.v5fx?.guideHit()) return;
     if (this.socialFx?.hit(pointer.x, pointer.y)) return;
+    if (this.overlay === 'moment') { this.momentFx?.skipWin(); return; }
     if (this.overlay !== 'none') {
       // 오버레이 버튼만 받음. 결과·제안 화면이 뜬 직후 보호 시간(rules.input.resultInputGuardSec, BUG-006)
       if (this.overlay === 'cutin' || this.overlay === 'busy' || this.overlayAge < sim.content.resultInputGuardSec) return;
@@ -661,6 +671,7 @@ export class GameScene extends Phaser.Scene {
   private afterAction(k: ActionKind | 'ignored'): void {
     if (k === 'none' || k === 'ignored') return;
     if (k !== 'greet') audio.sfx('sfx_tap', 0.8);
+    if (k === 'nod') this.momentFx?.onNod();
   }
 
   override update(_time: number, delta: number): void {
@@ -694,7 +705,49 @@ export class GameScene extends Phaser.Scene {
     }
     // 인트로 날짜 배너·층 안내도는 연출이 끝난 뒤에(겹침 방지). 연출이 없으면 그대로
     if (this.sim.phase === 'intro') { const on = this.cine === null; this.banner.setVisible(on); this.bannerBg.setVisible(on); this.v5fx?.holdGuide(!on); }
+    this.updateMoments(dt);
   }
+
+  // ── T-339 긴장 순간(그리기·소리·진동만, 판정 무관) ──
+
+  private setupMoments(): void {
+    this.momentFx?.destroy();
+    this.momentFx = null;
+    const T = getDataTables();
+    const def = momentsOf(T);
+    if (!def) return;
+    const fx = new MomentFx({
+      scene: this, sim: this.sim, day: this.day, player: this.player,
+      view: (n) => this.views.get(n),
+      npcSprites: () => [...this.views.values()].map((v) => v.sprite),
+      stampY: () => this.bannerBg.y + this.bannerBg.height / 2,
+    }, def);
+    fx.decideStart = () => {
+      const f = fatigueNow();
+      const cd = cinematicsOf(T);
+      const full = startFull(def, f, { cineOff: !!cd && cineSettingNow(cd.settingDefault) === 'off', rankFirstDay: rankFirstDays(T).has(this.day), sameDayRetry: f.lastStartDay === this.day });
+      bumpFatigue((x) => ({ ...x, start: x.start + 1, lastStartDay: this.day }));
+      if (import.meta.env.DEV) console.info(`[moments] start ${full ? 'full' : 'short'}`);
+      return full;
+    };
+    this.momentFx = fx;
+  }
+
+  private updateMoments(dt: number): void {
+    const fx = this.momentFx;
+    if (!fx) return;
+    const sim = this.sim;
+    const skipSpotted = this.overlay !== 'none' || sim.floor.player.mode === 'talked' || !!sim.localTension?.hideView || sim.qteActive || !!sim.excuse || this.cine !== null;
+    fx.update(dt, { t: this.t, overlayNone: this.overlay === 'none' || this.overlay === 'excuse', cine: this.cine !== null, threat: this.lastTurnSee, skipSpotted, skipStart: this.practice || this.raceRun !== null });
+    if (fx.stampShown && sim.phase === 'intro') { this.banner.setVisible(false); this.bannerBg.setVisible(false); }
+    this.hud.clockAlert = fx.clockAlert;
+    this.hud.suppressDangerBorder = fx.replacesDanger;
+    // '네네' 안내(처음 N번)
+    const hk = fx.wantsNodHint(fatigueNow().hint);
+    if (hk && !this.nodHintShown && getStrings().has(hk)) { this.nodHintShown = true; this.hud.hint(hk); bumpFatigue((x) => ({ ...x, hint: x.hint + 1 })); }
+    if (sim.floor.player.mode !== 'talked') this.nodHintShown = false;
+  }
+  private nodHintShown = false;
 
   private onDayEvent(e: DayEvent): void {
     const str = getStrings();
@@ -712,7 +765,7 @@ export class GameScene extends Phaser.Scene {
       case 'toast': this.showToast(str.t(e.key)); break;
       // T-199 F2: 세이프 연출이 켜진 날은 도장이 토스트를 대신함
       case 'closeCall': if (!this.sim.content.fun?.safe) this.showToast(str.t('hud.close_call')); break;
-      case 'safe': this.fun.onSafe(e, { x: this.player.x, y: this.player.y - 6 }); break;
+      case 'safe': this.fun.onSafe(e, { x: this.player.x, y: this.player.y - 6 }); this.momentFx?.onSafe(); break;
       case 'sneak': if (e.stage === 'start' && audio.knows('sfx_chair_push')) audio.sfx('sfx_chair_push'); break;
       case 'shrug': this.fun.onShrug(e, (npc, text, sec) => this.npcSay(npc, text, sec)); break;
       // T-205 재미 2차
@@ -827,9 +880,14 @@ export class GameScene extends Phaser.Scene {
       const npc = this.sim.floor.findNpc((n) => n.def.id === e.npc);
       const intId = npc?.def.actorId ? this.sim.content.actors[npc.def.actorId]?.talkEnabledBy : undefined;
       if (intId) audio.sfx(this.cues.interrupt[intId]);
+      if (npc) this.momentFx?.onTalkWarn(npc);
     } else if (e.type === 'caught') {
-      audio.sfx('sfx_caught');
+      // T-339: 들킴 연출이 켜졌으면 컷인 타임라인이 페이드 인(0.05초)으로 같은 소리를 냄
+      if (!this.momentFx?.def.caught) audio.sfx('sfx_caught');
+    } else if (e.type === 'tap' && e.result === 'nod') {
+      this.momentFx?.onNod();
     } else if (e.type === 'talkCancel') {
+      this.momentFx?.onTalkCancel();
       const npc = this.sim.floor.findNpc((n) => n.def.id === e.npc);
       const actor = npc?.def.actorId ? this.sim.content.actors[npc.def.actorId] : undefined;
       // T-134 ④: 혼잣말은 조용한 취소(위장·그냥 지나감)에만. 들어왔다 피하면 돌아보기만 함
@@ -840,6 +898,7 @@ export class GameScene extends Phaser.Scene {
       const int = actor?.talkEnabledBy ? this.sim.content.interrupts.find((i) => i.id === actor.talkEnabledBy) : undefined;
       const lineKey = int ? (this.sim.phase === 'leave' && typeof int.effect['leaveLineKey'] === 'string' ? int.effect['leaveLineKey'] : int.effect['talkLineKey']) : undefined;
       if (typeof lineKey === 'string') this.npcSay(npc, str.t(lineKey, { name: str.t('ui.player_default_name') }, Math.floor(this.sim.time)), npc?.def.talk?.durationSec ?? 1.5);
+      if (npc) this.momentFx?.onTalk(npc);
     } else if (e.type === 'bump') {
       // M6 범프: '툭' 먼지(fx/bump, 무음 대응) + sfx_tap −6반음 별칭(sfx_bump, 없으면 sfx_tap 작게)
       const [vx, vy] = e.dir === 'up' ? [0, -1] : e.dir === 'down' ? [0, 1] : e.dir === 'left' ? [-1, 0] : [1, 0];
@@ -938,6 +997,7 @@ export class GameScene extends Phaser.Scene {
     for (const n of floor.npcs) threats.set(n, floor.threatOfNpc(n));
     const offApproach = [...threats.entries()].filter(([n, th]) => (th === 'turning' || th === 'approaching') && n.gazeMultiplier > 0 && !floor.isOnScreen(n)).length;
     const turnSee = floor.gazeNow > 0 || [...threats.entries()].some(([n, th]) => th === 'turning' && n.gazeMultiplier > 0);
+    this.lastTurnSee = turnSee;
     const ds: DangerStage = this.stage.update(dt, {
       stopped: sim.phase === 'ended' || this.overlay !== 'none', freeze: sim.frozen, turningOrSeeing: turnSee,
       suspicion: sim.suspicion, leavePhase: sim.phase === 'leave', offscreenApproaching: offApproach,
@@ -1311,7 +1371,8 @@ export class GameScene extends Phaser.Scene {
       freeze: fz,
       action: act,
       actionPressed: this.actPtr !== null,
-      pulseAction: playing && (hk === 'tutorial.tut_use' || hk === 'tutorial.tut_gate' || hk === 'tutorial.tut_coffee' || (act.kind === 'use' && sim.content.tutorialIds.includes('tut_use'))),
+      pulseHz: this.momentFx?.nodPulseHz ?? null,
+      pulseAction: playing && ((act.kind === 'nod' && this.momentFx?.nodPulseHz != null) || hk === 'tutorial.tut_use' || hk === 'tutorial.tut_gate' || hk === 'tutorial.tut_coffee' || (act.kind === 'use' && sim.content.tutorialIds.includes('tut_use'))),
       pulsePad: playing && hk === 'tutorial.tut_pad_move',
       handRelease: playing && hk === 'tutorial.tut_pad_release',
       padText: playing && fz !== null && str.has('hud.pad_frozen') ? str.t('hud.pad_frozen') : '',
@@ -1599,7 +1660,29 @@ export class GameScene extends Phaser.Scene {
       const str = getStrings();
       const react = r.reactionKey ? str.t(r.reactionKey, { name: str.t('ui.player_default_name') }, Math.floor(r.timeSec)) : '';
       this.panel([str.t('result.title_caught'), react].filter((x) => x).join('\n\n'), LOGICAL_HEIGHT * 0.4);
+      // T-339 ③: 컷인 2.0초 안 타임라인(정지·띠·두 사람만·제목 한 자씩·리액션 지연). 컷인 길이는 그대로
+      const fx = this.momentFx, cd = fx?.def.caught;
+      const pt = this.ovObjects[this.ovObjects.length - 1];
+      if (fx && cd && pt && (pt instanceof Phaser.GameObjects.BitmapText || pt instanceof Phaser.GameObjects.Text)) {
+        const f = fatigueNow();
+        const full = caughtFull(fx.def, f, this.day);
+        bumpFatigue((x) => ({ ...x, caught: x.caught + 1, caughtDay: this.day, caughtToday: x.caughtDay === this.day ? x.caughtToday + 1 : 1 }));
+        const by = r.caughtBy;
+        const catcher = by ? this.sim.floor.findNpc((n) => n.def.actorId === by && this.sim.floor.isOnScreen(n)) ?? null : null;
+        fx.startCaught({ full, pt, title: str.t('result.title_caught'), react, catcher, own: (o) => this.ovObjects.push(o) });
+      }
       return;
+    }
+    // T-339 ②: 결과 확정 뒤 성공 연출(최대 1.2초, 짧은 판 0.5초) → 결과 연출·결과 화면. 탭 = 건너뛰기
+    const fx = this.momentFx, wd = fx?.def.win;
+    if (fx && wd && wd.outcomes.includes(r.outcome)) {
+      const T = getDataTables(), f = fatigueNow(), cd = cinematicsOf(T);
+      const full = winFull(fx.def, f, { stars: r.stars, cineOff: !!cd && cineSettingNow(cd.settingDefault) === 'off', rankFirstDay: rankFirstDays(T).has(this.day), firstEndlessResult: this.day === endlessStartDay(T) && !f.endlessSeen });
+      bumpFatigue((x) => ({ ...x, win: x.win + 1, star3: x.star3 || r.stars >= 3, endlessSeen: x.endlessSeen || this.day === endlessStartDay(T) }));
+      this.overlay = 'moment';
+      this.overlayAge = 0;
+      if (fx.startWin({ outcome: r.outcome, stars: r.stars, full, onFanfare: () => this.fun.playClockout(), onDone: () => { if (this.overlay === 'moment') this.overlay = 'none'; this.showResult(); } })) return;
+      this.overlay = 'none';
     }
     this.fun.playClockout();
     this.showResult();
@@ -1608,6 +1691,7 @@ export class GameScene extends Phaser.Scene {
   private async afterCutin(): Promise<void> {
     if (this.overlay !== 'cutin') return;
     this.overlay = 'busy';
+    this.momentFx?.endCaught();
     const sim = this.sim;
     // ⑥ 광고 미지원·하루 상한이면 제안 화면을 건너뜀(누를 수 없는 버튼 금지)
     // T-175(D-138): 광고 제거 권리자는 광고 없이 '바로 이어하기'(하루 한도는 이어하기 자리와 공유)
