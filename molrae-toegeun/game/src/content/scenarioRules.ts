@@ -409,3 +409,28 @@ export function applyLeadSneak(tables: Tables, c: DayContent): { content: DayCon
   const content: DayContent = { ...c, background, actors, floor: { ...c.floor, level }, ...(skins ? { skins } : {}) };
   return { content, info: { mode: 'leadSneak', subordinates: ids, lineKey: str(sub['lineKey'], 'lead.sub_line'), tellSec: Math.max(MIN_TELL_SEC, num(sub['tellSec'], 0.5)), farewell: ids.length > 0 ? farewellOf(sub['farewellGlance']) : null } };
 }
+
+// ── T-335 마감 챙기는 날 칭호(fun.titles source 'scenario.crackdown.titles.<id>') ──
+
+const CRACK_TITLE_SOURCE = 'scenario.crackdown.titles.';
+
+/**
+ * 누적(★3 횟수·함께 마감 횟수)으로 해금된 칭호 id. 칭호 목록 = fun.titles 중 source가 위 접두어인 것, 기준 = crackdown.titles[id]
+ * (rule 'allTogether' → together 횟수, needStars ≥ 3 → ★3 횟수, count 이상이면 해금). 순수 함수(헤드리스 검사용)
+ */
+export function crackTitlesEarned(
+  funTitles: readonly { readonly id: string; readonly source?: string }[],
+  rules: Readonly<Record<string, Readonly<Record<string, unknown>>>>,
+  tally: { readonly s3: number; readonly together: number },
+): string[] {
+  const out: string[] = [];
+  for (const t of funTitles) {
+    if (!t.source?.startsWith(CRACK_TITLE_SOURCE)) continue;
+    const rule = rules[t.source.slice(CRACK_TITLE_SOURCE.length)];
+    if (!rule) continue;
+    const cnt = typeof rule['count'] === 'number' ? rule['count'] : Infinity;
+    const n = rule['rule'] === 'allTogether' ? tally.together : typeof rule['needStars'] === 'number' && rule['needStars'] >= 3 ? tally.s3 : -1;
+    if (n >= cnt) out.push(t.id);
+  }
+  return out;
+}

@@ -152,6 +152,7 @@ function titlesOf(b: O): TitlesDef {
     list.push({
       id: t['id'], nameKey: t['nameKey'], priority: num(t['priority'], 0), when: condsOf(t['when']),
       ...(typeof t['descKey'] === 'string' ? { descKey: t['descKey'] } : {}),
+      ...(typeof t['source'] === 'string' ? { source: t['source'] } : {}),
     });
   }
   return { list, maxShown: Math.max(1, Math.floor(num(b['maxShown'], 1))), badgeFrame: str(b['badgeFrame'], 'ui/title_ribbon') };

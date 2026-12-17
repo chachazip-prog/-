@@ -110,6 +110,8 @@ export interface TitleDef {
   readonly descKey?: string;
   readonly priority: number;
   readonly when: readonly StatCond[];
+  /** T-335: 다른 표의 누적 조건으로 해금하는 칭호(예: 'scenario.crackdown.titles.quiet_leader'). when이 비어 하루 판정에서는 안 나옴 */
+  readonly source?: string;
 }
 
 export interface HighlightsDef { readonly rules: readonly HighlightRule[]; readonly fallbackKey: string | null }

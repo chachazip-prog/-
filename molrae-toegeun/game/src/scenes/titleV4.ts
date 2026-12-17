@@ -81,7 +81,8 @@ export function createTitleV4(scene: Phaser.Scene, toastKey: string | undefined)
     // 보조 버튼: 출근부(2일차를 ★1 이상으로 마친 뒤 = unlockedDay > selectUnlockAfterDay), 동료 보내기
     const sec: { label: string; act: () => void }[] = [];
     if (f.stages && p.unlockedDay > V.stages.selectUnlockAfterDay) sec.push({ label: str.t('stage.select_button'), act: () => scene.scene.start(SceneKey.StageSelect, { playerVariant: variant } satisfies StageSelectData) });
-    if (f.helper) sec.push({ label: str.t('invite.button'), act: () => scene.scene.start(SceneKey.Invite, {}) });
+    // T-335: 공유를 못 쓰는 환경(오프라인 토스)에서는 동료 보내기 숨김(링크를 못 만듦)
+    if (f.helper && getPlatform().share.isSupported()) sec.push({ label: str.t('invite.button'), act: () => scene.scene.start(SceneKey.Invite, {}) });
     const sw = sec.length === 1 ? LOGICAL_WIDTH - 20 : Math.floor((LOGICAL_WIDTH - 26) / 2);
     sec.forEach((s, i) => buttons.push({ b: new UiButton(scene, 10 + i * (sw + 6), 242, sw, 26, s.label, { depth: 10, style: 'normal', role: 'label' }), act: s.act }));
     // 상단 [설정] [랭킹]

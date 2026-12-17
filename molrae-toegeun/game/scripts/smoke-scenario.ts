@@ -19,7 +19,8 @@ import { crackShareKey } from '../src/meta/resultShare';
 import { DaySim } from '../src/core';
 import { PadBot } from '../src/dev/padBot';
 import { CAMERA_VIEW } from '../src/config/display';
-import { buildCrackdown, crackdownDefOf, crackdownRawFor } from '../src/content/scenarioRules';
+import { buildCrackdown, crackdownDefOf, crackdownRawFor, crackTitlesEarned } from '../src/content/scenarioRules';
+import { buildFun } from '../src/content/funRules';
 import { canSee, conePolygon } from '../src/core/vision';
 
 function findRoot(start: string): string {
@@ -275,6 +276,17 @@ if (def) {
     }
   }
   check('④ 결과 변형 연속한 날 같은 변형 0(같은 결과 가정)', orep === 0, String(orep));
+}
+
+{
+  // T-335 칭호 연결: fun.titles source 'scenario.crackdown.titles.<id>' ↔ crackdown.titles 기준(★3 횟수·함께 마감 횟수)
+  const fl = buildFun(T, 29)?.titles?.list ?? [];
+  const rules = crackdownDefOf(T)?.titles ?? {};
+  const linked = fl.filter((t) => t.source?.startsWith('scenario.crackdown.titles.'));
+  check('⑤ 칭호 연결: source 달린 칭호가 crackdown.titles에 모두 있음', linked.length > 0 && linked.every((t) => t.id in rules), linked.map((t) => t.id).join(','));
+  const at = (s3: number, together: number) => crackTitlesEarned(fl, rules, { s3, together }).sort().join(',');
+  const lines = [at(0, 0), at(2, 4), at(3, 0), at(0, 5), at(3, 5)];
+  check('⑤ 칭호 기준: 0/0·2/4 없음, ★3 3회·함께 5회에 해금', lines[0] === '' && lines[1] === '' && lines[2] !== '' && lines[3] !== '' && (lines[4] ?? '').split(',').length === 2, lines.join(' | '));
 }
 
 console.log(failures === 0 ? '\nsmoke:scenario 모두 통과' : `\nsmoke:scenario 실패 ${failures}건`);

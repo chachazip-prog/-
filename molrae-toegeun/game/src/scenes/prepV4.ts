@@ -108,7 +108,7 @@ export function createPrepV4(scene: Phaser.Scene, day: number, variant: PlayerVa
   // 아래 칸이 들어갈 자리 계산(좁으면 랭킹 고지는 생략 — 타이틀·이어하기 화면에 같은 고지가 있음)
   const goY0 = LOGICAL_HEIGHT - 34;
   const need = (f.items ? 12 + SLOT_H + 3 + 32 : 0) + (f.helper ? 12 + 34 : 0);
-  const showLbNote = f.leaderboard && y + need + 26 <= goY0 - 2;
+  const showLbNote = f.leaderboard && plat.leaderboard.isSupported() && y + need + 26 <= goY0 - 2; // T-335: 랭킹 못 쓰면 고지도 생략
 
   // ── 아이템 ──
   let inv: InventoryV1 | null = null;

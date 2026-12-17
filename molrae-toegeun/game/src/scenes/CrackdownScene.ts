@@ -12,7 +12,7 @@ import { audio } from '../audio/audio';
 import { HUD_TOP_PX, LOGICAL_HEIGHT, LOGICAL_WIDTH, cameraViewNow, deckLiftPx } from '../config/display';
 import { getStrings, loadDayContent } from '../content';
 import type { PlayerVariant } from '../content/gender';
-import { buildCrackdown, crackMemberSprites } from '../content/scenarioRules';
+import { buildCrackdown, crackMemberSprites, crackTitlesEarned } from '../content/scenarioRules';
 import { conePolygon } from '../core/vision';
 import { CrackdownSim, type CrackEvent, type CrackMemberRt } from '../core/scenario/crackdown';
 import type { DayContent } from '../core/day/types';
@@ -449,6 +449,30 @@ export class CrackdownScene extends Phaser.Scene {
     return { bg, bottom: Math.round(t.getBounds().bottom) };
   }
 
+  /** 새 칭호 리본(GameScene·FunFx.titleRibbon과 같은 그림: fun.titles.badgeFrame, 없으면 도형). 패널 위 끝 가운데, 화면 위로 잘리지 않게 */
+  private titleRibbon(name: string, panelBg: Phaser.GameObjects.Rectangle): void {
+    const frame = this.content.fun?.titles?.badgeFrame ?? 'ui/title_ribbon';
+    const fh = this.has(frame) ? this.textures.get(ATLAS_KEY).get(frame).height : 14;
+    const minTop = Math.max(0, Math.ceil(fh / 2) - 4) + 1;
+    const t0 = panelBg.y;
+    if (t0 < minTop) for (const o of this.ovObjects) (o as unknown as { y: number }).y += minTop - t0;
+    const cx = LOGICAL_WIDTH / 2, cy = Math.round(panelBg.y) + 4;
+    let ty = cy;
+    if (this.has(frame)) {
+      const im = this.add.image(cx, cy, ATLAS_KEY, frame).setScrollFactor(0).setDepth(OV + 3);
+      ty = Math.round(cy - im.height / 2 + 8);
+      this.ovObjects.push(im);
+    }
+    const t = addPixelText(this, 0, 0, name, { role: 'label', color: color('outline'), align: 'center' }).setScrollFactor(0).setDepth(OV + 4);
+    placeText(t, cx, ty, 0.5, 0.5);
+    if (!this.has(frame)) {
+      const bg = this.add.rectangle(0, 0, 1, 1, color('point2'), 1).setScrollFactor(0).setDepth(OV + 3).setStrokeStyle(1, color('wood_sh'));
+      fitPanel(bg, t, 8, 3);
+      this.ovObjects.push(bg);
+    }
+    this.ovObjects.push(t);
+  }
+
   private button(x: number, y: number, w: number, text: string, act: () => void): UiButton {
     const b = new UiButton(this, x, y, w, 26, text, { depth: OV + 2, style: 'normal', role: 'label' });
     this.buttons.push({ b, act });
@@ -465,17 +489,19 @@ export class CrackdownScene extends Phaser.Scene {
     const p0 = await loadProgress(st);
     const res = applyDayResultV2(p0, { ...V.stages, enabled: V.flags.stages }, V.leaderboard, this.day, { stars: r.stars, slackPoints: r.score, continued: false });
     await saveProgress(st, res.progress);
-    if (V.flags.leaderboard && res.careerDelta >= 0) await submitCareerIfNeeded();
-    // 칭호(crackdown.titles, 게임 안 표시만)
-    const tl = await bumpCrackTally(st, r.stars, r.allTogether);
-    const ttl = this.sim.content.def.titles;
-    const got: string[] = [];
-    for (const [id, rule] of Object.entries(ttl)) {
-      const cnt = typeof rule['count'] === 'number' ? rule['count'] : Infinity;
-      const n = rule['rule'] === 'allTogether' ? tl.together : typeof rule['needStars'] === 'number' && rule['needStars'] >= 3 ? tl.s3 : 0;
-      if (n >= cnt) got.push(id);
+    // T-335: GameScene과 같게 실제로 제출됐을 때만 '랭킹 반영'(오프라인 토스·제출 실패면 커리어 점수만)
+    let submitted = false;
+    if (V.flags.leaderboard && res.careerDelta >= 0) {
+      await submitCareerIfNeeded();
+      submitted = (await loadProgress(st)).careerScoreSubmitted >= res.progress.careerScore && res.careerDelta > 0;
     }
+    // 칭호(T-335): fun.titles 중 source 'scenario.crackdown.titles.<id>'를 crackdown.titles 기준(★3 횟수·함께 마감 횟수 누적, mt.crack.v1)으로 해금. 게임 안 표시만
+    const tl = await bumpCrackTally(st, r.stars, r.allTogether);
+    const funList = this.content.fun?.titles?.list ?? Object.keys(this.sim.content.def.titles).map((id) => ({ id, nameKey: `title.${id}.name`, source: `scenario.crackdown.titles.${id}` }));
+    const got = crackTitlesEarned(funList, this.sim.content.def.titles, tl);
     const fresh = got.length > 0 ? await addTitles(st, got) : [];
+    const freshName = fresh.map((id) => funList.find((t) => t.id === id)?.nameKey).find((k): k is string => !!k && str.has(k));
+    const titleName = freshName ? str.t(freshName) : '';
     if (!this.scene.isActive()) return;
     const sc = this.content.scoring;
     this.salary = Math.round(sc.salaryBase * (sc.starMultiplier[r.stars] ?? 1)) + Math.floor(r.score / Math.max(1, sc.slackPointsPerWon));
@@ -483,15 +509,17 @@ export class CrackdownScene extends Phaser.Scene {
     const sk = typeof ui['scoreLabelKey'] === 'string' ? ui['scoreLabelKey'] : 'crack.score_label';
     const wl = this.sim.content.def.work.labelKey;
     const lines = [
-      ...fresh.map((id) => (str.has(`title.${id}`) ? str.t('result.new_title') + ' ' + str.t(`title.${id}`) : '')),
+      // GameScene과 같은 fresh 경로: 리본 자리 한 줄 + '새 칭호!' 줄(이름은 리본에)
+      titleName ? ' ' : '', titleName ? str.t('result.new_title') : '',
       str.has(r.titleKey) ? str.t(r.titleKey) : '',
       str.t('result.stars', { n: r.stars }),
       str.has(sk) ? str.t(sk, { n: r.score }) : '',
       str.has(wl) ? `${str.t(wl)} ${Math.round(r.work * 100)}%` : '',
-      V.flags.leaderboard ? (res.careerDelta > 0 ? str.t('lb.career_up', { n: res.careerDelta }) : str.t('lb.career_same', { n: res.progress.bestRankedSlack[String(this.day)] ?? 0 })) : '',
+      V.flags.leaderboard ? (res.careerDelta > 0 ? (submitted ? str.t('lb.career_up', { n: res.careerDelta }) : str.t('lb.career_score', { n: res.progress.careerScore.toLocaleString('ko-KR') })) : str.t('lb.career_same', { n: res.progress.bestRankedSlack[String(this.day)] ?? 0 })) : '',
       res.promotedTo ? str.t('result.promotion_ready') : res.promoWaitStars ? str.t('result.promotion_short', { n: res.promoWaitStars }) : '',
     ].filter((x) => x !== '');
     const { bg: panelBg, bottom } = this.panel(lines.join('\n'), LOGICAL_HEIGHT * 0.3);
+    if (titleName) this.titleRibbon(titleName, panelBg);
     const sal = addPixelText(this, 0, 0, str.t('result.salary', { n: this.salary }), { role: 'body', color: color('outline') }).setScrollFactor(0).setDepth(OV + 1);
     placeText(sal, LOGICAL_WIDTH / 2, bottom + 10, 0.5, 0.5);
     this.ovObjects.push(sal);
