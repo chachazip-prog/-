@@ -155,7 +155,13 @@ export class Deck {
     const pressed = v.actionPressed && !dim;
     if (this.btn) {
       const wantPulse = v.pulseAction && !dim && !pressed && this.scene.anims.exists('ui/action_btn_pulse');
-      if (wantPulse && !this.pulsing) { this.btn.play('ui/action_btn_pulse'); this.pulsing = true; }
+      // T-340: 데이터 맥동 Hz(pulseHz)가 오면 애니 속도 대신 그 Hz로 두 프레임을 직접 번갈아(데이터 우선)
+      const hz = wantPulse && v.pulseHz ? v.pulseHz : 0;
+      if (hz > 0) {
+        if (this.pulsing) { this.btn.anims.stop(); this.pulsing = false; }
+        const on = Math.floor(t * hz * 2) % 2 === 1;
+        this.btn.setFrame(on && this.has('ui/action_btn_pulse_1') ? 'ui/action_btn_pulse_1' : this.has('ui/action_btn_pulse_0') ? 'ui/action_btn_pulse_0' : 'ui/action_btn');
+      } else if (wantPulse && !this.pulsing) { this.btn.play('ui/action_btn_pulse'); this.pulsing = true; }
       if (!wantPulse) {
         if (this.pulsing) { this.btn.anims.stop(); this.pulsing = false; }
         this.btn.setFrame(pressed && this.has('ui/action_btn_pressed') ? 'ui/action_btn_pressed' : dim && this.has('ui/action_btn_dim') ? 'ui/action_btn_dim' : 'ui/action_btn');

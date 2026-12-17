@@ -251,6 +251,8 @@ function stripDataMemos(): Plugin {
       const data = strip(JSON.parse(code)) as Record<string, unknown>;
       if (V3_PROSE_TABLES.includes(name)) stripKeys(data, V3_PROSE_KEYS);
       if (STRINGS_SOURCES.includes(name)) delete data['stringsKo'];
+      // T-340: moments의 QA 기준표(targets)·새 효과음 메모(newSfx)는 런타임 미사용(사양 §8·§9 참고용)
+      if (name === 'moments.json') { delete data['targets']; delete data['newSfx']; }
       if (name === 'strings.ko.json') {
         const base = (data['strings'] ?? {}) as Record<string, unknown>;
         data['strings'] = { ...pendingStrings(), ...base };
@@ -261,9 +263,37 @@ function stripDataMemos(): Plugin {
   };
 }
 
+/**
+ * T-340: audio-manifest.json(사운드 담당 원본)을 빌드 번들에서만 런타임이 읽는 필드로 줄인다(원본 파일은 그대로).
+ * src/audio/audio.ts가 읽는 것: sfx[].key·files·loop, aliases[].key·of·rate·volume·loop, bgm.<id>.stems(key·files)·stages(수치)·hysteresis.downgradeDelaySec.
+ * 설명 필드(_doc·play·note·dataRefs·visual·category·durationSec·when 등)만 빠지므로 재생 동작은 같다.
+ */
+function trimAudioManifest(): Plugin {
+  const pick = (o: Record<string, unknown>, keys: readonly string[]) => Object.fromEntries(keys.filter((k) => k in o).map((k) => [k, o[k]]));
+  const STAGE = ['rate', 'mainVol', 'tensionVol', 'rampSec', 'stop', 'fadeOutSec', 'resumeFadeInSec', 'resumeStage'];
+  return {
+    name: 'mt-trim-audio-manifest',
+    apply: 'build',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!(id.split('?')[0] ?? '').replace(/\\/g, '/').endsWith('/assets/audio/audio-manifest.json')) return null;
+      const m = JSON.parse(code) as { sfx?: Record<string, unknown>[]; aliases?: Record<string, unknown>[]; bgm?: Record<string, Record<string, unknown>> };
+      const bgm: Record<string, unknown> = {};
+      for (const [id2, b] of Object.entries(m.bgm ?? {})) {
+        const stems = Object.fromEntries(Object.entries((b['stems'] ?? {}) as Record<string, Record<string, unknown>>).map(([k, v]) => [k, pick(v, ['key', 'files'])]));
+        const stages = Object.fromEntries(Object.entries((b['stages'] ?? {}) as Record<string, unknown>).filter(([k, v]) => !k.startsWith('_') && v && typeof v === 'object').map(([k, v]) => [k, pick(v as Record<string, unknown>, STAGE)]));
+        const hy = b['hysteresis'] as Record<string, unknown> | undefined;
+        bgm[id2] = { stems, stages, ...(hy ? { hysteresis: pick(hy, ['downgradeDelaySec']) } : {}) };
+      }
+      const out = { sfx: (m.sfx ?? []).map((x) => pick(x, ['key', 'files', 'loop'])), aliases: (m.aliases ?? []).map((x) => pick(x, ['key', 'of', 'rate', 'volume', 'loop'])), bgm };
+      return { code: JSON.stringify(out), map: null };
+    },
+  };
+}
+
 export default defineConfig({
   base: './',
-  plugins: [phaserCustomBuild(), stripDataMemos(), spritePack(), minifyJsonAssets()],
+  plugins: [phaserCustomBuild(), stripDataMemos(), trimAudioManifest(), spritePack(), minifyJsonAssets()],
   build: {
     outDir: 'dist',
     target: 'es2020',

@@ -14,7 +14,7 @@ import { restorePurchases } from '../state/services';
 import { loadEntitlements } from '../state/progress';
 import { companyNameNow, v4 } from '../state/v4';
 import { UiButton } from '../ui/button';
-import { addPixelText, placeText, setWrap } from '../ui/pixelText';
+import { addPixelText, placeText, setPixelText, setWrap, textBox } from '../ui/pixelText';
 import { Toast, openPicker, tk } from '../ui/v4ui';
 import { cloudAnyOn, cloudDeleteRecords } from '../cloud';
 import { liveLeague, liveRace } from '../live';
@@ -40,9 +40,16 @@ export class SettingsScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(color('wall'));
     placeText(addPixelText(this, 0, 0, tk(str, 'settings.title'), { role: 'body', color: color('outline') }), cx, 16, 0.5, 0.5);
     const toast = new Toast(this, LOGICAL_HEIGHT - 40);
-    const items: { b: UiButton; act: () => void }[] = [];
-    let y = 36;
-    const add = (label: string, act: () => void) => { const b = new UiButton(this, 16, y, LOGICAL_WIDTH - 32, 28, label, { depth: 10, style: 'normal', role: 'label' }); items.push({ b, act }); y += b.h + 8; return b; };
+    // T-340: 기능이 모두 켜지면 줄이 화면을 넘음 → 쪽 넘김(아래 쪽 넘김 줄 자리 NAV_H는 늘 비워 둠). 한 쪽에 들어가면 지금과 같은 배치
+    const NAV_H = 40, TOP = 36;
+    const items: { b: UiButton; act: () => void; page: number; extras: Phaser.GameObjects.GameObject[] }[] = [];
+    let y = TOP, page = 0;
+    const add = (label: string, act: () => void, extraH = 0) => {
+      if (items.length > 0 && y + 28 + extraH > LOGICAL_HEIGHT - NAV_H) { page++; y = TOP; }
+      const b = new UiButton(this, 16, y, LOGICAL_WIDTH - 32, 28, label, { depth: 10, style: 'normal', role: 'label' });
+      items.push({ b, act, page, extras: [] }); y += b.h + 8; return b;
+    };
+    const extra = (o: Phaser.GameObjects.GameObject) => { items[items.length - 1]?.extras.push(o); };
     const storage = getPlatform().storage;
     let busy = false;
     let modal: { hit: (x: number, y: number) => boolean } | null = null;
@@ -80,6 +87,10 @@ export class SettingsScene extends Phaser.Scene {
       }
       if (V.flags.company) add(`${str.t('company.settings_button')} (${companyNameNow()})`, () => this.scene.start(SceneKey.Company, { mode: 'settings' } satisfies CompanySceneData));
       if (V.flags.iapRemoveAds && getPlatform().iap.isSupported()) {
+        // T-340: 안내문 높이를 먼저 재서 버튼과 같은 쪽에 둠(3줄이라 30px보다 큼)
+        const n = addPixelText(this, 0, 0, str.t('shop.restore_scope_note'), { role: 'label', color: color('dark'), align: 'center' });
+        setWrap(n, LOGICAL_WIDTH - 32);
+        const nh = Math.ceil(textBox(n).h) + 6;
         add(str.t('shop.restore'), () => {
           if (busy) return;
           busy = true;
@@ -90,9 +101,8 @@ export class SettingsScene extends Phaser.Scene {
             const e = await loadEntitlements(storage);
             toast.show(str.t(e.removeAds ? 'shop.restore_done' : 'shop.restore_none'));
           });
-        });
-        const n = addPixelText(this, 0, 0, str.t('shop.restore_scope_note'), { role: 'label', color: color('dark'), align: 'center' });
-        setWrap(n, LOGICAL_WIDTH - 32); placeText(n, cx, y, 0.5, 0); y += 30;
+        }, nh);
+        placeText(n, cx, y - 4, 0.5, 0); y += nh; extra(n);
       }
       // T-274(T-272 compliance T2): 레이스 기록 올리기 끄기(끄면 보기만). 레이스가 켜졌을 때만. 칸 표시 = 채움 켬 / 빈 칸 끔
       if (liveRace().on) {
@@ -106,6 +116,7 @@ export class SettingsScene extends Phaser.Scene {
           }).catch(() => {});
         });
         const box = this.add.graphics().setDepth(12);
+        extra(box);
         const draw = (on: boolean) => {
           const bx = b.x + 8, by = b.y + Math.round(b.h / 2) - 4;
           box.clear().lineStyle(1, color('outline'), 1).strokeRect(bx + 0.5, by + 0.5, 8, 8);
@@ -136,6 +147,23 @@ export class SettingsScene extends Phaser.Scene {
         });
       }
       add(tk(str, 'settings.back'), () => this.scene.start(SceneKey.Title, {}));
+      // 쪽 넘김 줄: [<] n/N [>] (글자 없이 기호·숫자만)
+      const pages = page + 1;
+      if (pages > 1) {
+        let cur = 0;
+        const ny = LOGICAL_HEIGHT - NAV_H + 6;
+        const prev = new UiButton(this, 16, ny, 44, 28, '<', { depth: 10, style: 'normal', role: 'label' });
+        const next = new UiButton(this, LOGICAL_WIDTH - 60, ny, 44, 28, '>', { depth: 10, style: 'normal', role: 'label' });
+        const ind = addPixelText(this, 0, 0, '', { role: 'label', color: color('outline') });
+        const show = (pg: number) => {
+          cur = Math.max(0, Math.min(pages - 1, pg));
+          for (const it of items) { if (it.page < 0) continue; const on = it.page === cur; it.b.setVisible(on); for (const o of it.extras) (o as unknown as { setVisible(v: boolean): unknown }).setVisible(on); }
+          prev.setEnabled(cur > 0); next.setEnabled(cur < pages - 1);
+          placeText(setPixelText(ind, `${cur + 1}/${pages}`), cx, ny + 14, 0.5, 0.5);
+        };
+        items.push({ b: prev, act: () => show(cur - 1), page: -1, extras: [] }, { b: next, act: () => show(cur + 1), page: -1, extras: [] });
+        show(0);
+      }
       if (this.toastKey && str.has(this.toastKey)) toast.show(str.t(this.toastKey, { company: companyNameNow() }));
     });
     this.input.on(Phaser.Input.Events.POINTER_UP, (p: Phaser.Input.Pointer) => {
