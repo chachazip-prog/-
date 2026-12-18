@@ -47,7 +47,7 @@ export interface BoardView {
 
 type Obj = Phaser.GameObjects.GameObject & { x: number; y: number; visible: boolean; setScale(s: number): unknown; setAlpha(a: number): unknown; setVisible(v: boolean): unknown };
 interface BoardRow { objs: { o: Obj; x: number; y: number }[]; cx: number; cy: number; text: UIText | null; boxX: number; boxY: number; done: boolean | null; stamped: boolean; check?: Phaser.GameObjects.Image }
-interface BoardLive { rows: BoardRow[]; stampRow: BoardRow | null; mark: UIText | null; result: boolean; instant: boolean; g: Phaser.GameObjects.Graphics; sounded: number }
+interface BoardLive { rows: BoardRow[]; stampRow: BoardRow | null; mark: UIText | null; result: boolean; instant: boolean; g: Phaser.GameObjects.Graphics; sounded: number; jingle: string | null; jingleAt: number }
 
 interface Live {
   objs: Phaser.GameObjects.GameObject[];
@@ -324,7 +324,6 @@ export class CinePlayer {
     }
     const jg = bv?.jingle;
     if (jg) {
-      this.sfx(`jingle_result_${jg}`, 0.5);
       const f = jg === 'win' ? 'fx/safe_burst' : 'fx/sweat/drop', fr = [f, `${f}_0`].find((x) => this.has(x));
       if (fr) {
         const o = s.add.sprite(jg === 'win' ? W / 2 : x0 + bw - 4, jg === 'win' ? y0 + 4 : y0 + 14, ATLAS_KEY, fr).setScrollFactor(0).setDepth(jg === 'win' ? D - 0.5 : D + 3);
@@ -332,7 +331,10 @@ export class CinePlayer {
         live.objs.push(o);
       }
     }
-    live.board = { rows, stampRow, mark, result: lines.some((l) => l.done !== null), instant, g: g2, sounded: 0 };
+    // BUG-071: 징글은 마지막 체크음 +0.15초 뒤(체크음과 겹치지 않게). 보드 길이는 그대로(징글은 보드 뒤로 이어 울림)
+    const result = lines.some((l) => l.done !== null);
+    const jAt = instant || !result ? 0 : 0.3 + (reduceFxNow() ? 0 : Math.max(0, lines.length - 1) * (bv?.stampStepSec ?? 0.12)) + 0.15;
+    live.board = { rows, stampRow, mark, result, instant, g: g2, sounded: 0, jingle: jg ? `jingle_result_${jg}` : null, jingleAt: jAt };
     this.boardFrame(live.board, 0);
   }
 
@@ -353,11 +355,13 @@ export class CinePlayer {
     pop(b.stampRow, step * (b.rows.length + 1));
     if (!b.result && !b.instant && !b.sounded && b.rows.length && tb >= step * b.rows.length) { b.sounded = 1; this.sfx('sfx_pop', 0.5); }
     const g = b.g.clear();
+    let popped = false;
     b.rows.forEach((r, i) => {
       const on = b.result && (b.instant || tb >= 0.3 + i * ss);
       if (on && !r.stamped) {
         r.stamped = true;
-        if (!b.instant) this.sfx('sfx_pop', 0.3);
+        // BUG-071: 같은 프레임에 찍힌 체크(효과 줄이기 = 한꺼번에)는 소리 1회
+        if (!b.instant && !popped) { popped = true; this.sfx('sfx_pop', 0.3); }
         if (r.text && !r.done) SETCOL(r.text, color('dark'));
       }
       if (r.stamped && !r.done) r.text?.setAlpha(0.6);
@@ -366,6 +370,7 @@ export class CinePlayer {
       g.fillStyle(color(on ? (r.done ? 'green' : 'light') : 'white'), 1).fillRect(r.boxX, r.boxY, 8, 8).lineStyle(1, color('mid'), 1).strokeRect(r.boxX + 0.5, r.boxY + 0.5, 7, 7);
     });
     b.mark?.setVisible(b.instant || tb >= 0.3 + b.rows.length * ss);
+    if (b.jingle && tb >= b.jingleAt) { this.sfx(b.jingle, 0.5); b.jingle = null; }
   }
 
   private sfx(k: string, v: number): void { if (audio.knows(k)) audio.sfx(k, Math.min(MAX_VOLUME, v)); }
