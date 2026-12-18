@@ -490,6 +490,34 @@
         "design/tension-moments-spec.md ②,§5-3(REQ-045)"
       ],
       "visual": "캡션 '(휴…)' '(휴, 살았다…)'(무음 모드 대응)"
+    },
+    {
+      "key": "jingle_result_win",
+      "category": "feedback",
+      "files": {
+        "mp3": "sfx/jingle_result_win.mp3"
+      },
+      "durationSec": 0.6,
+      "loop": false,
+      "play": "결과 화면(칼퇴 성공 아웃트로) 진입 시 1회. 성공 팡파르와 겹치지 않게 BGM 페이드 후",
+      "dataRefs": [
+        "design/stage-goal-outro-spec.md §7 B안"
+      ],
+      "visual": "결과 카드 반짝임/칼퇴 도장 연출"
+    },
+    {
+      "key": "jingle_result_caught",
+      "category": "feedback",
+      "files": {
+        "mp3": "sfx/jingle_result_caught.mp3"
+      },
+      "durationSec": 0.6,
+      "loop": false,
+      "play": "결과 화면(들킴 실패 아웃트로) 진입 시 1회. 점프스케어 아님, 크게 울리지 않음",
+      "dataRefs": [
+        "design/stage-goal-outro-spec.md §7 B안"
+      ],
+      "visual": "결과 카드 흔들림 + 땀방울/한숨 이모티콘"
     }
   ],
   "bgm": {
