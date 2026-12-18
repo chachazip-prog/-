@@ -2835,7 +2835,7 @@ if CIN_ is not None:
                     err(f"{w_}: tone '{c_['tone']}' (day|sunset|night, card 제외)")
                 if "propFx" in c_ and (c_["propFx"] not in ("drop", "bob", "slide") or not c_.get("prop")):
                     err(f"{w_}: propFx '{c_['propFx']}'는 drop|bob|slide + prop 필요")
-                if c_.get("prop") and not any(_t342_has(f"{pre_}{c_['prop']}") for pre_ in ("cine/prop/", "cine/bg_transit/", "prop/")):
+                if c_.get("prop") and not any(_t342_has(f"{pre_}{c_['prop']}") for pre_ in ("cine/prop/", "cine/bg_transit/", "cine/bg_", "prop/")):
                     t342_warn_.add(f"소품 {c_['prop']}")
                 for m_ in c_.get("marks", []):
                     if not isinstance(m_.get("on"), int) or not (0 <= m_["on"] < len(c_.get("actors", []))):

@@ -1606,3 +1606,4 @@ powerSave: { enabled; fromDay; startClock: 'HH:MM'; fadeSec; dimAlpha; zonesByRa
   10. `_stats`에 새 사실 `ceoToday`·`crackWork`·`allTogether`(개발 G4가 제공).
 - 문구: `goal.*` 15키, `cine.out.caught_peer`·`cine.out.caught_other`.
 - 검사기(T-342 블록): 사양 §6 목록.
+- 검사기 소품 인식(T-348): street·transit 장면의 prop은 `cine/bg_{prop}` 프레임(예: home → cine/bg_home, T-344·T-347)도 인정. cinePlayer.ts의 배경 로드(`cine/bg_${cut.prop}`)와 동일 규칙. 데이터 변경 없음.
