@@ -6,7 +6,7 @@ import type { DayEvent, DaySim, PatrolNpc, SimEvent } from '../core';
 import { findPath } from '../core/pathfinding';
 import type { Tile } from '../core/grid';
 import { DIR_ANGLE } from '../core/vision';
-import { HUD_TOP_PX, LOGICAL_WIDTH } from '../config/display';
+import { LOGICAL_WIDTH, topLinePx } from '../config/display';
 import { color } from '../render/palette';
 import { perkValue } from '../core/day/growth';
 import { ATLAS_KEY } from '../render/sprites';
@@ -88,7 +88,7 @@ export class V5Fx {
     const w = map.width * k, h = map.height * k;
     const lines = [str.t('floorguide.title')];
     // 화면 위쪽(HUD 아래)에 둠: 인트로 날짜 배너는 씬이 안내도 아래로 내림(guideBottom)
-    const cy = HUD_TOP_PX + 4 + Math.round((h + 34) / 2);
+    const cy = topLinePx() + 4 + Math.round((h + 34) / 2);
     const x0 = Math.round(LOGICAL_WIDTH / 2 - w / 2 - 34), y0 = Math.round(cy - h / 2);
     this.guideBot = cy + Math.round((h + 34) / 2);
     const bg = this.scene.add.rectangle(LOGICAL_WIDTH / 2, cy, Math.min(LOGICAL_WIDTH - 8, w + 96), h + 34, color('white'), 0.95)
@@ -156,7 +156,7 @@ export class V5Fx {
     // 세로 층 1px/타일(64칸까지), 그보다 크면 축소 대신 1px 유지하고 높이 상한 64px 안으로 잘라 그림(가로 층은 폭 기준)
     const w = map.width, h = Math.min(map.height, 64);
     this.miniX = LOGICAL_WIDTH - w - MINI_MARGIN - 1;
-    this.miniY = HUD_TOP_PX + MINI_MARGIN + 1;
+    this.miniY = topLinePx() + MINI_MARGIN + 1;
     this.miniStatic = this.scene.add.graphics().setScrollFactor(0).setDepth(DEPTH_UI - 2).setAlpha(0.85).setVisible(false);
     this.miniStatic.fillStyle(color('white'), 1).fillRect(this.miniX - 1, this.miniY - 1, w + 2, h + 2);
     this.drawMap(this.miniStatic, this.miniX, this.miniY, 1);

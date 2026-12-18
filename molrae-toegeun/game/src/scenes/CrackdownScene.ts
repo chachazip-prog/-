@@ -9,7 +9,7 @@
 import Phaser from 'phaser';
 import { AdFlow } from '../ads/adFlow';
 import { audio } from '../audio/audio';
-import { HUD_TOP_PX, LOGICAL_HEIGHT, LOGICAL_WIDTH, cameraViewNow, deckLiftPx } from '../config/display';
+import { HUD_TOP_PX, LOGICAL_HEIGHT, LOGICAL_WIDTH, cameraViewNow, deckLiftPx, topLinePx } from '../config/display';
 import { getStrings, loadDayContent } from '../content';
 import type { PlayerVariant } from '../content/gender';
 import { buildCrackdown, crackMemberSprites, crackTitlesEarned } from '../content/scenarioRules';
@@ -604,7 +604,7 @@ export class CrackdownScene extends Phaser.Scene {
   private toast(text: string, sec: number): Promise<void> {
     return new Promise<void>((res) => {
       const t = addPixelText(this, 0, 0, text, { role: 'label', color: color('outline'), align: 'center' }).setScrollFactor(0).setDepth(OV + 11);
-      setWrap(t, LOGICAL_WIDTH - 40); placeText(t, LOGICAL_WIDTH / 2, HUD_TOP_PX + 14, 0.5, 0);
+      setWrap(t, LOGICAL_WIDTH - 40); placeText(t, LOGICAL_WIDTH / 2, topLinePx() + 14, 0.5, 0);
       const bg = this.add.rectangle(0, 0, 1, 1, 0xffffff, 0.97).setScrollFactor(0).setDepth(OV + 10).setStrokeStyle(1, color('point2'));
       fitPanel(bg, t, 5, 4);
       this.time.delayedCall(sec * 1000, () => { t.destroy(); bg.destroy(); res(); });

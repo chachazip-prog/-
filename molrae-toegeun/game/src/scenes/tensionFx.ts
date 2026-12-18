@@ -4,7 +4,7 @@ import { getStrings } from '../content';
 import type { DayEvent, DaySim, PatrolNpc } from '../core';
 import { findPath } from '../core/pathfinding';
 import { tileOf } from '../core/grid';
-import { HUD_TOP_PX, LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../config/display';
+import { HUD_TOP_PX, LOGICAL_HEIGHT, LOGICAL_WIDTH, topLinePx } from '../config/display';
 import { color } from '../render/palette';
 import { ATLAS_KEY } from '../render/sprites';
 import { TILE } from '../render/tilemap';
@@ -29,6 +29,7 @@ export class TensionFx {
   private ui: Phaser.GameObjects.Graphics;
   private badge: UIText | null = null;
   private countdown: UIText | null = null;
+  private countdownOn = false;
   private leadIcon: Phaser.GameObjects.Image | null = null;
   private snitchMark: { npc: string; left: number; img: Phaser.GameObjects.Image } | null = null;
   private t = 0;
@@ -48,9 +49,17 @@ export class TensionFx {
 
   /** 상단 한 줄 표시(찍힘 배지·카운트다운 띠) 세로 중심: 평소 HUD 바로 아래, 안내 상자가 떠 있으면 그 아래(상자 테두리 4px + 여백) */
   private topRowY(): number {
-    const base = HUD_TOP_PX + 10;
+    const base = topLinePx() + 10;
     const hb = this.hintBottom();
     return hb !== null && hb + 10 > base ? Math.ceil(hb) + 10 : base;
+  }
+
+  /** T-351: 상단 줄(찍힘 배지·카운트다운 띠)이 떠 있으면 그 아랫변(화면 px), 없으면 null. 머리 위 코멘트가 피해 감 */
+  topRowBottomPx(): number | null {
+    let b: number | null = null;
+    // 카운트다운은 깜빡여도(보임 꺼짐) 자리를 계속 잡는다(코멘트가 들썩이지 않게)
+    for (const [o, on] of [[this.badge, !!this.badge?.visible], [this.countdown, this.countdownOn]] as const) if (o && on) b = Math.max(b ?? 0, o.getBounds().bottom + 2);
+    return b;
   }
 
   private line(key: string | null | undefined, fallback: string, vars: Record<string, string | number> = {}): string {
@@ -142,8 +151,9 @@ export class TensionFx {
       ui.fillStyle(warn ? color('point2') : color('white'), 1).fillRect(Math.floor(b.left) - 3, Math.floor(b.top) - 2, Math.ceil(b.width) + 6, Math.ceil(b.height) + 4)
         .lineStyle(1, color('dark'), 1).strokeRect(Math.floor(b.left) - 3, Math.floor(b.top) - 2, Math.ceil(b.width) + 6, Math.ceil(b.height) + 4);
       this.countdown.setVisible(on);
+      this.countdownOn = true;
       if (!on) ui.clear();
-    } else this.countdown?.setVisible(false);
+    } else { this.countdown?.setVisible(false); this.countdownOn = false; }
     // §4 심장 + 비네트
     const ta = f.tensionAudio;
     if (ta?.heartbeat && playing) {

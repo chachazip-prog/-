@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { LOGICAL_HEIGHT, LOGICAL_WIDTH, integerZoomFor, setDeckLiftPx } from './config/display';
+import { LOGICAL_HEIGHT, LOGICAL_WIDTH, integerZoomFor, setDeckLiftPx, setTopLiftPx } from './config/display';
 import { loadControlHand } from './state/controlHand';
 import { audio } from './audio/audio';
 import { initPlatform } from './platform';
@@ -65,10 +65,12 @@ async function start(): Promise<void> {
     const pw = parent.clientWidth || window.innerWidth, ph = parent.clientHeight || window.innerHeight;
     const z = integerZoomFor(pw, ph);
     const letterbox = Math.max(0, (ph - LOGICAL_HEIGHT * z) / 2);
-    const inset = platform.safeAreaInsets().bottom;
-    const lift = Math.ceil(Math.max(0, inset - letterbox) / z);
+    const insets = platform.safeAreaInsets();
+    const lift = Math.ceil(Math.max(0, insets.bottom - letterbox) / z);
     const dl = debugParam('deckLift'); // T-329: 개발·미리보기 빌드만
     setDeckLiftPx(dl !== null ? Number(dl) || 0 : lift);
+    // T-351 상단 안전선: 위쪽 인셋이 캔버스 위 레터박스보다 깊으면 그만큼(논리 px) 상단 코멘트를 내린다
+    setTopLiftPx(Math.ceil(Math.max(0, insets.top - letterbox) / z));
   }
   patchTouchCancel(); // BUG-030: 취소 불가 touchcancel에 preventDefault 하지 않게
   const game = new Phaser.Game({

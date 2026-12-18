@@ -7,6 +7,7 @@ import { MomentTracker, pickByDay, priorityOf, type Edge, type MomentId, type Mo
 import { color } from '../render/palette';
 import { reduceFxNow, vibrate } from '../state/fxSettings';
 import { addPixelText, placeText, setWrap, textBox, type UIText } from '../ui/pixelText';
+import { HEAD_COMMENT_WRAP_PX, placeHeadComment } from '../ui/headCaption';
 
 /**
  * T-339(REQ-045, D-231) 긴장 순간 연출 ①~⑤(design/tension-moments-spec.md). 그리기·소리·진동만, 판정·입력은 건드리지 않는다.
@@ -28,6 +29,8 @@ export interface MomentHost {
   npcSprites(): Phaser.GameObjects.Sprite[];
   /** ① 도장 자리(날짜 배너 가운데 화면 y). 배너가 층 안내도 아래로 내려가 있으면 그 자리 */
   stampY(): number;
+  /** T-351: 상단에 떠 있는 줄(안내 상자·상단 띠 등)의 아랫변(화면 px). 없으면 null. 머리 위 캡션이 피해 감 */
+  topReservedBottom?(): number | null;
 }
 
 export interface FrameCtx {
@@ -283,7 +286,7 @@ export class MomentFx {
   private vig(e: Edge, alpha: number): void { this.edge(color(e.color), e.edgePx, Math.max(1, e.steps), alpha); }
 
   private showCap(text: string, sec: number): void {
-    this.cap ??= { bg: this.host.scene.add.rectangle(0, 0, 1, 1, 0xffffff, 0.9).setOrigin(0, 0).setDepth(DEPTH_HEAD - 1), text: addPixelText(this.host.scene, 0, 0, '', { role: 'label', color: color('outline') }).setDepth(DEPTH_HEAD), left: 0 };
+    this.cap ??= { bg: this.host.scene.add.rectangle(0, 0, 1, 1, 0xffffff, 0.9).setOrigin(0, 0).setDepth(DEPTH_HEAD - 1), text: setWrap(addPixelText(this.host.scene, 0, 0, '', { role: 'label', color: color('outline'), align: 'center' }), HEAD_COMMENT_WRAP_PX).setDepth(DEPTH_HEAD), left: 0 };
     this.cap.text.setText(text);
     this.cap.left = sec;
   }
@@ -567,7 +570,8 @@ export class MomentFx {
     if (cp && cp.left > 0) {
       cp.left -= dt;
       const on = cp.left > 0, cam = this.host.scene.cameras.main;
-      placeText(cp.text.setVisible(on), Phaser.Math.Clamp(this.host.player.x, cam.scrollX + 40, cam.scrollX + LOGICAL_WIDTH - 40), this.host.player.y - HEAD_DY - 14, 0.5, 1);
+      // T-351: 상단 안전선·상단 줄에 걸리면 발아래로, 가로는 글자 폭만큼 화면 안으로(긴 캡션은 2줄)
+      placeHeadComment(cp.text.setVisible(on), cam, this.host.player.x, this.host.player.y - HEAD_DY - 14, this.host.player.y + 10, this.host.topReservedBottom?.() ?? null);
       const b = textBox(cp.text);
       cp.bg.setPosition(Math.round(b.x) - 3, Math.round(b.y) - 2).setSize(Math.ceil(b.w) + 6, Math.ceil(b.h) + 4).setVisible(on);
     }

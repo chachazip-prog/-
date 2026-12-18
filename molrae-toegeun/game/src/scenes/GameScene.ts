@@ -3,7 +3,8 @@ import { AdFlow } from '../ads/adFlow';
 import { audio, bgmHysteresisSec } from '../audio/audio';
 import { buildSoundCues, tellSfxFor, type SoundCues } from '../audio/cues';
 import { DangerStageTracker, stageThresholdsFromCues, type DangerStage } from '../audio/dangerStage';
-import { HUD_TOP_PX, LOGICAL_HEIGHT, LOGICAL_WIDTH, cameraViewNow, deckBottomPx, deckLiftPx } from '../config/display';
+import { HUD_TOP_PX, LOGICAL_HEIGHT, LOGICAL_WIDTH, cameraViewNow, deckBottomPx, deckLiftPx, topLinePx, topSafePx } from '../config/display';
+import { HEAD_COMMENT_WRAP_PX, placeHeadComment } from '../ui/headCaption';
 import { getStrings, lastAuthoredDay, loadDayContent, loadRaceContent } from '../content';
 import { DaySim, conePolygon, isGateOnly, withSnitchRoute, zoneAt, type DayEvent, type PatrolNpc, type SimEvent, type Threat } from '../core';
 import type { ActionKind } from '../core/day/daySim';
@@ -386,9 +387,9 @@ export class GameScene extends Phaser.Scene {
     this.playerLabelBg = this.add.rectangle(0, 0, 1, 1, 0xffffff, 0.85).setDepth(D.overhead);
     this.playerLabel = addPixelText(this, 0, 0, '', { role: 'label', color: color('outline') }).setDepth(D.overhead + 1);
     this.toastBg = this.add.rectangle(0, 0, 1, 1, 0xffffff, 0.9).setDepth(D.overhead + 2);
-    this.toast = addPixelText(this, 0, 0, '', { role: 'label', color: color('outline') }).setDepth(D.overhead + 3);
+    this.toast = addPixelText(this, 0, 0, '', { role: 'label', color: color('outline'), align: 'center' }).setDepth(D.overhead + 3);
     // T-151: 긴 반응 문구(시설 리액션 등)가 화면 폭을 넘지 않게 줄바꿈
-    setWrap(this.toast, LOGICAL_WIDTH - 24);
+    setWrap(this.toast, HEAD_COMMENT_WRAP_PX);
     this.gateIcon = this.img(0, 0, 'ui/gate_fail').setDepth(D.overhead + 4).setVisible(false);
     this.followerBubbleBg = this.add.rectangle(0, 0, 1, 1, 0xffffff, 0.92).setDepth(D.overhead + 1).setStrokeStyle(1, color('dark')).setVisible(false);
     this.followerBubble = addPixelText(this, 0, 0, '', { role: 'label', color: color('outline') }).setDepth(D.overhead + 2).setVisible(false);
@@ -733,6 +734,7 @@ export class GameScene extends Phaser.Scene {
       view: (n) => this.views.get(n),
       npcSprites: () => [...this.views.values()].map((v) => v.sprite),
       stampY: () => this.bannerBg.y + this.bannerBg.height / 2,
+      topReservedBottom: () => this.topReservedBottom(),
     }, def);
     fx.decideStart = () => {
       const f = fatigueNow();
@@ -936,6 +938,16 @@ export class GameScene extends Phaser.Scene {
     this.sayLeft.set(npc, sec);
   }
 
+  /** T-351: 상단에 떠 있는 줄(안내 상자·찍힘 배지·엘리베이터 띠·자리 비움 배지)의 가장 아래 변(화면 px). 없으면 null */
+  private topReservedBottom(): number | null {
+    let b: number | null = null;
+    const add = (v: number | null | undefined) => { if (typeof v === 'number') b = Math.max(b ?? 0, v); };
+    add(this.hud.hintBottomPx());
+    add(this.tensionFx?.topRowBottomPx());
+    if (this.awayBadgeBg?.visible) add(this.awayBadgeBg.getBounds().bottom);
+    return b;
+  }
+
   private showToast(text: string, sec = TOAST_SEC): void {
     setPixelText(this.toast, text);
     this.toastLeft = sec;
@@ -1068,8 +1080,8 @@ export class GameScene extends Phaser.Scene {
     // 토스트(플레이어 머리 위)
     if (this.toastLeft > 0) this.toastLeft -= dt;
     this.toast.setVisible(this.toastLeft > 0 && sim.phase !== 'ended');
-    const tw = textBox(this.toast).w / 2 + 5;
-    placeText(this.toast, Math.min(LOGICAL_WIDTH - tw, Math.max(tw, pw.x)), Math.round(pw.y) - 26 - (label ? 12 : 0), 0.5, 1);
+    // T-351: 머리 위가 상단 안전선(HUD·세이프 에어리어)·상단 줄에 걸리면 발아래로(예: 맨 위 엘리베이터 앞 '엘리베이터를 놓쳤다…'가 HUD 뒤로 숨던 문제)
+    if (this.toast.visible) placeHeadComment(this.toast, this.cameras.main, pw.x, Math.round(pw.y) - 26 - (label ? 12 : 0), Math.round(pw.y) + FOOT_PX + 4, this.topReservedBottom());
     fitPanel(this.toastBg, this.toast, 3, 2);
 
     // ── 경로 점선·목적지 ──
@@ -1266,7 +1278,7 @@ export class GameScene extends Phaser.Scene {
     if (dv && dv.bubbleBg.visible && this.toast.visible) {
       const a = this.toastBg.getBounds(), b = dv.bubbleBg.getBounds();
       if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) { // (Phaser.Geom은 커스텀 빌드에 없음)
-        placeText(this.toast, textBoxCenterX(this.toast, a.centerX), Math.floor(b.top) - 4, 0.5, 1);
+        placeText(this.toast, textBoxCenterX(this.toast, a.centerX), Math.max(Math.floor(b.top) - 4, this.cameras.main.scrollY + topSafePx() + 2 + textBox(this.toast).h), 0.5, 1);
         fitPanel(this.toastBg, this.toast, 3, 2);
       }
     }
@@ -1495,7 +1507,7 @@ export class GameScene extends Phaser.Scene {
     // T-155: 튜토리얼·안내 상자(같은 HUD_TOP_PX + 6 줄, 화면 폭 전체)가 떠 있으면 그 아래로 내려 겹치지 않게
     if (away) {
       const hb = this.hud.hintBottomPx();
-      placeText(this.awayBadge, LOGICAL_WIDTH - 6, hb !== null ? Math.ceil(hb) + 5 : HUD_TOP_PX + 6, 1, 0);
+      placeText(this.awayBadge, LOGICAL_WIDTH - 6, hb !== null ? Math.ceil(hb) + 5 : topLinePx() + 6, 1, 0);
       fitPanel(this.awayBadgeBg, this.awayBadge, 3, 2);
     } else this.awayBadgeBg.setVisible(false);
     // 들고 오는 소품(아트 player/carry_* 전 임시: 미션 아이콘을 머리 위에)
@@ -1550,7 +1562,7 @@ export class GameScene extends Phaser.Scene {
     if (this.centerLeft > 0) this.centerLeft -= dt;
     const showC = this.centerLeft > 0 && this.overlay === 'none';
     this.centerText.setVisible(showC);
-    if (showC) { placeText(this.centerText, LOGICAL_WIDTH / 2, HUD_TOP_PX + 64, 0.5, 0.5); fitPanel(this.centerBg, this.centerText, 6, 4); }
+    if (showC) { placeText(this.centerText, LOGICAL_WIDTH / 2, topLinePx() + 64, 0.5, 0.5); fitPanel(this.centerBg, this.centerText, 6, 4); }
     else this.centerBg.setVisible(false);
     // 경로 힌트 점선(dot/hint = 우회, dot/caution = 지름길)
     if (this.routeLeft > 0) { this.routeLeft -= dt; if (this.routeLeft <= 0) for (const d of this.routeDots) d.img.setVisible(false); }
@@ -2319,7 +2331,7 @@ export class GameScene extends Phaser.Scene {
     const bg = this.add.rectangle(0, 0, 1, 1, 0xffffff, 0.97).setScrollFactor(0).setDepth(OV + 10).setStrokeStyle(1, color('point2'));
     const t = addPixelText(this, 0, 0, text, { role: 'label', color: color('outline'), align: 'center' }).setScrollFactor(0).setDepth(OV + 11);
     setWrap(t, LOGICAL_WIDTH - 40);
-    placeText(t, LOGICAL_WIDTH / 2, HUD_TOP_PX + 14, 0.5, 0);
+    placeText(t, LOGICAL_WIDTH / 2, topLinePx() + 14, 0.5, 0);
     fitPanel(bg, t, 5, 4);
     // BUG-024: 결과·제안 패널(오버레이 첫 사각형)과 겹치면 패널 위쪽 여백으로 올림(위가 모자라면 화면 맨 위 2px부터, 그래도 겹치면 패널 아래)
     const pane = this.ovObjects.find((o): o is Phaser.GameObjects.Rectangle => o instanceof Phaser.GameObjects.Rectangle && o.visible);

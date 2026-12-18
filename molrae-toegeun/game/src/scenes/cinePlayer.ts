@@ -8,7 +8,7 @@
  */
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
-import { HUD_TOP_PX, LOGICAL_HEIGHT, LOGICAL_WIDTH, deckBottomPx } from '../config/display';
+import { HUD_TOP_PX, LOGICAL_HEIGHT, LOGICAL_WIDTH, deckBottomPx, topLinePx } from '../config/display';
 import type { CineCut, CineScene } from '../content/cinematics';
 import { MAX_VOLUME, MAX_ZOOM } from '../content/cinematics';
 import { color } from '../render/palette';
@@ -291,7 +291,7 @@ export class CinePlayer {
     const box = (t: UIText | null) => (t ? textBox(t) : { w: 0, h: -5 });
     const bw = Math.min(W - 12, Math.max(120, box(hd).w + 16, ...rt.map((t) => box(t).w + 46), box(stT).w + 40));
     const n = lines.length, bh = 14 + box(hd).h + box(tt).h + 5 + (n ? n * 15 + 1 : 0) + (st ? 25 : 0);
-    const x0 = Math.round((W - bw) / 2), y0 = Math.round(Math.min(LOGICAL_HEIGHT - 2 - bh, Math.max(HUD_TOP_PX + 4, cy0 - bh / 2)));
+    const x0 = Math.round((W - bw) / 2), y0 = Math.round(Math.min(LOGICAL_HEIGHT - 2 - bh, Math.max(topLinePx() + 4, cy0 - bh / 2)));
     const g = s.add.graphics().setScrollFactor(0).setDepth(D), g2 = s.add.graphics().setScrollFactor(0).setDepth(D + 2);
     g.fillStyle(0xffffff, 1).fillRect(x0, y0, bw, bh).lineStyle(1, color('outline'), 1).strokeRect(x0 + 0.5, y0 + 0.5, bw - 1, bh - 1)
       .fillStyle(color('dark'), 1).fillRect(W / 2 - 3, y0 - 2, 6, 3);

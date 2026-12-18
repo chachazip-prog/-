@@ -41,3 +41,21 @@ export function deckBottomPx(): number { return HUD_BOTTOM_PX + deckLift; }
 export function cameraViewNow(): { viewHeightTiles: number; insetTopTiles: number; insetBottomTiles: number } {
   return { ...CAMERA_VIEW, insetBottomTiles: deckBottomPx() / TILE_PX };
 }
+
+/**
+ * T-351 상단 안전선. 세이프 에어리어(다이내믹 아일랜드·노치, 게임 X 버튼 줄)가 캔버스 위쪽 레터박스보다 깊이 들어올 때
+ * 캔버스가 가려지는 높이(논리 px). main.ts가 부팅 때 platform.safeAreaInsets().top(SDK SafeArea 우선, 없으면 CSS env)으로 한 번 정한다.
+ * iPhone 14 Pro(393×852, 배율 2, 레터박스 ≥ 106 CSS px, 인셋 59)는 0. 판정과 무관(표시 전용)
+ */
+let topLift = 0;
+export function setTopLiftPx(px: number): void { topLift = Math.max(0, Math.min(48, Math.round(px))); }
+export function topLiftPx(): number { return topLift; }
+/** 상단 코멘트 최소 여백(px): HUD 아랫선·안전선에서 이만큼 띄운다 */
+export const TOP_COMMENT_MARGIN_PX = 3;
+/**
+ * 상단 안전선(px, 화면 좌표): 이 선보다 위에는 코멘트(머리 위 토스트·순간 캡션·상단 띠 등)를 그리지 않는다.
+ * = max(HUD 아랫선, 세이프 에어리어가 가리는 높이) + 여백. 모든 상단 코멘트는 이 값 하나를 쓴다
+ */
+export function topSafePx(): number { return topLinePx() + TOP_COMMENT_MARGIN_PX; }
+/** 상단 기준선(px, 여백 전): HUD 아랫선과 세이프 에어리어 가림 중 아래쪽. 화면 고정 상단 줄(안내 상자·띠·배지)은 이 선 + 각자 여백 */
+export function topLinePx(): number { return Math.max(HUD_TOP_PX, topLift); }

@@ -5,7 +5,7 @@
  * 색·맥동은 art/palette.json overlay(gauge_danger, border_*), 칩 상태 규격은 style-guide §11-4.
  */
 import Phaser from 'phaser';
-import { HUD_TOP_PX, LOGICAL_HEIGHT, LOGICAL_WIDTH, deckBottomPx } from '../config/display';
+import { HUD_TOP_PX, LOGICAL_HEIGHT, LOGICAL_WIDTH, deckBottomPx, topLinePx } from '../config/display';
 import { inRect, type DeckLayout } from './deckLayout';
 import type { Strings } from '../content/strings';
 import type { DaySim } from '../core/day/daySim';
@@ -422,7 +422,7 @@ export class Hud {
     const vis = this.hintLeft > 0 && this.sim.phase !== 'ended';
     this.hintText.setVisible(vis);
     if (vis) {
-      placeText(this.hintText, 10, HUD_TOP_PX + 6, 0, 0);
+      placeText(this.hintText, 10, topLinePx() + 6, 0, 0);
       fitPanel(this.hintBg, this.hintText, 4, 3);
     } else this.hintBg.setVisible(false);
   }
