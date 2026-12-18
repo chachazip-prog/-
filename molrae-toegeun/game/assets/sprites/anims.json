@@ -12673,6 +12673,128 @@
    ],
    "key": "teamlead_m/lean_right",
    "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 4,
+   "frames": [
+    {
+     "frame": "cine/bg_transit/bus_go_0"
+    },
+    {
+     "frame": "cine/bg_transit/bus_go_1"
+    }
+   ],
+   "key": "cine/bg_transit/bus_go",
+   "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 3,
+   "frames": [
+    {
+     "frame": "accomplice/cup_0"
+    },
+    {
+     "frame": "accomplice/cup_1"
+    }
+   ],
+   "key": "accomplice/cup",
+   "repeat": 0
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 3,
+   "frames": [
+    {
+     "frame": "accomplice_f/cup_0"
+    },
+    {
+     "frame": "accomplice_f/cup_1"
+    }
+   ],
+   "key": "accomplice_f/cup",
+   "repeat": 0
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 3,
+   "frames": [
+    {
+     "frame": "accomplice_m/cup_0"
+    },
+    {
+     "frame": "accomplice_m/cup_1"
+    }
+   ],
+   "key": "accomplice_m/cup",
+   "repeat": 0
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "player/wave"
+    }
+   ],
+   "key": "player/wave",
+   "repeat": 0
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "player/high5"
+    }
+   ],
+   "key": "player/high5",
+   "repeat": 0
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "player_f/wave"
+    }
+   ],
+   "key": "player_f/wave",
+   "repeat": 0
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "player_f/high5"
+    }
+   ],
+   "key": "player_f/high5",
+   "repeat": 0
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "player_m/wave"
+    }
+   ],
+   "key": "player_m/wave",
+   "repeat": 0
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 1,
+   "frames": [
+    {
+     "frame": "player_m/high5"
+    }
+   ],
+   "key": "player_m/high5",
+   "repeat": 0
   }
  ]
 }

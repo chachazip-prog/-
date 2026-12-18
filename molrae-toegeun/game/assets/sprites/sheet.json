@@ -24,6 +24,30 @@
     "y": 2033
    }
   },
+  "accomplice/cup_0": {
+   "anchor": {
+    "x": 0.5,
+    "y": 1
+   },
+   "frame": {
+    "h": 24,
+    "w": 16,
+    "x": 198,
+    "y": 2483
+   }
+  },
+  "accomplice/cup_1": {
+   "anchor": {
+    "x": 0.5,
+    "y": 1
+   },
+   "frame": {
+    "h": 24,
+    "w": 16,
+    "x": 215,
+    "y": 2483
+   }
+  },
   "accomplice/idle_down": {
    "anchor": {
     "x": 0.5,
@@ -336,6 +360,30 @@
     "y": 2033
    }
   },
+  "accomplice_f/cup_0": {
+   "anchor": {
+    "x": 0.5,
+    "y": 1
+   },
+   "frame": {
+    "h": 24,
+    "w": 16,
+    "x": 232,
+    "y": 2483
+   }
+  },
+  "accomplice_f/cup_1": {
+   "anchor": {
+    "x": 0.5,
+    "y": 1
+   },
+   "frame": {
+    "h": 24,
+    "w": 16,
+    "x": 0,
+    "y": 2508
+   }
+  },
   "accomplice_f/idle_down": {
    "anchor": {
     "x": 0.5,
@@ -502,6 +550,30 @@
     "w": 16,
     "x": 73,
     "y": 2033
+   }
+  },
+  "accomplice_m/cup_0": {
+   "anchor": {
+    "x": 0.5,
+    "y": 1
+   },
+   "frame": {
+    "h": 24,
+    "w": 16,
+    "x": 198,
+    "y": 2483
+   }
+  },
+  "accomplice_m/cup_1": {
+   "anchor": {
+    "x": 0.5,
+    "y": 1
+   },
+   "frame": {
+    "h": 24,
+    "w": 16,
+    "x": 215,
+    "y": 2483
    }
   },
   "accomplice_m/idle_down": {
@@ -4392,12 +4464,28 @@
     "y": 243
    }
   },
+  "cine/bg_home": {
+   "frame": {
+    "h": 96,
+    "w": 176,
+    "x": 17,
+    "y": 2508
+   }
+  },
   "cine/bg_street": {
    "frame": {
     "h": 96,
     "w": 176,
     "x": 0,
     "y": 2083
+   }
+  },
+  "cine/bg_street_lights": {
+   "frame": {
+    "h": 96,
+    "w": 176,
+    "x": 0,
+    "y": 2605
    }
   },
   "cine/bg_transit/bus": {
@@ -4410,6 +4498,30 @@
     "w": 24,
     "x": 0,
     "y": 2180
+   }
+  },
+  "cine/bg_transit/bus_go_0": {
+   "anchor": {
+    "x": 0.5,
+    "y": 1
+   },
+   "frame": {
+    "h": 24,
+    "w": 32,
+    "x": 132,
+    "y": 2483
+   }
+  },
+  "cine/bg_transit/bus_go_1": {
+   "anchor": {
+    "x": 0.5,
+    "y": 1
+   },
+   "frame": {
+    "h": 24,
+    "w": 32,
+    "x": 165,
+    "y": 2483
    }
   },
   "cine/bg_transit/bus_stop": {
@@ -4446,6 +4558,18 @@
     "w": 24,
     "x": 202,
     "y": 2083
+   }
+  },
+  "cine/prop/flash_beam": {
+   "anchor": {
+    "x": 0,
+    "y": 0.5
+   },
+   "frame": {
+    "h": 16,
+    "w": 32,
+    "x": 99,
+    "y": 2483
    }
   },
   "cine/prop/icecream": {
@@ -4518,6 +4642,18 @@
     "w": 16,
     "x": 51,
     "y": 2058
+   }
+  },
+  "cine/prop/snack_bag": {
+   "anchor": {
+    "x": 0.5,
+    "y": 1
+   },
+   "frame": {
+    "h": 16,
+    "w": 16,
+    "x": 0,
+    "y": 2702
    }
   },
   "cube52/cubicle_high": {
@@ -13844,6 +13980,18 @@
    },
    "trimmed": false
   },
+  "player/high5": {
+   "anchor": {
+    "x": 0.5,
+    "y": 1
+   },
+   "frame": {
+    "h": 24,
+    "w": 16,
+    "x": 194,
+    "y": 2605
+   }
+  },
   "player/idle_down": {
    "anchor": {
     "x": 0.5,
@@ -15416,6 +15564,18 @@
    },
    "trimmed": false
   },
+  "player/wave": {
+   "anchor": {
+    "x": 0.5,
+    "y": 1
+   },
+   "frame": {
+    "h": 24,
+    "w": 16,
+    "x": 177,
+    "y": 2605
+   }
+  },
   "player_f/carry_box_down": {
    "anchor": {
     "x": 0.5,
@@ -15978,6 +16138,18 @@
     "w": 16,
     "x": 102,
     "y": 941
+   }
+  },
+  "player_f/high5": {
+   "anchor": {
+    "x": 0.5,
+    "y": 1
+   },
+   "frame": {
+    "h": 24,
+    "w": 16,
+    "x": 228,
+    "y": 2605
    }
   },
   "player_f/idle_down": {
@@ -16784,6 +16956,18 @@
     "y": 878
    }
   },
+  "player_f/wave": {
+   "anchor": {
+    "x": 0.5,
+    "y": 1
+   },
+   "frame": {
+    "h": 24,
+    "w": 16,
+    "x": 211,
+    "y": 2605
+   }
+  },
   "player_m/carry_box_down": {
    "anchor": {
     "x": 0.5,
@@ -17346,6 +17530,18 @@
     "w": 16,
     "x": 17,
     "y": 815
+   }
+  },
+  "player_m/high5": {
+   "anchor": {
+    "x": 0.5,
+    "y": 1
+   },
+   "frame": {
+    "h": 24,
+    "w": 16,
+    "x": 194,
+    "y": 2605
    }
   },
   "player_m/idle_down": {
@@ -18150,6 +18346,18 @@
     "w": 16,
     "x": 51,
     "y": 752
+   }
+  },
+  "player_m/wave": {
+   "anchor": {
+    "x": 0.5,
+    "y": 1
+   },
+   "frame": {
+    "h": 24,
+    "w": 16,
+    "x": 177,
+    "y": 2605
    }
   },
   "prop/cafe_cup": {
@@ -24171,7 +24379,7 @@
   "image": "sheet.png",
   "scale": "1",
   "size": {
-   "h": 2507,
+   "h": 2718,
    "w": 256
   }
  }

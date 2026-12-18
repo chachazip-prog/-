@@ -729,3 +729,17 @@ python3 art/tools/pixelgen.py --preview-tag t130   # 미리보기 파일 접두�
 | `fx/phone_game/<a\|b>` | 16×20, (0.5, 1) | 앉은 뒷모습(`sit_type_0`) 위 휴대폰 게임 겹침(바디 A/B) |
 | `fx/phone_pocket/<a\|b>_0·1` + anim `fx/phone_pocket/<a\|b>`(3fps, 1회) | 16×20, (0.5, 1) | 휴대폰을 주머니에 넣는 전조 겹침(`sit_type_0` 위) |
 | `ui/action_icon/cough` | 16×16 | 헛기침 버튼 아이콘 |
+
+## 23. T-344 결과 장면 B안 아트 (REQ-046, D-234, design/stage-goal-outro-spec.md §7 B안)
+
+원본 `art/tools/t344_src.py`(결정적, 포즈는 idle_down에서 생성 후 swap 구움), 미리보기 `art/tools/t344_preview.py` → `preview/t344-assets.png`. 원본 이름을 `zz-t344-*`로 두어 시트 **맨 뒤에 패킹** → 기존 1,524프레임 키·좌표 불변, 18프레임·10애니 추가(1,542 / 702). 빨강·글자·로고·반투명 없음.
+
+| 키 | 크기·원점 | 내용 |
+|---|---|---|
+| `cine/bg_home` | 176×96 | 집 현관(찝찝 칼퇴 '아 그거'). 현관 타일 x0~57, 마루 x60~175, 발밑 권장 y 74~90. 전부 칠함 |
+| `cine/bg_street_lights` | 176×96 | 밤 거리 창 불빛 겹침. `cine/bg_street`와 같은 좌표, tint 없이 얹음 |
+| `cine/bg_transit/bus_go_0·1` + anim `bus_go`(4fps 반복) | 32×24, (0.5, 1) | 버스 출발 옆모습(오른쪽 진행, 왼쪽은 flipX) |
+| `cine/prop/snack_bag` | 16×16, (0.5, 1) | 야식 봉지 |
+| `cine/prop/flash_beam` | 32×16, (0, 0.5) | 경비 손전등 + 노랑 테두리 쐐기 빛(안쪽 투명) |
+| `<player\|player_m\|player_f>/wave`, `/high5` + anim 같은 이름 | 16×24, (0.5, 1) | 손 흔들기(왼팔) · 하이파이브(오른팔 + 노랑 별) |
+| `<accomplice\|_m\|_f>/cup_0·1` + anim `cup`(3fps, 1회) | 16×24, (0.5, 1) | 컵 들기 → 오른쪽으로 건네기 |
