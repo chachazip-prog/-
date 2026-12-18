@@ -60,7 +60,7 @@ def load(name):
 
 
 T = {n[:-5]: load(n) for n in sorted(os.listdir(ROOT)) if n.endswith(".json")}
-V3_TABLES = {"layout", "missions"}  # T-142: 생성기·미션 풀 새 테이블(schemaVersion 3, design/data-schema-v3-draft.md)
+V3_TABLES = {"layout", "missions", "cinematics"}  # T-142: 생성기·미션 풀 새 테이블(schemaVersion 3, design/data-schema-v3-draft.md). T-342: cinematics 3(목표 보드·장면 결과)
 for name, t in T.items():
     want = 3 if name in V3_TABLES else 2
     if t.get("schemaVersion") != want:
@@ -2785,6 +2785,167 @@ if CIN_ is not None:
     n_cine_ = len([k_ for k_ in S if k_.startswith("cine.")])
     if n_cine_ > 24:
         err(f"strings cine.* {n_cine_}키 > 24(용량, 사양 §5)")
+
+    # ── T-342(REQ-046) 오늘의 목표 보드·장면 결과(design/stage-goal-outro-spec.md) ──
+    _SHEET = os.path.join(ROOT, "..", "assets", "sprites", "sheet.json")
+    _frames = set()
+    if os.path.exists(_SHEET):
+        with open(_SHEET, encoding="utf-8") as fs_:
+            fr_ = json.load(fs_).get("frames", {})
+            _frames = set(fr_.keys()) if isinstance(fr_, dict) else {f_["filename"] for f_ in fr_}
+    _akeys = anim_keys if os.path.exists(ANIMS) else set()
+    def _t342_has(f_):
+        return not _frames or f_ in _frames or f_ in _akeys or f"{f_}_0" in _frames
+    _T342_IN_BASE = {"in_first_day": 4.5, "in_promo": 4.0, "in_ceo_day": 3.5, "in_debut": 4.0, "in_crackdown": 3.5, "in_sneak_lead": 3.5}
+    _T342_OUT_BASE = {"endless": 4.5, "perfect": 3.5, "leave": 3.0, "short": 3.0, "overtime": 3.5}  # caught*·crackdown* = 3.0 (T-311 기준)
+    _T342_BAD_KEYS = {"shake", "flash", "preFX", "postFX", "light", "reward", "rewards", "point", "points", "coin", "coins", "salary", "score", "prob", "chance"}
+    t342_warn_ = set()
+    def _t342_keys(o_, p_):
+        if isinstance(o_, dict):
+            for k_, v_ in o_.items():
+                if k_ in _T342_BAD_KEYS:
+                    err(f"{p_}.{k_}: 흔들림·번쩍임·카메라 효과·보상·확률 필드 금지(T-342)")
+                _t342_keys(v_, f"{p_}.{k_}")
+        elif isinstance(o_, list):
+            for i_, v_ in enumerate(o_):
+                _t342_keys(v_, f"{p_}[{i_}]")
+    _t342_keys({k_: v_ for k_, v_ in CIN_.items() if not k_.startswith("_")}, "cinematics")
+    for slot_ in ("intro", "outro"):
+        for v_ in CIN_.get(slot_, []):
+            w_ = f"cinematics.{slot_}.{v_['id']}"
+            cuts_ = v_.get("cuts", [])
+            st_ = v_.get("still")
+            if not isinstance(st_, int) or not (0 <= st_ < len(cuts_) - 1) or cuts_[st_].get("scene") == "card":
+                err(f"{w_}: still = card가 아닌 컷 순번 필요(짧은 판 장면 1컷, T-342)")
+            if cuts_ and cuts_[-1].get("scene") == "card":
+                need_ = 1.2 if slot_ == "intro" else 1.0
+                if cuts_[-1]["durSec"] + 1e-9 < need_:
+                    err(f"{w_}: 마지막 보드 컷 {cuts_[-1]['durSec']}초 < {need_}(목표 읽기·체크 찍기 시간)")
+            base_ = (_T342_IN_BASE.get(v_["id"], 3.0) if slot_ == "intro" else _T342_OUT_BASE.get(v_.get("group"), 3.0))
+            if slot_ == "intro" and abs(v_.get("fullSec", 0) - base_) > 1e-6:
+                err(f"{w_}: 인트로 전체 판 길이 {v_.get('fullSec')} ≠ 기존 {base_}(인트로는 +0초, 보드 시간은 앞 컷에서 뺌)")
+            if slot_ == "outro":
+                if v_.get("fullSec", 0) > base_ + 0.5 + 1e-6:
+                    err(f"{w_}: 결과 전체 판 {v_.get('fullSec')} > 기존 {base_} + 0.5")
+                if not (3 <= len(cuts_) <= 5):
+                    err(f"{w_}: 결과 장면은 2~4비트 + 보드(컷 3~5개)")
+            for c_ in cuts_:
+                card_ = c_.get("scene") == "card"
+                if "tone" in c_ and (card_ or c_["tone"] not in ("day", "sunset", "night")):
+                    err(f"{w_}: tone '{c_['tone']}' (day|sunset|night, card 제외)")
+                if "propFx" in c_ and (c_["propFx"] not in ("drop", "bob", "slide") or not c_.get("prop")):
+                    err(f"{w_}: propFx '{c_['propFx']}'는 drop|bob|slide + prop 필요")
+                if c_.get("prop") and not any(_t342_has(f"{pre_}{c_['prop']}") for pre_ in ("cine/prop/", "cine/bg_transit/", "prop/")):
+                    t342_warn_.add(f"소품 {c_['prop']}")
+                for m_ in c_.get("marks", []):
+                    if not isinstance(m_.get("on"), int) or not (0 <= m_["on"] < len(c_.get("actors", []))):
+                        err(f"{w_}: marks.on {m_.get('on')} 배우 순번 밖")
+                    if not (0 <= m_.get("at", -1) < c_["durSec"]):
+                        err(f"{w_}: marks.at {m_.get('at')} 컷 길이 밖")
+                    if m_.get("hz", 0) > 2:
+                        err(f"{w_}: marks.hz {m_['hz']} > 2(광과민, 3Hz 미만)")
+                    if not _t342_has(m_.get("f", "")):
+                        t342_warn_.add(f"표시 {m_.get('f')}")
+    # 결과 덮개: 모든 결과·잡은 사람·모드 조합에 장면이 있어야 함(빈 텍스트 카드로 떨어지지 않게)
+    _caught_by_ = sorted(_ACTORS_ALL | {"team_lead_2"}) + [None]
+    def _t342_outro(ctx_):
+        return next((v_ for v_ in CIN_["outro"] if _t311_match(v_, ctx_)), None)
+    _t342_grp = {}
+    for mode_ in ("normal", "leadSneak", "crackdown"):
+        combos_ = [("leave", 2), ("leave", 3), ("leave_short", 1), ("overtime", 0)] + [("caught", 0)] if mode_ != "crackdown" else [("leave", s_) for s_ in range(4)]
+        for oc_, sr_ in combos_:
+            for cb_ in (_caught_by_ if oc_ == "caught" else [None]):
+                hit_ = _t342_outro({"outcome": oc_, "stars": sr_, "caughtBy": cb_, "scenarioMode": mode_, "firstEndlessResult": False})
+                if hit_ is None:
+                    err(f"cinematics.outro: {mode_}·{oc_}·★{sr_}·{cb_} 장면 없음(T-342)")
+                elif oc_ == "caught":
+                    _t342_grp[cb_] = hit_["group"]
+    for cb_ in ("team_lead", "team_lead_2", "director", "ceo"):
+        if _t342_grp.get(cb_) != "caught_boss":
+            err(f"cinematics.outro: {cb_}에게 들킴 → caught_boss 아님({_t342_grp.get(cb_)})")
+    for cb_ in ("senior", "snitch", "accomplice"):
+        if _t342_grp.get(cb_) != "caught_peer":
+            err(f"cinematics.outro: {cb_}에게 들킴 → caught_peer 아님({_t342_grp.get(cb_)})")
+    # 목표 보드
+    GB_ = CIN_.get("goalBoard")
+    if not isinstance(GB_, dict):
+        err("cinematics.goalBoard 없음(T-342)")
+    else:
+        if GB_.get("noReward") is not True:
+            err("cinematics.goalBoard.noReward true(목표 달성은 표시만, 결과 연동 보상 금지)")
+        mg_ = GB_.get("maxGoals", 0)
+        if not (1 <= mg_ <= 3):
+            err("cinematics.goalBoard.maxGoals 1~3")
+        gl_ = GB_.get("goals", {})
+        _CHK = {"outcomeIn", "workGteQuota", "missionsGteRequired", "crackWorkGte", "allTogether"}
+        for gid_, g_ in gl_.items():
+            if g_.get("labelKey") not in S:
+                err(f"goalBoard.goals.{gid_}: 문구 키 없음 '{g_.get('labelKey')}'")
+            if not g_.get("check") or set(g_["check"]) - _CHK:
+                err(f"goalBoard.goals.{gid_}.check: {set(g_.get('check', {})) - _CHK or '비어 있음'} (허용: 결과 값 읽기 {sorted(_CHK)})")
+            ic_ = g_.get("icon", "")
+            if "{" not in ic_ and not _t342_has(ic_):
+                err(f"goalBoard.goals.{gid_}.icon '{ic_}' 아틀라스에 없음(기존 그림 재사용)")
+            if "{" in ic_ and not _t342_has(g_.get("iconFallback", "")):
+                err(f"goalBoard.goals.{gid_}.iconFallback 필요")
+        sets_ = GB_.get("sets", [])
+        if not sets_ or sets_[-1].get("when"):
+            err("goalBoard.sets: 마지막 세트는 when [](기본)")
+        for st_ in sets_:
+            if not (1 <= len(st_.get("goals", [])) <= mg_) or set(st_.get("goals", [])) - set(gl_):
+                err(f"goalBoard.sets.{st_.get('id')}: 목표 1~{mg_}개·정의된 id만")
+        if [s_ for s_ in sets_ if s_.get("id") == "sneak"] and [s_ for s_ in sets_ if s_["id"] == "sneak"][0]["goals"] != ["leave", "work", "slack"]:
+            err("goalBoard.sets.sneak = leave·work·slack(★2 조건과 일치, QA 불변식)")
+        for sp_ in GB_.get("specials", []):
+            if sp_.get("labelKey") not in S:
+                err(f"goalBoard.specials.{sp_.get('id')}: 문구 키 없음")
+        ss_ = GB_.get("shortSec", {})
+        base_s_ = CIN_.get("fatigue", {}).get("shortSec", 1.2)
+        add_ = ss_.get("intro", 9) + ss_.get("outro", 9) - 2 * base_s_
+        if add_ > 0.5 + 1e-6:
+            err(f"goalBoard.shortSec: 짧은 판 하루 +{add_:.1f}초 > +0.5(판 길이 증가 상한)")
+        tm_ = GB_.get("timing", {})
+        if ss_.get("intro", 0) - 0.1 - tm_.get("popStepSec", 1) * mg_ < 1.0 - 1e-6:
+            err("goalBoard: 짧은 판 인트로에서 마지막 목표가 뜬 뒤 읽기 ≥ 1.0초 필요")
+        if ss_.get("outro", 0) - (0.3 + tm_.get("stampStepSec", 1) * (mg_ + 1)) < 0.6 - 1e-6:
+            err("goalBoard: 짧은 판 결과에서 체크가 다 찍힌 뒤 보기 ≥ 0.6초 필요")
+        if GB_.get("offSec", 9) > 0.8 + 1e-6:
+            err("goalBoard.offSec ≤ 0.8(연출 끄기 길이 그대로)")
+        # 1~64일 목표 재현: 1~3줄, 도장 0~1
+        _AD = {a_["day"]: a_ for a_ in T["days"]["authoredDays"]}
+        sp_cnt_ = {}
+        for d_ in range(1, 65):
+            ctx_ = dict(_t311_ctx(d_)); ctx_["ceoToday"] = ctx_["ceoScheduled"]
+            st_ = next((x_ for x_ in sets_ if _t311_match(x_, ctx_)), None)
+            n_ = 0
+            for gid_ in (st_ or {}).get("goals", []):
+                if d_ in _AD and gid_ == "slack" and _AD[d_].get("missionsRequired", 1) == 0:
+                    continue
+                if d_ in _AD and gid_ == "work" and _AD[d_].get("workQuotaOverride", 1) == 0:
+                    continue
+                n_ += 1
+            if not (1 <= n_ <= mg_):
+                err(f"goalBoard: {d_}일차 목표 {n_}줄(1~{mg_})")
+            if d_ in _AD and _AD[d_].get("missions"):
+                ic_ = f"icon_{_AD[d_]['missions'][0]['eventId']}"
+                if not _t342_has(ic_):
+                    t342_warn_.add(f"목표 아이콘 {ic_}(대체 icon_coffee)")
+            sp_ = next((x_ for x_ in GB_.get("specials", []) if _t311_match(x_, ctx_)), None)
+            if sp_:
+                sp_cnt_[sp_["id"]] = sp_cnt_.get(sp_["id"], 0) + 1
+        # 문구: 금칙어·글꼴·12자(치환 뒤)
+        for k_ in [k_ for k_ in S if k_.startswith("goal.")] + ["cine.out.caught_peer", "cine.out.caught_other"]:
+            t_ = S[k_] if isinstance(S[k_], str) else ""
+            for w_ in _FUN_BANNED + _T311_BANNED:
+                if w_ in t_:
+                    err(f"strings.{k_}: 금칙어 '{w_}'")
+            if not font_ok(t_):
+                err(f"strings.{k_}: 비트맵 글꼴(EUC-KR) 밖 글자")
+            if k_.startswith("goal.") and len(t_.replace("{clock}", "18:20").replace("{n}", "100")) > 12:
+                err(f"strings.{k_}: 12자 초과(보드 한 줄)")
+        CIN_REPORT += f" · T-342 목표 보드(세트 {len(sets_)}·목표 {len(gl_)}·도장 {', '.join(f'{k_} {v_}일' for k_, v_ in sp_cnt_.items())}/1~64일, 짧은 판 하루 +{add_:.1f}초)"
+    if t342_warn_:
+        warns.append(f"T-342 새 그림 대기·대체 {len(t342_warn_)}종: {', '.join(sorted(t342_warn_))}")
 if SCN_ is not None:
     sd_ = SCN_.get("schedule", {})
     if sd_.get("fromDay") != 28 or sd_.get("crackdownIf") != "(day-28)%2==1" or set(sd_.get("forceSneakOn", [])) != {"ceo_scheduled", "debut"}:

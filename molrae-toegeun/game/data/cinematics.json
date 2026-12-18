@@ -1,24 +1,25 @@
 {
-  "schemaVersion": 2,
-  "_comment": "T-311(REQ-043, D-218·D-219) 스테이지 인트로·결과 연출. 사양 design/stage-cinematics-spec.md(§6 초안 필드 그대로). 🔧 개발 구현 중. 판정·시계와 무관한 연출만. 동영상 파일 없음, 장면은 기존 층·스프라이트 + 사양 §5 새 그림",
+  "schemaVersion": 3,
+  "_comment": "T-311(REQ-043, D-218·D-219) 스테이지 인트로·결과 연출. 사양 design/stage-cinematics-spec.md(§6 초안 필드 그대로). 🔧 개발 구현 중. 판정·시계와 무관한 연출만. 동영상 파일 없음, 장면은 기존 층·스프라이트 + 사양 §5 새 그림 | T-342(REQ-046): schemaVersion 3 = 인트로 마지막 card가 오늘의 목표 보드(board goals), 결과 마지막 card가 목표 결과 보드(board result), 짧은 판 = still 컷 1장 + 보드. 새 필드는 모두 선택(v2 재생기는 무시하고 기존대로 동작). 사양 design/stage-goal-outro-spec.md",
   "enabled": true,
   "skip": {
     "tapAnywhere": true,
     "ignoreFirstSec": 0.2
   },
   "fatigue": {
-    "storageKey": "cine.seen",
+    "storageKey": "cine.seen.v3",
     "shortSec": 1.2,
     "noRepeatPrevDay": true,
     "settingDefault": "full",
-    "_rule": "처음 보는 변형 id만 전체(fullSec), 이후 짧은 판 = 마지막 card 컷만 shortSec. 같은 날 다시 하기 인트로는 항상 짧은 판. noRepeatPrevDay: 해시로 고른 변형이 전날 같은 슬롯 변형과 같으면 그룹 안 다음 변형(인덱스 +1)"
+    "_rule": "처음 보는 변형 id만 전체(fullSec), 이후 짧은 판 = 마지막 card 컷만 shortSec. 같은 날 다시 하기 인트로는 항상 짧은 판. noRepeatPrevDay: 해시로 고른 변형이 전날 같은 슬롯 변형과 같으면 그룹 안 다음 변형(인덱스 +1)",
+    "_t342Note": "T-342: 결과 변형 순서·개수가 바뀌어 본 적 있음 비트가 어긋나므로 키를 바꿈(출시 전이라 초기화 영향 없음). 짧은 판 길이는 goalBoard.shortSec(인트로 1.4·결과 1.5)이 우선, shortSec 1.2는 v2 재생기 호환값"
   },
   "pick": {
     "hash": "fnv1a32_fmix32",
     "seedFormat": "cine-{slot}-{day}",
     "_rule": "intro·outro 배열을 위에서부터 보고 when이 모두 맞는 첫 변형의 group을 고름 → 같은 group 변형들 중 fmix32(fnv1a32('cine-{slot}-{day}')) % 개수(slot = intro|outro). 같은 날·같은 결과 = 모든 사용자 같은 변형"
   },
-  "_stats": "when의 stat: day, weekday(0=월), rankFirstDay(ranks.dayRange 시작일), ceoScheduled(정기 순시), debutBoss(days.generator.debuts의 bossId, 옆 팀 팀장 = team_lead_2), scenarioMode(scenario.json, 'crackdown'|'leadSneak'|'normal'), outcome(leave|leave_short|overtime|caught), stars, caughtBy, firstEndlessResult. actors.sprite '{debutBoss}'·'{caughtBy}'는 그 인물 스프라이트(회전 인물은 그날 same/other 그대로). scene 'card' = 제목·결과 카드(배경 반투명 흰색, 마지막 컷 필수)",
+  "_stats": "when의 stat: day, weekday(0=월), rankFirstDay(ranks.dayRange 시작일), ceoScheduled(정기 순시), debutBoss(days.generator.debuts의 bossId, 옆 팀 팀장 = team_lead_2), scenarioMode(scenario.json, 'crackdown'|'leadSneak'|'normal'), outcome(leave|leave_short|overtime|caught), stars, caughtBy, firstEndlessResult. actors.sprite '{debutBoss}'·'{caughtBy}'는 그 인물 스프라이트(회전 인물은 그날 same/other 그대로). scene 'card' = 제목·결과 카드(배경 반투명 흰색, 마지막 컷 필수) | T-342 추가: card는 슬롯으로 보드 종류가 정해짐(intro = 오늘의 목표, outro = 목표 결과, card sfx는 sfx_pop 고정). ceoToday(정기 순시 또는 출근 준비 예보, D-027), crackWork(마감 날 팀 업무 게이지), allTogether(17:48 함께 마감). 컷 새 필드: tone(day|sunset|night), propFx(drop|bob|slide), marks[{f 프레임/애니, on 배우 순번, at 컷 시작 뒤 초, hz ≤ 2 깜빡임}]. 변형 새 필드: still(짧은 판에 쓸 컷 순번, card 아님)",
   "intro": [
     {
       "id": "in_first_day",
@@ -38,12 +39,11 @@
           "camera": {
             "focus": "elevator_main_use"
           },
-          "sfx": "sfx_elevator_ding",
-          "volume": 0.5
+          "sfx": "sfx_elevator_ding"
         },
         {
           "atSec": 1.0,
-          "durSec": 2.5,
+          "durSec": 2.3,
           "scene": "floor_lobby",
           "camera": {
             "focus": "player"
@@ -51,24 +51,19 @@
           "actors": [
             {
               "sprite": "player",
-              "anim": "pose_check_phone_down",
-              "from": [
-                0,
-                0
-              ]
+              "anim": "pose_check_phone_down"
             }
           ],
           "lineKey": "cine.in.first.badge"
         },
         {
-          "atSec": 3.5,
-          "durSec": 1.0,
+          "atSec": 3.3,
+          "durSec": 1.2,
           "scene": "card",
-          "lineKey": "day.intro",
-          "sfx": "sfx_pop",
-          "volume": 0.5
+          "lineKey": "day.intro"
         }
-      ]
+      ],
+      "still": 1
     },
     {
       "id": "in_promo",
@@ -92,11 +87,7 @@
           "actors": [
             {
               "sprite": "player",
-              "anim": "idle_down",
-              "from": [
-                0,
-                0
-              ]
+              "anim": "idle_down"
             }
           ]
         },
@@ -109,12 +100,11 @@
             "zoom": 1.1
           },
           "lineKey": "cine.in.promo.plate",
-          "sfx": "sfx_mission_complete",
-          "volume": 0.5
+          "sfx": "sfx_mission_complete"
         },
         {
           "atSec": 2.0,
-          "durSec": 1.0,
+          "durSec": 0.8,
           "scene": "floor_seat",
           "actors": [
             {
@@ -131,14 +121,13 @@
           "volume": 0.4
         },
         {
-          "atSec": 3.0,
-          "durSec": 1.0,
+          "atSec": 2.8,
+          "durSec": 1.2,
           "scene": "card",
-          "lineKey": "day.intro",
-          "sfx": "sfx_pop",
-          "volume": 0.5
+          "lineKey": "day.intro"
         }
-      ]
+      ],
+      "still": 2
     },
     {
       "id": "in_ceo_day",
@@ -162,7 +151,7 @@
         },
         {
           "atSec": 1.2,
-          "durSec": 1.3,
+          "durSec": 1.1,
           "scene": "floor_seat",
           "camera": {
             "focus": "tl_seat"
@@ -170,23 +159,18 @@
           "actors": [
             {
               "sprite": "teamlead",
-              "anim": "idle_down",
-              "from": [
-                0,
-                0
-              ]
+              "anim": "idle_down"
             }
           ]
         },
         {
-          "atSec": 2.5,
-          "durSec": 1.0,
+          "atSec": 2.3,
+          "durSec": 1.2,
           "scene": "card",
-          "lineKey": "day.intro",
-          "sfx": "sfx_pop",
-          "volume": 0.5
+          "lineKey": "day.intro"
         }
-      ]
+      ],
+      "still": 0
     },
     {
       "id": "in_debut",
@@ -231,21 +215,20 @@
         },
         {
           "atSec": 2.5,
-          "durSec": 0.5,
+          "durSec": 0.3,
           "scene": "floor_seat",
           "camera": {
             "focus": "debut_boss"
           }
         },
         {
-          "atSec": 3.0,
-          "durSec": 1.0,
+          "atSec": 2.8,
+          "durSec": 1.2,
           "scene": "card",
-          "lineKey": "day.intro",
-          "sfx": "sfx_pop",
-          "volume": 0.5
+          "lineKey": "day.intro"
         }
-      ]
+      ],
+      "still": 0
     },
     {
       "id": "in_crackdown",
@@ -260,7 +243,7 @@
       "cuts": [
         {
           "atSec": 0.0,
-          "durSec": 2.5,
+          "durSec": 2.3,
           "scene": "floor_seat",
           "camera": {
             "focus": "tl_seat",
@@ -269,24 +252,19 @@
           "actors": [
             {
               "sprite": "player",
-              "anim": "idle_down",
-              "from": [
-                0,
-                0
-              ]
+              "anim": "idle_down"
             }
           ],
           "lineKey": "cine.in.crackdown"
         },
         {
-          "atSec": 2.5,
-          "durSec": 1.0,
+          "atSec": 2.3,
+          "durSec": 1.2,
           "scene": "card",
-          "lineKey": "day.intro",
-          "sfx": "sfx_pop",
-          "volume": 0.5
+          "lineKey": "day.intro"
         }
-      ]
+      ],
+      "still": 0
     },
     {
       "id": "in_sneak_lead",
@@ -311,7 +289,7 @@
         },
         {
           "atSec": 1.2,
-          "durSec": 1.3,
+          "durSec": 1.1,
           "scene": "floor_seat",
           "camera": {
             "focus": "player"
@@ -337,14 +315,13 @@
           "lineKey": "cine.in.sneak_lead"
         },
         {
-          "atSec": 2.5,
-          "durSec": 1.0,
+          "atSec": 2.3,
+          "durSec": 1.2,
           "scene": "card",
-          "lineKey": "day.intro",
-          "sfx": "sfx_pop",
-          "volume": 0.5
+          "lineKey": "day.intro"
         }
-      ]
+      ],
+      "still": 1
     },
     {
       "id": "in_weekday_0",
@@ -369,29 +346,24 @@
         },
         {
           "atSec": 0.8,
-          "durSec": 1.6,
+          "durSec": 1.0,
           "scene": "floor_lobby",
           "actors": [
             {
               "sprite": "player",
-              "anim": "pose_check_phone_down",
-              "from": [
-                0,
-                0
-              ]
+              "anim": "pose_check_phone_down"
             }
           ],
           "lineKey": "cine.in.wd.squeeze"
         },
         {
-          "atSec": 2.4,
-          "durSec": 0.6,
+          "atSec": 1.8,
+          "durSec": 1.2,
           "scene": "card",
-          "lineKey": "day.intro",
-          "sfx": "sfx_pop",
-          "volume": 0.5
+          "lineKey": "day.intro"
         }
-      ]
+      ],
+      "still": 1
     },
     {
       "id": "in_weekday_alt_0",
@@ -416,28 +388,23 @@
         },
         {
           "atSec": 0.8,
-          "durSec": 1.6,
+          "durSec": 1.0,
           "scene": "floor_lobby",
           "actors": [
             {
               "sprite": "player",
-              "anim": "walk_up",
-              "from": [
-                0,
-                0
-              ]
+              "anim": "walk_up"
             }
           ]
         },
         {
-          "atSec": 2.4,
-          "durSec": 0.6,
+          "atSec": 1.8,
+          "durSec": 1.2,
           "scene": "card",
-          "lineKey": "day.intro",
-          "sfx": "sfx_pop",
-          "volume": 0.5
+          "lineKey": "day.intro"
         }
-      ]
+      ],
+      "still": 1
     },
     {
       "id": "in_weekday_1",
@@ -462,29 +429,24 @@
         },
         {
           "atSec": 0.8,
-          "durSec": 1.6,
+          "durSec": 1.0,
           "scene": "floor_seat",
           "actors": [
             {
               "sprite": "player",
-              "anim": "carry_cup_idle_down",
-              "from": [
-                0,
-                0
-              ]
+              "anim": "carry_cup_idle_down"
             }
           ],
           "lineKey": "cine.in.wd.coffee"
         },
         {
-          "atSec": 2.4,
-          "durSec": 0.6,
+          "atSec": 1.8,
+          "durSec": 1.2,
           "scene": "card",
-          "lineKey": "day.intro",
-          "sfx": "sfx_pop",
-          "volume": 0.5
+          "lineKey": "day.intro"
         }
-      ]
+      ],
+      "still": 1
     },
     {
       "id": "in_weekday_alt_1",
@@ -509,28 +471,23 @@
         },
         {
           "atSec": 0.8,
-          "durSec": 1.6,
+          "durSec": 1.0,
           "scene": "floor_seat",
           "actors": [
             {
               "sprite": "player",
-              "anim": "idle_up",
-              "from": [
-                0,
-                0
-              ]
+              "anim": "idle_up"
             }
           ]
         },
         {
-          "atSec": 2.4,
-          "durSec": 0.6,
+          "atSec": 1.8,
+          "durSec": 1.2,
           "scene": "card",
-          "lineKey": "day.intro",
-          "sfx": "sfx_pop",
-          "volume": 0.5
+          "lineKey": "day.intro"
         }
-      ]
+      ],
+      "still": 1
     },
     {
       "id": "in_weekday_2",
@@ -555,29 +512,24 @@
         },
         {
           "atSec": 0.8,
-          "durSec": 1.6,
+          "durSec": 1.0,
           "scene": "floor_lobby",
           "actors": [
             {
               "sprite": "player",
-              "anim": "idle_down",
-              "from": [
-                0,
-                0
-              ]
+              "anim": "idle_down"
             }
           ],
           "lineKey": "cine.in.wd.umbrella"
         },
         {
-          "atSec": 2.4,
-          "durSec": 0.6,
+          "atSec": 1.8,
+          "durSec": 1.2,
           "scene": "card",
-          "lineKey": "day.intro",
-          "sfx": "sfx_pop",
-          "volume": 0.5
+          "lineKey": "day.intro"
         }
-      ]
+      ],
+      "still": 1
     },
     {
       "id": "in_weekday_alt_2",
@@ -602,28 +554,23 @@
         },
         {
           "atSec": 0.8,
-          "durSec": 1.6,
+          "durSec": 1.0,
           "scene": "floor_seat",
           "actors": [
             {
               "sprite": "player",
-              "anim": "pose_check_phone_down",
-              "from": [
-                0,
-                0
-              ]
+              "anim": "pose_check_phone_down"
             }
           ]
         },
         {
-          "atSec": 2.4,
-          "durSec": 0.6,
+          "atSec": 1.8,
+          "durSec": 1.2,
           "scene": "card",
-          "lineKey": "day.intro",
-          "sfx": "sfx_pop",
-          "volume": 0.5
+          "lineKey": "day.intro"
         }
-      ]
+      ],
+      "still": 1
     },
     {
       "id": "in_weekday_3",
@@ -648,29 +595,24 @@
         },
         {
           "atSec": 0.8,
-          "durSec": 1.6,
+          "durSec": 1.0,
           "scene": "floor_seat",
           "actors": [
             {
               "sprite": "player",
-              "anim": "idle_down",
-              "from": [
-                0,
-                0
-              ]
+              "anim": "idle_down"
             }
           ],
           "lineKey": "cine.in.wd.yawn"
         },
         {
-          "atSec": 2.4,
-          "durSec": 0.6,
+          "atSec": 1.8,
+          "durSec": 1.2,
           "scene": "card",
-          "lineKey": "day.intro",
-          "sfx": "sfx_pop",
-          "volume": 0.5
+          "lineKey": "day.intro"
         }
-      ]
+      ],
+      "still": 1
     },
     {
       "id": "in_weekday_alt_3",
@@ -695,28 +637,23 @@
         },
         {
           "atSec": 0.8,
-          "durSec": 1.6,
+          "durSec": 1.0,
           "scene": "floor_seat",
           "actors": [
             {
               "sprite": "player",
-              "anim": "idle_down",
-              "from": [
-                0,
-                0
-              ]
+              "anim": "idle_down"
             }
           ]
         },
         {
-          "atSec": 2.4,
-          "durSec": 0.6,
+          "atSec": 1.8,
+          "durSec": 1.2,
           "scene": "card",
-          "lineKey": "day.intro",
-          "sfx": "sfx_pop",
-          "volume": 0.5
+          "lineKey": "day.intro"
         }
-      ]
+      ],
+      "still": 1
     },
     {
       "id": "in_weekday_4",
@@ -741,29 +678,24 @@
         },
         {
           "atSec": 0.8,
-          "durSec": 1.6,
+          "durSec": 1.0,
           "scene": "floor_seat",
           "actors": [
             {
               "sprite": "player",
-              "anim": "idle_up",
-              "from": [
-                0,
-                0
-              ]
+              "anim": "idle_up"
             }
           ],
           "lineKey": "cine.in.wd.sunset"
         },
         {
-          "atSec": 2.4,
-          "durSec": 0.6,
+          "atSec": 1.8,
+          "durSec": 1.2,
           "scene": "card",
-          "lineKey": "day.intro",
-          "sfx": "sfx_pop",
-          "volume": 0.5
+          "lineKey": "day.intro"
         }
-      ]
+      ],
+      "still": 1
     },
     {
       "id": "in_weekday_alt_4",
@@ -788,28 +720,23 @@
         },
         {
           "atSec": 0.8,
-          "durSec": 1.6,
+          "durSec": 1.0,
           "scene": "floor_seat",
           "actors": [
             {
               "sprite": "player",
-              "anim": "idle_down",
-              "from": [
-                0,
-                0
-              ]
+              "anim": "idle_down"
             }
           ]
         },
         {
-          "atSec": 2.4,
-          "durSec": 0.6,
+          "atSec": 1.8,
+          "durSec": 1.2,
           "scene": "card",
-          "lineKey": "day.intro",
-          "sfx": "sfx_pop",
-          "volume": 0.5
+          "lineKey": "day.intro"
         }
-      ]
+      ],
+      "still": 1
     }
   ],
   "outro": [
@@ -823,36 +750,43 @@
       ],
       "group": "endless",
       "fullSec": 4.5,
+      "still": 1,
       "cuts": [
         {
           "atSec": 0.0,
-          "durSec": 3.5,
+          "durSec": 1.5,
           "scene": "street",
+          "tone": "sunset",
           "camera": {
             "focus": "building",
-            "panSec": 2.0
+            "panSec": 1.5
           },
           "actors": [
             {
               "sprite": "player",
-              "anim": "idle_up",
-              "from": [
-                0,
-                0
-              ]
+              "anim": "idle_up"
             }
           ],
-          "lineKey": "cine.out.endless",
-          "sfx": "sfx_clockout_fanfare",
-          "volume": 0.5
+          "sfx": "sfx_clockout_fanfare"
+        },
+        {
+          "atSec": 1.5,
+          "durSec": 2.0,
+          "scene": "street",
+          "tone": "night",
+          "actors": [
+            {
+              "sprite": "player",
+              "anim": "stretch"
+            }
+          ],
+          "lineKey": "cine.out.endless"
         },
         {
           "atSec": 3.5,
           "durSec": 1.0,
           "scene": "card",
-          "lineKey": "result.title_leave",
-          "sfx": "sfx_pop",
-          "volume": 0.5
+          "lineKey": "result.title_leave"
         }
       ]
     },
@@ -872,43 +806,100 @@
         }
       ],
       "group": "crackdown_win",
-      "fullSec": 3.0,
+      "fullSec": 3.5,
+      "still": 1,
       "cuts": [
         {
           "atSec": 0.0,
-          "durSec": 2.4,
+          "durSec": 0.9,
           "scene": "floor_seat",
           "camera": {
             "focus": "team"
           },
           "actors": [
             {
+              "sprite": "player",
+              "anim": "idle_down"
+            },
+            {
               "sprite": "bg_a",
+              "anim": "idle_down",
+              "from": [
+                -1,
+                0
+              ]
+            },
+            {
+              "sprite": "bg_b",
+              "anim": "idle_down",
+              "from": [
+                1,
+                0
+              ]
+            }
+          ],
+          "marks": [
+            {
+              "f": "fx/safe_burst",
+              "on": 0,
+              "at": 0.2
+            }
+          ],
+          "sfx": "sfx_mission_complete",
+          "volume": 0.4
+        },
+        {
+          "atSec": 0.9,
+          "durSec": 1.6,
+          "scene": "floor_lobby",
+          "camera": {
+            "focus": "elevator_main_use"
+          },
+          "actors": [
+            {
+              "sprite": "player",
               "anim": "walk_up",
               "from": [
+                0,
+                2
+              ],
+              "to": [
                 0,
                 0
               ]
             },
             {
-              "sprite": "player",
-              "anim": "idle_down",
+              "sprite": "bg_a",
+              "anim": "walk_up",
+              "from": [
+                -1,
+                2
+              ],
+              "to": [
+                -1,
+                0
+              ]
+            },
+            {
+              "sprite": "bg_b",
+              "anim": "walk_up",
               "from": [
                 1,
-                1
+                2
+              ],
+              "to": [
+                1,
+                0
               ]
             }
           ],
-          "lineKey": "cine.out.crack.win",
-          "sfx": "sfx_gate_ok"
+          "lineKey": "cine.out.crack.win"
         },
         {
-          "atSec": 2.4,
-          "durSec": 0.6,
+          "atSec": 2.5,
+          "durSec": 1.0,
           "scene": "card",
-          "lineKey": "crack.result.s2",
-          "sfx": "sfx_pop",
-          "volume": 0.5
+          "lineKey": "crack.result.s2"
         }
       ]
     },
@@ -925,34 +916,65 @@
         }
       ],
       "group": "crackdown_mid",
-      "fullSec": 3.0,
+      "fullSec": 3.5,
+      "still": 0,
       "cuts": [
         {
           "atSec": 0.0,
-          "durSec": 2.4,
+          "durSec": 1.3,
           "scene": "floor_seat",
           "camera": {
             "focus": "team"
           },
+          "prop": "postit",
+          "propFx": "drop",
           "actors": [
             {
               "sprite": "player",
-              "anim": "idle_down",
-              "from": [
-                1,
-                1
-              ]
+              "anim": "pose_hold_paper_down"
             }
           ],
           "lineKey": "cine.out.crack.mid"
         },
         {
-          "atSec": 2.4,
-          "durSec": 0.6,
+          "atSec": 1.3,
+          "durSec": 1.2,
+          "scene": "floor_lobby",
+          "camera": {
+            "focus": "elevator_main_use"
+          },
+          "actors": [
+            {
+              "sprite": "player",
+              "anim": "walk_up",
+              "from": [
+                0,
+                2
+              ],
+              "to": [
+                0,
+                0
+              ]
+            },
+            {
+              "sprite": "bg_a",
+              "anim": "walk_up",
+              "from": [
+                -1,
+                2
+              ],
+              "to": [
+                -1,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "atSec": 2.5,
+          "durSec": 1.0,
           "scene": "card",
-          "lineKey": "crack.result.s1",
-          "sfx": "sfx_pop",
-          "volume": 0.5
+          "lineKey": "crack.result.s1"
         }
       ]
     },
@@ -969,51 +991,76 @@
         }
       ],
       "group": "crackdown_lose",
-      "fullSec": 3.0,
+      "fullSec": 3.5,
+      "still": 1,
       "cuts": [
         {
           "atSec": 0.0,
-          "durSec": 2.4,
+          "durSec": 1.0,
           "scene": "floor_seat",
           "camera": {
             "focus": "team"
           },
+          "prop": "postit",
+          "propFx": "drop",
+          "sfx": "sfx_pop",
+          "volume": 0.4
+        },
+        {
+          "atSec": 1.0,
+          "durSec": 1.5,
+          "scene": "floor_seat",
+          "camera": {
+            "focus": "team"
+          },
+          "prop": "postit",
           "actors": [
             {
               "sprite": "player",
-              "anim": "idle_down",
-              "from": [
-                1,
-                1
-              ]
+              "anim": "idle_down"
+            }
+          ],
+          "marks": [
+            {
+              "f": "fx/huh",
+              "on": 0,
+              "at": 0.2
             }
           ],
           "lineKey": "cine.out.crack.lose"
         },
         {
-          "atSec": 2.4,
-          "durSec": 0.6,
+          "atSec": 2.5,
+          "durSec": 1.0,
           "scene": "card",
-          "lineKey": "crack.result.s0",
-          "sfx": "sfx_pop",
-          "volume": 0.5
+          "lineKey": "crack.result.s0"
         }
       ]
     },
     {
-      "id": "out_caught",
+      "id": "out_caught_boss_a",
       "when": [
         {
           "stat": "outcome",
           "eq": "caught"
+        },
+        {
+          "stat": "caughtBy",
+          "in": [
+            "team_lead",
+            "team_lead_2",
+            "director",
+            "ceo"
+          ]
         }
       ],
-      "group": "caught",
-      "fullSec": 3.0,
+      "group": "caught_boss",
+      "fullSec": 3.5,
+      "still": 1,
       "cuts": [
         {
           "atSec": 0.0,
-          "durSec": 1.2,
+          "durSec": 0.9,
           "scene": "floor_seat",
           "camera": {
             "focus": "player_seat",
@@ -1022,39 +1069,267 @@
           "actors": [
             {
               "sprite": "{caughtBy}",
+              "anim": "walk_down",
+              "from": [
+                0,
+                -3
+              ],
+              "to": [
+                0,
+                -1
+              ]
+            },
+            {
+              "sprite": "player",
+              "anim": "idle_down"
+            }
+          ],
+          "sfx": "sfx_footsteps_1",
+          "volume": 0.4
+        },
+        {
+          "atSec": 0.9,
+          "durSec": 0.8,
+          "scene": "floor_seat",
+          "prop": "paper_stack",
+          "propFx": "drop",
+          "actors": [
+            {
+              "sprite": "{caughtBy}",
               "anim": "idle_down",
               "from": [
                 0,
                 -1
               ]
+            },
+            {
+              "sprite": "player",
+              "anim": "slump"
             }
           ],
           "sfx": "sfx_pop",
           "volume": 0.4
         },
         {
-          "atSec": 1.2,
-          "durSec": 1.2,
+          "atSec": 1.7,
+          "durSec": 0.8,
           "scene": "floor_seat",
+          "prop": "paper_stack",
           "actors": [
             {
               "sprite": "player",
-              "anim": "slump",
-              "from": [
-                0,
-                0
-              ]
+              "anim": "slump"
+            }
+          ],
+          "marks": [
+            {
+              "f": "fx/sweat/drop",
+              "on": 0,
+              "at": 0.1
             }
           ],
           "lineKey": "cine.out.caught"
         },
         {
-          "atSec": 2.4,
-          "durSec": 0.6,
+          "atSec": 2.5,
+          "durSec": 1.0,
           "scene": "card",
-          "lineKey": "result.title_caught",
-          "sfx": "sfx_pop",
-          "volume": 0.5
+          "lineKey": "result.title_caught"
+        }
+      ]
+    },
+    {
+      "id": "out_caught_peer_a",
+      "when": [
+        {
+          "stat": "outcome",
+          "eq": "caught"
+        },
+        {
+          "stat": "caughtBy",
+          "in": [
+            "senior",
+            "snitch",
+            "accomplice"
+          ]
+        }
+      ],
+      "group": "caught_peer",
+      "fullSec": 3.5,
+      "still": 2,
+      "cuts": [
+        {
+          "atSec": 0.0,
+          "durSec": 0.8,
+          "scene": "floor_seat",
+          "camera": {
+            "focus": "player_seat",
+            "zoom": 1.1
+          },
+          "actors": [
+            {
+              "sprite": "{caughtBy}",
+              "anim": "lean_right",
+              "from": [
+                -1,
+                0
+              ]
+            },
+            {
+              "sprite": "player",
+              "anim": "idle_down"
+            }
+          ],
+          "marks": [
+            {
+              "f": "hud/talk",
+              "on": 0,
+              "at": 0.1
+            }
+          ]
+        },
+        {
+          "atSec": 0.8,
+          "durSec": 0.7,
+          "scene": "floor_seat",
+          "actors": [
+            {
+              "sprite": "{caughtBy}",
+              "anim": "idle_right",
+              "from": [
+                -1,
+                0
+              ]
+            },
+            {
+              "sprite": "player",
+              "anim": "caught"
+            }
+          ],
+          "marks": [
+            {
+              "f": "fx/huh",
+              "on": 1,
+              "at": 0.05
+            }
+          ]
+        },
+        {
+          "atSec": 1.5,
+          "durSec": 1.0,
+          "scene": "floor_seat",
+          "prop": "cafe_cup",
+          "propFx": "drop",
+          "actors": [
+            {
+              "sprite": "{caughtBy}",
+              "anim": "walk_left",
+              "from": [
+                -1,
+                0
+              ],
+              "to": [
+                -3,
+                0
+              ]
+            },
+            {
+              "sprite": "player",
+              "anim": "slump"
+            }
+          ],
+          "lineKey": "cine.out.caught_peer"
+        },
+        {
+          "atSec": 2.5,
+          "durSec": 1.0,
+          "scene": "card",
+          "lineKey": "result.title_caught"
+        }
+      ]
+    },
+    {
+      "id": "out_caught_other_a",
+      "when": [
+        {
+          "stat": "outcome",
+          "eq": "caught"
+        }
+      ],
+      "group": "caught_other",
+      "fullSec": 3.5,
+      "still": 1,
+      "cuts": [
+        {
+          "atSec": 0.0,
+          "durSec": 0.8,
+          "scene": "floor_lobby",
+          "camera": {
+            "focus": "gate_use"
+          },
+          "actors": [
+            {
+              "sprite": "player",
+              "anim": "walk_down",
+              "from": [
+                0,
+                -2
+              ],
+              "to": [
+                0,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "atSec": 0.8,
+          "durSec": 0.9,
+          "scene": "floor_lobby",
+          "actors": [
+            {
+              "sprite": "player",
+              "anim": "caught"
+            },
+            {
+              "sprite": "{caughtBy}",
+              "anim": "idle_left",
+              "from": [
+                2,
+                0
+              ]
+            }
+          ],
+          "marks": [
+            {
+              "f": "ui/gate_fail",
+              "on": 0,
+              "at": 0.05,
+              "hz": 2
+            }
+          ],
+          "lineKey": "cine.out.caught_other"
+        },
+        {
+          "atSec": 1.7,
+          "durSec": 0.8,
+          "scene": "floor_lobby",
+          "actors": [
+            {
+              "sprite": "player",
+              "anim": "walk_up",
+              "to": [
+                0,
+                -2
+              ]
+            }
+          ]
+        },
+        {
+          "atSec": 2.5,
+          "durSec": 1.0,
+          "scene": "card",
+          "lineKey": "result.title_caught"
         }
       ]
     },
@@ -1071,36 +1346,73 @@
         }
       ],
       "group": "perfect",
-      "fullSec": 3.5,
+      "fullSec": 4.0,
+      "still": 1,
       "cuts": [
         {
           "atSec": 0.0,
-          "durSec": 2.9,
-          "scene": "street",
-          "camera": {
-            "focus": "player"
-          },
+          "durSec": 0.9,
+          "scene": "transit",
+          "prop": "gate_open",
           "actors": [
             {
               "sprite": "player",
-              "anim": "stretch",
+              "anim": "walk_right",
               "from": [
-                0,
+                -3,
+                0
+              ],
+              "to": [
+                -1,
                 0
               ]
             }
           ],
-          "lineKey": "cine.out.perfect",
-          "sfx": "sfx_clockout_fanfare",
-          "volume": 0.5
+          "sfx": "sfx_gate_ok",
+          "volume": 0.4
         },
         {
-          "atSec": 2.9,
-          "durSec": 0.6,
+          "atSec": 0.9,
+          "durSec": 1.3,
+          "scene": "street",
+          "tone": "sunset",
+          "actors": [
+            {
+              "sprite": "player",
+              "anim": "stretch"
+            }
+          ],
+          "marks": [
+            {
+              "f": "fx/safe_burst",
+              "on": 0,
+              "at": 0.3
+            }
+          ],
+          "lineKey": "cine.out.perfect",
+          "sfx": "sfx_clockout_fanfare"
+        },
+        {
+          "atSec": 2.2,
+          "durSec": 0.8,
+          "scene": "street",
+          "tone": "sunset",
+          "actors": [
+            {
+              "sprite": "player",
+              "anim": "walk_right",
+              "to": [
+                4,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "atSec": 3.0,
+          "durSec": 1.0,
           "scene": "card",
-          "lineKey": "result.title_leave",
-          "sfx": "sfx_pop",
-          "volume": 0.5
+          "lineKey": "result.title_leave"
         }
       ]
     },
@@ -1113,40 +1425,77 @@
         }
       ],
       "group": "leave",
-      "fullSec": 3.0,
+      "fullSec": 3.5,
+      "still": 1,
       "cuts": [
         {
           "atSec": 0.0,
-          "durSec": 2.4,
+          "durSec": 1.0,
           "scene": "transit",
-          "camera": {
-            "focus": "player"
-          },
+          "prop": "gate",
           "actors": [
             {
               "sprite": "player",
               "anim": "walk_right",
               "from": [
-                -2,
+                -4,
                 0
               ],
               "to": [
-                0,
+                -1,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "atSec": 1.0,
+          "durSec": 0.8,
+          "scene": "transit",
+          "prop": "gate_open",
+          "actors": [
+            {
+              "sprite": "player",
+              "anim": "walk_right",
+              "from": [
+                -1,
+                0
+              ],
+              "to": [
+                1,
                 0
               ]
             }
           ],
-          "prop": "gate",
           "sfx": "sfx_gate_ok",
           "volume": 0.4
         },
         {
-          "atSec": 2.4,
-          "durSec": 0.6,
+          "atSec": 1.8,
+          "durSec": 0.7,
+          "scene": "transit",
+          "tone": "sunset",
+          "prop": "gate",
+          "actors": [
+            {
+              "sprite": "player",
+              "anim": "walk_right",
+              "from": [
+                1,
+                0
+              ],
+              "to": [
+                4,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "atSec": 2.5,
+          "durSec": 1.0,
           "scene": "card",
-          "lineKey": "result.title_leave",
-          "sfx": "sfx_pop",
-          "volume": 0.5
+          "lineKey": "result.title_leave"
         }
       ]
     },
@@ -1159,40 +1508,73 @@
         }
       ],
       "group": "leave",
-      "fullSec": 3.0,
+      "fullSec": 3.5,
+      "still": 1,
       "cuts": [
         {
           "atSec": 0.0,
-          "durSec": 2.4,
-          "scene": "transit",
-          "camera": {
-            "focus": "player"
-          },
+          "durSec": 0.9,
+          "scene": "street",
+          "tone": "sunset",
           "actors": [
             {
               "sprite": "player",
               "anim": "walk_right",
               "from": [
-                -2,
+                -4,
                 0
               ],
               "to": [
-                0,
+                -1,
                 0
               ]
             }
-          ],
-          "prop": "icecream",
-          "sfx": "sfx_pop",
-          "volume": 0.4
+          ]
         },
         {
-          "atSec": 2.4,
-          "durSec": 0.6,
+          "atSec": 0.9,
+          "durSec": 0.9,
+          "scene": "street",
+          "tone": "sunset",
+          "prop": "icecream",
+          "propFx": "bob",
+          "actors": [
+            {
+              "sprite": "player",
+              "anim": "idle_down",
+              "from": [
+                -1,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "atSec": 1.8,
+          "durSec": 0.7,
+          "scene": "street",
+          "tone": "sunset",
+          "prop": "icecream",
+          "actors": [
+            {
+              "sprite": "player",
+              "anim": "walk_right",
+              "from": [
+                -1,
+                0
+              ],
+              "to": [
+                3,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "atSec": 2.5,
+          "durSec": 1.0,
           "scene": "card",
-          "lineKey": "result.title_leave",
-          "sfx": "sfx_pop",
-          "volume": 0.5
+          "lineKey": "result.title_leave"
         }
       ]
     },
@@ -1205,40 +1587,73 @@
         }
       ],
       "group": "leave",
-      "fullSec": 3.0,
+      "fullSec": 3.5,
+      "still": 1,
       "cuts": [
         {
           "atSec": 0.0,
-          "durSec": 2.4,
+          "durSec": 0.9,
           "scene": "transit",
-          "camera": {
-            "focus": "player"
-          },
+          "prop": "bus_stop",
           "actors": [
             {
               "sprite": "player",
               "anim": "walk_right",
               "from": [
-                -2,
+                -4,
                 0
               ],
               "to": [
-                0,
+                -1,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "atSec": 0.9,
+          "durSec": 0.9,
+          "scene": "transit",
+          "prop": "bus",
+          "propFx": "slide",
+          "actors": [
+            {
+              "sprite": "player",
+              "anim": "idle_right",
+              "from": [
+                -1,
                 0
               ]
             }
           ],
-          "prop": "bus",
-          "sfx": "sfx_footsteps_1",
-          "volume": 0.4
+          "sfx": "sfx_elevator_ding",
+          "volume": 0.3
         },
         {
-          "atSec": 2.4,
-          "durSec": 0.6,
+          "atSec": 1.8,
+          "durSec": 0.7,
+          "scene": "transit",
+          "prop": "bus",
+          "actors": [
+            {
+              "sprite": "player",
+              "anim": "walk_right",
+              "from": [
+                -1,
+                0
+              ],
+              "to": [
+                1,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "atSec": 2.5,
+          "durSec": 1.0,
           "scene": "card",
-          "lineKey": "result.title_leave",
-          "sfx": "sfx_pop",
-          "volume": 0.5
+          "lineKey": "result.title_leave"
         }
       ]
     },
@@ -1251,34 +1666,66 @@
         }
       ],
       "group": "short",
-      "fullSec": 3.0,
+      "fullSec": 3.5,
+      "still": 1,
       "cuts": [
         {
           "atSec": 0.0,
-          "durSec": 2.4,
+          "durSec": 0.8,
           "scene": "street",
-          "camera": {
-            "focus": "player"
-          },
+          "tone": "sunset",
           "actors": [
             {
               "sprite": "player",
-              "anim": "idle_up",
+              "anim": "walk_right",
               "from": [
+                -3,
+                0
+              ],
+              "to": [
                 0,
                 0
               ]
+            }
+          ]
+        },
+        {
+          "atSec": 0.8,
+          "durSec": 1.0,
+          "scene": "street",
+          "tone": "sunset",
+          "actors": [
+            {
+              "sprite": "player",
+              "anim": "idle_down"
+            }
+          ],
+          "marks": [
+            {
+              "f": "fx/huh",
+              "on": 0,
+              "at": 0.1
             }
           ],
           "lineKey": "cine.out.short_a"
         },
         {
-          "atSec": 2.4,
-          "durSec": 0.6,
+          "atSec": 1.8,
+          "durSec": 0.7,
+          "scene": "street",
+          "tone": "sunset",
+          "actors": [
+            {
+              "sprite": "player",
+              "anim": "slump"
+            }
+          ]
+        },
+        {
+          "atSec": 2.5,
+          "durSec": 1.0,
           "scene": "card",
-          "lineKey": "result.title_leave_short",
-          "sfx": "sfx_pop",
-          "volume": 0.5
+          "lineKey": "result.title_leave_short"
         }
       ]
     },
@@ -1291,34 +1738,58 @@
         }
       ],
       "group": "short",
-      "fullSec": 3.0,
+      "fullSec": 3.5,
+      "still": 1,
       "cuts": [
         {
           "atSec": 0.0,
-          "durSec": 2.4,
+          "durSec": 0.8,
           "scene": "transit",
-          "camera": {
-            "focus": "player"
-          },
+          "prop": "bus_stop",
           "actors": [
             {
               "sprite": "player",
-              "anim": "pose_check_phone_down",
-              "from": [
-                0,
-                0
-              ]
+              "anim": "idle_down"
+            }
+          ]
+        },
+        {
+          "atSec": 0.8,
+          "durSec": 1.0,
+          "scene": "transit",
+          "prop": "bus_stop",
+          "actors": [
+            {
+              "sprite": "player",
+              "anim": "pose_check_phone_down"
+            }
+          ],
+          "marks": [
+            {
+              "f": "hud/talk",
+              "on": 0,
+              "at": 0.1
             }
           ],
           "lineKey": "cine.out.short_b"
         },
         {
-          "atSec": 2.4,
-          "durSec": 0.6,
+          "atSec": 1.8,
+          "durSec": 0.7,
+          "scene": "transit",
+          "prop": "bus_stop",
+          "actors": [
+            {
+              "sprite": "player",
+              "anim": "slump"
+            }
+          ]
+        },
+        {
+          "atSec": 2.5,
+          "durSec": 1.0,
           "scene": "card",
-          "lineKey": "result.title_leave_short",
-          "sfx": "sfx_pop",
-          "volume": 0.5
+          "lineKey": "result.title_leave_short"
         }
       ]
     },
@@ -1331,37 +1802,63 @@
         }
       ],
       "group": "overtime",
-      "fullSec": 3.5,
+      "fullSec": 4.0,
+      "still": 2,
       "cuts": [
         {
           "atSec": 0.0,
-          "durSec": 2.9,
+          "durSec": 0.9,
           "scene": "floor_seat",
+          "tone": "sunset",
           "camera": {
-            "focus": "player_seat",
-            "panSec": 1.5
+            "focus": "player_seat"
           },
           "actors": [
             {
               "sprite": "player",
-              "anim": "idle_down",
-              "from": [
-                0,
-                0
-              ]
+              "anim": "idle_down"
+            }
+          ]
+        },
+        {
+          "atSec": 0.9,
+          "durSec": 1.2,
+          "scene": "floor_seat",
+          "tone": "night",
+          "camera": {
+            "focus": "player_seat",
+            "panSec": 1.0
+          },
+          "actors": [
+            {
+              "sprite": "player",
+              "anim": "idle_down"
             }
           ],
           "lineKey": "cine.out.overtime_a",
-          "sfx": "sting_overtime",
-          "volume": 0.5
+          "sfx": "sting_overtime"
         },
         {
-          "atSec": 2.9,
-          "durSec": 0.6,
+          "atSec": 2.1,
+          "durSec": 0.9,
+          "scene": "floor_seat",
+          "tone": "night",
+          "camera": {
+            "focus": "player_seat",
+            "zoom": 1.1
+          },
+          "actors": [
+            {
+              "sprite": "player",
+              "anim": "slump"
+            }
+          ]
+        },
+        {
+          "atSec": 3.0,
+          "durSec": 1.0,
           "scene": "card",
-          "lineKey": "result.title_overtime",
-          "sfx": "sfx_pop",
-          "volume": 0.5
+          "lineKey": "result.title_overtime"
         }
       ]
     },
@@ -1374,36 +1871,64 @@
         }
       ],
       "group": "overtime",
-      "fullSec": 3.5,
+      "fullSec": 4.0,
+      "still": 1,
       "cuts": [
         {
           "atSec": 0.0,
-          "durSec": 2.9,
+          "durSec": 0.9,
           "scene": "floor_seat",
+          "tone": "night",
           "camera": {
-            "focus": "player_seat",
-            "panSec": 1.5
+            "focus": "player_seat"
           },
           "actors": [
             {
               "sprite": "player",
-              "anim": "idle_down",
-              "from": [
-                0,
-                0
-              ]
+              "anim": "idle_down"
             }
           ],
-          "sfx": "sting_overtime",
-          "volume": 0.5
+          "sfx": "sting_overtime"
         },
         {
-          "atSec": 2.9,
-          "durSec": 0.6,
+          "atSec": 0.9,
+          "durSec": 1.2,
+          "scene": "floor_seat",
+          "tone": "night",
+          "prop": "menu",
+          "propFx": "drop",
+          "actors": [
+            {
+              "sprite": "player",
+              "anim": "pose_hold_paper_down"
+            }
+          ]
+        },
+        {
+          "atSec": 2.1,
+          "durSec": 0.9,
+          "scene": "floor_seat",
+          "tone": "night",
+          "prop": "menu",
+          "actors": [
+            {
+              "sprite": "player",
+              "anim": "pose_nod_up"
+            }
+          ],
+          "marks": [
+            {
+              "f": "fx/huh",
+              "on": 0,
+              "at": 0.1
+            }
+          ]
+        },
+        {
+          "atSec": 3.0,
+          "durSec": 1.0,
           "scene": "card",
-          "lineKey": "result.title_overtime",
-          "sfx": "sfx_pop",
-          "volume": 0.5
+          "lineKey": "result.title_overtime"
         }
       ]
     },
@@ -1416,38 +1941,265 @@
         }
       ],
       "group": "overtime",
-      "fullSec": 3.5,
+      "fullSec": 4.0,
+      "still": 2,
       "cuts": [
         {
           "atSec": 0.0,
-          "durSec": 2.9,
+          "durSec": 0.9,
           "scene": "floor_seat",
+          "tone": "night",
           "camera": {
-            "focus": "player_seat",
-            "panSec": 1.5
+            "focus": "player_seat"
           },
           "actors": [
             {
               "sprite": "player",
-              "anim": "idle_down",
+              "anim": "idle_down"
+            }
+          ],
+          "sfx": "sting_overtime"
+        },
+        {
+          "atSec": 0.9,
+          "durSec": 1.2,
+          "scene": "floor_seat",
+          "tone": "night",
+          "actors": [
+            {
+              "sprite": "player",
+              "anim": "idle_down"
+            },
+            {
+              "sprite": "guard",
+              "anim": "walk_left",
               "from": [
-                0,
+                4,
+                0
+              ],
+              "to": [
+                1,
                 0
               ]
             }
           ],
-          "sfx": "sting_overtime",
-          "volume": 0.5
+          "marks": [
+            {
+              "f": "fx/phone_pocket/a",
+              "on": 1,
+              "at": 0.3
+            }
+          ]
         },
         {
-          "atSec": 2.9,
-          "durSec": 0.6,
+          "atSec": 2.1,
+          "durSec": 0.9,
+          "scene": "floor_seat",
+          "tone": "night",
+          "actors": [
+            {
+              "sprite": "player",
+              "anim": "pose_nod_up"
+            },
+            {
+              "sprite": "guard",
+              "anim": "idle_left",
+              "from": [
+                1,
+                0
+              ]
+            }
+          ],
+          "marks": [
+            {
+              "f": "hud/hey",
+              "on": 1,
+              "at": 0.05
+            }
+          ]
+        },
+        {
+          "atSec": 3.0,
+          "durSec": 1.0,
           "scene": "card",
-          "lineKey": "result.title_overtime",
-          "sfx": "sfx_pop",
-          "volume": 0.5
+          "lineKey": "result.title_overtime"
         }
       ]
     }
-  ]
+  ],
+  "goalBoard": {
+    "_comment": "T-342(REQ-046) 오늘의 목표 보드. 인트로 card(board goals)·결과 card(board result)·짧은 판 보드·결과 화면 목표 줄이 모두 이 정의를 씀. 목표는 그날 데이터(rules.day·content.work.quota·missionsRequired·scenario)에서 자동으로 뽑고, 결과 판정은 기존 결과 값만 읽음. 보상·점수·확률 없음(표시만)",
+    "enabled": true,
+    "maxGoals": 3,
+    "sets": [
+      {
+        "id": "crackdown",
+        "when": [
+          {
+            "stat": "scenarioMode",
+            "eq": "crackdown"
+          }
+        ],
+        "goals": [
+          "crack_work",
+          "crack_together"
+        ]
+      },
+      {
+        "id": "sneak",
+        "when": [],
+        "goals": [
+          "leave",
+          "work",
+          "slack"
+        ]
+      }
+    ],
+    "_setsRule": "위에서부터 when이 모두 맞는 첫 세트. 목표의 omitIfZero 값이 0이면 그 줄을 뺌(1~3줄). sneak 3줄 = ★2 조건(rules.stars._designNote)과 같음 → 세 줄 모두 달성 ⇔ ★2 이상(QA 불변식)",
+    "goals": {
+      "leave": {
+        "icon": "icon_leave",
+        "labelKey": "goal.leave",
+        "args": {
+          "clock": "rules.day.overtimeAt"
+        },
+        "check": {
+          "outcomeIn": [
+            "leave",
+            "leave_short"
+          ]
+        }
+      },
+      "work": {
+        "icon": "prop/paper_stack",
+        "labelKey": "goal.work",
+        "args": {
+          "n": "quotaPct"
+        },
+        "omitIfZero": "quotaPct",
+        "check": {
+          "workGteQuota": true
+        }
+      },
+      "slack": {
+        "icon": "icon_{mission0}",
+        "iconFallback": "icon_coffee",
+        "labelKey": "goal.slack",
+        "args": {
+          "n": "missionsRequired"
+        },
+        "omitIfZero": "missionsRequired",
+        "check": {
+          "missionsGteRequired": true
+        }
+      },
+      "crack_work": {
+        "icon": "prop/paper_stack",
+        "labelKey": "goal.crack_work",
+        "args": {
+          "n": "scenario.crackdown.stars.s2NeedWork%"
+        },
+        "check": {
+          "crackWorkGte": "scenario.crackdown.stars.s2NeedWork"
+        }
+      },
+      "crack_together": {
+        "icon": "accomplice/idle_down",
+        "labelKey": "goal.crack_together",
+        "args": {
+          "clock": "scenario.crackdown.window.endClock"
+        },
+        "check": {
+          "allTogether": true
+        }
+      }
+    },
+    "_goalsRule": "icon = 아틀라스 프레임(없으면 iconFallback → ui/item_slot). icon_{mission0} = 그날 첫 미션 eventId의 icon_{eventId}(icon_coffee·icon_restroom·icon_snack·icon_nap·icon_shopping 등 기존). args 출처: quotaPct = round(content.work.quota×100), missionsRequired = content.missionsRequired, 끝의 % = ×100 정수. check는 결과(sim.result) 값만 읽음: outcomeIn(outcome), workGteQuota(work ≥ quota), missionsGteRequired(missionsDone ≥ content.missionsRequired), crackWorkGte(마감 날 팀 업무 게이지 ≥ 값), allTogether(17:48에 팀 전원 자리, scenario.crackdown.stars.s3AllTogether와 같은 판정)",
+    "specials": [
+      {
+        "id": "debut",
+        "when": [
+          {
+            "stat": "debutBoss",
+            "in": [
+              "director",
+              "ceo",
+              "team_lead_2"
+            ]
+          }
+        ],
+        "sprite": "{debutBoss}",
+        "labelKey": "goal.sp.debut",
+        "passIfNotCaughtBy": [
+          "{debutBoss}"
+        ]
+      },
+      {
+        "id": "ceo",
+        "when": [
+          {
+            "stat": "ceoToday",
+            "eq": true
+          }
+        ],
+        "sprite": "ceo",
+        "labelKey": "goal.sp.ceo",
+        "passIfNotCaughtBy": [
+          "ceo"
+        ]
+      },
+      {
+        "id": "promo",
+        "when": [
+          {
+            "stat": "rankFirstDay",
+            "eq": true
+          }
+        ],
+        "sprite": "player",
+        "labelKey": "goal.sp.promo"
+      },
+      {
+        "id": "crackdown",
+        "when": [
+          {
+            "stat": "scenarioMode",
+            "eq": "crackdown"
+          }
+        ],
+        "sprite": "player",
+        "labelKey": "goal.sp.crackdown"
+      },
+      {
+        "id": "lead",
+        "when": [
+          {
+            "stat": "scenarioMode",
+            "eq": "leadSneak"
+          }
+        ],
+        "sprite": "exec",
+        "labelKey": "goal.sp.lead",
+        "passIfNotCaughtBy": [
+          "director",
+          "ceo"
+        ]
+      }
+    ],
+    "_specialsRule": "오늘의 변수 도장 0~1개(위에서부터 첫 일치). 목표 줄이 아님(체크 없음). passIfNotCaughtBy가 있으면 결과 보드에서 '무사 통과'(들킴 아님 또는 다른 사람에게 들킴) / '딱 걸림'(그 사람에게 들킴) 작은 글자. 없으면 결과에서 도장만 그대로. sprite = 인물 idle_down 첫 프레임을 지름 20px 원 안에 그림(새 그림 없음)",
+    "timing": {
+      "popStepSec": 0.1,
+      "stampStepSec": 0.12,
+      "_rule": "사양 §3-3. 인트로: 0.1초부터 줄마다 0.1초 간격 팝(1.3→1.0배 0.1초). 결과: 0.3초부터 0.12초 간격 체크, 그 뒤 도장. 크기·위치·색은 개발 상수(사양 §3-2)"
+    },
+    "shortSec": {
+      "intro": 1.4,
+      "outro": 1.5
+    },
+    "offSec": 0.8,
+    "resultRow": true,
+    "bannerRow": true,
+    "_flagsRule": "resultRow = 결과 화면 맨 위 목표 줄(몰래 할 일·업무 두 줄 대체), bannerRow = introSec 날짜 배너 아래 목표 아이콘 줄(추가 시간 0). 사양 §3-4·§3-5",
+    "noReward": true
+  }
 }

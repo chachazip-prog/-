@@ -1589,3 +1589,20 @@ powerSave: { enabled; fromDay; startClock: 'HH:MM'; fadeSec; dimAlpha; zonesByRa
 - 시간 필드는 모두 그 순간 시작 기준 초(`atSec`·`fromSec`)입니다. ①은 introSec 끝에서 거꾸로 센 값(`beatFromEndSec`)입니다.
 - `condensed` = 짧은 판에서 덮어쓸 값. `fullFirstN`·`fullAgainOn`으로 전체 판 여부를 정합니다.
 - 검사기(T-337 블록): 판정 불변·입력 무차단·슬로/정지는 ②③만, 카메라·번쩍임 필드 금지, 볼륨 ≤ 0.5·페이드 인(판 중 0.1·결과 0.05), 맥동 ≤ 2.5Hz, 덮개 ≤ 0.35, 인물 배율 ≤ 1.2, 띠 ≤ 16px, 진동 7종, ① introSec 안·배너 읽기 1초, ② 추가 ≤ 1.5초·짧은 판 ≤ 0.6초, ③ 리액션 읽기 1.5초가 컷인 안, ④ 화면 안·쿨다운·하루 상한·벼랑 끝 히스테리시스(suspicionHigh < exitAt < enterAt < 1), ⑤ 말걸기 규칙 수치 덮어쓰기 금지, 피로 횟수 1~10, 설정 기본값, 새 소리 1~3개·≤ 1초·대체음 존재(새 키 미등록은 WARN), `moment.*` 금칙어·EUC-KR·16자, 보상·확률·성별 필드 금지.
+
+## 32. 연출 v3: 오늘의 목표 보드·장면 결과 (T-342, REQ-046, cinematics schemaVersion 2 → 3, 2026-12-18)
+
+- 사양: `design/stage-goal-outro-spec.md`. 개발과 합의한 v2 필드는 지우거나 의미를 바꾸지 않았습니다. 새 필드는 모두 선택이라 v2 재생기는 무시하고 지금처럼 돕니다.
+- 변경 내역:
+  1. `schemaVersion` 2 → 3(검사기 V3_TABLES에 cinematics 추가).
+  2. 최상위 `goalBoard` 추가: `enabled`·`maxGoals`(≤ 3)·`sets[{id, when, goals}]`(마지막 when [] = 기본)·`goals{id: {icon, iconFallback?, labelKey, args, omitIfZero?, check}}`·`specials[{id, when, sprite, labelKey, passIfNotCaughtBy?}]`·`timing{popStepSec, stampStepSec}`·`shortSec{intro, outro}`·`offSec`·`resultRow`·`bannerRow`·`noReward`(true 고정). `check` 키는 결과 값 읽기 5종(`outcomeIn`·`workGteQuota`·`missionsGteRequired`·`crackWorkGte`·`allTogether`)만.
+  3. 변형 `still`(int): 짧은 판에 쓰는 card가 아닌 컷 순번. 짧은 판 = still 컷 + 보드(`goalBoard.shortSec[slot]`초). 끄기 = 보드만 `offSec`.
+  4. 컷 `tone`(day|sunset|night, card 제외)·`propFx`(drop|bob|slide, prop 필요)·`marks[{f, on, at, hz?}]`(배우 머리 위 기존 프레임·애니, hz ≤ 2).
+  5. 마지막 card = 보드. 종류는 슬롯으로 정해짐(intro = 오늘의 목표, outro = 목표 결과). card `sfx`는 sfx_pop 고정이라 데이터에서 생략.
+  6. 인트로 card 0.6·1.0초 → 1.2초. 늘어난 만큼 앞 컷에서 빼서 `fullSec`는 그대로.
+  7. outro 14 → 16변형으로 다시 짬. `out_caught` → `out_caught_boss_a`·`out_caught_peer_a`·`out_caught_other_a`(원인별). 나머지는 2~3비트로 늘림, fullSec ≤ 기존 + 0.5.
+  8. `fatigue.storageKey` `cine.seen` → `cine.seen.v3`(outro 순서가 바뀌어 비트가 어긋나므로).
+  9. 기본값 중복 삭제: `volume` 0.5, `from` [0,0], 빈 `actors`(파서 기본값과 같아 동작 변화 없음).
+  10. `_stats`에 새 사실 `ceoToday`·`crackWork`·`allTogether`(개발 G4가 제공).
+- 문구: `goal.*` 15키, `cine.out.caught_peer`·`cine.out.caught_other`.
+- 검사기(T-342 블록): 사양 §6 목록.
