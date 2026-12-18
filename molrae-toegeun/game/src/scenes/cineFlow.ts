@@ -86,5 +86,7 @@ export async function startCine(slot: CineSlot, day: number, host: CineHost, onD
   if (!host.scene.scene.isActive()) { onDone(); return null; }
   const g = def.boardSec && content ? goalsToday(content) : null;
   logGoals(slot, g, goalRes ?? null);
-  return new CinePlayer(g ? { ...host, board: boardView(g, slot, slot === 'outro' ? goalRes ?? null : null) } : host, cuts, sec, def.ignoreFirstSec, onDone);
+  // T-347 결과 징글: 칼퇴 ★2 이상(마감 날 ★2 이상 포함) = win, 들킴 = caught
+  const jingle = !outro ? undefined : outro.outcome === 'caught' ? 'caught' as const : outro.stars >= 2 ? 'win' as const : undefined;
+  return new CinePlayer(g ? { ...host, board: { ...boardView(g, slot, slot === 'outro' ? goalRes ?? null : null), ...(jingle ? { jingle } : {}) } } : host, cuts, sec, def.ignoreFirstSec, onDone);
 }

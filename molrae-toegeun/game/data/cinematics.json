@@ -7,7 +7,7 @@
     "ignoreFirstSec": 0.2
   },
   "fatigue": {
-    "storageKey": "cine.seen.v3",
+    "storageKey": "cine.seen.v4",
     "shortSec": 1.2,
     "noRepeatPrevDay": true,
     "settingDefault": "full",
@@ -20,6 +20,7 @@
     "_rule": "intro·outro 배열을 위에서부터 보고 when이 모두 맞는 첫 변형의 group을 고름 → 같은 group 변형들 중 fmix32(fnv1a32('cine-{slot}-{day}')) % 개수(slot = intro|outro). 같은 날·같은 결과 = 모든 사용자 같은 변형"
   },
   "_stats": "when의 stat: day, weekday(0=월), rankFirstDay(ranks.dayRange 시작일), ceoScheduled(정기 순시), debutBoss(days.generator.debuts의 bossId, 옆 팀 팀장 = team_lead_2), scenarioMode(scenario.json, 'crackdown'|'leadSneak'|'normal'), outcome(leave|leave_short|overtime|caught), stars, caughtBy, firstEndlessResult. actors.sprite '{debutBoss}'·'{caughtBy}'는 그 인물 스프라이트(회전 인물은 그날 same/other 그대로). scene 'card' = 제목·결과 카드(배경 반투명 흰색, 마지막 컷 필수) | T-342 추가: card는 슬롯으로 보드 종류가 정해짐(intro = 오늘의 목표, outro = 목표 결과, card sfx는 sfx_pop 고정). ceoToday(정기 순시 또는 출근 준비 예보, D-027), crackWork(마감 날 팀 업무 게이지), allTogether(17:48 함께 마감). 컷 새 필드: tone(day|sunset|night), propFx(drop|bob|slide), marks[{f 프레임/애니, on 배우 순번, at 컷 시작 뒤 초, hz ≤ 2 깜빡임}]. 변형 새 필드: still(짧은 판에 쓸 컷 순번, card 아님)",
+  "_t347Note": "T-347(D-234 B안): 들킴 원인별 두 번째 변형 3종(out_caught_*_b, 같은 그룹 바로 뒤 = 그룹 연속 규칙. 뒤 변형 비트가 밀려 fatigue.storageKey cine.seen.v3 → v4). 새 그림 연결: 찝찝 칼퇴 집 현관(transit + prop home = cine/bg_home), 버스 출발 bus_go, 야식 봉지 snack_bag, 경비 손전등 flash_beam(marks), 마감 하이파이브 high5, 칼퇴 손 흔들기 wave, 동료 컵 건네기 cup. 밤 거리는 cine/bg_street_lights 자동 겹침. 결과 보드 진입 시 jingle_result_win/caught 1회(개발 코드)",
   "intro": [
     {
       "id": "in_first_day",
@@ -819,7 +820,7 @@
           "actors": [
             {
               "sprite": "player",
-              "anim": "idle_down"
+              "anim": "high5"
             },
             {
               "sprite": "bg_a",
@@ -1139,6 +1140,117 @@
       ]
     },
     {
+      "id": "out_caught_boss_b",
+      "when": [
+        {
+          "stat": "outcome",
+          "eq": "caught"
+        },
+        {
+          "stat": "caughtBy",
+          "in": [
+            "team_lead",
+            "team_lead_2",
+            "director",
+            "ceo"
+          ]
+        }
+      ],
+      "group": "caught_boss",
+      "fullSec": 3.5,
+      "still": 1,
+      "cuts": [
+        {
+          "atSec": 0.0,
+          "durSec": 0.9,
+          "scene": "floor_lobby",
+          "camera": {
+            "focus": "gate_use"
+          },
+          "actors": [
+            {
+              "sprite": "player",
+              "anim": "walk_down",
+              "from": [
+                0,
+                -2
+              ],
+              "to": [
+                0,
+                0
+              ]
+            },
+            {
+              "sprite": "{caughtBy}",
+              "anim": "walk_left",
+              "from": [
+                3,
+                0
+              ],
+              "to": [
+                1,
+                0
+              ]
+            }
+          ],
+          "sfx": "sfx_footsteps_1",
+          "volume": 0.4
+        },
+        {
+          "atSec": 0.9,
+          "durSec": 0.8,
+          "scene": "floor_lobby",
+          "prop": "paper_stack",
+          "propFx": "drop",
+          "actors": [
+            {
+              "sprite": "player",
+              "anim": "caught"
+            },
+            {
+              "sprite": "{caughtBy}",
+              "anim": "idle_left",
+              "from": [
+                1,
+                0
+              ]
+            }
+          ],
+          "marks": [
+            {
+              "f": "fx/sweat/drop",
+              "on": 0,
+              "at": 0.1
+            }
+          ],
+          "sfx": "sfx_pop",
+          "volume": 0.4
+        },
+        {
+          "atSec": 1.7,
+          "durSec": 0.8,
+          "scene": "floor_lobby",
+          "actors": [
+            {
+              "sprite": "player",
+              "anim": "pose_hold_paper_down",
+              "to": [
+                0,
+                -2
+              ]
+            }
+          ],
+          "lineKey": "cine.out.caught"
+        },
+        {
+          "atSec": 2.5,
+          "durSec": 1.0,
+          "scene": "card",
+          "lineKey": "result.title_caught"
+        }
+      ]
+    },
+    {
       "id": "out_caught_peer_a",
       "when": [
         {
@@ -1223,13 +1335,9 @@
           "actors": [
             {
               "sprite": "{caughtBy}",
-              "anim": "walk_left",
+              "anim": "cup",
               "from": [
                 -1,
-                0
-              ],
-              "to": [
-                -3,
                 0
               ]
             },
@@ -1239,6 +1347,109 @@
             }
           ],
           "lineKey": "cine.out.caught_peer"
+        },
+        {
+          "atSec": 2.5,
+          "durSec": 1.0,
+          "scene": "card",
+          "lineKey": "result.title_caught"
+        }
+      ]
+    },
+    {
+      "id": "out_caught_peer_b",
+      "when": [
+        {
+          "stat": "outcome",
+          "eq": "caught"
+        },
+        {
+          "stat": "caughtBy",
+          "in": [
+            "senior",
+            "snitch",
+            "accomplice"
+          ]
+        }
+      ],
+      "group": "caught_peer",
+      "fullSec": 3.5,
+      "still": 1,
+      "cuts": [
+        {
+          "atSec": 0.0,
+          "durSec": 0.9,
+          "scene": "floor_lobby",
+          "camera": {
+            "focus": "gate_use"
+          },
+          "actors": [
+            {
+              "sprite": "player",
+              "anim": "walk_down",
+              "from": [
+                0,
+                -2
+              ],
+              "to": [
+                0,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "atSec": 0.9,
+          "durSec": 0.8,
+          "scene": "floor_lobby",
+          "actors": [
+            {
+              "sprite": "{caughtBy}",
+              "anim": "idle_left",
+              "from": [
+                1,
+                0
+              ]
+            },
+            {
+              "sprite": "player",
+              "anim": "caught"
+            }
+          ],
+          "marks": [
+            {
+              "f": "hud/talk",
+              "on": 0,
+              "at": 0.05
+            }
+          ]
+        },
+        {
+          "atSec": 1.7,
+          "durSec": 0.8,
+          "scene": "floor_lobby",
+          "actors": [
+            {
+              "sprite": "player",
+              "anim": "walk_up",
+              "to": [
+                0,
+                -2
+              ]
+            },
+            {
+              "sprite": "{caughtBy}",
+              "anim": "walk_up",
+              "from": [
+                1,
+                0
+              ],
+              "to": [
+                1,
+                -2
+              ]
+            }
+          ]
         },
         {
           "atSec": 2.5,
@@ -1322,6 +1533,74 @@
                 0,
                 -2
               ]
+            }
+          ]
+        },
+        {
+          "atSec": 2.5,
+          "durSec": 1.0,
+          "scene": "card",
+          "lineKey": "result.title_caught"
+        }
+      ]
+    },
+    {
+      "id": "out_caught_other_b",
+      "when": [
+        {
+          "stat": "outcome",
+          "eq": "caught"
+        }
+      ],
+      "group": "caught_other",
+      "fullSec": 3.5,
+      "still": 1,
+      "cuts": [
+        {
+          "atSec": 0.0,
+          "durSec": 1.0,
+          "scene": "floor_seat",
+          "camera": {
+            "focus": "player_seat"
+          },
+          "prop": "postit",
+          "propFx": "drop",
+          "actors": [
+            {
+              "sprite": "player",
+              "anim": "idle_down"
+            }
+          ],
+          "sfx": "sfx_pop",
+          "volume": 0.4
+        },
+        {
+          "atSec": 1.0,
+          "durSec": 0.8,
+          "scene": "floor_seat",
+          "prop": "postit",
+          "actors": [
+            {
+              "sprite": "player",
+              "anim": "pose_hold_paper_down"
+            }
+          ],
+          "marks": [
+            {
+              "f": "fx/huh",
+              "on": 0,
+              "at": 0.1
+            }
+          ]
+        },
+        {
+          "atSec": 1.8,
+          "durSec": 0.7,
+          "scene": "floor_seat",
+          "actors": [
+            {
+              "sprite": "player",
+              "anim": "slump"
             }
           ]
         },
@@ -1479,13 +1758,9 @@
           "actors": [
             {
               "sprite": "player",
-              "anim": "walk_right",
+              "anim": "wave",
               "from": [
                 1,
-                0
-              ],
-              "to": [
-                4,
                 0
               ]
             }
@@ -1633,7 +1908,7 @@
           "atSec": 1.8,
           "durSec": 0.7,
           "scene": "transit",
-          "prop": "bus",
+          "prop": "bus_go",
           "actors": [
             {
               "sprite": "player",
@@ -1692,7 +1967,7 @@
         {
           "atSec": 0.8,
           "durSec": 1.0,
-          "scene": "street",
+          "scene": "transit",
           "tone": "sunset",
           "actors": [
             {
@@ -1707,19 +1982,21 @@
               "at": 0.1
             }
           ],
-          "lineKey": "cine.out.short_a"
+          "lineKey": "cine.out.short_a",
+          "prop": "home"
         },
         {
           "atSec": 1.8,
           "durSec": 0.7,
-          "scene": "street",
+          "scene": "transit",
           "tone": "sunset",
           "actors": [
             {
               "sprite": "player",
               "anim": "slump"
             }
-          ]
+          ],
+          "prop": "home"
         },
         {
           "atSec": 2.5,
@@ -1909,7 +2186,7 @@
           "durSec": 0.9,
           "scene": "floor_seat",
           "tone": "night",
-          "prop": "menu",
+          "prop": "snack_bag",
           "actors": [
             {
               "sprite": "player",
@@ -1922,7 +2199,8 @@
               "on": 0,
               "at": 0.1
             }
-          ]
+          ],
+          "propFx": "drop"
         },
         {
           "atSec": 3.0,
@@ -1985,7 +2263,7 @@
           ],
           "marks": [
             {
-              "f": "fx/phone_pocket/a",
+              "f": "cine/prop/flash_beam",
               "on": 1,
               "at": 0.3
             }
