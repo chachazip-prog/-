@@ -49,7 +49,9 @@ import { buildResultShare } from '../meta/resultShare';
 import type { SocialFx } from '../social/fx';
 import { tk } from '../ui/v4ui';
 import type { CinePlayer, CineHost } from './cinePlayer';
-import { cineOn, startCine } from './cineFlow';
+import { cineOn, goalMarks, goalsToday, logGoals, startCine } from './cineFlow';
+import { drawGoalRow, GOAL_ROW, goalRowInPanel } from './goalRow';
+import { goalBoardOf, type DayGoals } from '../content/goals';
 import { scenarioDisplay } from './scenarioUi';
 import { debugParam } from '../config/debugQuery';
 import { MomentFx } from './momentFx';
@@ -154,6 +156,8 @@ export class GameScene extends Phaser.Scene {
   private toastLeft = 0;
   private banner!: UIText;
   private bannerBg!: Phaser.GameObjects.Rectangle;
+  private bannerRow: Phaser.GameObjects.GameObject[] = [];
+  private showBannerRow(on: boolean): void { for (const o of this.bannerRow) (o as unknown as { setVisible(v: boolean): void }).setVisible(on); }
   private result: UIText | null = null;
   private resultAge = 0;
   private t = 0;
@@ -421,6 +425,12 @@ export class GameScene extends Phaser.Scene {
     const gb = this.v5fx?.guideBottom ?? null;
     placeText(this.banner, LOGICAL_WIDTH / 2, gb !== null ? Math.max(LOGICAL_HEIGHT * 0.42, gb + 24) : LOGICAL_HEIGHT * 0.42, 0.5, 0.5);
     fitPanel(this.bannerBg, this.banner, 10, 7);
+    // T-343 근무 시작 배너 아래 목표 아이콘 줄(글자 없음, 추가 시간 0). 근무 시작 도장(배너 자리)과 겹치지 않게 아래
+    this.bannerRow = [];
+    if (!this.practice && !this.raceRun && (goalBoardOf(getDataTables())?.bannerRow ?? false) !== false) {
+      const g = goalsToday(content);
+      if (g && g.lines.length) this.bannerRow = drawGoalRow(this, LOGICAL_WIDTH / 2, this.bannerBg.y + this.bannerBg.height + 14, g, 11000, null, true);
+    }
 
     this.vignette = this.add.graphics().setScrollFactor(0).setDepth(9500);
     this.setupMoments();
@@ -446,7 +456,7 @@ export class GameScene extends Phaser.Scene {
     this.outroDone = false;
     if (!this.practice && !this.raceRun && cineOn()) {
       this.cine = 'wait';
-      void startCine('intro', this.day, this.cineHost('intro'), () => { this.cine = null; this.player.setVisible(true); }).then((p) => { if (p && p.active) this.cine = p; else if ((this.cine as unknown) === 'wait') this.cine = null; });
+      void startCine('intro', this.day, this.cineHost('intro'), () => { this.cine = null; this.player.setVisible(true); }, undefined, this.sim.content).then((p) => { if (p && p.active) this.cine = p; else if ((this.cine as unknown) === 'wait') this.cine = null; });
     }
   }
 
@@ -484,7 +494,9 @@ export class GameScene extends Phaser.Scene {
         if (name === 'teamlead') return actorKey('team_lead');
         if (name === 'accomplice') return actorKey('accomplice');
         const bgk = c.skins?.background ? Object.values(c.skins.background).find((k) => k.startsWith(name)) : undefined;
-        return bgk && has(`${bgk}/idle_down`) ? bgk : name;
+        if (bgk && has(`${bgk}/idle_down`)) return bgk;
+        // T-343 도장 인물(상사 id: director·ceo·team_lead_2 등)
+        return has(`${name}/idle_down`) ? name : actorKey(name);
       },
       text: (key, card) => {
         if (key === 'day.intro') {
@@ -704,7 +716,7 @@ export class GameScene extends Phaser.Scene {
       this.player.setVisible(cp.active ? !cp.floorScene : true);
     }
     // 인트로 날짜 배너·층 안내도는 연출이 끝난 뒤에(겹침 방지). 연출이 없으면 그대로
-    if (this.sim.phase === 'intro') { const on = this.cine === null; this.banner.setVisible(on); this.bannerBg.setVisible(on); this.v5fx?.holdGuide(!on); }
+    if (this.sim.phase === 'intro') { const on = this.cine === null; this.banner.setVisible(on); this.bannerBg.setVisible(on); this.showBannerRow(on); this.v5fx?.holdGuide(!on); }
     this.updateMoments(dt);
   }
 
@@ -855,7 +867,7 @@ export class GameScene extends Phaser.Scene {
         }
         break;
       }
-      case 'phase': if (e.phase === 'day') { this.banner.setVisible(false); this.bannerBg.setVisible(false); } break;
+      case 'phase': if (e.phase === 'day') { this.banner.setVisible(false); this.bannerBg.setVisible(false); this.showBannerRow(false); } break;
       case 'result': this.onResult(); break;
       case 'cloak':
       case 'helper': this.v4x.onEvent(e, (npc, text, sec) => this.npcSay(npc, text, sec), (t) => this.showToast(t)); break;
@@ -1837,6 +1849,21 @@ export class GameScene extends Phaser.Scene {
     return r ? r.salary * (this.salaryDoubled ? 2 : 1) : 0;
   }
 
+  /** T-343 결과 화면 목표 줄(연습·레이스 제외, goalBoard.resultRow). 기존 몰래 할 일·업무 두 줄 대체 */
+  private resultGoals(): { g: DayGoals; done: boolean[]; mark: string | null; caught: boolean } | null {
+    const r = this.sim.result;
+    if (!r || this.practice || this.raceRun || !(goalBoardOf(getDataTables())?.resultRow ?? false) !== false) return null;
+    const g = goalsToday(this.sim.content);
+    if (!g || g.lines.length === 0) return null;
+    const m = goalMarks(g, r);
+    logGoals('result', g, r);
+    return { g, done: m.done, mark: m.mark ? getStrings().t(`goal.mark.${m.mark}`) : null, caught: m.mark === 'caught' };
+  }
+
+  private placeGoalRow(lines: readonly string[], gm: { g: DayGoals; done: boolean[]; mark: string | null; caught: boolean }): void {
+    this.ovObjects.push(...goalRowInPanel(this, this.ovObjects[this.ovObjects.length - 1] as UIText, lines, gm.g, OV + 1, gm));
+  }
+
   private showResult(): void {
     if (this.raceRun) { this.showRaceResult(this.raceRun); return; }
     if (this.practice) { this.showPracticeResult(); return; }
@@ -1847,7 +1874,7 @@ export class GameScene extends Phaser.Scene {
       this.overlay = 'cine';
       this.cine = 'wait';
       const done = () => { this.cine = null; this.player.setVisible(true); this.overlay = 'none'; this.showResult(); };
-      void startCine('outro', this.day, this.cineHost('outro', r0.outcome), done, { outcome: r0.outcome, stars: r0.stars, caughtBy: r0.caughtBy })
+      void startCine('outro', this.day, this.cineHost('outro', r0.outcome), done, { outcome: r0.outcome, stars: r0.stars, caughtBy: r0.caughtBy }, this.sim.content, r0)
         .then((p) => { if (p && p.active) this.cine = p; });
       return;
     }
@@ -1861,17 +1888,19 @@ export class GameScene extends Phaser.Scene {
     this.resultAge = 0;
     const reaction = r.outcome !== 'caught' && r.reactionKey ? str.t(r.reactionKey, { name: str.t('ui.player_default_name') }, Math.floor(r.timeSec)) : '';
     const titleName = this.todayTitleName();
+    const gm = this.resultGoals();
     const lines = [
       titleName ? ' ' : '', titleName ? str.t('result.new_title') : '',
       str.t(r.titleKey),
+      gm ? GOAL_ROW : '',
       this.highlightLine(),
       this.sneakBonusLine(),
       str.t('result.stars', { n: r.stars }),
       reaction,
       r.eyeContact ? str.t('boss.ceo.eye_contact') : '',
       str.t('result.peak_suspicion', { n: Math.round(r.peakSuspicion * 100) }),
-      str.t('result.missions', { n: r.missionsDone, total: r.missionsTotal }),
-      `${str.t('hud.work')} ${Math.round(r.work * 100)}% / ${Math.round(r.quota * 100)}%`,
+      gm ? '' : str.t('result.missions', { n: r.missionsDone, total: r.missionsTotal }),
+      gm ? '' : `${str.t('hud.work')} ${Math.round(r.work * 100)}% / ${Math.round(r.quota * 100)}%`,
       str.t('result.slack_points', { n: r.slackPoints }),
       str.t('result.play_time', { n: r.timeSec.toFixed(1) }),
       challengeLine(str, this.ghostRun, r),
@@ -1880,6 +1909,7 @@ export class GameScene extends Phaser.Scene {
       this.handSettingLine(),
     ].filter((l) => l !== '');
     const bottom = this.panel(lines.join('\n'), LOGICAL_HEIGHT * 0.36, 86);
+    if (gm) this.placeGoalRow(lines, gm);
     this.placeTitleRibbon(titleName);
     // 월급(닢, D-061)은 따로 크게
     const sal = addPixelText(this, 0, 0, str.t('result.salary', { n: this.salaryNow() }), { role: 'body', color: color('outline') }).setScrollFactor(0).setDepth(OV + 1);
@@ -1950,17 +1980,19 @@ export class GameScene extends Phaser.Scene {
       } else if (res.promoWaitStars !== undefined && res.promoWaitStars > 0) extra.push(str.t('result.promotion_short', { n: res.promoWaitStars }));
       if (r.cloakUnused) extra.push(str.t('item.cloak.unused_return'));
       const titleName = this.todayTitleName();
+      const gm = this.resultGoals();
       const lines = [
         titleName ? ' ' : '', titleName ? str.t('result.new_title') : '',
         V.flags.company ? str.t('result.subtitle_company', { company: companyNameNow(), n: this.day }) : '',
         str.t(r.titleKey),
+        gm ? GOAL_ROW : '',
         this.highlightLine(),
         this.sneakBonusLine(),
         str.t('result.stars', { n: r.stars }),
         reaction,
         r.eyeContact ? str.t('boss.ceo.eye_contact') : '',
-        str.t('result.missions', { n: r.missionsDone, total: r.missionsTotal }),
-        `${str.t('hud.work')} ${Math.round(r.work * 100)}% / ${Math.round(r.quota * 100)}% · ${str.t('result.peak_suspicion', { n: Math.round(r.peakSuspicion * 100) })}`,
+        gm ? '' : str.t('result.missions', { n: r.missionsDone, total: r.missionsTotal }),
+        gm ? str.t('result.peak_suspicion', { n: Math.round(r.peakSuspicion * 100) }) : `${str.t('hud.work')} ${Math.round(r.work * 100)}% / ${Math.round(r.quota * 100)}% · ${str.t('result.peak_suspicion', { n: Math.round(r.peakSuspicion * 100) })}`,
         str.t('result.slack_points', { n: r.slackPoints }),
         challengeLine(str, this.ghostRun, r),
         skipped ? str.t(skipped) : '',
@@ -1969,6 +2001,7 @@ export class GameScene extends Phaser.Scene {
       ].filter((l) => l !== '');
       // BUG-069: 칭호 띠(패널 위 끝에 걸침)가 화면 위로 잘리지 않게, 아래 월급·광고·버튼 2줄(RESULT_BELOW_PX, 두 줄 버튼 포함)도 화면 안에
       const bottom = this.panel(lines.join('\n'), LOGICAL_HEIGHT * 0.32, 96, { minTop: titleName ? this.ribbonOverhang() + 1 : 2, below: RESULT_BELOW_PX });
+      if (gm) this.placeGoalRow(lines, gm);
       this.placeTitleRibbon(titleName);
       const sal = addPixelText(this, 0, 0, str.t('result.salary', { n: this.salaryNow() }), { role: 'body', color: color('outline') }).setScrollFactor(0).setDepth(OV + 1);
       placeText(sal, LOGICAL_WIDTH / 2, bottom + 10, 0.5, 0.5);

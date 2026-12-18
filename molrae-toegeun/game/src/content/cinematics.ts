@@ -37,7 +37,18 @@ export interface CineCut {
   readonly sfx?: string;
   readonly volume?: number;
   readonly prop?: string;
+  /** v3(T-343): 장면 색조(거리·교통 = 하늘색, 층 = 덮개) */
+  readonly tone?: CineTone;
+  /** v3: 소품 움직임(prop 필요) */
+  readonly propFx?: CinePropFx;
+  /** v3: 배우 머리 위 표시(기존 프레임·애니, hz ≤ 2) */
+  readonly marks?: readonly CineMark[];
+  /** v3: 보드 겹침(card 컷 = 보드 판, 짧은 판 still 컷 = 장면 위 보드). off = 보드만 한 번에(팝·찍기 없음) */
+  readonly board?: 'card' | 'over' | 'off';
 }
+export type CineTone = 'day' | 'sunset' | 'night';
+export type CinePropFx = 'drop' | 'bob' | 'slide';
+export interface CineMark { readonly f: string; readonly on: number; readonly at: number; readonly hz: number }
 export interface CineVariant {
   readonly id: string;
   /** intro·outro 합친 순번(본 적 있음 비트) */
@@ -47,6 +58,8 @@ export interface CineVariant {
   readonly group: string;
   readonly fullSec: number;
   readonly cuts: readonly CineCut[];
+  /** v3: 짧은 판에 쓸 컷 순번(card 아님). 없으면 v2 짧은 판(card 글자) */
+  readonly still?: number;
 }
 export interface CineDef {
   readonly enabled: boolean;
@@ -58,21 +71,35 @@ export interface CineDef {
   readonly seedFormat: string;
   readonly intro: readonly CineVariant[];
   readonly outro: readonly CineVariant[];
+  /** v3 짧은 판·끄기 길이(goalBoard.shortSec·offSec, 없으면 shortSec·OFF_SEC) */
+  readonly boardSec: { readonly intro: number; readonly outro: number; readonly off: number } | null;
 }
+
+const TONES: readonly string[] = ['day', 'sunset', 'night'];
+const PFX: readonly string[] = ['drop', 'bob', 'slide'];
+/** 깜빡임 상한(광과민, 사양 §1) */
+export const MAX_MARK_HZ = 2;
 
 const SCENES: readonly string[] = ['floor_lobby', 'floor_seat', 'street', 'transit', 'card'];
 const pair = (v: unknown): [number, number] => { const a = arr(v); return [num(a[0], 0), num(a[1], 0)]; };
+
+/** 컷 길이 합(빌드에서 생략된 fullSec·atSec의 기본값) */
+const cutsEnd = (v: O): number => arr(v['cuts']).reduce<number>((t, c) => t + Math.max(0, num(obj(c)['durSec'], 1)), 0);
 
 function parseVariants(raw: unknown, slot: CineSlot, bit0: number): CineVariant[] {
   return arr(raw).map(obj).filter((v) => typeof v['id'] === 'string' && Array.isArray(v['cuts'])).map((v, i) => ({
     id: v['id'] as string, bit: bit0 + i, slot,
     when: arr(v['when']).map(obj).filter((c) => typeof c['stat'] === 'string') as unknown as CineCond[],
     group: str(v['group'], v['id'] as string),
-    fullSec: num(v['fullSec'], 3),
-    cuts: arr(v['cuts']).map(obj).map((c) => {
+    fullSec: num(v['fullSec'], Math.round(cutsEnd(v) * 1000) / 1000),
+    ...(typeof v['still'] === 'number' ? { still: v['still'] } : {}),
+    cuts: arr(v['cuts']).map(obj).map((c, ci, all) => {
       const cam = obj(c['camera']);
+      // atSec 생략 시 앞 컷 durSec 누적(빌드 축소용, 값이 있으면 그대로)
+      let at0 = 0;
+      for (let k = 0; k < ci; k++) at0 += Math.max(0, num(all[k]!['durSec'], 1));
       return {
-        atSec: num(c['atSec'], 0), durSec: Math.max(0, num(c['durSec'], 1)),
+        atSec: num(c['atSec'], Math.round(at0 * 1000) / 1000), durSec: Math.max(0, num(c['durSec'], 1)),
         scene: (SCENES.includes(c['scene'] as string) ? c['scene'] : 'card') as CineScene,
         ...(typeof cam['focus'] === 'string' ? { camera: { focus: cam['focus'], ...(typeof cam['zoom'] === 'number' ? { zoom: Math.min(MAX_ZOOM, Math.max(1, cam['zoom'])) } : {}), ...(typeof cam['panSec'] === 'number' ? { panSec: cam['panSec'] } : {}) } } : {}),
         actors: arr(c['actors']).map(obj).filter((a) => typeof a['sprite'] === 'string').map((a) => ({
@@ -82,6 +109,11 @@ function parseVariants(raw: unknown, slot: CineSlot, bit0: number): CineVariant[
         ...(typeof c['sfx'] === 'string' ? { sfx: c['sfx'] } : {}),
         ...(typeof c['volume'] === 'number' ? { volume: Math.min(MAX_VOLUME, Math.max(0, c['volume'])) } : {}),
         ...(typeof c['prop'] === 'string' ? { prop: c['prop'] } : {}),
+        ...(TONES.includes(c['tone'] as string) ? { tone: c['tone'] as CineTone } : {}),
+        ...(PFX.includes(c['propFx'] as string) ? { propFx: c['propFx'] as CinePropFx } : {}),
+        ...(Array.isArray(c['marks']) ? { marks: arr(c['marks']).map(obj).filter((m) => typeof m['f'] === 'string').map((m) => ({
+          f: m['f'] as string, on: Math.max(0, Math.floor(num(m['on'], 0))), at: Math.max(0, num(m['at'], 0)), hz: Math.min(MAX_MARK_HZ, Math.max(0, num(m['hz'], 0))),
+        })) } : {}),
       };
     }).sort((a, b) => a.atSec - b.atSec),
   }));
@@ -99,6 +131,7 @@ export function cinematicsOf(tables: Tables): CineDef | null {
     const fat = obj(raw['fatigue']);
     const intro = parseVariants(raw['intro'], 'intro', 0);
     const sd = fat['settingDefault'];
+    const gb = obj(raw['goalBoard']), gs = obj(gb['shortSec']);
     parsed.set(raw, {
       enabled: raw['enabled'] === true,
       ignoreFirstSec: num(obj(raw['skip'])['ignoreFirstSec'], 0.2),
@@ -109,6 +142,7 @@ export function cinematicsOf(tables: Tables): CineDef | null {
       seedFormat: str(obj(raw['pick'])['seedFormat'], 'cine-{slot}-{day}'),
       intro,
       outro: parseVariants(raw['outro'], 'outro', intro.length),
+      boardSec: gb['enabled'] === true ? { intro: num(gs['intro'], 1.4), outro: num(gs['outro'], 1.5), off: num(gb['offSec'], OFF_SEC) } : null,
     });
   }
   const d = parsed.get(raw)!;
@@ -169,14 +203,30 @@ export function playModeFor(setting: CineSetting, seen: boolean, replayIntro: bo
   return 'full';
 }
 
-/** 재생할 컷 목록과 길이(초). short = 마지막 card 컷만 shortSec, off = card 글자만 OFF_SEC */
+/**
+ * 재생할 컷 목록과 길이(초).
+ * - v2: short = 마지막 card 컷만 shortSec, off = card 글자만 OFF_SEC
+ * - v3(goalBoard 켬, T-343): card 컷 = 보드 판(board 'card'). short = still 컷 1장(장면 그대로, 대사·효과음 없음, 카메라 이동 없음, lineKey = card 문구 = 보드 머리) + 보드 겹침(board 'over'),
+ *   길이 goalBoard.shortSec[slot]. still이 없으면 card 보드만. off = 보드만 offSec(board 'off')
+ */
 export function cutsFor(def: CineDef, v: CineVariant, mode: CinePlayMode): { cuts: CineCut[]; sec: number } {
   const card = [...v.cuts].reverse().find((c) => c.scene === 'card') ?? v.cuts[v.cuts.length - 1];
+  const bs = def.boardSec;
   if (mode === 'full') {
     const end = Math.max(v.fullSec, ...v.cuts.map((c) => c.atSec + c.durSec));
-    return { cuts: v.cuts.slice(), sec: end };
+    return { cuts: bs ? v.cuts.map((c) => (c === card ? { ...c, board: 'card' as const } : c)) : v.cuts.slice(), sec: end };
   }
   if (!card) return { cuts: [], sec: 0 };
+  if (bs) {
+    const sec = mode === 'off' ? bs.off : bs[v.slot];
+    const st = mode === 'short' && v.still !== undefined ? v.cuts[v.still] : undefined;
+    if (st && st.scene !== 'card') {
+      const { sfx, volume, lineKey, camera, ...rest } = st;
+      void sfx; void volume; void lineKey;
+      return { cuts: [{ ...rest, ...(camera ? { camera: { focus: camera.focus, ...(camera.zoom !== undefined ? { zoom: camera.zoom } : {}) } } : {}), ...(card.lineKey ? { lineKey: card.lineKey } : {}), atSec: 0, durSec: sec, board: 'over' }], sec };
+    }
+    return { cuts: [{ atSec: 0, durSec: sec, scene: 'card', actors: [], ...(card.lineKey ? { lineKey: card.lineKey } : {}), board: mode === 'off' ? 'off' : 'card' }], sec };
+  }
   const sec = mode === 'short' ? def.shortSec : OFF_SEC;
   const { sfx, volume, camera, prop, ...rest } = card;
   void camera; void prop;

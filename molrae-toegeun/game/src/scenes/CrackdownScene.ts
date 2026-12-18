@@ -32,7 +32,9 @@ import { UiButton } from '../ui/button';
 import { Deck } from '../ui/dpad';
 import { addPixelText, fitPanel, placeText, setPixelText, setWrap, type UIText } from '../ui/pixelText';
 import type { CinePlayer, CineHost } from './cinePlayer';
-import { cineOn, startCine } from './cineFlow';
+import { cineOn, goalMarks, goalsToday, logGoals, startCine } from './cineFlow';
+import { drawGoalRow, GOAL_ROW, goalRowInPanel } from './goalRow';
+import { goalBoardOf, type GoalResult } from '../content/goals';
 import { SceneKey } from './keys';
 import type { PrepSceneData } from './PrepScene';
 import type { StageSelectData } from './StageSelectScene';
@@ -70,6 +72,8 @@ export class CrackdownScene extends Phaser.Scene {
   private workT!: UIText;
   private banner!: UIText;
   private bannerBg!: Phaser.GameObjects.Rectangle;
+  private bannerRow: Phaser.GameObjects.GameObject[] = [];
+  private showBannerRow(on: boolean): void { for (const o of this.bannerRow) (o as unknown as { setVisible(v: boolean): void }).setVisible(on); }
   private pBubble!: UIText;
   private pBubbleBg!: Phaser.GameObjects.Rectangle;
   private pSay = 0;
@@ -153,6 +157,9 @@ export class CrackdownScene extends Phaser.Scene {
     setPixelText(this.banner, lines.join('\n'));
     placeText(this.banner, LOGICAL_WIDTH / 2, LOGICAL_HEIGHT * 0.42, 0.5, 0.5);
     fitPanel(this.bannerBg, this.banner, 10, 7);
+    // T-343 배너 아래 목표 아이콘 줄
+    const gl = (goalBoardOf(getDataTables())?.bannerRow ?? false) !== false ? goalsToday(this.content) : null;
+    this.bannerRow = gl && gl.lines.length ? drawGoalRow(this, LOGICAL_WIDTH / 2, this.bannerBg.y + this.bannerBg.height + 14, gl, 11000, null, true) : [];
 
     this.input.on(Phaser.Input.Events.POINTER_DOWN, this.onDown, this);
     this.input.on(Phaser.Input.Events.POINTER_MOVE, this.onMove, this);
@@ -179,7 +186,7 @@ export class CrackdownScene extends Phaser.Scene {
     this.cine = null;
     if (cineOn()) {
       this.cine = 'wait';
-      void startCine('intro', this.day, this.cineHost('intro'), () => { this.cine = null; this.player.setVisible(true); })
+      void startCine('intro', this.day, this.cineHost('intro'), () => { this.cine = null; this.player.setVisible(true); }, undefined, this.content)
         .then((p) => { if (p && p.active) this.cine = p; else if ((this.cine as unknown) === 'wait') this.cine = null; });
     }
     this.sync(0);
@@ -272,7 +279,7 @@ export class CrackdownScene extends Phaser.Scene {
     const cp = this.cine;
     if (cp && cp !== 'wait') { cp.update(dt); this.player.setVisible(cp.active ? !cp.floorScene : true); }
     // 인트로 배너는 연출이 끝난 뒤(판 시작 전)에만
-    if (this.sim.phase === 'intro') { const bv = this.cine === null; this.banner.setVisible(bv); this.bannerBg.setVisible(bv); }
+    if (this.sim.phase === 'intro') { const bv = this.cine === null; this.banner.setVisible(bv); this.bannerBg.setVisible(bv); this.showBannerRow(bv); }
   }
 
   private say(v: { bubble: UIText; bubbleBg: Phaser.GameObjects.Rectangle }, key: string | null, sec: number, setLeft: (s: number) => void): void {
@@ -287,7 +294,7 @@ export class CrackdownScene extends Phaser.Scene {
     const vOf = (id: string) => this.views[this.sim.members.findIndex((m) => m.id === id)];
     const sfx = (k: string, vol = 1) => { if (audio.knows(k)) audio.sfx(k, vol); };
     switch (e.type) {
-      case 'phase': if (e.phase === 'day') { this.banner.setVisible(false); this.bannerBg.setVisible(false); } break;
+      case 'phase': if (e.phase === 'day') { this.banner.setVisible(false); this.bannerBg.setVisible(false); this.showBannerRow(false); } break;
       case 'tell': {
         const v = vOf(e.member); const act = this.sim.content.def.acts.find((a) => a.id === e.act);
         if (v && act) this.say(v, act.tellKey, Math.max(0.6, act.tellSec + 0.3), (s) => { v.sayLeft = s; });
@@ -432,7 +439,7 @@ export class CrackdownScene extends Phaser.Scene {
     if (cineOn()) {
       this.cine = 'wait';
       await new Promise<void>((res) => {
-        void startCine('outro', this.day, this.cineHost('outro'), () => { this.cine = null; this.player.setVisible(true); res(); }, { outcome: r.stars >= 1 ? 'leave' : 'overtime', stars: r.stars, caughtBy: null })
+        void startCine('outro', this.day, this.cineHost('outro'), () => { this.cine = null; this.player.setVisible(true); res(); }, { outcome: r.stars >= 1 ? 'leave' : 'overtime', stars: r.stars, caughtBy: null, crackWork: r.work, allTogether: r.allTogether }, this.content, this.goalRes())
           .then((p) => { if (p && p.active) this.cine = p; });
       });
     }
@@ -479,6 +486,12 @@ export class CrackdownScene extends Phaser.Scene {
     return b;
   }
 
+  /** T-343 목표 판정 재료(마감 날: 팀 업무 게이지·함께 마감) */
+  private goalRes(): GoalResult {
+    const r = this.sim.result!;
+    return { outcome: r.stars >= 1 ? 'leave' : 'overtime', work: r.work, quota: 0, missionsDone: 0, missionsRequired: 0, caughtBy: null, crackWork: r.work, allTogether: r.allTogether };
+  }
+
   private async showResult(): Promise<void> {
     const r = this.sim.result!;
     const str = getStrings();
@@ -508,17 +521,25 @@ export class CrackdownScene extends Phaser.Scene {
     const ui = this.sim.content.def.ui;
     const sk = typeof ui['scoreLabelKey'] === 'string' ? ui['scoreLabelKey'] : 'crack.score_label';
     const wl = this.sim.content.def.work.labelKey;
+    const g = (goalBoardOf(getDataTables())?.resultRow ?? false) !== false ? goalsToday(this.content) : null;
+    const gm = g && g.lines.length ? goalMarks(g, this.goalRes()) : null;
+    if (g) logGoals('result', g, this.goalRes());
     const lines = [
       // GameScene과 같은 fresh 경로: 리본 자리 한 줄 + '새 칭호!' 줄(이름은 리본에)
       titleName ? ' ' : '', titleName ? str.t('result.new_title') : '',
       str.has(r.titleKey) ? str.t(r.titleKey) : '',
+      gm ? GOAL_ROW : '',
       str.t('result.stars', { n: r.stars }),
       str.has(sk) ? str.t(sk, { n: r.score }) : '',
-      str.has(wl) ? `${str.t(wl)} ${Math.round(r.work * 100)}%` : '',
+      str.has(wl) && !gm ? `${str.t(wl)} ${Math.round(r.work * 100)}%` : '',
       V.flags.leaderboard ? (res.careerDelta > 0 ? (submitted ? str.t('lb.career_up', { n: res.careerDelta }) : str.t('lb.career_score', { n: res.progress.careerScore.toLocaleString('ko-KR') })) : str.t('lb.career_same', { n: res.progress.bestRankedSlack[String(this.day)] ?? 0 })) : '',
       res.promotedTo ? str.t('result.promotion_ready') : res.promoWaitStars ? str.t('result.promotion_short', { n: res.promoWaitStars }) : '',
     ].filter((x) => x !== '');
     const { bg: panelBg, bottom } = this.panel(lines.join('\n'), LOGICAL_HEIGHT * 0.3);
+    if (g && gm) {
+      // T-343 목표 줄(팀 업무·함께 마감)
+      this.ovObjects.push(...goalRowInPanel(this, this.ovObjects[this.ovObjects.length - 1] as UIText, lines, g, OV + 1, { done: gm.done, mark: gm.mark ? str.t(`goal.mark.${gm.mark}`) : null, caught: gm.mark === 'caught' }));
+    }
     if (titleName) this.titleRibbon(titleName, panelBg);
     const sal = addPixelText(this, 0, 0, str.t('result.salary', { n: this.salary }), { role: 'body', color: color('outline') }).setScrollFactor(0).setDepth(OV + 1);
     placeText(sal, LOGICAL_WIDTH / 2, bottom + 10, 0.5, 0.5);

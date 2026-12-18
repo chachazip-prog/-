@@ -211,6 +211,40 @@ const DATA_DIR = fileURLToPath(new URL('./data/', import.meta.url)).replace(/\\/
  * 번들에서 뺀다(약 37KB). 원본 데이터(기획 소유)는 그대로이고, 런타임은 원래 이 키들을 읽지 않는다.
  * 개발 서버에도 같이 적용해 개발·빌드 동작을 같게 둔다.
  */
+/**
+ * T-343: cinematics.json 빌드 축소(동작 불변). 파서 기본값과 같은 값만 뺀다(src/content/cinematics.ts parseVariants):
+ * atSec = 앞 컷 durSec 누적과 같을 때, fullSec = 컷 길이 합과 같을 때, scene 'card'·durSec 1·anim 'idle_down'·group = id(모두 파서 기본값).
+ * 런타임 미사용 skip.tapAnywhere·pick.hash·goalBoard.noReward(검사기 전용)도 뺀다. 원본 데이터는 그대로
+ */
+function slimCinematics(data: Record<string, unknown>): void {
+  type C = Record<string, unknown> & { durSec?: number; actors?: Record<string, unknown>[] };
+  const eq = (a: number, b: number) => Math.abs(a - b) < 1e-6;
+  for (const slot of ['intro', 'outro']) {
+    for (const v of (data[slot] ?? []) as (Record<string, unknown> & { cuts?: C[] })[]) {
+      const cuts = v.cuts ?? [];
+      let acc = 0;
+      const atOk = cuts.every((c) => { const ok = typeof c['atSec'] === 'number' && eq(c['atSec'] as number, acc); acc += Math.max(0, c.durSec ?? 1); return ok; });
+      if (atOk) for (const c of cuts) delete c['atSec'];
+      if (typeof v['fullSec'] === 'number' && eq(v['fullSec'] as number, acc)) delete v['fullSec'];
+      if (v['group'] === v['id']) delete v['group'];
+      for (const c of cuts) {
+        if (c['scene'] === 'card') delete c['scene'];
+        if (c.durSec === 1) delete c['durSec'];
+        for (const a of c.actors ?? []) if (a['anim'] === 'idle_down') delete a['anim'];
+      }
+    }
+  }
+  // 파서 기본값과 같은 설정값(cinematicsOf·goalBoardOf·goals 기본값)
+  const dropIf = (o: unknown, k: string, v: unknown) => { const r = o as Record<string, unknown> | undefined; if (r && r[k] === v) delete r[k]; };
+  const gb = data['goalBoard'] as Record<string, unknown> | undefined;
+  dropIf(data['skip'], 'ignoreFirstSec', 0.2); dropIf(data['fatigue'], 'shortSec', 1.2); dropIf(data['fatigue'], 'noRepeatPrevDay', true); dropIf(data['fatigue'], 'settingDefault', 'full');
+  dropIf(data['pick'], 'seedFormat', 'cine-{slot}-{day}'); dropIf(gb, 'maxGoals', 3); dropIf(gb, 'offSec', 0.8);
+  dropIf(gb?.['timing'], 'popStepSec', 0.1); dropIf(gb?.['timing'], 'stampStepSec', 0.12); dropIf(gb?.['shortSec'], 'intro', 1.4); dropIf(gb?.['shortSec'], 'outro', 1.5);
+  delete (data['skip'] as Record<string, unknown> | undefined)?.['tapAnywhere'];
+  delete (data['pick'] as Record<string, unknown> | undefined)?.['hash'];
+  delete (data['goalBoard'] as Record<string, unknown> | undefined)?.['noReward'];
+}
+
 function stripDataMemos(): Plugin {
   const strip = (v: unknown): unknown => {
     if (Array.isArray(v)) return v.map(strip);
@@ -253,6 +287,15 @@ function stripDataMemos(): Plugin {
       if (STRINGS_SOURCES.includes(name)) delete data['stringsKo'];
       // T-340: moments의 QA 기준표(targets)·새 효과음 메모(newSfx)는 런타임 미사용(사양 §8·§9 참고용)
       if (name === 'moments.json') { delete data['targets']; delete data['newSfx']; }
+      if (name === 'cinematics.json') slimCinematics(data);
+      // T-343: 코드가 읽지 않는 설명 문장·QA 참고값(경로 확인: src 전체에서 키 이름 참조 0, 해시 대상 아님)
+      if (name === 'rules.json') { const t = (data['talk'] ?? {}) as Record<string, unknown>; delete t['catchRadiusRule']; delete t['releaseSecRule']; for (const st of ((data['threat'] as { stages?: Record<string, unknown>[] } | undefined)?.stages ?? [])) delete st['offScreen']; }
+      if (name === 'maps.json') for (const m of ((data['maps'] ?? []) as (Record<string, unknown> & { playerRoutes?: Record<string, unknown>[] })[])) { delete m['measuredPathsTiles']; for (const r of m.playerRoutes ?? []) delete r['risk']; }
+      if (name === 'rules.json') { const vc = (data['visualCues'] ?? {}) as Record<string, Record<string, unknown>>; delete vc['dangerBorder']?.['byStage']; delete vc['missionChipDone']; delete ((data['characters'] as Record<string, Record<string, unknown>> | undefined)?.['casting'])?.['balance']; }
+      if (name === 'npcs.json') for (const n of ((data['npcs'] ?? []) as Record<string, unknown>[])) delete n['inspection'];
+      if (name === 'interrupts.json') for (const it of ((data['interrupts'] ?? []) as { effect?: { facilityStop?: { scheduleGuard?: Record<string, unknown> } } }[])) delete it.effect?.facilityStop?.scheduleGuard?.['latestAtSec'];
+      if (name === 'live.json') delete (data['friendSnitch'] as Record<string, unknown> | undefined)?.['qaTargets'];
+      if (name === 'days.json') { const g = (data['generator'] ?? {}) as Record<string, Record<string, unknown>>; for (const k of ['rankFormula', 'difficultyT']) delete g[k]; delete g['dayInterrupts']?.['hrAttendance']; delete g['leaveInterrupts']?.['exitHook']; delete g['promotion']?.['ifShort']; delete g['promotion']?.['dayUnlock']; }
       if (name === 'strings.ko.json') {
         const base = (data['strings'] ?? {}) as Record<string, unknown>;
         data['strings'] = { ...pendingStrings(), ...base };

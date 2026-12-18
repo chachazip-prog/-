@@ -13,7 +13,9 @@ import type { CineCut, CineScene } from '../content/cinematics';
 import { MAX_VOLUME, MAX_ZOOM } from '../content/cinematics';
 import { color } from '../render/palette';
 import { ATLAS_KEY } from '../render/sprites';
-import { addPixelText, fitPanel, placeText, setWrap, type UIText } from '../ui/pixelText';
+import { reduceFxNow } from '../state/fxSettings';
+import { goalIcon } from './goalRow';
+import { addPixelText, fitPanel, placeText, setWrap, textBox, type UIText } from '../ui/pixelText';
 
 const TILE = 16;
 const DEPTH = 12500;
@@ -28,13 +30,35 @@ export interface CineHost {
   text(key: string, card: boolean): string;
   /** 거리·교통 장면 하늘 색 역할(팔레트) */
   readonly sky: string;
+  /** T-343 목표 보드(없으면 card = 글자 카드) */
+  readonly board?: BoardView | null;
 }
+
+/** T-343 보드 내용(cineFlow가 목표 모듈 결과로 만듦). done null = 인트로(체크 없음) */
+export interface BoardView {
+  readonly title: string;
+  readonly lines: readonly { readonly icons: readonly string[]; readonly text: string; readonly done: boolean | null }[];
+  readonly stamp: { readonly sprite: string; readonly text: string; readonly mark: string | null; readonly caught: boolean } | null;
+  readonly popStepSec: number;
+  readonly stampStepSec: number;
+}
+
+type Obj = Phaser.GameObjects.GameObject & { x: number; y: number; visible: boolean; setScale(s: number): unknown; setAlpha(a: number): unknown; setVisible(v: boolean): unknown };
+interface BoardRow { objs: { o: Obj; x: number; y: number }[]; cx: number; cy: number; text: UIText | null; boxX: number; boxY: number; done: boolean | null; stamped: boolean; check?: Phaser.GameObjects.Image }
+interface BoardLive { rows: BoardRow[]; stampRow: BoardRow | null; mark: UIText | null; result: boolean; instant: boolean; g: Phaser.GameObjects.Graphics; sounded: number }
 
 interface Live {
   objs: Phaser.GameObjects.GameObject[];
   actors: { sp: Phaser.GameObjects.Sprite; from: [number, number]; to: [number, number] | null; base: { x: number; y: number }; screen: boolean }[];
   cut: CineCut;
+  prop?: { o: Phaser.GameObjects.Image; x: number; y: number };
+  marks: { o: Phaser.GameObjects.Sprite; on: number; at: number; hz: number; big: boolean }[];
+  board?: BoardLive;
 }
+
+/** 색조: 거리·교통 하늘 / 층 덮개(사양 §4-1, 밤 ≤ 0.3) */
+const SKY: Readonly<Record<string, string>> = { day: 'cool', sunset: 'point2', night: 'dark' };
+const SETCOL = (t: UIText, c: number): void => { if (t instanceof Phaser.GameObjects.BitmapText) t.setTint(c); else t.setColor(`#${c.toString(16).padStart(6, '0')}`); };
 
 export class CinePlayer {
   private t = 0;
@@ -98,25 +122,31 @@ export class CinePlayer {
   private build(cut: CineCut): void {
     const s = this.host.scene;
     this.clear();
-    const live: Live = { objs: [], actors: [], cut };
+    const live: Live = { objs: [], actors: [], cut, marks: [] };
+    const rd = reduceFxNow();
     this.live = live;
     const W = LOGICAL_WIDTH, H = LOGICAL_HEIGHT;
     const floor = cut.scene === 'floor_lobby' || cut.scene === 'floor_seat';
     const groundY = Math.round(H * 0.5);
     if (cut.scene === 'street' || cut.scene === 'transit') {
       const g = s.add.graphics().setScrollFactor(0).setDepth(DEPTH);
-      g.fillStyle(color(this.host.sky), 1).fillRect(0, 0, W, H);
+      g.fillStyle(color(cut.tone ? SKY[cut.tone]! : this.host.sky), 1).fillRect(0, 0, W, H);
       g.fillStyle(color(cut.scene === 'street' ? 'wall_sh' : 'floor'), 1).fillRect(0, groundY - 4, W, H - groundY + 4);
       live.objs.push(g);
       if (cut.scene === 'street' && this.has('cine/bg_street')) live.objs.push(s.add.image(W / 2, groundY + 6, ATLAS_KEY, 'cine/bg_street').setOrigin(0.5, 78 / 96).setScrollFactor(0).setDepth(DEPTH + 1));
       if (cut.prop) {
         const k = this.has(`cine/bg_transit/${cut.prop}`) ? `cine/bg_transit/${cut.prop}` : this.has(`cine/prop/${cut.prop}`) ? `cine/prop/${cut.prop}` : null;
-        if (k) live.objs.push(s.add.image(W / 2 + TILE, groundY, ATLAS_KEY, k).setOrigin(0.5, 1).setScrollFactor(0).setDepth(DEPTH + 2));
+        if (k) { const o = s.add.image(W / 2 + TILE, groundY, ATLAS_KEY, k).setOrigin(0.5, 1).setScrollFactor(0).setDepth(DEPTH + 2); live.objs.push(o); live.prop = { o, x: o.x, y: o.y }; }
       }
     } else if (floor && cut.prop) {
-      const k = this.has(`cine/prop/${cut.prop}`) ? `cine/prop/${cut.prop}` : null;
+      const k = [`cine/prop/${cut.prop}`, `prop/${cut.prop}`].find((x) => this.has(x));
       const f = this.host.focusPx(cut.camera?.focus ?? 'player');
-      if (k && f) live.objs.push(s.add.image(f.x, f.y - 4, ATLAS_KEY, k).setOrigin(0.5, 1).setDepth(f.y + 1));
+      if (k && f) { const o = s.add.image(f.x, f.y - 4, ATLAS_KEY, k).setOrigin(0.5, 1).setDepth(f.y + 1); live.objs.push(o); live.prop = { o, x: o.x, y: o.y }; }
+    }
+    // 층 색조 덮개(노을 주황 0.15, 밤 남색 0.3 · 효과 줄이기 0.15)
+    if (floor && cut.tone && cut.tone !== 'day') {
+      const night = cut.tone === 'night';
+      live.objs.push(s.add.rectangle(0, 0, W, H, color(night ? 'outline' : 'wood'), night ? (rd ? 0.15 : 0.3) : 0.15).setOrigin(0, 0).setScrollFactor(0).setDepth(DEPTH - 3));
     }
     // 카메라(floor만): 초점·확대, panSec이면 이전 위치에서 천천히
     if (floor) {
@@ -128,7 +158,7 @@ export class CinePlayer {
         this.camTo = { x: f.x, y: f.y - TILE };
         this.camAt = this.t;
         this.camPan = cut.camera?.panSec ?? 0;
-        this.zoom = Math.min(MAX_ZOOM, Math.max(1, cut.camera?.zoom ?? 1));
+        this.zoom = rd ? 1 : Math.min(MAX_ZOOM, Math.max(1, cut.camera?.zoom ?? 1));
       }
     } else this.zoom = 1;
     // 인물
@@ -142,8 +172,27 @@ export class CinePlayer {
       else { base = { x: W / 2, y: groundY }; sp.setScrollFactor(0); }
       live.actors.push({ sp, from: [a.from[0], a.from[1]], to: a.to ? [a.to[0], a.to[1]] : null, base, screen: !floor });
     }
+    // 머리 위 표시(기존 프레임·애니). 깜빡임 ≤ 2Hz, 효과 줄이기 = 고정
+    for (const m of cut.marks ?? []) {
+      const a = live.actors[m.on];
+      const fr = [m.f, `${m.f}_0`].find((x) => this.has(x));
+      if (!a || !fr) continue;
+      const o = s.add.sprite(0, 0, ATLAS_KEY, fr).setVisible(false);
+      if (a.screen) o.setScrollFactor(0);
+      if (!rd && s.anims.exists(m.f)) o.play(m.f);
+      const big = o.height > 24;
+      o.setOrigin(0.5, big ? 0.5 : 1);
+      live.marks.push({ o, on: m.on, at: m.at, hz: rd ? 0 : m.hz, big });
+      live.objs.push(o);
+    }
     // 대사(화면 아래) / 카드(가운데)
     const card = cut.scene === 'card';
+    if (cut.board) {
+      if (cut.board !== 'over') live.objs.push(s.add.rectangle(0, 0, W, H, 0xffffff, 0.7).setOrigin(0, 0).setScrollFactor(0).setDepth(DEPTH + 5));
+      this.buildBoard(live, cut.lineKey ? this.host.text(cut.lineKey, true) : '', cut.board === 'over' ? H * 0.7 : H * 0.42, cut.board === 'off');
+      if (cut.sfx && audio.knows(cut.sfx)) audio.sfx(cut.sfx, Math.min(MAX_VOLUME, cut.volume ?? 0.5));
+      return;
+    }
     const text = cut.lineKey ? this.host.text(cut.lineKey, card) : '';
     if (card) {
       const veil = s.add.rectangle(0, 0, W, H, 0xffffff, 0.7).setOrigin(0, 0).setScrollFactor(0).setDepth(DEPTH + 5);
@@ -193,7 +242,110 @@ export class CinePlayer {
       const x = Math.round(a.base.x + tx * TILE), y = Math.round(a.base.y + ty * TILE);
       a.sp.setPosition(x, y).setDepth(a.screen ? DEPTH + 3 + y / 1000 : y + 0.5);
     }
+    const tc = this.t - cut.atSec, rd = reduceFxNow();
+    const pr = live.prop;
+    if (pr && cut.propFx) {
+      let dx = 0, dy = 0;
+      if (!rd) {
+        if (cut.propFx === 'drop') dy = -Math.round(6 * (1 - Math.min(1, tc / 0.15)));
+        else if (cut.propFx === 'bob') dy = Math.floor(tc * 4) % 2 ? -1 : 0;
+        else dx = Math.round((W / 2 + TILE) * (1 - Math.min(1, tc / 0.4)));
+      }
+      pr.o.setPosition(pr.x + dx, pr.y + dy);
+    }
+    for (const m of live.marks) {
+      const a = live.actors[m.on]!.sp;
+      const on = tc >= m.at && (m.hz <= 0 || Math.floor((tc - m.at) * m.hz * 2) % 2 === 0);
+      m.o.setVisible(on).setPosition(a.x, m.big ? a.y - 10 : a.y - a.height - 1).setDepth(a.depth + 0.01);
+    }
+    if (live.board) this.boardFrame(live.board, tc);
   }
+
+  // ── T-343 목표 보드(사양 §3-3): 흰 판 + 집게, 머리 글자, 아이콘 줄, 체크 칸, 도장 ──
+
+  private buildBoard(live: Live, head: string, cy0: number, instant: boolean): void {
+    const s = this.host.scene, W = LOGICAL_WIDTH, D = DEPTH + 8, bv = this.host.board, lines = bv?.lines ?? [], st = bv?.stamp;
+    const txt = (t: string, role: 'body' | 'label' = 'label', c = 'outline'): UIText => {
+      const o = addPixelText(s, 0, 0, t || ' ', { role, color: color(c), align: 'center', lineSpacing: 3 }).setScrollFactor(0).setDepth(D + 1);
+      live.objs.push(o);
+      return o;
+    };
+    const hd = txt(head, 'body');
+    setWrap(hd, W - 28);
+    const tt = bv?.title && lines.length ? txt(bv.title, 'label', 'dark') : null;
+    const rt = lines.map((l) => txt(l.text));
+    const stT = st ? txt(st.text) : null;
+    const box = (t: UIText | null) => (t ? textBox(t) : { w: 0, h: -5 });
+    const bw = Math.min(W - 12, Math.max(120, box(hd).w + 16, ...rt.map((t) => box(t).w + 46), box(stT).w + 40));
+    const n = lines.length, bh = 14 + box(hd).h + box(tt).h + 5 + (n ? n * 15 + 1 : 0) + (st ? 25 : 0);
+    const x0 = Math.round((W - bw) / 2), y0 = Math.round(Math.min(LOGICAL_HEIGHT - 2 - bh, Math.max(HUD_TOP_PX + 4, cy0 - bh / 2)));
+    const g = s.add.graphics().setScrollFactor(0).setDepth(D), g2 = s.add.graphics().setScrollFactor(0).setDepth(D + 2);
+    g.fillStyle(0xffffff, 1).fillRect(x0, y0, bw, bh).lineStyle(1, color('outline'), 1).strokeRect(x0 + 0.5, y0 + 0.5, bw - 1, bh - 1)
+      .fillStyle(color('dark'), 1).fillRect(W / 2 - 3, y0 - 2, 6, 3);
+    live.objs.push(g, g2);
+    placeText(hd, W / 2, y0 + 7, 0.5, 0);
+    let y = y0 + 7 + box(hd).h + 5;
+    if (tt) { placeText(tt, x0 + 8, y, 0, 0); y += box(tt).h + 4; }
+    const row = (objs: Obj[], cy: number, done: boolean | null, text: UIText | null): BoardRow => ({ objs: objs.map((o) => ({ o, x: o.x, y: o.y })), cx: W / 2, cy, text, boxX: x0 + bw - 16, boxY: cy - 4, done, stamped: false });
+    const rows = lines.map((l, i) => {
+      const cy = y + 6, ic = l.icons.find((f) => this.has(f)), t = rt[i]!;
+      y += 15;
+      placeText(t, x0 + 24, cy, 0, 0.5);
+      const r = row([...(ic ? [goalIcon(s, x0 + 14, cy, ic, D + 1)] : []), t] as Obj[], cy, l.done, t);
+      live.objs.push(...r.objs.map((e) => e.o));
+      if (l.done && this.has('ui/item_check')) live.objs.push(r.check = s.add.image(r.boxX, r.boxY, ATLAS_KEY, 'ui/item_check').setOrigin(0, 0).setScrollFactor(0).setDepth(D + 3).setVisible(false));
+      return r;
+    });
+    let stampRow: BoardRow | null = null, mark: UIText | null = null;
+    if (st && stT) {
+      // 오늘의 변수 도장: 지름 20px 원 + 인물 첫 프레임(머리 쪽) + 문구, 결과 = 무사 통과/딱 걸림(빨강 없음)
+      const cx = x0 + 18, cy = y + 12;
+      const c = s.add.graphics().setScrollFactor(0).setDepth(D + 1).setPosition(cx, cy);
+      c.fillStyle(color('light'), 1).fillCircle(0, 0, 10).lineStyle(1, color('outline'), 1).strokeCircle(0, 0, 9.5);
+      const sp = s.add.sprite(cx, cy + 9, ATLAS_KEY, this.frameFor(this.host.spriteKey(st.sprite), 'idle_down')).setOrigin(0.5, 1).setScrollFactor(0).setDepth(D + 2);
+      sp.setCrop(0, 0, sp.width, 17);
+      placeText(stT, cx + 14, cy, 0, 0.5);
+      live.objs.push(c, sp);
+      stampRow = row([c, sp, stT] as Obj[], cy, null, null);
+      if (st.mark) { mark = txt(st.mark, 'label', st.caught ? 'dark' : 'green_sh'); placeText(mark, x0 + bw - 8, cy, 1, 0.5); }
+    }
+    live.board = { rows, stampRow, mark, result: lines.some((l) => l.done !== null), instant, g: g2, sounded: 0 };
+    this.boardFrame(live.board, 0);
+  }
+
+  /** 인트로 = 줄마다 팝(1.3→1.0배 0.1초, 효과 줄이기 = 0.1초 페이드) + 마지막 줄 sfx_pop. 결과 = 0.3초부터 체크 찍기(효과 줄이기 = 한꺼번에) */
+  private boardFrame(b: BoardLive, tb: number): void {
+    const rd = reduceFxNow(), bv = this.host.board, step = bv?.popStepSec ?? 0.1, ss = rd ? 0 : bv?.stampStepSec ?? 0.12;
+    const pop = (r: BoardRow | null, at: number): void => {
+      if (!r) return;
+      const k = b.instant || b.result ? 1 : Math.min(1, Math.max(0, (tb - at) / 0.1)), sc = rd ? 1 : 1.3 - 0.3 * k;
+      for (const e of r.objs) {
+        e.o.setVisible(b.instant || b.result || tb >= at);
+        e.o.setScale(sc);
+        e.o.setAlpha(rd ? k : 1);
+        e.o.x = Math.round(r.cx + (e.x - r.cx) * sc); e.o.y = Math.round(r.cy + (e.y - r.cy) * sc);
+      }
+    };
+    b.rows.forEach((r, i) => pop(r, step * (i + 1)));
+    pop(b.stampRow, step * (b.rows.length + 1));
+    if (!b.result && !b.instant && !b.sounded && b.rows.length && tb >= step * b.rows.length) { b.sounded = 1; this.sfx('sfx_pop', 0.5); }
+    const g = b.g.clear();
+    b.rows.forEach((r, i) => {
+      const on = b.result && (b.instant || tb >= 0.3 + i * ss);
+      if (on && !r.stamped) {
+        r.stamped = true;
+        if (!b.instant) this.sfx('sfx_pop', 0.3);
+        if (r.text && !r.done) SETCOL(r.text, color('dark'));
+      }
+      if (r.stamped && !r.done) r.text?.setAlpha(0.6);
+      r.check?.setVisible(on);
+      if (!r.objs[0]!.o.visible || (on && r.check)) return;
+      g.fillStyle(color(on ? (r.done ? 'green' : 'light') : 'white'), 1).fillRect(r.boxX, r.boxY, 8, 8).lineStyle(1, color('mid'), 1).strokeRect(r.boxX + 0.5, r.boxY + 0.5, 7, 7);
+    });
+    b.mark?.setVisible(b.instant || tb >= 0.3 + b.rows.length * ss);
+  }
+
+  private sfx(k: string, v: number): void { if (audio.knows(k)) audio.sfx(k, Math.min(MAX_VOLUME, v)); }
 
   private finish(): void {
     if (this.done) return;
