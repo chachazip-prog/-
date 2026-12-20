@@ -1607,3 +1607,14 @@ powerSave: { enabled; fromDay; startClock: 'HH:MM'; fadeSec; dimAlpha; zonesByRa
 - 문구: `goal.*` 15키, `cine.out.caught_peer`·`cine.out.caught_other`.
 - 검사기(T-342 블록): 사양 §6 목록.
 - 검사기 소품 인식(T-348): street·transit 장면의 prop은 `cine/bg_{prop}` 프레임(예: home → cine/bg_home, T-344·T-347)도 인정. cinePlayer.ts의 배경 로드(`cine/bg_${cut.prop}`)와 동일 규칙. 데이터 변경 없음.
+
+## 33. 스테이지 진행 막대·판 길이 곡선 (T-352, REQ-047, days schemaVersion 2 유지, 2026-12-20)
+- 사양: `design/stage-progress-pacing-spec.md`. 새 블록은 모두 선택 필드이고 기본 꺼짐(꺼짐 = 지금과 완전히 같음).
+- 변경 내역(개발 합의 대상, 기존 필드 의미 변경 없음):
+  1. `days.pacing`(새 최상위): `enabled`(bool, 기본 false)·`dayPhaseSec{type: "piecewiseLinear", knots: [[일차, 초], ...], roundTo: 0.5|1, endlessSec}`·`earlyAssist`(설명만)·`authoredOverrides{"일차": {덮어쓸 필드}}`·`targets`(QA 수용 기준, 코드 무시).
+     - 켬: 생성 날 `ranks[].dayPhaseSec` 대신 곡선 값(knots 선형 보간 → roundTo 반올림, 마지막 knot 뒤 endlessSec). `ceoDayPhaseReductionSec`는 곡선 값에서 뺌.
+     - 켬: 수작업 날 `authoredDays[d]`에 `authoredOverrides[d]`를 얕게 덮어씀(배열 통째 교체). `_` 시작 키·`contentFromDay`(설명용) 무시. `day`·`rankId`·`weekday`·`seed` 덮어쓰기 금지.
+     - `missionsRequired` 0은 1일차만 허용(★2 = 칼퇴 + 할당량, 목표 보드 slack 줄은 기존 `omitIfZero`로 생략).
+  2. `days.stages.progressUi`(새): `enabled`(bool, 기본 false)·`segments: "ranks"`·`hud{style: "mini", widthPx, heightPx ≤ 4, showNumber}`·`title{style: "full", showNextRank, showMilestoneIcons}`·`introCard{show}`·`result{advanceAnim, advanceSec ≤ 1.0, stampSfx, onlyIfUnlockNext}`·`milestones{type: "rankPromotionOnly"}`.
+- 문구: `pace.day.3.title`, `pace.tut.coffee_optional`, `stage.bar_label`, `stage.next_rank`, `stage.next_rank_today`, `stage.advance`, `stage.advance_hold`, `stage.milestone_preview`, `stage.endless_lap`.
+- 검사기(T-352 블록): knots 일차 증가·근무 비감소·첫 값 ≥ 12·마지막·endlessSec ≤ ranks 최대, 생성 날 근무 ≥ 22·대표님 날 ≥ 19, 덮어쓰기 dayPhaseSec = 곡선 값, 1~15일 모두 존재, 필수 0은 1일차만, 가장 싼 필수 조합 + 할당량 ÷ fillPerSec ≤ 근무, 해금 ≤ 근무 − 6, 방해 atSec ≤ 근무 − 3, 스크립트 시각 ≤ 근무 − 2, 전조 ≥ 0.4, 게이트 보정 1~5일·scale 1~2.0·attempts ≤ maxAttempts, 1~5일 튜토리얼 집합 보존, titleKey 존재, expectedDurationSec 30~75, pacing·progressUi 보상·확률 필드 금지, progressUi HUD 높이·연출 길이·stampSfx 매니페스트·문구 글꼴.

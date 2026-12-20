@@ -3195,6 +3195,148 @@ else:
                 err(f"strings: 설정 문구 키 없음 '{k_ + sfx_}'")
     MOM_REPORT = f"긴장 순간 {'켬' if MOM_.get('enabled') else '끔'}(" + "·".join(n_ for n_, b_ in (("①시작", "start"), ("②성공", "win"), ("③들킴", "caught"), ("④흠칫", "spotted"), ("④벼랑", "brink"), ("④안도", "relief"), ("⑤말걸기", "talk")) if (MOM_.get(b_) or {}).get("enabled")) + f", 새 소리 {len(_ns)})"
 
+# ── T-352(REQ-047) 스테이지 진행 막대·판 길이 곡선 days.pacing·days.stages.progressUi ──
+PACE_REPORT = []
+PC_ = T["days"].get("pacing")
+PU_ = (T["days"].get("stages") or {}).get("progressUi")
+if PC_ is not None:
+    if not isinstance(PC_.get("enabled"), bool):
+        err("days.pacing.enabled: bool 필요(기본 false)")
+    dps_ = PC_.get("dayPhaseSec") or {}
+    kn_ = dps_.get("knots")
+    rt_ = dps_.get("roundTo", 0.5)
+    total_ = (T["days"].get("stages") or {}).get("careerTotalDays", 64)
+    ok_kn_ = (dps_.get("type") == "piecewiseLinear" and isinstance(kn_, list) and len(kn_) >= 2
+              and all(isinstance(k_, list) and len(k_) == 2 and all(isinstance(v_, (int, float)) and not isinstance(v_, bool) for v_ in k_) for k_ in kn_))
+    if not ok_kn_:
+        err("days.pacing.dayPhaseSec: type piecewiseLinear + knots [[일차, 초], ...] 2개 이상")
+    else:
+        if kn_[0][0] != 1 or kn_[-1][0] != total_:
+            err(f"days.pacing.knots: 첫 일차 1·마지막 일차 {total_}(careerTotalDays)")
+        if any(b_[0] <= a_[0] for a_, b_ in zip(kn_, kn_[1:])):
+            err("days.pacing.knots: 일차 엄격 증가")
+        if any(b_[1] < a_[1] for a_, b_ in zip(kn_, kn_[1:])):
+            err("days.pacing.knots: 근무 길이 감소 금지(REQ-047 '조금씩 늘림')")
+        if rt_ not in (0.5, 1, 1.0):
+            err("days.pacing.roundTo: 0.5 또는 1")
+        rk_max_ = max(r_["dayPhaseSec"] for r_ in T["ranks"]["ranks"])
+        if not (12 <= kn_[0][1]) or kn_[-1][1] > rk_max_ or dps_.get("endlessSec", 0) < kn_[-1][1] or dps_.get("endlessSec", 0) > rk_max_:
+            err(f"days.pacing: 첫 값 ≥ 12초, 마지막·endlessSec ≤ 지금 ranks 최대 {rk_max_}초(1판 최대 75초 가드), endlessSec ≥ 마지막 knot")
+
+        def pace_(d_):
+            if d_ > kn_[-1][0]:
+                return dps_.get("endlessSec")
+            for a_, b_ in zip(kn_, kn_[1:]):
+                if a_[0] <= d_ <= b_[0]:
+                    v_ = a_[1] + (b_[1] - a_[1]) * (d_ - a_[0]) / (b_[0] - a_[0])
+                    return round(v_ / rt_) * rt_
+            return kn_[0][1]
+        # 생성 날: 미션 해금 간격 floor((근무−22)/수) ≥ 0, 대표님 날 근무 ≥ 19초(지금 최소 과장 31−12)
+        for r_ in T["ranks"]["ranks"]:
+            lo_, hi_ = r_["dayRange"][0], (r_["dayRange"][1] or total_ + 1)
+            if lo_ < 16:
+                continue
+            mn_ = min(pace_(d_) for d_ in range(lo_, hi_ + 1))
+            if mn_ < 22:
+                err(f"days.pacing: {r_['id']} 생성 날 근무 {mn_}초 < 22(미션 해금 간격 음수)")
+            if r_.get("ceoDayPhaseReductionSec") and mn_ - r_["ceoDayPhaseReductionSec"] < 19:
+                err(f"days.pacing: {r_['id']} 대표님 날 근무 {mn_ - r_['ceoDayPhaseReductionSec']}초 < 19(순시 정지 12.5초 + 미션 여유)")
+        # 수작업 날 덮어쓰기
+        AO_ = PC_.get("authoredOverrides") or {}
+        AD_ = {a_["day"]: a_ for a_ in T["days"]["authoredDays"]}
+        WF_ = rules["work"]["fillPerSec"]
+        ranks_by_id_ = {r_["id"]: r_ for r_ in T["ranks"]["ranks"]}
+        MEXP_ = T["ranks"]["budgetModel"]["missionExpectedSec"]
+        gate_max_ = next((n_.get("gate", {}).get("maxAttempts", 3) for n_ in T["npcs"]["npcs"] if n_.get("id") == "security_guard"), 3)
+        tut_before_ = sorted(t_ for d_ in range(1, 6) for t_ in AD_[d_].get("tutorialIds", []))
+        tut_after_ = []
+        short_ = []
+        for k_, o_ in AO_.items():
+            if not k_.isdigit() or int(k_) not in AD_:
+                err(f"days.pacing.authoredOverrides.{k_}: 수작업 날 일차가 아님")
+                continue
+            d_ = int(k_)
+            for bad_ in ("day", "rankId", "weekday", "seed"):
+                if bad_ in o_:
+                    err(f"days.pacing.authoredOverrides.{d_}.{bad_}: 덮어쓰기 금지")
+            m_ = {**AD_[d_], **{x_: y_ for x_, y_ in o_.items() if not x_.startswith("_")}}
+            ph_ = m_["dayPhaseSec"]
+            if abs(ph_ - pace_(d_)) > 1e-6:
+                err(f"days.pacing.authoredOverrides.{d_}.dayPhaseSec {ph_} ≠ 곡선 {pace_(d_)}")
+            req_ = m_.get("missionsRequired", 1)
+            if req_ > len(m_["missions"]) or req_ < 0 or (req_ == 0 and d_ > 1):
+                err(f"days.pacing.authoredOverrides.{d_}: missionsRequired {req_}(0은 1일차만, ≤ 미션 수)")
+            for mm_ in m_["missions"]:
+                if mm_["eventId"] not in events:
+                    err(f"days.pacing.authoredOverrides.{d_}: 없는 이벤트 {mm_['eventId']}")
+                if not (0 <= mm_["unlockAtSec"] <= ph_ - 6):
+                    err(f"days.pacing.authoredOverrides.{d_}: {mm_['eventId']} 해금 {mm_['unlockAtSec']}초가 근무 {ph_}−6초 밖")
+            q_ = m_.get("workQuotaOverride", ranks_by_id_[m_["rankId"]]["workQuota"])
+            need_ = q_ / WF_
+            if req_ > 0:
+                cheap_ = sorted(mm_["unlockAtSec"] + MEXP_.get(mm_["eventId"], 15) for mm_ in m_["missions"])[req_ - 1]
+                need_ += cheap_
+            if need_ > ph_:
+                err(f"days.pacing.authoredOverrides.{d_}: 가장 싼 조합 필요 {need_:.1f}초 > 근무 {ph_}초")
+            short_.append(f"{d_}:{ph_}")
+            for x_ in m_.get("dayInterrupts", []):
+                if (x_.get("atSec") or 0) > ph_ - 3:
+                    err(f"days.pacing.authoredOverrides.{d_}: {x_['id']} atSec {x_['atSec']} > 근무−3")
+            for s_ in m_.get("scripted", []):
+                if (s_.get("atSec") or 0) > ph_ - 2 or (s_.get("fallbackAtSec") or 0) > ph_ - 2:
+                    err(f"days.pacing.authoredOverrides.{d_}: scripted {s_['type']} 시각이 근무 끝 2초 안")
+                if "tellSec" in s_ and s_["tellSec"] < 0.4:
+                    err(f"days.pacing.authoredOverrides.{d_}: 전조 {s_['tellSec']} < 0.4초")
+                if s_["type"] == "gate_window_scale" and not (1 <= s_.get("scale", 1) <= 2.0 and 1 <= s_.get("attempts", 1) <= gate_max_):
+                    err(f"days.pacing.authoredOverrides.{d_}: 게이트 보정 scale 1~2.0·attempts ≤ {gate_max_}")
+                if s_["type"] == "gate_window_scale" and d_ > 5 and s_.get("scale", 1) > 1:
+                    err(f"days.pacing.authoredOverrides.{d_}: 게이트 보정은 1~5일만")
+            if "titleKey" in o_ and o_["titleKey"] not in S:
+                err(f"days.pacing.authoredOverrides.{d_}.titleKey 없는 키 {o_['titleKey']}")
+            if d_ <= 5:
+                tut_after_ += m_.get("tutorialIds", [])
+            if not (30 <= m_.get("expectedDurationSec", 0) <= 75):
+                err(f"days.pacing.authoredOverrides.{d_}.expectedDurationSec 30~75초")
+        if AO_ and sorted(tut_after_) != tut_before_:
+            err("days.pacing.authoredOverrides: 1~5일 튜토리얼 집합이 원래와 다름(빠짐·중복)")
+        for d_ in range(1, 16):
+            if d_ in AD_ and str(d_) not in AO_:
+                err(f"days.pacing.authoredOverrides: {d_}일차 없음(1~15일 모두 곡선 값 필요)")
+        PACE_REPORT.append("근무 " + " ".join(f"{d_}:{pace_(d_)}" for d_ in (1, 2, 3, 4, 5, 6, 15, 16, 28, 41, 53, 64)) + f" · 엔드리스 {dps_.get('endlessSec')}")
+
+    def _no_reward_(o_, path_):
+        if isinstance(o_, dict):
+            for k2_, v2_ in o_.items():
+                if re.search(r"(reward|point|chance|prob|gacha|random)", k2_, re.I) and not k2_.startswith("_"):
+                    err(f"{path_}.{k2_}: 보상·확률 필드 금지(결과 연동 보상·확률형 금지)")
+                _no_reward_(v2_, f"{path_}.{k2_}")
+        elif isinstance(o_, list):
+            for i2_, v2_ in enumerate(o_):
+                _no_reward_(v2_, f"{path_}[{i2_}]")
+    _no_reward_({k_: v_ for k_, v_ in PC_.items() if k_ != "authoredOverrides"}, "days.pacing")
+    if PU_ is not None:
+        _no_reward_(PU_, "days.stages.progressUi")
+if PU_ is not None:
+    if not isinstance(PU_.get("enabled"), bool):
+        err("days.stages.progressUi.enabled: bool")
+    if (PU_.get("hud") or {}).get("heightPx", 0) > 4:
+        err("days.stages.progressUi.hud.heightPx ≤ 4(판 중 방해 금지)")
+    if (PU_.get("result") or {}).get("advanceSec", 0) > 1.0:
+        err("days.stages.progressUi.result.advanceSec ≤ 1.0초")
+    if (PU_.get("milestones") or {}).get("type") != "rankPromotionOnly":
+        err("days.stages.progressUi.milestones.type: rankPromotionOnly(기존 승진 외형만, 새 보상 금지)")
+    sfx_ = (PU_.get("result") or {}).get("stampSfx")
+    if sfx_ and sfx_ not in json.dumps(load_audio_manifest_ := json.load(open(os.path.join(ROOT, "..", "assets", "audio", "audio-manifest.json"), encoding="utf-8"))):
+        err(f"days.stages.progressUi.result.stampSfx {sfx_}: 오디오 매니페스트에 없음")
+    for k_ in ("stage.bar_label", "stage.next_rank", "stage.next_rank_today", "stage.advance", "stage.advance_hold", "stage.milestone_preview", "stage.endless_lap"):
+        if k_ not in S:
+            err(f"strings: {k_} 없음(T-352 진행 막대)")
+        elif not font_ok(S[k_]):
+            err(f"strings: {k_} 글꼴 밖 글자")
+    PACE_REPORT.append(f"진행 막대 {'켬' if PU_.get('enabled') else '끔'}")
+if PC_ is not None:
+    PACE_REPORT.insert(0, f"판 길이 곡선 {'켬' if PC_.get('enabled') else '끔'}")
+
 # ── T-259 출시 플래그(켬 상태 전제) + 등급 표시 ──
 LAUNCH_REPORT = []
 LAUNCH_REPORT.append(TEN_LAUNCH_)
@@ -3272,5 +3414,7 @@ for r_ in (globals().get("CIN_REPORT"), globals().get("SCN_REPORT")):
         print("T-311 " + r_)
 if globals().get("MOM_REPORT"):
     print("T-337 " + MOM_REPORT)
+if globals().get("PACE_REPORT"):
+    print("T-352 " + " · ".join(PACE_REPORT))
 print("OK" if not errors else f"{len(errors)} error(s)")
 sys.exit(1 if errors else 0)
