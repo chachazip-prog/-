@@ -1179,7 +1179,7 @@
     }
   },
   "pacing": {
-    "enabled": false,
+    "enabled": true,
     "_enabledNote": "T-352(REQ-047) 기능 플래그, 기본 꺼짐. false면 지금과 완전히 같음(수작업 날·ranks.dayPhaseSec 그대로). true면 ① 모든 날의 근무 구간 길이(dayPhaseSec)를 아래 곡선에서 읽고 ② 1~15일 수작업 날에 authoredOverrides를 얕게 덮어씀. 사양 design/stage-progress-pacing-spec.md",
     "dayPhaseSec": {
       "type": "piecewiseLinear",

@@ -108,7 +108,7 @@ import { hhmm } from './time';
 import { buildFun } from './funRules';
 import { buildLocalTension, forceTension } from './tensionRules';
 import { applyLeadSneak, scenarioModeOf } from './scenarioRules';
-import { applyAuthoredOverride, pacingOn, pacingSec } from './pacing';
+import { paceAuthored, pacingCeoRank, pacingOn, pacingSec } from './pacing';
 import { applyGrowth, growthOf } from './growthRules';
 import { applyWalkers, clockRushOf, giftsOf, longLookOf } from './v5Rules';
 import { applyLeadVariant, applyRoamingVariant, lookEnvelope, roamingChanges, variantAppliesTo, type DailyVariant } from '../live/daily';
@@ -432,9 +432,10 @@ export function authoredDayCount(tables: Tables): number {
 
 /** AuthoredDay 모양을 돌려줌(저작 또는 생성) */
 export function dayPlan(tables: Tables, day: number, opts: PlanOptions = {}): O {
-  const authored0 = arr(obj(tables['days'])['authoredDays']).map(obj).find((d) => d['day'] === day);
-  // T-353: 판 길이 곡선이 켜져 있으면 수작업 날에 authoredOverrides 얕은 덮어쓰기(꺼짐 = 원본 그대로)
-  const authored = authored0 && pacingOn(tables, opts.pacing) ? applyAuthoredOverride(tables, day, authored0) : authored0;
+  const all = arr(obj(tables['days'])['authoredDays']).map(obj);
+  const authored0 = all.find((d) => d['day'] === day);
+  // T-359: 판 길이 곡선이 켜져 있으면 수작업 날을 pacing.ao로 펼침(곡선 비율 환산 + 짧은 키 덮어쓰기). 꺼짐 = 원본 그대로
+  const authored = authored0 && pacingOn(tables, opts.pacing) ? paceAuthored(tables, day, all) ?? authored0 : authored0;
   if (authored) return opts.missionsV3 && day >= num(missionsTable(tables)['appliesFromDay'], 6) ? overlayPlan(tables, day, authored) : authored;
   return generateDay(tables, day, opts);
 }
@@ -455,12 +456,21 @@ function rankFor(tables: Tables, day: number): O {
 /** T-357 days.generator.dayOverrides 허용 키(검사기 validate_data.py와 같음). 판정·전조·시선 수치는 병합하지 않음 */
 const DAY_OVERRIDE_KEYS = ['dayInterrupts', 'leaveInterrupts', 'missionsPerDay', 'missionsRequired', 'workQuota', 'ceoDayPhaseReductionSec'] as const;
 
+function dayOverrideOf(tables: Tables, day: number): O { return obj(obj(obj(obj(tables['days'])['generator'])['dayOverrides'])[String(day)]); }
+/** 그날 rank 위에 dayOverrides[day] 얕은 병합(허용 키만). 덮어쓰기 없는 날은 원본 그대로 */
+function withDayOverrides(tables: Tables, day: number, rank0: O): O {
+  const dov = dayOverrideOf(tables, day);
+  const keys = DAY_OVERRIDE_KEYS.filter((k) => dov[k] !== undefined);
+  if (keys.length === 0) return rank0;
+  const rank: O = { ...rank0 };
+  for (const k of keys) rank[k] = dov[k];
+  return rank;
+}
+
 export function generateDay(tables: Tables, day: number, opts: PlanOptions = {}): O {
   // T-357: 그날 rank 값 위에 dayOverrides[day] 얕은 병합(허용 키만, pacing 켬/끔 공통). 덮어쓰기 없는 날은 rank 그대로
-  const rank0 = rankFor(tables, day);
-  const dov = obj(obj(obj(obj(tables['days'])['generator'])['dayOverrides'])[String(day)]);
-  const rank: O = { ...rank0 };
-  for (const k of DAY_OVERRIDE_KEYS) if (dov[k] !== undefined) rank[k] = dov[k];
+  const rank = withDayOverrides(tables, day, rankFor(tables, day));
+  const dov = dayOverrideOf(tables, day);
   const dr = arr(rank['dayRange']);
   const t = rankProgress(day, [num(dr[0], 1), dr[1] === null ? null : num(dr[1], 1)]);
   const plan = createRng(`day-${day}-plan`);
@@ -473,7 +483,9 @@ export function generateDay(tables: Tables, day: number, opts: PlanOptions = {})
   // T-357: 계획은 '직급 기준 근무(refSec)'로 짜고(RNG 소비·방해 구성·필수 수가 곡선 값과 무관), 시각만 k = 곡선 ÷ 직급 기준으로 환산.
   // 대표님 감소도 같은 비율(감소 × k). 끔이면 k = 1, refSec = 그날 근무 = 지금과 같음
   const refSec = rankSec - (ceoDay && !crackDay ? num(rank['ceoDayPhaseReductionSec'], 0) : 0);
-  const curve = pacingOn(tables, opts.pacing) ? pacingSec(tables, day) : null;
+  // T-359 pacing.ceoRank: 대표님 날(마감 날 제외)은 끔과 같은 근무(k = 1)
+  const ceoK1 = ceoDay && !crackDay && pacingCeoRank(tables);
+  const curve = pacingOn(tables, opts.pacing) && !ceoK1 ? pacingSec(tables, day) : null;
   const k = curve === null ? 1 : curve / rankSec;
   const dayPhaseSec = k === 1 ? refSec : Math.round(refSec * k * 10) / 10;
   const half = t < 0.5 ? 0 : 1;
@@ -566,6 +578,7 @@ export function generateDay(tables: Tables, day: number, opts: PlanOptions = {})
     ],
     dayPhaseSec, missions, missionsRequired: bud.required, missionsRequiredPreBudget: required, ...wq,
     ...(k !== 1 ? { budgetRefSec: refSec } : {}),
+    ...(ceoK1 && pacingOn(tables, opts.pacing) ? { noRngPerNpc: true } : {}),
     castPatrols, dayInterrupts: dayInts, leaveInterrupts, scripted: [], ceo: ceoPlan.kind, generated: true,
     ...(ceoDay ? { ceoAtSec } : {}),
   };
@@ -642,7 +655,8 @@ function buildDayContentBase(tables: Tables, day: number, warn: BuildWarnings = 
   const planOpts: PlanOptions = { missionsV3: mv3, ...(opts.pacing !== undefined ? { pacing: opts.pacing } : {}), ...(opts.scenario !== undefined ? { scenario: opts.scenario } : {}) };
   let plan = dayPlan(tables, day, planOpts);
   const ranks = arr(obj(tables['ranks'])['ranks']).map(obj);
-  const rank = ranks.find((r) => r['id'] === plan['rankId']) ?? rankFor(tables, day);
+  // T-359: 판 전체(할당량·대표님 감소 등)에도 dayOverrides 병합(generateDay와 같은 rank)
+  const rank = withDayOverrides(tables, day, ranks.find((r) => r['id'] === plan['rankId']) ?? rankFor(tables, day));
   const rankId = str(rank['id'], 'intern');
   const dr = arr(rank['dayRange']);
   const t = rankProgress(day, [num(dr[0], 1), dr[1] === null ? null : num(dr[1], 1)]);
@@ -1467,7 +1481,7 @@ function buildDayContentBase(tables: Tables, day: number, warn: BuildWarnings = 
     introSec: num(dayCfg['introSec'], 2),
     dayPhaseSec: dayPhaseSecFinal,
     // T-357: 곡선 켬이면 인물별 RNG(근무 길이가 조금 바뀌어도 다른 인물 난수열이 밀리지 않게). 끔 = 키 없음(지금과 같음)
-    ...(pacingOn(tables, opts.pacing) ? { rngPerNpc: true } : {}),
+    ...(pacingOn(tables, opts.pacing) && plan['noRngPerNpc'] !== true ? { rngPerNpc: true } : {}),
     // BUG-011: 시계 기준(18시 전 탈출·야근 등)은 데이터(rules.day)에서만 읽는다. 코드 기본 시각 없음 → 빠지면 로드 실패
     clock: {
       startMin: clockOf(dayCfg, 'clockStart'), dayEndMin: clockOf(dayCfg, 'dayPhaseClockEnd'),

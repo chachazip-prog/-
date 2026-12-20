@@ -50,15 +50,39 @@ export function pacingSec(tables: Tables, day: number): number | null {
   return n * round;
 }
 
-/** 덮어쓰지 않는 키(사양 §7 _authoredRule) */
-const KEEP = new Set(['day', 'rankId', 'weekday', 'seed', 'contentFromDay']);
+/** 원본에서 복사하지 않는 키 */
+const KEEP = new Set(['day', 'rankId', 'weekday', 'seed']);
+/** 반올림(half-up, 검사기 _hu_와 같음) */
+const hu = (x: number, nd = 0): number => { const m = 10 ** nd; return Math.floor(x * m + 0.5) / m; };
 
-/** 수작업 날 얕은 덮어쓰기(배열 통째 교체, '_' 키·contentFromDay·day·rankId·weekday·seed 무시). 덮어쓰기가 없으면 원본 그대로 */
-export function applyAuthoredOverride(tables: Tables, day: number, authored: O): O {
-  const ov = obj(obj(pacingTable(tables)?.['authoredOverrides'])[String(day)]);
-  const keys = Object.keys(ov).filter((k) => !k.startsWith('_') && !KEEP.has(k));
-  if (keys.length === 0) return authored;
-  const out: O = { ...authored };
-  for (const k of keys) out[k] = ov[k];
-  return out;
+/**
+ * T-359 수작업 날 펼침(pacing.ao 압축형, 사양 §12, 참조 = validate_data.py pace_authored_).
+ * ① f(내용을 가져올 수작업 일차, 없으면 그날) 항목 복사(day·rankId·weekday·seed·'_' 키 제외)
+ * ② 비율 r = 곡선 ÷ 원본 근무로 시각 환산(미션 해금 > 3초, 방해 > 0초, 스크립트 > 2초)
+ * ③ q·rq·t·m·g 덮어쓰기. 반환 = 그날 항목 위에 얹은 결과
+ */
+export function paceAuthored(tables: Tables, day: number, authored: readonly O[]): O | null {
+  const own = authored.find((a) => a['day'] === day);
+  const o = obj(obj(pacingTable(tables)?.['ao'])[String(day)]);
+  const src = authored.find((a) => a['day'] === (isNum(o['f']) ? o['f'] : day));
+  const ph = pacingSec(tables, day);
+  if (!own || !src || ph === null) return own ?? null;
+  const r = ph / (isNum(src['dayPhaseSec']) ? src['dayPhaseSec'] : ph);
+  const out: O = JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(src).filter(([k]) => !KEEP.has(k) && !k.startsWith('_')))));
+  const list = (k: string): O[] => (Array.isArray(out[k]) ? out[k] as O[] : []);
+  out['dayPhaseSec'] = ph;
+  out['missions'] = list('missions').map((m) => { const u = m['unlockAtSec'] as number; return { ...m, unlockAtSec: u > 3 ? hu(3 + (u - 3) * r) : u }; });
+  out['dayInterrupts'] = list('dayInterrupts').map((x) => ((x['atSec'] as number) > 0 ? { ...x, atSec: hu((x['atSec'] as number) * r, 1) } : x));
+  out['scripted'] = list('scripted').map((x) => {
+    const y = { ...x };
+    for (const k of ['atSec', 'fallbackAtSec']) if (isNum(y[k]) && y[k] > 2) y[k] = hu(y[k] * r, 1);
+    return y;
+  });
+  for (const [ck, lk] of [['q', 'workQuotaOverride'], ['rq', 'missionsRequired'], ['t', 'titleKey']] as const) if (o[ck] !== undefined) out[lk] = o[ck];
+  if (Array.isArray(o['m'])) out['missions'] = (o['m'] as [string, number][]).map(([eventId, unlockAtSec]) => ({ eventId, unlockAtSec }));
+  if (Array.isArray(o['g'])) out['scripted'] = [...list('scripted').filter((x) => x['type'] !== 'gate_window_scale'), { type: 'gate_window_scale', scale: o['g'][0], attempts: o['g'][1] }];
+  return { ...own, ...out };
 }
+
+/** T-359 pacing.ceoRank: 대표님 날(마감 날 제외)은 곡선 대신 끔과 같은 근무(k = 1), 인물별 RNG도 끔 */
+export function pacingCeoRank(tables: Tables): boolean { return pacingTable(tables)?.['ceoRank'] === true; }
