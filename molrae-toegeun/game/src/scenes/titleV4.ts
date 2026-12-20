@@ -81,12 +81,13 @@ export function createTitleV4(scene: Phaser.Scene, toastKey: string | undefined)
       const nx = bm.next ? str.t(bm.next.nameKey) : '';
       const nr = !pu.title.showNextRank ? '' : bm.lastDayOfRank ? str.t('stage.next_rank_today', { rank: rankName }) : bm.next && bm.daysToNext !== null ? str.t('stage.next_rank', { rank: nx, n: bm.daysToNext }) : '';
       // 왼쪽 '과장 · 29/64일차', 오른쪽 '차장까지 12일'. 마지막 날 문구는 직급 이름을 이미 말하므로 왼쪽은 일차만(겹침 방지)
-      const lt = addPixelText(scene, 0, 0, [bm.lastDayOfRank && nr ? '' : rankName, str.t('stage.bar_label', { n: bm.day, total: bm.total })].filter(Boolean).join(' · '), { role: 'label', color: ink });
+      const bl = str.t('stage.bar_label', { n: bm.day, total: bm.total });
+      const lt = addPixelText(scene, 0, 0, (bm.lastDayOfRank && nr) || !rankName ? bl : `${rankName} · ${bl}`, { role: 'label', color: ink });
       placeText(lt, BX, 173, 0, 0.5);
       if (nr) {
         const rt = addPixelText(scene, 0, 0, nr, { role: 'label', color: color('dark') });
         placeText(rt, BX + BW, 173, 1, 0.5);
-        if (rt.getBounds().left < lt.getBounds().right + 4) setPixelText(lt, str.t('stage.bar_label', { n: bm.day, total: bm.total }));
+        if (rt.getBounds().left < lt.getBounds().right + 4) setPixelText(lt, bl);
       }
       drawStageBar(g, BX, BY, BW, BH, bm, bm.day - 1, { today: true, frame: true });
       if (pu.title.showMilestoneIcons) addMilestoneIcons(scene, BX, BW, BY - 1, bm, pu.props, 1);

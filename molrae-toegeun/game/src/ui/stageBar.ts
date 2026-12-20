@@ -32,70 +32,53 @@ export function drawStageBar(g: Phaser.GameObjects.Graphics, x: number, y: numbe
   if (o.frame) g.lineStyle(1, color('mid'), 1).strokeRect(x - 0.5, y - 0.5, w + 1, h + 1);
 }
 
-/** 프레임 안 실제 칠한 영역(알파 > 0). 한 번 계산해 캐시. 읽을 수 없으면 프레임 전체 */
-const bboxCache = new Map<string, { x: number; y: number; w: number; h: number }>();
-export function frameBBox(scene: Phaser.Scene, frame: string): { x: number; y: number; w: number; h: number } | null {
+/** 아틀라스에 있는 첫 프레임(없으면 undefined) */
+const firstFrame = (scene: Phaser.Scene, ...fs: string[]): string | undefined => {
   const tex = scene.textures.exists(ATLAS_KEY) ? scene.textures.get(ATLAS_KEY) : null;
-  if (!tex?.has(frame)) return null;
+  return fs.find((f) => tex?.has(f));
+};
+
+type Box = { x: number; y: number; w: number; h: number };
+/** 프레임 안 실제 칠한 영역(알파 > 0). 한 번 계산해 캐시. 읽을 수 없으면 프레임 전체 */
+const bboxCache = new Map<string, Box>();
+function frameBBox(scene: Phaser.Scene, frame: string): Box {
   const hit = bboxCache.get(frame);
   if (hit) return hit;
-  const f = tex.get(frame);
-  let out = { x: 0, y: 0, w: f.width, h: f.height };
+  const tex = scene.textures.get(ATLAS_KEY), f = tex.get(frame), W = f.width, H = f.height;
+  let out: Box = { x: 0, y: 0, w: W, h: H };
   try {
-    const src = tex.getSourceImage() as CanvasImageSource;
-    const cv = document.createElement('canvas');
-    cv.width = f.width; cv.height = f.height;
-    const cx = cv.getContext('2d', { willReadFrequently: true });
-    if (cx) {
-      cx.drawImage(src, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, f.width, f.height);
-      const d = cx.getImageData(0, 0, f.width, f.height).data;
-      let x0 = f.width, y0 = f.height, x1 = -1, y1 = -1;
-      for (let yy = 0; yy < f.height; yy++) for (let xx = 0; xx < f.width; xx++) if (d[(yy * f.width + xx) * 4 + 3]! > 0) {
-        if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (yy < y0) y0 = yy; if (yy > y1) y1 = yy;
-      }
-      if (x1 >= 0) out = { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
-    }
+    const cx = Object.assign(document.createElement('canvas'), { width: W, height: H }).getContext('2d', { willReadFrequently: true })!;
+    cx.drawImage(tex.getSourceImage() as CanvasImageSource, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, W, H);
+    const d = cx.getImageData(0, 0, W, H).data;
+    let x0 = W, y0 = H, x1 = -1, y1 = -1;
+    for (let i = 0; i < W * H; i++) if (d[i * 4 + 3]) { const x = i % W, y = (i - x) / W; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = y; }
+    if (x1 >= 0) out = { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
   } catch { /* 읽기 실패 = 프레임 전체 */ }
   bboxCache.set(frame, out);
   return out;
 }
 
-/** 잘라 낸 그림(칠한 부분만, 최대 maxH px 높이)을 가운데 아래 (cx, bottom)에. 없으면 null */
-export function addCropped(scene: Phaser.Scene, frame: string, cx: number, bottom: number, maxH = 99, depth = 0, topOnly = false): Phaser.GameObjects.Image | null {
-  const bb = frameBBox(scene, frame);
-  if (!bb) return null;
-  const h = Math.min(bb.h, maxH);
-  const y = topOnly ? bb.y : bb.y + bb.h - h;
-  const img = scene.add.image(0, 0, ATLAS_KEY, frame).setOrigin(0, 0).setScrollFactor(0).setDepth(depth);
-  img.setCrop(bb.x, y, bb.w, h);
-  img.setPosition(Math.round(cx - bb.w / 2) - bb.x, Math.round(bottom - h) - y);
-  return img;
+/** 잘라 낸 그림(칠한 부분만, 최대 maxH px 높이, topOnly = 위쪽부터)을 가운데 아래 (cx, bottom)에 */
+function addCropped(scene: Phaser.Scene, frame: string, cx: number, bottom: number, maxH: number, depth: number, topOnly = false): Phaser.GameObjects.Image {
+  const bb = frameBBox(scene, frame), h = Math.min(bb.h, maxH), y = topOnly ? bb.y : bb.y + bb.h - h;
+  return scene.add.image(Math.round(cx - bb.w / 2) - bb.x, Math.round(bottom - h) - y, ATLAS_KEY, frame).setOrigin(0, 0).setScrollFactor(0).setDepth(depth).setCrop(bb.x, y, bb.w, h);
 }
 
 /** 오늘 칸 위 플레이어 머리(idle_down 위쪽 headPx줄). key/idle_down → player/idle_down */
-export function addHeadMarker(scene: Phaser.Scene, key: string, cx: number, bottom: number, headPx = 9, depth = 0): Phaser.GameObjects.Image | null {
-  const tex = scene.textures.exists(ATLAS_KEY) ? scene.textures.get(ATLAS_KEY) : null;
-  const fr = [`${key}/idle_down`, 'player/idle_down'].find((f) => tex?.has(f));
-  return fr ? addCropped(scene, fr, cx, bottom, headPx, depth, true) : null;
+export function addHeadMarker(scene: Phaser.Scene, key: string, cx: number, bottom: number, headPx = 9, depth = 0): void {
+  const fr = firstFrame(scene, `${key}/idle_down`, 'player/idle_down');
+  if (fr) addCropped(scene, fr, cx, bottom, headPx, depth, true);
 }
 
-/** 직급 경계 아이콘(다음 직급 소품). 반환 = 만든 그림들 */
-export function addMilestoneIcons(scene: Phaser.Scene, x: number, w: number, bottom: number, m: StageBarModel, props: Readonly<Record<string, string>>, depth = 0): Phaser.GameObjects.Image[] {
-  const out: Phaser.GameObjects.Image[] = [];
-  if (m.endless) return out;
-  const tex = scene.textures.exists(ATLAS_KEY) ? scene.textures.get(ATLAS_KEY) : null;
-  for (const s of m.segs) {
-    if (s.from <= 1) continue;
-    const p = props[s.id];
-    const fr = p ? [`${p}_down`, p].find((f) => tex?.has(f)) : undefined;
-    const img = fr ? addCropped(scene, fr, cellX(x, w, m.total, s.from), bottom, 8, depth) : null;
-    if (img) out.push(img);
+/** 직급 경계 아이콘(다음 직급 소품 ranks.look.prop, 8px 높이까지) */
+export function addMilestoneIcons(scene: Phaser.Scene, x: number, w: number, bottom: number, m: StageBarModel, props: Readonly<Record<string, string>>, depth = 0): void {
+  if (!m.endless) for (const s of m.segs) {
+    const p = props[s.id], fr = s.from > 1 && p ? firstFrame(scene, `${p}_down`, p) : undefined;
+    if (fr) addCropped(scene, fr, cellX(x, w, m.total, s.from), bottom, 8, depth);
   }
-  return out;
 }
 
 /** 플레이어 외형(m|f|null) → 그림 키 */
 export function playerKeyOf(scene: Phaser.Scene, variant: string | null | undefined): string {
-  const tex = scene.textures.exists(ATLAS_KEY) ? scene.textures.get(ATLAS_KEY) : null;
-  return variant && tex?.has(`player_${variant}/idle_down`) ? `player_${variant}` : 'player';
+  return variant && firstFrame(scene, `player_${variant}/idle_down`) ? `player_${variant}` : 'player';
 }

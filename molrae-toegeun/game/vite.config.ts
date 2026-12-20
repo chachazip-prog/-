@@ -296,6 +296,40 @@ function stripDataMemos(): Plugin {
       if (name === 'interrupts.json') for (const it of ((data['interrupts'] ?? []) as { effect?: { facilityStop?: { scheduleGuard?: Record<string, unknown> } } }[])) delete it.effect?.facilityStop?.scheduleGuard?.['latestAtSec'];
       if (name === 'live.json') delete (data['friendSnitch'] as Record<string, unknown> | undefined)?.['qaTargets'];
       if (name === 'days.json') { const g = (data['generator'] ?? {}) as Record<string, Record<string, unknown>>; for (const k of ['rankFormula', 'difficultyT']) delete g[k]; delete g['dayInterrupts']?.['hrAttendance']; delete g['leaveInterrupts']?.['exitHook']; delete g['promotion']?.['ifShort']; delete g['promotion']?.['dayUnlock']; }
+      // T-354: 런타임 미사용 필드(src 전체 키 이름 참조 0 확인). days = pacing QA 기준표·설명용 필드·예상 시간, progressUi 설명 필드,
+      // interrupts[].counters(플레이어 대응 설명), ranks promotionTitleKey, events/missions failReactionKeys, strings copyRules 중 코드가 안 읽는 규칙
+      if (name === 'days.json') {
+        const pc = (data['pacing'] ?? {}) as Record<string, unknown>;
+        delete pc['targets']; delete pc['earlyAssist'];
+        for (const o of Object.values((pc['authoredOverrides'] ?? {}) as Record<string, Record<string, unknown>>)) { delete o['contentFromDay']; delete o['expectedDurationSec']; }
+        for (const d of (data['authoredDays'] ?? []) as Record<string, unknown>[]) delete d['expectedDurationSec'];
+        const pu = ((data['stages'] ?? {}) as Record<string, Record<string, unknown>>)['progressUi'];
+        if (pu) { delete pu['segments']; delete pu['milestones']; for (const k of ['hud', 'title']) delete (pu[k] as Record<string, unknown> | undefined)?.['style']; }
+      }
+      if (name === 'interrupts.json') for (const it of (data['interrupts'] ?? []) as Record<string, unknown>[]) delete it['counters'];
+      if (name === 'ranks.json') for (const r of (data['ranks'] ?? []) as Record<string, unknown>[]) { delete r['promotionTitleKey']; delete r['contentTier']; delete r['maxStars']; }
+      if (name === 'npcs.json') for (const n of (data['npcs'] ?? []) as Record<string, unknown>[]) delete n['codexKey'];
+      if (name === 'bosses.json') for (const b of (data['bosses'] ?? []) as Record<string, unknown>[]) { delete b['codexKey']; delete b['unlockRank']; }
+      if (name === 'interrupts.json') for (const it of (data['interrupts'] ?? []) as Record<string, unknown>[]) { delete it['mvp']; delete (it['trigger'] as Record<string, unknown> | undefined)?.['dayAtSec']; }
+      if (name === 'events.json') for (const e of (data['events'] ?? []) as Record<string, unknown>[]) { delete e['unlockRank']; delete e['isFinale']; }
+      if (name === 'maps.json') for (const m of (data['maps'] ?? []) as { coverSpots?: Record<string, unknown>[] }[]) for (const c of m.coverSpots ?? []) delete c['hidesFrom'];
+      if (name === 'ads.json') {
+        delete ((data['iap'] as Record<string, Record<string, unknown>> | undefined)?.['remove_ads'])?.['restoreKeys'];
+        for (const pl of (((data['rewarded'] as Record<string, unknown> | undefined)?.['placements'] ?? []) as Record<string, unknown>[])) delete pl['onAdUnavailable'];
+      }
+      if (name === 'events.json' || name === 'missions.json') {
+        const walk = (o: unknown): void => { if (Array.isArray(o)) o.forEach(walk); else if (o && typeof o === 'object') { delete (o as Record<string, unknown>)['failReactionKeys']; Object.values(o).forEach(walk); } };
+        walk(data);
+      }
+      if (name === 'strings.ko.json') {
+        // 코드가 읽는 것: copyRules.dataPlaceholders.keys, supersededKeys.keys, shareCard(forbiddenVars·forbiddenLabelKeys·excludeEventIds·excludeReactionKeyPrefixes)
+        const cr = (data['copyRules'] ?? {}) as Record<string, Record<string, unknown> | undefined>;
+        data['copyRules'] = {
+          ...(cr['dataPlaceholders'] ? { dataPlaceholders: { keys: cr['dataPlaceholders']['keys'] } } : {}),
+          ...(cr['supersededKeys'] ? { supersededKeys: { keys: cr['supersededKeys']['keys'] } } : {}),
+          ...(cr['shareCard'] ? { shareCard: cr['shareCard'] } : {}),
+        };
+      }
       if (name === 'strings.ko.json') {
         const base = (data['strings'] ?? {}) as Record<string, unknown>;
         data['strings'] = { ...pendingStrings(), ...base };

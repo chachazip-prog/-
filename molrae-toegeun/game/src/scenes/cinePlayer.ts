@@ -21,6 +21,8 @@ import { addPixelText, fitPanel, placeText, setWrap, textBox, type UIText } from
 
 const TILE = 16;
 const DEPTH = 12500;
+/** 결과 징글 길이(audio-manifest jingle_result_* durationSec 0.6. 빌드 manifest에서 빠지는 값이라 상수) */
+const JINGLE_SEC = 0.6;
 
 export interface CineHost {
   readonly scene: Phaser.Scene;
@@ -67,7 +69,7 @@ type Obj = Phaser.GameObjects.GameObject & { x: number; y: number; visible: bool
 interface BoardRow { objs: { o: Obj; x: number; y: number }[]; cx: number; cy: number; text: UIText | null; boxX: number; boxY: number; done: boolean | null; stamped: boolean; check?: Phaser.GameObjects.Image }
 interface BoardLive { rows: BoardRow[]; stampRow: BoardRow | null; mark: UIText | null; result: boolean; instant: boolean; g: Phaser.GameObjects.Graphics; sounded: number; jingle: string | null; jingleAt: number; prog: ProgLive | null }
 /** T-353 보드 진행 막대(그때그때 다시 그림) */
-interface ProgLive { p: BoardProgress; g: Phaser.GameObjects.Graphics; x: number; y: number; w: number; h: number; text: UIText | null; at: number; stamped: boolean; result: boolean }
+interface ProgLive { p: BoardProgress; g: Phaser.GameObjects.Graphics; x: number; y: number; w: number; h: number; text: UIText | null; at: number; stamped: boolean; result: boolean; snd?: number | undefined; vol?: number }
 
 interface Live {
   objs: Phaser.GameObjects.GameObject[];
@@ -388,6 +390,10 @@ export class CinePlayer {
       const lastCheck = 0.3 + (reduceFxNow() ? 0 : Math.max(0, lines.length - 1) * (bv?.stampStepSec ?? 0.12));
       const want = (jg ? jAt : lastCheck) + 0.15, dur = live.cut.durSec > 0 ? live.cut.durSec : want + prog.p.advanceSec + 0.1;
       prog.at = Math.max(0, Math.min(want, dur - prog.p.advanceSec - 0.05));
+      // 도장 소리는 징글(JINGLE_SEC) 끝난 뒤. 보드 안에 못 들어가면 제때 울리되 볼륨을 낮춤(겹침 최소화)
+      const end = jg ? jAt + JINGLE_SEC : 0, at = prog.at + prog.p.advanceSec;
+      prog.snd = at >= end ? at : end <= dur - 0.02 ? end : at;
+      prog.vol = prog.snd < end ? 0.2 : 0.5;
       if (prog.p.advance && !instant) prog.text?.setVisible(false); else prog.stamped = true;
     }
     live.board = { rows, stampRow, mark, result, instant, g: g2, sounded: 0, jingle: jg ? `jingle_result_${jg}` : null, jingleAt: jAt, prog };
@@ -439,12 +445,9 @@ export class CinePlayer {
       else {
         const k = tb < pl.at ? 0 : rd || p.advanceSec <= 0 ? 1 : Math.min(1, (tb - pl.at) / p.advanceSec);
         done = n - 1 + k;
-        if (k >= 1 && !pl.stamped) {
-          pl.stamped = true;
-          pl.text?.setVisible(true);
-          this.sfx(p.sfx, 0.5);
-        }
+        if (k >= 1 && !pl.stamped) { pl.stamped = true; pl.text?.setVisible(true); }
       }
+      if (pl.snd !== undefined && !instant && !p.already && tb >= pl.snd) { this.sfx(p.sfx, pl.vol ?? 0.5); pl.snd = undefined; }
     }
     drawStageBar(pl.g.clear(), pl.x, pl.y, pl.w, pl.h, p.model, done, { today: true, frame: pl.result });
   }

@@ -8,9 +8,9 @@ import { ITEM_IDS, parseItemBoost } from '../core/day/items';
 
 type O = Record<string, unknown>;
 type Tables = Readonly<Record<string, unknown>>;
-const obj = (v: unknown): O => (v && typeof v === 'object' && !Array.isArray(v) ? v as O : {});
-const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
-const num = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+export const obj = (v: unknown): O => (v && typeof v === 'object' && !Array.isArray(v) ? v as O : {});
+export const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+export const num = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 const str = (v: unknown, d: string): string => (typeof v === 'string' ? v : d);
 
 /**

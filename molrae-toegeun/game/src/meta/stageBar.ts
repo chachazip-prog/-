@@ -3,12 +3,9 @@
  * 데이터: days.stages.progressUi(기본 꺼짐) + ranks[].dayRange(구간) + ranks[].look.prop(구간 경계 아이콘).
  * 사양 design/stage-progress-pacing-spec.md §5.
  */
-import type { RankSpan, StageConfig } from './config';
+import { arr, num, obj, type RankSpan, type StageConfig } from './config';
 
-type O = Record<string, unknown>;
 type Tables = Readonly<Record<string, unknown>>;
-const obj = (v: unknown): O => (v && typeof v === 'object' && !Array.isArray(v) ? v as O : {});
-const num = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 
 export interface ProgressUiDef {
   readonly hud: { readonly widthPx: number; readonly heightPx: number; readonly showNumber: boolean };
@@ -19,19 +16,15 @@ export interface ProgressUiDef {
   readonly props: Readonly<Record<string, string>>;
 }
 
-let forced: boolean | null = null;
-/** 개발·QA 강제(?progress=1|0). null = 데이터 */
-export function forceProgressUi(v: boolean | null): void { forced = v; }
-
 /** 켜짐이면 정의, 아니면 null. stages.enabled가 꺼져 있으면 항상 null(사양: stages가 켜졌을 때만 의미) */
 export function progressUiOf(tables: Tables): ProgressUiDef | null {
   const st = obj(obj(tables['days'])['stages']);
   const pu = obj(st['progressUi']);
   if (st['enabled'] !== true || Object.keys(pu).length === 0) return null;
-  if (!(forced ?? pu['enabled'] === true)) return null;
+  if (pu['enabled'] !== true) return null;
   const h = obj(pu['hud']), t = obj(pu['title']), ic = obj(pu['introCard']), r = obj(pu['result']);
   const props: Record<string, string> = {};
-  for (const rk of (Array.isArray(obj(tables['ranks'])['ranks']) ? obj(tables['ranks'])['ranks'] as unknown[] : []).map(obj)) {
+  for (const rk of arr(obj(tables['ranks'])['ranks']).map(obj)) {
     const p = obj(rk['look'])['prop'];
     if (typeof rk['id'] === 'string' && typeof p === 'string') props[rk['id']] = p;
   }
