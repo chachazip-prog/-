@@ -1209,18 +1209,6 @@
           30.5
         ],
         [
-          9,
-          31
-        ],
-        [
-          40,
-          31
-        ],
-        [
-          41,
-          36
-        ],
-        [
           64,
           36
         ]
@@ -1229,478 +1217,75 @@
       "endlessSec": 36,
       "_rule": "day가 knots[i][0]~knots[i+1][0] 사이면 선형 보간 후 roundTo 단위 반올림(0.5 → 가까운 0.5초). 마지막 knot 뒤(엔드리스 65일~)는 endlessSec. 생성 날(16일~)은 rank.dayPhaseSec 대신 이 값을 쓰고, 대표님 날 rank.ceoDayPhaseReductionSec는 이 값에서 그대로 뺌. 생성기 미션 해금 간격·budgetCheck·순회·선물 시각·마감 챙기는 날 창(09:00~17:48)이 모두 이 값을 입력으로 받음(코드 경로는 지금의 dayPhaseSec 하나). 수작업 날은 authoredOverrides.dayPhaseSec가 이 곡선 값과 같음(검사기 대조)",
       "_why": "1~5일 빠른 오르막(16→27.5초, 하루 +2.5~3.5초) = 첫 세션 짧은 판 여러 번 성공. 6~64일은 30.5→36초 완만한 직선(하루 약 +0.1초) = 매일 조금씩 길어짐. 6일차 이후 시작값 30.5는 사원 수작업 날 내용(미션 3개·팀장 순회·회의)의 하한: 28초에서 9일차 봇 ★2 57→23%, 6일차 70→60%로 무너짐. 끝값 36 = 지금 차장·부장 값(1판 최대 ≤ 75초 유지)",
-      "_t356Note": "T-356(D-238): 6→9일 30.5→31, 9~40일 31 평평(끔의 과장 31과 같게 → 과장 대표님 날 19초 그대로), 41일 36으로 한 계단(끔의 차장·부장 36과 같게 → 대표님 날 24·23초 그대로). 이유: 근무 길이가 바뀌면 그날 계획(미션 해금·예산·순회)이 통째로 바뀌어 날 단위 ★2+가 ±20%p 흔들림(100시드, 과장 33일 위장 89→68%, 43·48일 대표님 날 70→37%). 켬/끔 차이를 대표님 날 0으로 만들기 위해 16일 이후는 끔과 같은 값(대리만 32→31, −1초). '조금씩 늘어나는' 판 길이는 16일 이후 퇴근 구간(층 크기)과 직급 계단이 맡음. 대표님 날 감소를 곡선 비율로 바꾸는 안은 코드 변경이 필요해 보류(사양 §11)"
+      "_t358Note": "T-358(D-238): 6→64일 선형 복원(매일 약 +0.1초). 코드 T-357이 계획을 '직급 기준 근무'로 짜고 시각만 비율 환산하므로 0.1초 차이의 ★2+ 흔들림이 0~3%p. 직급 첫날 톱니는 두지 않음(짧게 하면 미션 시간이 모자라 오히려 어려워짐, §2-4)"
     },
+    "ceoRank": true,
+    "_ceoRankRule": "T-358: 대표님 날(마감 챙기는 날 제외)은 곡선을 쓰지 않고 끔과 같은 값(rank.dayPhaseSec − ceoDayPhaseReductionSec, k = 1). 🔧 코드: generateDay에서 ceoDay && !crackDay && pacing.ceoRank면 k = 1, 그리고 그날은 rngPerNpc도 켜지 않음(끔과 완전히 같은 판). 📐 k = 1 에뮬레이션 100시드(인물별 난수는 켜진 채): 대표님 날 13일 켬−끔 ★2+ 차이 −13~+11%p, 평균 −0.4%p. 지금 코드(감소 × k)는 33일 근무 20.2초, 미션 해금 하한 3초 때문에 해금 순서가 바뀌어 위장 ★2+ 2% vs 끔 94%(50시드)",
+    "ao": {
+      "1": {
+        "q": 0.2,
+        "rq": 0,
+        "m": [
+          [
+            "coffee",
+            6
+          ]
+        ],
+        "g": [
+          2,
+          3
+        ]
+      },
+      "2": {
+        "f": 3,
+        "q": 0.12,
+        "g": [
+          2,
+          3
+        ]
+      },
+      "3": {
+        "f": 5,
+        "q": 0.12,
+        "t": "pace.day.3.title",
+        "g": [
+          1.75,
+          3
+        ]
+      },
+      "4": {
+        "q": 0.15,
+        "g": [
+          1.75,
+          3
+        ]
+      },
+      "5": {
+        "f": 2,
+        "rq": 1,
+        "q": 0.15,
+        "m": [
+          [
+            "restroom",
+            3
+          ],
+          [
+            "coffee",
+            8
+          ]
+        ],
+        "g": [
+          1.5,
+          3
+        ]
+      }
+    },
+    "_aoRule": "T-358 압축 수작업 날 덮어쓰기(authoredOverrides 대체, 빌드 포함 약 0.3KB). 1~15일 모두 근무 = 곡선 값. 처리 순서: ① f(내용을 가져올 수작업 일차, 없으면 그날) 항목에서 day·rankId·weekday·seed 빼고 복사 ② 비율 r = 곡선 ÷ 원본 dayPhaseSec로 시각 환산: missions.unlockAtSec > 3이면 round(3 + (u − 3) × r)(정수), dayInterrupts.atSec > 0이면 round(atSec × r, 0.1), scripted.atSec·fallbackAtSec > 2이면 round(× r, 0.1). round = 반올림(JS Math.round) ③ 덮어쓰기: q → workQuotaOverride, rq → missionsRequired, t → titleKey, m → missions [[eventId, unlockAtSec]](환산 안 함), g → scripted의 gate_window_scale를 {scale: g[0], attempts: g[1]}로 교체(없으면 추가). 6~15일은 항목 없이 ①②만. 참조 구현 = design/tools/validate_data.py pace_authored_(). 이전 긴 형태와 비교: 1~7일 같음, 8일 근무 31 → 30.5(선형 복원), 9~13일 셋째 미션 해금 18 → 19초(반올림 .5 동률), 14·15일 근무 31 → 31.5",
     "earlyAssist": {
       "_rule": "1~5일 게이트(사원증 찍기) 판정 창 보정. 수작업 날 scripted gate_window_scale을 authoredOverrides에 직접 넣음(새 코드 없음, 기존 firstTryWindowScale·firstTryAttempts 사용). 날마다 2.0→2.0→1.75→1.5→1.25배, 시도 3회 모두 적용 → 6일차부터 1.0(지금과 같음)",
       "_why": "인턴 날 ★2 실패의 대부분이 게이트 3회 실패 = 야근(현재 3~5일 봇 야근 6~16/30판). 전조·시선 판정은 건드리지 않고 타이밍 창만 넓힘. 공정성 가드와 무관(게이트는 상사 판정이 아님)",
       "_t356Note": "T-356(BUG-072): 4일 1.5→1.75배, 5일 1.25→1.5배(판 길이 +0초). 100시드 초보 봇 ★2+ 98·93·92·88·81%(합산 90%), 위장 100·100·98·98·95%"
     },
-    "authoredOverrides": {
-      "1": {
-        "dayPhaseSec": 16.0,
-        "missions": [
-          {
-            "eventId": "coffee",
-            "unlockAtSec": 6
-          }
-        ],
-        "missionsRequired": 0,
-        "scripted": [
-          {
-            "type": "boss_look",
-            "actor": "senior",
-            "atSec": 1.9,
-            "tellSec": 1.2,
-            "gazeMultiplierScale": 0.5,
-            "slowMo": 0.5,
-            "hintKey": "tutorial.tut_tell"
-          },
-          {
-            "type": "boss_look_when",
-            "actor": "senior",
-            "condition": "player_moving_in_cone_path",
-            "tellSec": 1.2,
-            "gazeMultiplierScale": 0.5,
-            "slowMo": 0.5,
-            "hintKey": "tutorial.tut_pad_release",
-            "maxTimes": 1
-          },
-          {
-            "type": "gate_window_scale",
-            "scale": 2.0,
-            "attempts": 3
-          }
-        ],
-        "expectedDurationSec": 41.3,
-        "workQuotaOverride": 0.2,
-        "_why": "필수 0(커피는 덤): 첫 판은 자리 지키기·전조 멈춤·퇴근만으로 ★2. 커피 해금 6초 = 튜토리얼 첫 전조(4.0+1.2초) 뒤. 근무 16초에서 커피 필수면 봇 ★2 10~27%(따르기 중 튜토리얼 시선과 겹침), 필수 0이면 100/90%"
-      },
-      "2": {
-        "titleKey": "day.3.title",
-        "tutorialIds": [
-          "tut_snack",
-          "tut_cover"
-        ],
-        "dayPhaseSec": 19.5,
-        "missions": [
-          {
-            "eventId": "snack",
-            "unlockAtSec": 3
-          },
-          {
-            "eventId": "coffee",
-            "unlockAtSec": 9
-          }
-        ],
-        "missionsRequired": 1,
-        "scripted": [
-          {
-            "type": "cover_hint",
-            "when": "tell_starts_near_cover",
-            "radiusTiles": 3,
-            "hintKey": "tutorial.tut_cover",
-            "maxTimes": 1
-          },
-          {
-            "type": "gate_window_scale",
-            "scale": 2.0,
-            "attempts": 3
-          }
-        ],
-        "expectedDurationSec": 54.8,
-        "workQuotaOverride": 0.12,
-        "contentFromDay": 3,
-        "_why": "원래 3일차(간식·자리 미션). 짧은 미션부터 배우게 순서 교체. 원래 2일차(화장실·필수 2·근무 44초)가 1~5일 중 가장 길고 어려웠음(봇 ★2 73/50%)"
-      },
-      "3": {
-        "titleKey": "pace.day.3.title",
-        "tutorialIds": [
-          "tut_shopping"
-        ],
-        "dayPhaseSec": 22.0,
-        "missions": [
-          {
-            "eventId": "shopping",
-            "unlockAtSec": 3
-          },
-          {
-            "eventId": "snack",
-            "unlockAtSec": 9
-          }
-        ],
-        "scripted": [
-          {
-            "type": "gate_window_scale",
-            "scale": 1.75,
-            "attempts": 3
-          }
-        ],
-        "expectedDurationSec": 56.3,
-        "workQuotaOverride": 0.12,
-        "contentFromDay": 5,
-        "_why": "원래 5일차(쇼핑·간식). 제목은 새 키(원래 day.5.title '인턴 마지막 날'은 5일차 자리 고정 의미라 옮기지 않음)"
-      },
-      "4": {
-        "dayPhaseSec": 25.0,
-        "missions": [
-          {
-            "eventId": "nap",
-            "unlockAtSec": 3
-          },
-          {
-            "eventId": "restroom",
-            "unlockAtSec": 12
-          }
-        ],
-        "scripted": [
-          {
-            "type": "talk_hint",
-            "interruptId": "INT-02",
-            "hintKey": "tutorial.tut_smalltalk",
-            "maxTimes": 1
-          },
-          {
-            "type": "gate_window_scale",
-            "scale": 1.75,
-            "attempts": 3
-          }
-        ],
-        "expectedDurationSec": 60.3,
-        "workQuotaOverride": 0.15,
-        "_why": "내용 그대로(낮잠·화장실·말걸기), 근무 28→25초"
-      },
-      "5": {
-        "titleKey": "day.2.title",
-        "tutorialIds": [
-          "tut_restroom",
-          "tut_route",
-          "tut_offscreen",
-          "tut_guide"
-        ],
-        "dayPhaseSec": 27.5,
-        "missions": [
-          {
-            "eventId": "restroom",
-            "unlockAtSec": 3
-          },
-          {
-            "eventId": "coffee",
-            "unlockAtSec": 8
-          }
-        ],
-        "scripted": [
-          {
-            "type": "route_hint",
-            "missionId": "restroom",
-            "showRoutes": [
-              "route_shortcut",
-              "route_left"
-            ],
-            "hintKey": "tutorial.tut_route"
-          },
-          {
-            "type": "offscreen_demo",
-            "actor": "senior",
-            "when": "player_in_zone",
-            "zone": "restroom",
-            "hintKey": "tutorial.tut_offscreen"
-          },
-          {
-            "type": "gate_window_scale",
-            "scale": 1.5,
-            "attempts": 3
-          }
-        ],
-        "expectedDurationSec": 56.8,
-        "workQuotaOverride": 0.15,
-        "contentFromDay": 2,
-        "_why": "원래 2일차(화장실 길 안내·화면 밖 경고). 필수 2→1(화장실 또는 커피), 화장실이 가장 긴 미션이라 인턴 마지막 날에 배치. 제목은 day.2.title 그대로 따라옴"
-      },
-      "6": {
-        "dayPhaseSec": 30.5,
-        "missions": [
-          {
-            "eventId": "coffee",
-            "unlockAtSec": 3
-          },
-          {
-            "eventId": "nap",
-            "unlockAtSec": 9
-          },
-          {
-            "eventId": "shopping",
-            "unlockAtSec": 17
-          }
-        ],
-        "scripted": [
-          {
-            "type": "boss_look",
-            "actor": "team_lead",
-            "atSec": 1.6,
-            "tellSec": 0.8,
-            "gazeMultiplierScale": 0.5
-          },
-          {
-            "type": "boss_opportunity",
-            "actor": "team_lead",
-            "opportunity": "phone_call",
-            "atSec": 12.2,
-            "durationSec": 4.0
-          },
-          {
-            "type": "talk_hint",
-            "interruptId": "INT-01",
-            "hintKey": "tutorial.tut_callout",
-            "maxTimes": 1
-          }
-        ],
-        "expectedDurationSec": 71.8
-      },
-      "7": {
-        "dayPhaseSec": 30.5,
-        "missions": [
-          {
-            "eventId": "snack",
-            "unlockAtSec": 3
-          },
-          {
-            "eventId": "coffee",
-            "unlockAtSec": 10
-          },
-          {
-            "eventId": "restroom",
-            "unlockAtSec": 18
-          }
-        ],
-        "expectedDurationSec": 70.8
-      },
-      "8": {
-        "dayPhaseSec": 31.0,
-        "missions": [
-          {
-            "eventId": "shopping",
-            "unlockAtSec": 3
-          },
-          {
-            "eventId": "coffee",
-            "unlockAtSec": 10
-          },
-          {
-            "eventId": "nap",
-            "unlockAtSec": 18
-          }
-        ],
-        "scripted": [
-          {
-            "type": "snitch_spot",
-            "when": "first_activity_in_cone",
-            "fallbackAtSec": 7.5,
-            "hintKey": "tutorial.tut_snitch"
-          }
-        ],
-        "expectedDurationSec": 71.8
-      },
-      "9": {
-        "dayPhaseSec": 31.0,
-        "missions": [
-          {
-            "eventId": "coffee",
-            "unlockAtSec": 3
-          },
-          {
-            "eventId": "shopping",
-            "unlockAtSec": 8
-          },
-          {
-            "eventId": "restroom",
-            "unlockAtSec": 18
-          }
-        ],
-        "dayInterrupts": [
-          {
-            "id": "INT-08",
-            "atSec": 6.2
-          },
-          {
-            "id": "INT-01",
-            "atSec": 0.0
-          }
-        ],
-        "expectedDurationSec": 73.3
-      },
-      "10": {
-        "dayPhaseSec": 31.0,
-        "missions": [
-          {
-            "eventId": "snack",
-            "unlockAtSec": 3
-          },
-          {
-            "eventId": "restroom",
-            "unlockAtSec": 9
-          },
-          {
-            "eventId": "coffee",
-            "unlockAtSec": 18
-          }
-        ],
-        "expectedDurationSec": 71.3
-      },
-      "11": {
-        "dayPhaseSec": 31.0,
-        "missions": [
-          {
-            "eventId": "coffee",
-            "unlockAtSec": 3
-          },
-          {
-            "eventId": "restroom",
-            "unlockAtSec": 9
-          },
-          {
-            "eventId": "shopping",
-            "unlockAtSec": 18
-          }
-        ],
-        "dayInterrupts": [
-          {
-            "id": "INT-04",
-            "atSec": 9.9
-          },
-          {
-            "id": "INT-01",
-            "atSec": 0.0
-          }
-        ],
-        "expectedDurationSec": 73.3
-      },
-      "12": {
-        "dayPhaseSec": 31.0,
-        "missions": [
-          {
-            "eventId": "snack",
-            "unlockAtSec": 3
-          },
-          {
-            "eventId": "coffee",
-            "unlockAtSec": 10
-          },
-          {
-            "eventId": "nap",
-            "unlockAtSec": 18
-          }
-        ],
-        "dayInterrupts": [
-          {
-            "id": "INT-06",
-            "atSec": 3.7
-          },
-          {
-            "id": "INT-01",
-            "atSec": 0.0
-          },
-          {
-            "id": "INT-03",
-            "atSec": 0.0
-          }
-        ],
-        "expectedDurationSec": 72.8
-      },
-      "13": {
-        "dayPhaseSec": 31.0,
-        "missions": [
-          {
-            "eventId": "restroom",
-            "unlockAtSec": 3
-          },
-          {
-            "eventId": "shopping",
-            "unlockAtSec": 6
-          },
-          {
-            "eventId": "coffee",
-            "unlockAtSec": 18
-          }
-        ],
-        "dayInterrupts": [
-          {
-            "id": "INT-01",
-            "atSec": 0.0
-          },
-          {
-            "id": "INT-03",
-            "atSec": 0.0
-          },
-          {
-            "id": "INT-05",
-            "atSec": 22.3
-          }
-        ],
-        "expectedDurationSec": 72.3
-      },
-      "14": {
-        "dayPhaseSec": 31.0,
-        "dayInterrupts": [
-          {
-            "id": "INT-01",
-            "atSec": 0.0
-          },
-          {
-            "id": "INT-08",
-            "atSec": 4.9
-          }
-        ],
-        "expectedDurationSec": 72.3,
-        "missions": [
-          {
-            "eventId": "snack",
-            "unlockAtSec": 3
-          },
-          {
-            "eventId": "coffee",
-            "unlockAtSec": 10
-          },
-          {
-            "eventId": "nap",
-            "unlockAtSec": 19
-          }
-        ]
-      },
-      "15": {
-        "dayPhaseSec": 31.0,
-        "dayInterrupts": [
-          {
-            "id": "INT-01",
-            "atSec": 0.0
-          },
-          {
-            "id": "INT-03",
-            "atSec": 0.0
-          },
-          {
-            "id": "INT-06",
-            "atSec": 12.4
-          }
-        ],
-        "expectedDurationSec": 72.3,
-        "missions": [
-          {
-            "eventId": "shopping",
-            "unlockAtSec": 3
-          },
-          {
-            "eventId": "restroom",
-            "unlockAtSec": 8
-          },
-          {
-            "eventId": "coffee",
-            "unlockAtSec": 17
-          }
-        ]
-      }
-    },
-    "_authoredRule": "키 = 일차. 값을 days.authoredDays[일차]에 얕게 덮어씀(배열은 통째 교체). contentFromDay는 설명용(어느 날 내용을 옮겨 왔는지), 코드는 무시. day·rankId·weekday·seed는 덮어쓰지 않음. 6~15일 missions.unlockAtSec·dayInterrupts.atSec·scripted.atSec는 원래 값 × (새 근무 ÷ 32) 비례(3초 이하·0·−1은 그대로)",
     "targets": {
       "_rule": "QA 수용 기준(봇 = tests/lib/t303 위장·초보, 데이터 그대로 + pacing 강제 켬, 30시드). 판 길이 = 결과 timeSec(인트로 2초 포함, 연출·결과 화면 제외)",
       "days1to5": {

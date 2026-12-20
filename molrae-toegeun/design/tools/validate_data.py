@@ -40,6 +40,7 @@
 """
 import itertools
 import json
+import math
 import os
 import re
 import sys
@@ -3241,9 +3242,59 @@ if PC_ is not None:
                 err(f"days.pacing: {r_['id']} 생성 날 근무 {mn_}초 < 22(미션 해금 간격 음수)")
             if r_.get("ceoDayPhaseReductionSec") and mn_ - r_["ceoDayPhaseReductionSec"] < 19:
                 err(f"days.pacing: {r_['id']} 대표님 날 근무 {mn_ - r_['ceoDayPhaseReductionSec']}초 < 19(순시 정지 12.5초 + 미션 여유)")
-        # 수작업 날 덮어쓰기
-        AO_ = PC_.get("authoredOverrides") or {}
+        # 수작업 날 덮어쓰기(T-358 압축 형태 pacing.ao → 펼친 날. 개발 참조 구현)
         AD_ = {a_["day"]: a_ for a_ in T["days"]["authoredDays"]}
+        AOC_ = PC_.get("ao") or {}
+        if "authoredOverrides" in PC_:
+            err("days.pacing.authoredOverrides: T-358부터 압축 형태 pacing.ao만 사용")
+
+        def _hu_(x_, nd_=0):
+            m_ = 10 ** nd_
+            return math.floor(x_ * m_ + 0.5) / m_
+
+        def pace_authored_(d_):
+            o_ = AOC_.get(str(d_), {})
+            src_ = AD_[o_.get("f", d_)]
+            ph_ = pace_(d_)
+            r_ = ph_ / src_["dayPhaseSec"]
+            out_ = {k_: json.loads(json.dumps(v_)) for k_, v_ in src_.items() if k_ not in ("day", "rankId", "weekday", "seed") and not k_.startswith("_")}
+            out_["dayPhaseSec"] = ph_
+            out_["missions"] = [{**m_, "unlockAtSec": int(_hu_(3 + (m_["unlockAtSec"] - 3) * r_)) if m_["unlockAtSec"] > 3 else m_["unlockAtSec"]} for m_ in src_["missions"]]
+            out_["dayInterrupts"] = [{**x_, "atSec": _hu_(x_["atSec"] * r_, 1) if (x_.get("atSec") or 0) > 0 else x_.get("atSec")} for x_ in src_.get("dayInterrupts", [])]
+            sc_ = []
+            for s_ in src_.get("scripted", []):
+                s_ = dict(s_)
+                for kk_ in ("atSec", "fallbackAtSec"):
+                    if kk_ in s_ and s_[kk_] > 2:
+                        s_[kk_] = _hu_(s_[kk_] * r_, 1)
+                sc_.append(s_)
+            out_["scripted"] = sc_
+            for ck_, lk_ in (("q", "workQuotaOverride"), ("rq", "missionsRequired"), ("t", "titleKey")):
+                if ck_ in o_:
+                    out_[lk_] = o_[ck_]
+            if "m" in o_:
+                out_["missions"] = [{"eventId": e_, "unlockAtSec": u_} for e_, u_ in o_["m"]]
+            if "g" in o_:
+                out_["scripted"] = [s_ for s_ in out_["scripted"] if s_["type"] != "gate_window_scale"] + [{"type": "gate_window_scale", "scale": o_["g"][0], "attempts": o_["g"][1]}]
+            return out_
+        for k_, o_ in AOC_.items():
+            if k_.startswith("_"):
+                continue
+            if not k_.isdigit() or int(k_) not in AD_:
+                err(f"days.pacing.ao.{k_}: 수작업 날 일차가 아님")
+                continue
+            bad_ = [x_ for x_ in o_ if x_ not in ("f", "q", "rq", "t", "m", "g")]
+            if bad_:
+                err(f"days.pacing.ao.{k_}: 허용 밖 키 {bad_}(f·q·rq·t·m·g)")
+            if "f" in o_ and (o_["f"] not in AD_ or AD_[o_["f"]]["rankId"] != AD_[int(k_)]["rankId"]):
+                err(f"days.pacing.ao.{k_}.f: 같은 직급 수작업 날이어야 함")
+            if "m" in o_ and not all(isinstance(x_, list) and len(x_) == 2 for x_ in o_["m"]):
+                err(f"days.pacing.ao.{k_}.m: [[eventId, unlockAtSec], ...]")
+            if "g" in o_ and not (isinstance(o_["g"], list) and len(o_["g"]) == 2):
+                err(f"days.pacing.ao.{k_}.g: [scale, attempts]")
+        if not isinstance(PC_.get("ceoRank", False), bool):
+            err("days.pacing.ceoRank: bool")
+        AO_ = {str(d_): pace_authored_(d_) for d_ in sorted(AD_)}
         WF_ = rules["work"]["fillPerSec"]
         ranks_by_id_ = {r_["id"]: r_ for r_ in T["ranks"]["ranks"]}
         MEXP_ = T["ranks"]["budgetModel"]["missionExpectedSec"]
@@ -3258,47 +3309,47 @@ if PC_ is not None:
             d_ = int(k_)
             for bad_ in ("day", "rankId", "weekday", "seed"):
                 if bad_ in o_:
-                    err(f"days.pacing.authoredOverrides.{d_}.{bad_}: 덮어쓰기 금지")
+                    err(f"days.pacing.ao(펼침).{d_}.{bad_}: 덮어쓰기 금지")
             m_ = {**AD_[d_], **{x_: y_ for x_, y_ in o_.items() if not x_.startswith("_")}}
             ph_ = m_["dayPhaseSec"]
             if abs(ph_ - pace_(d_)) > 1e-6:
-                err(f"days.pacing.authoredOverrides.{d_}.dayPhaseSec {ph_} ≠ 곡선 {pace_(d_)}")
+                err(f"days.pacing.ao(펼침).{d_}.dayPhaseSec {ph_} ≠ 곡선 {pace_(d_)}")
             req_ = m_.get("missionsRequired", 1)
             if req_ > len(m_["missions"]) or req_ < 0 or (req_ == 0 and d_ > 1):
-                err(f"days.pacing.authoredOverrides.{d_}: missionsRequired {req_}(0은 1일차만, ≤ 미션 수)")
+                err(f"days.pacing.ao(펼침).{d_}: missionsRequired {req_}(0은 1일차만, ≤ 미션 수)")
             for mm_ in m_["missions"]:
                 if mm_["eventId"] not in events:
-                    err(f"days.pacing.authoredOverrides.{d_}: 없는 이벤트 {mm_['eventId']}")
+                    err(f"days.pacing.ao(펼침).{d_}: 없는 이벤트 {mm_['eventId']}")
                 if not (0 <= mm_["unlockAtSec"] <= ph_ - 6):
-                    err(f"days.pacing.authoredOverrides.{d_}: {mm_['eventId']} 해금 {mm_['unlockAtSec']}초가 근무 {ph_}−6초 밖")
+                    err(f"days.pacing.ao(펼침).{d_}: {mm_['eventId']} 해금 {mm_['unlockAtSec']}초가 근무 {ph_}−6초 밖")
             q_ = m_.get("workQuotaOverride", ranks_by_id_[m_["rankId"]]["workQuota"])
             need_ = q_ / WF_
             if req_ > 0:
                 cheap_ = sorted(mm_["unlockAtSec"] + MEXP_.get(mm_["eventId"], 15) for mm_ in m_["missions"])[req_ - 1]
                 need_ += cheap_
             if need_ > ph_:
-                err(f"days.pacing.authoredOverrides.{d_}: 가장 싼 조합 필요 {need_:.1f}초 > 근무 {ph_}초")
+                err(f"days.pacing.ao(펼침).{d_}: 가장 싼 조합 필요 {need_:.1f}초 > 근무 {ph_}초")
             short_.append(f"{d_}:{ph_}")
             for x_ in m_.get("dayInterrupts", []):
                 if (x_.get("atSec") or 0) > ph_ - 3:
-                    err(f"days.pacing.authoredOverrides.{d_}: {x_['id']} atSec {x_['atSec']} > 근무−3")
+                    err(f"days.pacing.ao(펼침).{d_}: {x_['id']} atSec {x_['atSec']} > 근무−3")
             for s_ in m_.get("scripted", []):
                 if (s_.get("atSec") or 0) > ph_ - 2 or (s_.get("fallbackAtSec") or 0) > ph_ - 2:
-                    err(f"days.pacing.authoredOverrides.{d_}: scripted {s_['type']} 시각이 근무 끝 2초 안")
+                    err(f"days.pacing.ao(펼침).{d_}: scripted {s_['type']} 시각이 근무 끝 2초 안")
                 if "tellSec" in s_ and s_["tellSec"] < 0.4:
-                    err(f"days.pacing.authoredOverrides.{d_}: 전조 {s_['tellSec']} < 0.4초")
+                    err(f"days.pacing.ao(펼침).{d_}: 전조 {s_['tellSec']} < 0.4초")
                 if s_["type"] == "gate_window_scale" and not (1 <= s_.get("scale", 1) <= 2.0 and 1 <= s_.get("attempts", 1) <= gate_max_):
-                    err(f"days.pacing.authoredOverrides.{d_}: 게이트 보정 scale 1~2.0·attempts ≤ {gate_max_}")
+                    err(f"days.pacing.ao(펼침).{d_}: 게이트 보정 scale 1~2.0·attempts ≤ {gate_max_}")
                 if s_["type"] == "gate_window_scale" and d_ > 5 and s_.get("scale", 1) > 1:
-                    err(f"days.pacing.authoredOverrides.{d_}: 게이트 보정은 1~5일만")
+                    err(f"days.pacing.ao(펼침).{d_}: 게이트 보정은 1~5일만")
             if "titleKey" in o_ and o_["titleKey"] not in S:
-                err(f"days.pacing.authoredOverrides.{d_}.titleKey 없는 키 {o_['titleKey']}")
+                err(f"days.pacing.ao(펼침).{d_}.titleKey 없는 키 {o_['titleKey']}")
             if d_ <= 5:
                 tut_after_ += m_.get("tutorialIds", [])
             if not (30 <= m_.get("expectedDurationSec", 0) <= 75):
-                err(f"days.pacing.authoredOverrides.{d_}.expectedDurationSec 30~75초")
+                err(f"days.pacing.ao(펼침).{d_}.expectedDurationSec 30~75초")
         if AO_ and sorted(tut_after_) != tut_before_:
-            err("days.pacing.authoredOverrides: 1~5일 튜토리얼 집합이 원래와 다름(빠짐·중복)")
+            err("days.pacing.ao: 1~5일 튜토리얼 집합이 원래와 다름(빠짐·중복)")
         for d_ in range(1, 16):
             if d_ in AD_ and str(d_) not in AO_:
                 err(f"days.pacing.authoredOverrides: {d_}일차 없음(1~15일 모두 곡선 값 필요)")
@@ -3313,7 +3364,7 @@ if PC_ is not None:
         elif isinstance(o_, list):
             for i2_, v2_ in enumerate(o_):
                 _no_reward_(v2_, f"{path_}[{i2_}]")
-    _no_reward_({k_: v_ for k_, v_ in PC_.items() if k_ != "authoredOverrides"}, "days.pacing")
+    _no_reward_({k_: v_ for k_, v_ in PC_.items() if k_ not in ("authoredOverrides", "ao")}, "days.pacing")
     if PU_ is not None:
         _no_reward_(PU_, "days.stages.progressUi")
 if PU_ is not None:
@@ -3369,7 +3420,7 @@ if GDO_ is not None:
             err(f"days.generator.dayOverrides.{d_}.ceoDayPhaseReductionSec: 0~직급 값(근무를 더 줄이기 금지)")
         if m_["workQuota"] > rk_["workQuota"]:
             err(f"days.generator.dayOverrides.{d_}.workQuota: 직급 값 이하")
-    PACE_REPORT.append("생성 날 덮어쓰기 " + ",".join(k_ for k_ in GDO_ if not k_.startswith("_")) + "일(코드 연결 전)")
+    PACE_REPORT.append("생성 날 덮어쓰기 " + ",".join(k_ for k_ in GDO_ if not k_.startswith("_")) + "일(T-357 연결)")
 
 # ── T-259 출시 플래그(켬 상태 전제) + 등급 표시 ──
 LAUNCH_REPORT = []
