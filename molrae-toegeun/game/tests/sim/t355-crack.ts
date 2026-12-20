@@ -9,7 +9,7 @@ import { CAMERA_VIEW } from '../../src/config/display';
 const T = loadTables('data'); const N = Number(process.argv[2] ?? 30);
 const days = crackdownDays(T, 28, 64, true);
 const out: any[] = [];
-for (const d of days) for (const pac of [true, false]) for (const policy of ['active', 'idle'] as const) {
+for (const d of days) for (const pac of (process.env["QA_PAC"] === "on" ? [true] : [true, false])) for (const policy of ['active', 'idle'] as const) {
   const rs: any[] = []; let detBad = 0, fairBad = 0;
   for (let k = 0; k < N; k++) {
     const seed = k === 0 ? undefined : `day-${d}-crackdown#${k}`;

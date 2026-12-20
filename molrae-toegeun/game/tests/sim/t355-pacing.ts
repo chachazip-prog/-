@@ -24,7 +24,7 @@ if (wi >= 0) {
   let buf: string[] = [];
   for (let j = k; j < units.length; j += of) {
     const [day, i] = units[j]!; const seed = `qa355-${day}-${i}`;
-    for (const pac of [true, false]) {
+    for (const pac of (process.env["QA_PAC"] === "on" ? [true] : [true, false])) {
       const c = buildDayContent(TD, day, [], { levelProvider: createLevelProvider({ generate: true }), missionsV3: true, genderFacilities: true, playerVariant: 'm', tours: 'auto', pacing: pac });
       for (const bn of ['disguise', 'novice'] as const) {
         let row: object;
