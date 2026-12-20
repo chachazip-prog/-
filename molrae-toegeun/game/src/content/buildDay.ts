@@ -108,6 +108,7 @@ import { hhmm } from './time';
 import { buildFun } from './funRules';
 import { buildLocalTension, forceTension } from './tensionRules';
 import { applyLeadSneak, scenarioModeOf } from './scenarioRules';
+import { applyAuthoredOverride, pacingOn, pacingSec } from './pacing';
 import { applyGrowth, growthOf } from './growthRules';
 import { applyWalkers, clockRushOf, giftsOf, longLookOf } from './v5Rules';
 import { applyLeadVariant, applyRoamingVariant, lookEnvelope, roamingChanges, variantAppliesTo, type DailyVariant } from '../live/daily';
@@ -322,9 +323,17 @@ export interface BuildOptions {
   readonly localTension?: readonly string[];
   /** T-312 개발·QA 강제: scenario.json 켬(true)/끔(false). 없으면 데이터(enabled) 또는 forceScenario() */
   readonly scenario?: boolean;
+  /** T-353 개발·QA 강제: days.pacing 켬(true)/끔(false). 없으면 forcePacing() 또는 데이터(enabled, 기본 꺼짐) */
+  readonly pacing?: boolean;
 }
 
-export interface PlanOptions { readonly missionsV3?: boolean }
+export interface PlanOptions {
+  readonly missionsV3?: boolean;
+  /** T-353 판 길이 곡선 강제(없으면 forcePacing()·데이터) */
+  readonly pacing?: boolean;
+  /** T-353 마감 날 판정용 시나리오 강제(BuildOptions.scenario 전달) */
+  readonly scenario?: boolean;
+}
 
 /**
  * 미션 변형 파싱([추측] T-142 스키마 전): 계획 항목의 modifiers = 변형 객체 또는 id 문자열 배열.
@@ -423,7 +432,9 @@ export function authoredDayCount(tables: Tables): number {
 
 /** AuthoredDay 모양을 돌려줌(저작 또는 생성) */
 export function dayPlan(tables: Tables, day: number, opts: PlanOptions = {}): O {
-  const authored = arr(obj(tables['days'])['authoredDays']).map(obj).find((d) => d['day'] === day);
+  const authored0 = arr(obj(tables['days'])['authoredDays']).map(obj).find((d) => d['day'] === day);
+  // T-353: 판 길이 곡선이 켜져 있으면 수작업 날에 authoredOverrides 얕은 덮어쓰기(꺼짐 = 원본 그대로)
+  const authored = authored0 && pacingOn(tables, opts.pacing) ? applyAuthoredOverride(tables, day, authored0) : authored0;
   if (authored) return opts.missionsV3 && day >= num(missionsTable(tables)['appliesFromDay'], 6) ? overlayPlan(tables, day, authored) : authored;
   return generateDay(tables, day, opts);
 }
@@ -449,7 +460,10 @@ export function generateDay(tables: Tables, day: number, opts: PlanOptions = {})
   const leaveRng = createRng(`day-${day}-leave`);
   const ceoPlan = ceoForDay(tables, day, rank, t);
   const ceoDay = ceoPlan.kind !== 'none';
-  const dayPhaseSec = num(rank['dayPhaseSec'], 50) - (ceoDay ? num(rank['ceoDayPhaseReductionSec'], 0) : 0);
+  // T-353: 곡선 켬이면 rank.dayPhaseSec 대신 곡선 값. 대표님 날 감소는 마감 챙기는 날(crackdown, 퇴근 구간·순시 정지 없음)에는 빼지 않음(§9 59일 버그)
+  const baseSec = (pacingOn(tables, opts.pacing) ? pacingSec(tables, day) : null) ?? num(rank['dayPhaseSec'], 50);
+  const crackDay = (opts.scenario === undefined ? scenarioModeOf(tables, day) : scenarioModeOf(tables, day, opts.scenario)) === 'crackdown';
+  const dayPhaseSec = baseSec - (ceoDay && !crackDay ? num(rank['ceoDayPhaseReductionSec'], 0) : 0);
   const half = t < 0.5 ? 0 : 1;
   // 대표님 날: 미션 −1, 필수 −1 (최소 2) — days.generator.missions
   const count = Math.max(ceoDay ? 2 : 0, num(arr(rank['missionsPerDay'])[half], 3) - (ceoDay ? 1 : 0));
@@ -604,7 +618,7 @@ function buildDayContentBase(tables: Tables, day: number, warn: BuildWarnings = 
   // T-199 재미 1차(F1·F2·F3·F5). 데이터 없으면 undefined = 기능 꺼짐
   const fun = buildFun(tables, day, warn);
   const mv3 = opts.missionsV3 ?? missionsEnabledInData(tables);
-  const planOpts: PlanOptions = { missionsV3: mv3 };
+  const planOpts: PlanOptions = { missionsV3: mv3, ...(opts.pacing !== undefined ? { pacing: opts.pacing } : {}), ...(opts.scenario !== undefined ? { scenario: opts.scenario } : {}) };
   let plan = dayPlan(tables, day, planOpts);
   const ranks = arr(obj(tables['ranks'])['ranks']).map(obj);
   const rank = ranks.find((r) => r['id'] === plan['rankId']) ?? rankFor(tables, day);

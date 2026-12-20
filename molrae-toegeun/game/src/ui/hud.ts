@@ -5,6 +5,8 @@
  * 색·맥동은 art/palette.json overlay(gauge_danger, border_*), 칩 상태 규격은 style-guide §11-4.
  */
 import Phaser from 'phaser';
+import { drawStageBar } from './stageBar';
+import type { StageBarModel } from '../meta/stageBar';
 import { HUD_TOP_PX, LOGICAL_HEIGHT, LOGICAL_WIDTH, deckBottomPx, topLinePx } from '../config/display';
 import { inRect, type DeckLayout } from './deckLayout';
 import type { Strings } from '../content/strings';
@@ -24,7 +26,7 @@ export type BorderStage = 'calm' | 'alert' | 'finale' | 'danger';
 /** T-175 HUD 추가 표시(기능이 꺼져 있으면 없음 = 기존 HUD 그대로) */
 export interface HudV4 {
   /** 시계 아래 '12/64'(8px 숫자, 직급 라벨 자리). 엔드리스는 숫자 + ui_endless */
-  readonly dayCounter?: { readonly n: number; readonly total: number; readonly endless: boolean };
+  readonly dayCounter?: { readonly n: number; readonly total: number; readonly endless: boolean; readonly bar?: { readonly model: StageBarModel; readonly widthPx: number; readonly heightPx: number; readonly showNumber: boolean } };
   /** 망토 장착 판: 오른쪽 끝 24×24 버튼(판정 28×28) */
   readonly cloak?: boolean;
 }
@@ -225,7 +227,14 @@ export class Hud {
       const b = this.clock.getBounds();
       g.fillStyle(ca[0], 0.35).fillRect(Math.floor(b.left) - 2, Math.floor(b.top) - 1, Math.ceil(b.width) + 4, Math.ceil(b.height) + 2);
     }
-    placeText(this.rank, 3, 18, 0, 0.5);
+    // T-353 진행 미니 막대(progressUi): 글자를 위로 올리고 HUD 아랫선 위에 정적 막대(깜빡임·움직임 없음). '업무' 라벨(x=30) 앞까지만
+    const bar = this.v4.dayCounter?.bar;
+    if (bar && !bar.model.endless) {
+      const h = bar.heightPx, w = Math.min(bar.widthPx, 30 - 2 - 3), by = HUD_TOP_PX - 1 - h;
+      this.rank.setVisible(bar.showNumber);
+      placeText(this.rank, 3, by - 5, 0, 0.5);
+      drawStageBar(g, 3, by, w, h, bar.model, bar.model.day - 1, { today: true });
+    } else placeText(this.rank, 3, 18, 0, 0.5);
     if (this.endlessImg) this.endlessImg.setPosition(Math.round(this.rank.getBounds().right) + 6, 18);
     // 의심 게이지 (visualCues.suspicionHigh: 임계 이상이면 빨강 맥동, 아래는 노랑)
     const sv = sim.suspicion;

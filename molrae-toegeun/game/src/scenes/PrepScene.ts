@@ -69,7 +69,8 @@ export class PrepScene extends Phaser.Scene {
       const t = addPixelText(this, 0, 0, text, { role: 'label', color: col, lineSpacing: 2 }); setWrap(t, LOGICAL_WIDTH - 32); placeText(t, 16, y, 0, 0);
       y = Math.round(t.getBounds().bottom) + 6; return t;
     };
-    line(str.t('prep.missions', { n: c.missions.length, total: c.missionsRequired }));
+    // T-353: 필수 0(pacing 1일차)이면 '칼퇴하려면 0개' 대신 '커피는 덤' 안내
+    line(c.missionsRequired === 0 && str.has('pace.tut.coffee_optional') ? str.t('pace.tut.coffee_optional') : str.t('prep.missions', { n: c.missions.length, total: c.missionsRequired }));
     line(str.t('prep.quota', { n: Math.round(c.work.quota * 100) }));
     y += 6;
     const ceoLine = addPixelText(this, 0, 0, str.t(c.ceoVisit ? 'prep.ceo_forecast' : 'prep.ceo_none'), { role: 'label', color: c.ceoVisit ? color('point') : color('dark') });

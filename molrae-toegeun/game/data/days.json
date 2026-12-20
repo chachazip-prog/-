@@ -1040,7 +1040,7 @@
     "regressionMaxDay": 400,
     "_regressionNote": "D-146: 엔드리스 생성 맵 QA 회귀 범위 400일(G17 폴백 0). 생성 검증은 런타임에 그대로 돎",
     "progressUi": {
-      "enabled": false,
+      "enabled": true,
       "_enabledNote": "T-352(REQ-047) 스테이지 진행 막대 플래그, 기본 꺼짐. false면 지금 표기(HUD '29/64'·타이틀 한 줄) 그대로. stages.enabled가 true일 때만 의미 있음",
       "segments": "ranks",
       "_segmentsRule": "막대를 ranks[].dayRange(인턴 5·사원 10·대리 12·과장 13·차장 12·부장 12 = 64칸)로 나눔. 칸 폭 = 일수 비례, 구간 경계에 다음 직급 소품 아이콘(ranks[].look.prop, 이미 있는 그림)",

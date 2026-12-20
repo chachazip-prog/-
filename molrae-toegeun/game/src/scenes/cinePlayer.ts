@@ -15,6 +15,8 @@ import { color } from '../render/palette';
 import { ATLAS_KEY } from '../render/sprites';
 import { reduceFxNow } from '../state/fxSettings';
 import { goalIcon } from './goalRow';
+import type { StageBarModel } from '../meta/stageBar';
+import { drawStageBar } from '../ui/stageBar';
 import { addPixelText, fitPanel, placeText, setWrap, textBox, type UIText } from '../ui/pixelText';
 
 const TILE = 16;
@@ -43,11 +45,29 @@ export interface BoardView {
   readonly stampStepSec: number;
   /** T-347 결과 보드 진입 징글(1회) + 시각 신호(무음 대응: 칼퇴 = 반짝, 들킴 = 땀방울) */
   readonly jingle?: 'win' | 'caught';
+  /** T-353 진행 표시(days.stages.progressUi 켜짐일 때만). 인트로 = 위쪽 칩 + 미니 막대, 결과 = 아래 막대 + '한 칸 전진' 도장 */
+  readonly progress?: BoardProgress;
+}
+
+export interface BoardProgress {
+  readonly model: StageBarModel;
+  /** 인트로 칩 글자('29/64일차' 또는 엔드리스 '임원 n일째 · 이번 분기 k/15') */
+  readonly chip: string;
+  /** 결과: 한 칸 전진 연출(★1 이상 + 처음 찍는 칸) */
+  readonly advance: boolean;
+  /** 결과: 이미 찍힌 칸(같은 날 다시 하기) = 채운 상태로 정지, 소리 없음 */
+  readonly already: boolean;
+  /** 결과 줄 글자(advance = '출근 도장 쾅! n/64', 들킴 = '도장은 내일로…', 이미 = 'n/64일차') */
+  readonly text: string;
+  readonly advanceSec: number;
+  readonly sfx: string;
 }
 
 type Obj = Phaser.GameObjects.GameObject & { x: number; y: number; visible: boolean; setScale(s: number): unknown; setAlpha(a: number): unknown; setVisible(v: boolean): unknown };
 interface BoardRow { objs: { o: Obj; x: number; y: number }[]; cx: number; cy: number; text: UIText | null; boxX: number; boxY: number; done: boolean | null; stamped: boolean; check?: Phaser.GameObjects.Image }
-interface BoardLive { rows: BoardRow[]; stampRow: BoardRow | null; mark: UIText | null; result: boolean; instant: boolean; g: Phaser.GameObjects.Graphics; sounded: number; jingle: string | null; jingleAt: number }
+interface BoardLive { rows: BoardRow[]; stampRow: BoardRow | null; mark: UIText | null; result: boolean; instant: boolean; g: Phaser.GameObjects.Graphics; sounded: number; jingle: string | null; jingleAt: number; prog: ProgLive | null }
+/** T-353 보드 진행 막대(그때그때 다시 그림) */
+interface ProgLive { p: BoardProgress; g: Phaser.GameObjects.Graphics; x: number; y: number; w: number; h: number; text: UIText | null; at: number; stamped: boolean; result: boolean }
 
 interface Live {
   objs: Phaser.GameObjects.GameObject[];
@@ -289,15 +309,37 @@ export class CinePlayer {
     const rt = lines.map((l) => txt(l.text));
     const stT = st ? txt(st.text) : null;
     const box = (t: UIText | null) => (t ? textBox(t) : { w: 0, h: -5 });
-    const bw = Math.min(W - 12, Math.max(120, box(hd).w + 16, ...rt.map((t) => box(t).w + 46), box(stT).w + 40));
-    const n = lines.length, bh = 14 + box(hd).h + box(tt).h + 5 + (n ? n * 15 + 1 : 0) + (st ? 25 : 0);
+    // T-353 진행: 인트로 = 위 칩 줄(12px), 결과 = 아래 막대 + 글자 줄(길면 줄바꿈)
+    const pg = bv?.progress ?? null, pgResult = !!pg && lines.some((l) => l.done !== null);
+    const pgT = pg ? txt(pgResult ? pg.text : pg.chip, 'label', pgResult ? 'dark' : 'outline') : null;
+    if (pgT && pgResult) setWrap(pgT, W - 28);
+    const bw = Math.min(W - 12, Math.max(120, box(hd).w + 16, ...rt.map((t) => box(t).w + 46), box(stT).w + 40, pgT && pgResult ? box(pgT).w + 16 : 0));
+    const pgTop = pg && !pgResult ? 13 : 0, pgBot = pg && pgResult ? 6 + (pg.model.endless ? 0 : 7) + box(pgT).h : 0;
+    const n = lines.length, bh = 14 + pgTop + box(hd).h + box(tt).h + 5 + (n ? n * 15 + 1 : 0) + (st ? 25 : 0) + pgBot;
     const x0 = Math.round((W - bw) / 2), y0 = Math.round(Math.min(LOGICAL_HEIGHT - 2 - bh, Math.max(topLinePx() + 4, cy0 - bh / 2)));
     const g = s.add.graphics().setScrollFactor(0).setDepth(D), g2 = s.add.graphics().setScrollFactor(0).setDepth(D + 2);
     g.fillStyle(0xffffff, 1).fillRect(x0, y0, bw, bh).lineStyle(1, color('outline'), 1).strokeRect(x0 + 0.5, y0 + 0.5, bw - 1, bh - 1)
       .fillStyle(color('dark'), 1).fillRect(W / 2 - 3, y0 - 2, 6, 3);
     live.objs.push(g, g2);
-    placeText(hd, W / 2, y0 + 7, 0.5, 0);
-    let y = y0 + 7 + box(hd).h + 5;
+    let prog: ProgLive | null = null;
+    if (pg && pgT && !pgResult) {
+      // 칩: 글자 + 연한 바탕, 오른쪽 남은 폭에 미니 막대(오늘 칸 강조). 엔드리스 = 칩만(+ ui_endless)
+      const pgG = s.add.graphics().setScrollFactor(0).setDepth(D);
+      live.objs.push(pgG);
+      const ex = pg.model.endless && this.has('ui_endless') ? 10 : 0;
+      placeText(pgT, x0 + 10 + ex, y0 + 9, 0, 0.5);
+      const tb = textBox(pgT);
+      pgG.fillStyle(color('wall'), 1).fillRect(x0 + 6, y0 + 4, tb.w + 8 + ex, 11);
+      if (ex) live.objs.push(s.add.image(x0 + 14, y0 + 9, ATLAS_KEY, 'ui_endless').setScrollFactor(0).setDepth(D + 1));
+      const bx = x0 + 6 + tb.w + 8 + ex + 6, bwid = x0 + bw - 8 - bx;
+      if (!pg.model.endless && bwid >= 16) {
+        const barG = s.add.graphics().setScrollFactor(0).setDepth(D + 1);
+        live.objs.push(barG);
+        prog = { p: pg, g: barG, x: bx, y: y0 + 8, w: bwid, h: 3, text: null, at: 0, stamped: true, result: false };
+      }
+    }
+    placeText(hd, W / 2, y0 + 7 + pgTop, 0.5, 0);
+    let y = y0 + 7 + pgTop + box(hd).h + 5;
     if (tt) { placeText(tt, x0 + 8, y, 0, 0); y += box(tt).h + 4; }
     const row = (objs: Obj[], cy: number, done: boolean | null, text: UIText | null): BoardRow => ({ objs: objs.map((o) => ({ o, x: o.x, y: o.y })), cx: W / 2, cy, text, boxX: x0 + bw - 16, boxY: cy - 4, done, stamped: false });
     const rows = lines.map((l, i) => {
@@ -322,6 +364,13 @@ export class CinePlayer {
       stampRow = row([c, sp, stT] as Obj[], cy, null, null);
       if (st.mark) { mark = txt(st.mark, 'label', st.caught ? 'dark' : 'green_sh'); placeText(mark, x0 + bw - 8, cy, 1, 0.5); }
     }
+    if (pg && pgT && pgResult) {
+      const yb = y0 + bh - pgBot - 1, pgG = s.add.graphics().setScrollFactor(0).setDepth(D);
+      live.objs.push(pgG);
+      if (!pg.model.endless) prog = { p: pg, g: pgG, x: x0 + 8, y: yb + 2, w: bw - 16, h: 4, text: pgT, at: 0, stamped: !pg.advance, result: true };
+      else if (this.has('ui_endless')) live.objs.push(s.add.image(W / 2 - textBox(pgT).w / 2 - 7, yb + 4 + textBox(pgT).h / 2, ATLAS_KEY, 'ui_endless').setScrollFactor(0).setDepth(D + 1));
+      placeText(pgT, W / 2, yb + (pg.model.endless ? 3 : 9), 0.5, 0);
+    }
     const jg = bv?.jingle;
     if (jg) {
       const f = jg === 'win' ? 'fx/safe_burst' : 'fx/sweat/drop', fr = [f, `${f}_0`].find((x) => this.has(x));
@@ -334,7 +383,14 @@ export class CinePlayer {
     // BUG-071: 징글은 마지막 체크음 +0.15초 뒤(체크음과 겹치지 않게). 보드 길이는 그대로(징글은 보드 뒤로 이어 울림)
     const result = lines.some((l) => l.done !== null);
     const jAt = instant || !result ? 0 : 0.3 + (reduceFxNow() ? 0 : Math.max(0, lines.length - 1) * (bv?.stampStepSec ?? 0.12)) + 0.15;
-    live.board = { rows, stampRow, mark, result, instant, g: g2, sounded: 0, jingle: jg ? `jingle_result_${jg}` : null, jingleAt: jAt };
+    // T-353 한 칸 전진: 징글(없으면 마지막 체크) 0.15초 뒤 시작, 보드 컷 안에서 끝나게 당김(보드 길이 +0초)
+    if (prog?.result) {
+      const lastCheck = 0.3 + (reduceFxNow() ? 0 : Math.max(0, lines.length - 1) * (bv?.stampStepSec ?? 0.12));
+      const want = (jg ? jAt : lastCheck) + 0.15, dur = live.cut.durSec > 0 ? live.cut.durSec : want + prog.p.advanceSec + 0.1;
+      prog.at = Math.max(0, Math.min(want, dur - prog.p.advanceSec - 0.05));
+      if (prog.p.advance && !instant) prog.text?.setVisible(false); else prog.stamped = true;
+    }
+    live.board = { rows, stampRow, mark, result, instant, g: g2, sounded: 0, jingle: jg ? `jingle_result_${jg}` : null, jingleAt: jAt, prog };
     this.boardFrame(live.board, 0);
   }
 
@@ -371,6 +427,26 @@ export class CinePlayer {
     });
     b.mark?.setVisible(b.instant || tb >= 0.3 + b.rows.length * ss);
     if (b.jingle && tb >= b.jingleAt) { this.sfx(b.jingle, 0.5); b.jingle = null; }
+    if (b.prog) this.progFrame(b.prog, tb, b.instant, rd);
+  }
+
+  /** T-353 진행 막대 한 프레임. 결과 전진 = n−1 → n칸(advanceSec, 효과 줄이기 = 한 번에), 끝에 도장 소리 1회 + 글자. 연출 끄기(instant) = 채운 상태·소리 없음 */
+  private progFrame(pl: ProgLive, tb: number, instant: boolean, rd: boolean): void {
+    const p = pl.p, n = p.model.day;
+    let done = n - 1;
+    if (pl.result && (p.advance || p.already)) {
+      if (instant || p.already || pl.stamped) done = n;
+      else {
+        const k = tb < pl.at ? 0 : rd || p.advanceSec <= 0 ? 1 : Math.min(1, (tb - pl.at) / p.advanceSec);
+        done = n - 1 + k;
+        if (k >= 1 && !pl.stamped) {
+          pl.stamped = true;
+          pl.text?.setVisible(true);
+          this.sfx(p.sfx, 0.5);
+        }
+      }
+    }
+    drawStageBar(pl.g.clear(), pl.x, pl.y, pl.w, pl.h, p.model, done, { today: true, frame: pl.result });
   }
 
   private sfx(k: string, v: number): void { if (audio.knows(k)) audio.sfx(k, Math.min(MAX_VOLUME, v)); }

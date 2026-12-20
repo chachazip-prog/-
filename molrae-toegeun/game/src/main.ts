@@ -18,6 +18,8 @@ import { ShopScene } from './scenes/ShopScene';
 import { GhostScene } from './scenes/GhostScene';
 import { CrackdownScene } from './scenes/CrackdownScene';
 import { forceScenario } from './content/scenarioRules';
+import { forcePacing } from './content/pacing';
+import { forceProgressUi } from './meta/stageBar';
 import { forceCinematics } from './content/cinematics';
 import { loadCineSetting } from './state/cine';
 import { loadFxSettings } from './state/fxSettings';
@@ -55,6 +57,10 @@ async function start(): Promise<void> {
     if (sc === '1' || sc === '0') forceScenario(sc === '1');
     if (ci === '1' || ci === '0') forceCinematics(ci === '1');
     if (mo === '1' || mo === '0') forceMoments(mo === '1');
+    const pc = debugParam('pacing'); // T-353: 판 길이 곡선 강제(프로덕션 빌드는 debugParam이 항상 null)
+    if (pc === '1' || pc === '0') forcePacing(pc === '1');
+    const pg = debugParam('progress'); // T-353: 진행 막대 강제(QA 캡처용)
+    if (pg === '1' || pg === '0') forceProgressUi(pg === '1');
   }
   // T-175: 받은 동료 링크(?inv=숫자 코드) 저장 + 회사 이름 읽기(기능이 꺼져 있으면 아무것도 안 함). 결제 미지급 주문 재지급은 뒤에서
   await intakeInviteLink().catch(() => null);

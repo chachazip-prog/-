@@ -12,6 +12,7 @@ import type { PatrolNpc } from '../core/patrol';
 import { getDataTables } from '../data/loader';
 import { applyDayResultV2, stageProgress, type ApplyResult } from '../meta/career';
 import { helperNickKey } from '../meta/invite';
+import { progressUiOf, stageBarModel } from '../meta/stageBar';
 import { getPlatform } from '../platform';
 import { ATLAS_KEY } from '../render/sprites';
 import { loadProgress, saveProgress } from '../state/progress';
@@ -55,9 +56,16 @@ export class GameV4 {
     const V = v4();
     const sp = stageProgress(V.stages, this.day);
     return {
-      ...(V.flags.stages ? { dayCounter: { n: this.day, total: sp.total, endless: sp.endless } } : {}),
+      ...(V.flags.stages ? { dayCounter: { n: this.day, total: sp.total, endless: sp.endless, ...this.hudBar() } } : {}),
       ...(this.sim.cloak.equipped ? { cloak: true } : {}),
     };
+  }
+
+  /** T-353 HUD 진행 미니 막대(progressUi 켜짐·엔드리스 아님) */
+  private hudBar(): { bar?: NonNullable<NonNullable<HudV4['dayCounter']>['bar']> } {
+    const pu = progressUiOf(getDataTables());
+    const m = stageBarModel(v4().stages, this.day);
+    return pu && !m.endless ? { bar: { model: m, widthPx: pu.hud.widthPx, heightPx: pu.hud.heightPx, showNumber: pu.hud.showNumber } } : {};
   }
 
   private has(f: string): boolean { return this.scene.textures.exists(ATLAS_KEY) && this.scene.textures.get(ATLAS_KEY).has(f); }

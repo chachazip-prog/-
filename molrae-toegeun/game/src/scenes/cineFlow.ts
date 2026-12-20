@@ -12,7 +12,10 @@ import type { DayContent } from '../core/day/types';
 import { getDataTables } from '../data/loader';
 import { getPlatform } from '../platform';
 import { cineSettingNow, loadSeen, markSeen, swapLastIntroDay } from '../state/cine';
-import { CinePlayer, type BoardView, type CineHost } from './cinePlayer';
+import { CinePlayer, type BoardProgress, type BoardView, type CineHost } from './cinePlayer';
+import { progressUiOf, stageBarModel } from '../meta/stageBar';
+import { loadProgress } from '../state/progress';
+import { v4 } from '../state/v4';
 
 /** 결과 사실. crackWork·allTogether = 마감 날(T-343 새 사실) */
 export interface OutroFacts { readonly outcome: string; readonly stars: number; readonly caughtBy: string | null; readonly crackWork?: number; readonly allTogether?: boolean }
@@ -86,7 +89,29 @@ export async function startCine(slot: CineSlot, day: number, host: CineHost, onD
   if (!host.scene.scene.isActive()) { onDone(); return null; }
   const g = def.boardSec && content ? goalsToday(content) : null;
   logGoals(slot, g, goalRes ?? null);
+  const progress = g ? await boardProgress(slot, day, outro) : null;
   // T-347 결과 징글: 칼퇴 ★2 이상(마감 날 ★2 이상 포함) = win, 들킴 = caught
   const jingle = !outro ? undefined : outro.outcome === 'caught' ? 'caught' as const : outro.stars >= 2 ? 'win' as const : undefined;
-  return new CinePlayer(g ? { ...host, board: { ...boardView(g, slot, slot === 'outro' ? goalRes ?? null : null), ...(jingle ? { jingle } : {}) } } : host, cuts, sec, def.ignoreFirstSec, onDone);
+  return new CinePlayer(g ? { ...host, board: { ...boardView(g, slot, slot === 'outro' ? goalRes ?? null : null), ...(jingle ? { jingle } : {}), ...(progress ? { progress } : {}) } } : host, cuts, sec, def.ignoreFirstSec, onDone);
+}
+
+/**
+ * T-353 보드 진행 표시(days.stages.progressUi 꺼짐 = null). 인트로 = 'n/64일차' 칩, 결과 = ★1 이상(다음 날 열림)이면 한 칸 전진,
+ * 이미 ★1 이상으로 찍힌 날을 다시 하면 연출 없이 채운 상태, 들킴 등 ★0 = 막대 그대로 + '도장은 내일로'
+ */
+async function boardProgress(slot: CineSlot, day: number, outro: OutroFacts | undefined): Promise<BoardProgress | null> {
+  const V = v4();
+  if (!V.flags.stages) return null;
+  const pu = progressUiOf(getDataTables());
+  if (!pu || (slot === 'intro' && !pu.introCard)) return null;
+  const str = getStrings(), m = stageBarModel(V.stages, day);
+  const chip = m.endless ? str.t('stage.endless_lap', { n: m.endlessDay, k: m.lapK, size: m.lapSize }) : str.t('stage.bar_label', { n: m.day, total: m.total });
+  const base = { model: m, chip, advanceSec: pu.result.advanceSec, sfx: pu.result.stampSfx };
+  if (slot === 'intro' || !outro) return { ...base, advance: false, already: false, text: chip };
+  const prev = await loadProgress(getPlatform().storage).then((p) => p.bestStars[String(day)] ?? 0).catch(() => 0);
+  const pass = outro.stars >= 1 || !pu.result.onlyIfUnlockNext;
+  if (m.endless) return { ...base, advance: false, already: false, text: chip };
+  if (!pass) return { ...base, advance: false, already: false, text: str.t('stage.advance_hold') };
+  const already = prev >= 1;
+  return { ...base, advance: pu.result.advanceAnim && !already, already: already || !pu.result.advanceAnim, text: already ? chip : str.t('stage.advance', { n: m.day, total: m.total }) };
 }

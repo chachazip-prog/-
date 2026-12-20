@@ -7,9 +7,14 @@ import { LOGICAL_WIDTH } from '../config/display';
 import { devPlayerVariant, getStrings } from '../content';
 import { helperNickKey } from '../meta/invite';
 import { rankOfDay } from '../meta/config';
-import { stageProgress, totalStars } from '../meta/career';
+import { rankPromoView, stageProgress, totalStars } from '../meta/career';
+import { progressUiOf, stageBarModel } from '../meta/stageBar';
+import { getDataTables } from '../data/loader';
+import { addHeadMarker, addMilestoneIcons, drawStageBar, playerKeyOf } from '../ui/stageBar';
+import { cellX } from '../meta/stageBar';
 import { getPlatform } from '../platform';
 import { color } from '../render/palette';
+import { ATLAS_KEY } from '../render/sprites';
 import { loadPlayerVariant } from '../state/playerVariant';
 import { loadProgress } from '../state/progress';
 import { consumeInviteIntake } from '../state/services';
@@ -66,11 +71,45 @@ export function createTitleV4(scene: Phaser.Scene, toastKey: string | undefined)
     const prog = f.stages
       ? (sp.endless ? str.t('stage.progress_endless', { total: sp.total, n: sp.endlessDay }) : str.t('stage.progress', { total: sp.total, n: sp.n }))
       : '';
-    placeText(addPixelText(scene, 0, 0, [rankName, prog].filter(Boolean).join(' · '), { role: 'label', color: ink }), cx, 180, 0.5, 0.5);
+    // T-353 진행 막대(days.stages.progressUi). 꺼짐 = 지금 한 줄 그대로
+    const pu = f.stages ? progressUiOf(getDataTables()) : null;
+    const bm = stageBarModel(V.stages, day);
+    let line2Y = 194, promo = '';
     const line2: string[] = [];
+    if (pu && !bm.endless) {
+      const BX = 10, BW = LOGICAL_WIDTH - 20, BY = 186, BH = 5;
+      const nx = bm.next ? str.t(bm.next.nameKey) : '';
+      const nr = !pu.title.showNextRank ? '' : bm.lastDayOfRank ? str.t('stage.next_rank_today', { rank: rankName }) : bm.next && bm.daysToNext !== null ? str.t('stage.next_rank', { rank: nx, n: bm.daysToNext }) : '';
+      // 왼쪽 '과장 · 29/64일차', 오른쪽 '차장까지 12일'. 마지막 날 문구는 직급 이름을 이미 말하므로 왼쪽은 일차만(겹침 방지)
+      const lt = addPixelText(scene, 0, 0, [bm.lastDayOfRank && nr ? '' : rankName, str.t('stage.bar_label', { n: bm.day, total: bm.total })].filter(Boolean).join(' · '), { role: 'label', color: ink });
+      placeText(lt, BX, 173, 0, 0.5);
+      if (nr) {
+        const rt = addPixelText(scene, 0, 0, nr, { role: 'label', color: color('dark') });
+        placeText(rt, BX + BW, 173, 1, 0.5);
+        if (rt.getBounds().left < lt.getBounds().right + 4) setPixelText(lt, str.t('stage.bar_label', { n: bm.day, total: bm.total }));
+      }
+      drawStageBar(g, BX, BY, BW, BH, bm, bm.day - 1, { today: true, frame: true });
+      if (pu.title.showMilestoneIcons) addMilestoneIcons(scene, BX, BW, BY - 1, bm, pu.props, 1);
+      addHeadMarker(scene, playerKeyOf(scene, variant), Math.round((cellX(BX, BW, bm.total, bm.day) + cellX(BX, BW, bm.total, bm.day + 1)) / 2), BY - 1, 9, 2);
+      // 직급 마지막 3일: 승진 별 조건 함께(기존 stage.promo_need)
+      if (R && bm.daysToNext !== null && bm.daysToNext <= 3) {
+        const pv = rankPromoView(p, R);
+        if (pv.need !== null && !pv.done && pv.have < pv.need) promo = str.t('stage.promo_need', { n: pv.need - pv.have, have: pv.have, need: pv.need });
+      }
+      line2Y = 198;
+    } else if (pu && bm.endless) {
+      const t = addPixelText(scene, 0, 0, str.t('stage.endless_lap', { n: bm.endlessDay, k: bm.lapK, size: bm.lapSize }), { role: 'label', color: ink });
+      placeText(t, cx, 180, 0.5, 0.5);
+      if (scene.textures.exists(ATLAS_KEY) && scene.textures.get(ATLAS_KEY).has('ui_endless')) scene.add.image(Math.round(t.getBounds().left) - 7, 180, ATLAS_KEY, 'ui_endless');
+    } else placeText(addPixelText(scene, 0, 0, [rankName, prog].filter(Boolean).join(' · '), { role: 'label', color: ink }), cx, 180, 0.5, 0.5);
     if (f.stages) { const ts = totalStars(p, V.stages); line2.push(`★ ${ts.have}`); }
     if (f.leaderboard) line2.push(str.t('lb.career_score', { n: p.careerScore.toLocaleString('ko-KR') }));
-    if (line2.length) placeText(addPixelText(scene, 0, 0, line2.join(' · '), { role: 'label', color: color('dark') }), cx, 194, 0.5, 0.5);
+    if (promo) {
+      // 승진 조건을 앞에. 한 줄에 안 들어가면 ★ 합계를 뺌(커리어 점수·승진 조건 우선)
+      const t = addPixelText(scene, 0, 0, [promo, ...line2].join(' · '), { role: 'label', color: color('dark') });
+      if (t.getBounds().width > LOGICAL_WIDTH - 4) setPixelText(t, [promo, ...line2.filter((x) => !x.startsWith('★'))].join(' · '));
+      placeText(t, cx, line2Y, 0.5, 0.5);
+    } else if (line2.length) placeText(addPixelText(scene, 0, 0, line2.join(' · '), { role: 'label', color: color('dark') }), cx, line2Y, 0.5, 0.5);
 
     const startDay = (d: number) => {
       if (!variant) scene.scene.start(SceneKey.CharSelect, { mode: 'first', day: d } satisfies CharSelectData);

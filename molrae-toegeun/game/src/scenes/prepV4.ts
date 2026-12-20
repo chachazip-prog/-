@@ -68,6 +68,8 @@ export function createPrepV4(scene: Phaser.Scene, day: number, variant: PlayerVa
   if (modeLine) line(modeLine, color('point'));
   line(str.variants(c.titleKey) > 1 ? str.t(c.titleKey, undefined, c.day) : str.t(c.titleKey));
   if (crack) { const sub = scenarioDisplay.modeSub(str, day); if (sub) line(sub, color('dark')); }
+  // T-353: 필수 0(pacing 1일차)이면 '칼퇴하려면 0개' 대신 '커피는 덤' 안내
+  else if (c.missionsRequired === 0 && str.has('pace.tut.coffee_optional')) { line(str.t('pace.tut.coffee_optional'), color('dark')); line(str.t('prep.quota', { n: Math.round(c.work.quota * 100) }), color('dark')); }
   else line(`${str.t('prep.missions', { n: c.missions.length, total: c.missionsRequired })} · ${str.t('prep.quota', { n: Math.round(c.work.quota * 100) })}`, color('dark'));
   const ceoLine = crack ? line('', color('dark')) : line(str.t(c.ceoVisit ? 'prep.ceo_forecast' : 'prep.ceo_none'), c.ceoVisit ? color('point') : color('dark'));
   if (!crack && c.facility?.mineHintKey && c.missions.some((m) => m.facilityMission) && str.has(c.facility.mineHintKey)) line(str.t(c.facility.mineHintKey), color('dark'));

@@ -28,7 +28,9 @@ for (const f of readdirSync(join(ROOT, 'data'))) if (f.endsWith('.json')) tables
 const VIEW = CAMERA_VIEW;
 /** T-288: --tension = tension.json ①②③④ 강제 켬 + ④ 위장 봇 숨기 정책(기본 실행은 데이터 그대로 = 꺼짐, 출력 불변) */
 const TENSION = process.argv.includes('--tension');
-const BUILD: BuildOptions = TENSION ? { localTension: ['all'] } : {};
+/** T-353: --pacing = days.pacing(판 길이 곡선) 강제 켬. 기본 실행은 데이터 그대로(꺼짐, 출력 불변) */
+const PACING = process.argv.includes('--pacing');
+const BUILD: BuildOptions = { ...(TENSION ? { localTension: ['all'] } : {}), ...(PACING ? { pacing: true } : {}) };
 let failures = 0;
 function check(name: string, ok: boolean, detail = ''): void {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  — ${detail}` : ''}`);
@@ -228,6 +230,6 @@ for (let d = 1; d <= maxDay; d++) {
   const again = play(d);
   check(`${d}일차 결정성(같은 시드 같은 결과)`, again.sim.floor.fingerprint() === res.sim.floor.fingerprint() && JSON.stringify(again.sim.result) === JSON.stringify(r));
 }
-if (TENSION) tensionChecks(maxDay); else featureChecks();
+if (TENSION) tensionChecks(maxDay); else if (!PACING) featureChecks();
 if (failures > 0) { console.error(`실패 ${failures}건`); process.exit(1); }
 console.log('smoke-day OK');
