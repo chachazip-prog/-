@@ -3337,6 +3337,40 @@ if PU_ is not None:
 if PC_ is not None:
     PACE_REPORT.insert(0, f"판 길이 곡선 {'켬' if PC_.get('enabled') else '끔'}")
 
+# T-356 생성 날 일차별 덮어쓰기 days.generator.dayOverrides
+GDO_ = (T["days"].get("generator") or {}).get("dayOverrides")
+if GDO_ is not None:
+    int_ids_ = {i_["id"] for i_ in T["interrupts"]["interrupts"]}
+    allow_ = {"dayInterrupts", "leaveInterrupts", "missionsPerDay", "missionsRequired", "workQuota", "ceoDayPhaseReductionSec"}
+    gfrom_ = T["days"]["generator"].get("appliesFromDay", 16)
+    for k_, o_ in GDO_.items():
+        if k_.startswith("_"):
+            continue
+        if not k_.isdigit() or int(k_) < gfrom_:
+            err(f"days.generator.dayOverrides.{k_}: 생성 날({gfrom_}일~) 일차만")
+            continue
+        d_ = int(k_)
+        rk_ = next((r_ for r_ in T["ranks"]["ranks"] if r_["dayRange"][0] <= d_ and (r_["dayRange"][1] is None or d_ <= r_["dayRange"][1])), None)
+        bad_ = [x_ for x_ in o_ if not x_.startswith("_") and x_ not in allow_]
+        if bad_:
+            err(f"days.generator.dayOverrides.{d_}: 허용 밖 키 {bad_}(판정·전조 수치 금지)")
+        m_ = {**rk_, **{x_: y_ for x_, y_ in o_.items() if not x_.startswith("_")}}
+        if any(a_ < b_ for a_, b_ in zip(m_["missionsPerDay"], m_["missionsRequired"])):
+            err(f"days.generator.dayOverrides.{d_}: missionsPerDay < missionsRequired")
+        for key_ in ("dayInterrupts", "leaveInterrupts"):
+            b_ = m_[key_]
+            cr_ = b_.get("countRange", [0, 0])
+            if not (0 <= cr_[0] <= cr_[1] <= rk_[key_]["countRange"][1]):
+                err(f"days.generator.dayOverrides.{d_}.{key_}.countRange: 0 ≤ 하한 ≤ 상한 ≤ 직급 상한(난도 올리기 금지)")
+            for e_ in b_.get("pool", []):
+                if e_.get("id") not in int_ids_:
+                    err(f"days.generator.dayOverrides.{d_}.{key_}: 없는 방해 {e_.get('id')}")
+        if not (0 <= m_.get("ceoDayPhaseReductionSec", 0) <= rk_.get("ceoDayPhaseReductionSec", 0)):
+            err(f"days.generator.dayOverrides.{d_}.ceoDayPhaseReductionSec: 0~직급 값(근무를 더 줄이기 금지)")
+        if m_["workQuota"] > rk_["workQuota"]:
+            err(f"days.generator.dayOverrides.{d_}.workQuota: 직급 값 이하")
+    PACE_REPORT.append("생성 날 덮어쓰기 " + ",".join(k_ for k_ in GDO_ if not k_.startswith("_")) + "일(코드 연결 전)")
+
 # ── T-259 출시 플래그(켬 상태 전제) + 등급 표시 ──
 LAUNCH_REPORT = []
 LAUNCH_REPORT.append(TEN_LAUNCH_)
