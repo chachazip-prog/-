@@ -452,18 +452,30 @@ function rankFor(tables: Tables, day: number): O {
  * 16일차 이후 생성기(days.generator, 요약 구현). 시드 스트림 day-{n}-plan / day-{n}-leave.
  * [부분 구현] 대표님 순시(INT-09)·데뷔 고정·최근 2일 강제 포함 규칙은 아직 반영하지 않음.
  */
+/** T-357 days.generator.dayOverrides 허용 키(검사기 validate_data.py와 같음). 판정·전조·시선 수치는 병합하지 않음 */
+const DAY_OVERRIDE_KEYS = ['dayInterrupts', 'leaveInterrupts', 'missionsPerDay', 'missionsRequired', 'workQuota', 'ceoDayPhaseReductionSec'] as const;
+
 export function generateDay(tables: Tables, day: number, opts: PlanOptions = {}): O {
-  const rank = rankFor(tables, day);
+  // T-357: 그날 rank 값 위에 dayOverrides[day] 얕은 병합(허용 키만, pacing 켬/끔 공통). 덮어쓰기 없는 날은 rank 그대로
+  const rank0 = rankFor(tables, day);
+  const dov = obj(obj(obj(obj(tables['days'])['generator'])['dayOverrides'])[String(day)]);
+  const rank: O = { ...rank0 };
+  for (const k of DAY_OVERRIDE_KEYS) if (dov[k] !== undefined) rank[k] = dov[k];
   const dr = arr(rank['dayRange']);
   const t = rankProgress(day, [num(dr[0], 1), dr[1] === null ? null : num(dr[1], 1)]);
   const plan = createRng(`day-${day}-plan`);
   const leaveRng = createRng(`day-${day}-leave`);
   const ceoPlan = ceoForDay(tables, day, rank, t);
   const ceoDay = ceoPlan.kind !== 'none';
-  // T-353: 곡선 켬이면 rank.dayPhaseSec 대신 곡선 값. 대표님 날 감소는 마감 챙기는 날(crackdown, 퇴근 구간·순시 정지 없음)에는 빼지 않음(§9 59일 버그)
-  const baseSec = (pacingOn(tables, opts.pacing) ? pacingSec(tables, day) : null) ?? num(rank['dayPhaseSec'], 50);
+  // 대표님 날 감소는 마감 챙기는 날(crackdown, 퇴근 구간·순시 정지 없음)에는 빼지 않음(T-353 §9 59일 버그)
   const crackDay = (opts.scenario === undefined ? scenarioModeOf(tables, day) : scenarioModeOf(tables, day, opts.scenario)) === 'crackdown';
-  const dayPhaseSec = baseSec - (ceoDay && !crackDay ? num(rank['ceoDayPhaseReductionSec'], 0) : 0);
+  const rankSec = num(rank['dayPhaseSec'], 50);
+  // T-357: 계획은 '직급 기준 근무(refSec)'로 짜고(RNG 소비·방해 구성·필수 수가 곡선 값과 무관), 시각만 k = 곡선 ÷ 직급 기준으로 환산.
+  // 대표님 감소도 같은 비율(감소 × k). 끔이면 k = 1, refSec = 그날 근무 = 지금과 같음
+  const refSec = rankSec - (ceoDay && !crackDay ? num(rank['ceoDayPhaseReductionSec'], 0) : 0);
+  const curve = pacingOn(tables, opts.pacing) ? pacingSec(tables, day) : null;
+  const k = curve === null ? 1 : curve / rankSec;
+  const dayPhaseSec = k === 1 ? refSec : Math.round(refSec * k * 10) / 10;
   const half = t < 0.5 ? 0 : 1;
   // 대표님 날: 미션 −1, 필수 −1 (최소 2) — days.generator.missions
   const count = Math.max(ceoDay ? 2 : 0, num(arr(rank['missionsPerDay'])[half], 3) - (ceoDay ? 1 : 0));
@@ -486,7 +498,7 @@ export function generateDay(tables: Tables, day: number, opts: PlanOptions = {})
     if (picked.includes(d.id)) continue;
     if (picked.length >= count && picked.length > 0) picked[picked.length - 1] = d.id; else picked.push(d.id);
   }
-  const step = Math.floor((dayPhaseSec - 22) / Math.max(1, picked.length));
+  const step = Math.floor((refSec - 22) / Math.max(1, picked.length));
   const missions = picked.map((id, i) => ({ eventId: id, unlockAtSec: 3 + i * step }));
   const castPatrols = ['p_tl_seat', 'p_guard_gatehall', 'p_snitch_seat', 'p_accomplice_seat'];
   if (num(obj(obj(rank['cast'])['bosses'])['team_lead'], 1) >= 2) castPatrols.push('p_tl2_seat');
@@ -506,7 +518,7 @@ export function generateDay(tables: Tables, day: number, opts: PlanOptions = {})
     dpool.splice(dpool.indexOf(p), 1);
     const id = str(p['id']);
     if (proximity.includes(id)) { dayInterrupts.push({ id, atSec: 0 }); continue; }
-    const lo = Math.max(8, lastAt + intGap), hi = dayPhaseSec - 10;
+    const lo = Math.max(8, lastAt + intGap), hi = refSec - 10;
     if (lo > hi) continue;
     lastAt = plan.range(lo, hi);
     dayInterrupts.push({ id, atSec: Math.round(lastAt * 10) / 10 });
@@ -518,7 +530,7 @@ export function generateDay(tables: Tables, day: number, opts: PlanOptions = {})
   const h7Gap = num(h7['ceoDirectorMinGapSec'], 0);
   const dropHr = h7['hrInterruptsOnCeoDay'] === 'none';
   const dayInts = ceoDay
-    ? dayInterrupts.filter((d) => !(dropHr && ['INT-05', 'INT-06'].includes(str(d['id']))) && !(d['id'] === 'INT-10' && Math.abs(num(d['atSec'], 0) - ceoAtSec) < h7Gap))
+    ? dayInterrupts.filter((d) => !(dropHr && ['INT-05', 'INT-06'].includes(str(d['id']))) && !(d['id'] === 'INT-10' && Math.abs(num(d['atSec'], 0) - (k === 1 ? ceoAtSec : refSec * ceoPlan.atFrac)) < h7Gap))
     : dayInterrupts;
   const li = obj(rank['leaveInterrupts']);
   const lcount0 = leaveRng.int(num(arr(li['countRange'])[0], 0), num(arr(li['countRange'])[1], 0));
@@ -532,11 +544,19 @@ export function generateDay(tables: Tables, day: number, opts: PlanOptions = {})
     if (!leaveInterrupts.some((x) => x['id'] === p['id'])) leaveInterrupts.push({ id: p['id'] });
   }
   // 회의 중 낮잠 잠김(days.generator.dayInterrupts.constraints): 낮잠 해금이 회의와 겹치면 해금을 회의 끝 뒤로, 그게 안 되면 회의를 낮잠 뒤로
-  adjustNapForMeeting(tables, dayInts, missions, dayPhaseSec);
-  // T-139 budgetCheck(RNG 소비 없음, 모든 추첨 뒤). 생성 맵이면 buildDayContent가 거리·변형 보정으로 다시 계산
+  adjustNapForMeeting(tables, dayInts, missions, refSec);
+  // T-139 budgetCheck(RNG 소비 없음, 모든 추첨 뒤). 생성 맵이면 buildDayContent가 거리·변형 보정으로 다시 계산(T-357: 기준 근무 refSec로)
+  const wq = dov['workQuota'] !== undefined ? { workQuotaOverride: num(dov['workQuota'], 0.4) } : {};
   const bud = budgetCheckRequired({
-    tables, rank, plan: { missions, dayInterrupts: dayInts }, dayPhaseSec, startRequired: required, expectedOf: (id) => baseExpectedSec(tables, id),
+    tables, rank, plan: { missions, dayInterrupts: dayInts, ...wq }, dayPhaseSec: refSec, startRequired: required, expectedOf: (id) => baseExpectedSec(tables, id),
   });
+  // T-357: 기준 근무로 뽑은 시각을 그날 근무로 환산(0초 = 근접형 방해는 그대로). 회의·낮잠 겹침은 환산 뒤 한 번 더 정리(RNG 없음)
+  if (k !== 1) {
+    const sc = (x: unknown) => Math.round(num(x, 0) * k * 10) / 10;
+    for (const m of missions) m['unlockAtSec'] = Math.max(3, sc(m['unlockAtSec']));
+    for (const d of dayInts) if (num(d['atSec'], 0) > 0) d['atSec'] = Math.max(8, sc(d['atSec']));
+    adjustNapForMeeting(tables, dayInts, missions, dayPhaseSec);
+  }
   return {
     day, rankId: rank['id'], weekday: (day - 1) % 5, seed: `day-${day}`, mapId: 'office_floor_1',
     titleKey: 'day.generated.title',
@@ -544,7 +564,8 @@ export function generateDay(tables: Tables, day: number, opts: PlanOptions = {})
       ...arr(obj(obj(tables['days'])['generator'])['debuts']).map(obj).filter((d) => d['day'] === day && typeof d['tutorialId'] === 'string').map((d) => d['tutorialId']),
       ...debut.missions.filter((d) => d.tutorialId).map((d) => d.tutorialId),
     ],
-    dayPhaseSec, missions, missionsRequired: bud.required, missionsRequiredPreBudget: required,
+    dayPhaseSec, missions, missionsRequired: bud.required, missionsRequiredPreBudget: required, ...wq,
+    ...(k !== 1 ? { budgetRefSec: refSec } : {}),
     castPatrols, dayInterrupts: dayInts, leaveInterrupts, scripted: [], ceo: ceoPlan.kind, generated: true,
     ...(ceoDay ? { ceoAtSec } : {}),
   };
@@ -1224,7 +1245,9 @@ function buildDayContentBase(tables: Tables, day: number, warn: BuildWarnings = 
   let budget: { requiredBefore: number; required: number; needSec: number } | undefined;
   if (plan['generated'] === true) {
     const before = num(plan['missionsRequiredPreBudget'], num(plan['missionsRequired'], missions.length));
-    const r = budgetCheckRequired({ tables, rank, plan, dayPhaseSec: dayPhaseSecFinal, startRequired: before, expectedOf: (id) => expected[id] ?? baseExpectedSec(tables, id) });
+    // T-357: 곡선 켬이면 기준 근무(budgetRefSec)로 판단(필수 수가 곡선 값에 따라 바뀌지 않게)
+    const bsec = plan['budgetRefSec'] !== undefined ? Math.round((num(plan['budgetRefSec'], 0) - trimSec) * 10) / 10 : dayPhaseSecFinal;
+    const r = budgetCheckRequired({ tables, rank, plan, dayPhaseSec: bsec, startRequired: before, expectedOf: (id) => expected[id] ?? baseExpectedSec(tables, id) });
     budget = { requiredBefore: before, required: r.required, needSec: r.needSec };
   }
 
@@ -1443,6 +1466,8 @@ function buildDayContentBase(tables: Tables, day: number, warn: BuildWarnings = 
     coverSpots: map.coverSpots,
     introSec: num(dayCfg['introSec'], 2),
     dayPhaseSec: dayPhaseSecFinal,
+    // T-357: 곡선 켬이면 인물별 RNG(근무 길이가 조금 바뀌어도 다른 인물 난수열이 밀리지 않게). 끔 = 키 없음(지금과 같음)
+    ...(pacingOn(tables, opts.pacing) ? { rngPerNpc: true } : {}),
     // BUG-011: 시계 기준(18시 전 탈출·야근 등)은 데이터(rules.day)에서만 읽는다. 코드 기본 시각 없음 → 빠지면 로드 실패
     clock: {
       startMin: clockOf(dayCfg, 'clockStart'), dayEndMin: clockOf(dayCfg, 'dayPhaseClockEnd'),

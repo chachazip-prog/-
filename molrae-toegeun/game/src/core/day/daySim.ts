@@ -523,6 +523,7 @@ export class DaySim {
     this.floor = new FloorSim(content.floor, seed, {
       camera: { rules: content.camera, view: opts.view },
       autoEscape: false,
+      ...(content.rngPerNpc ? { rngPerNpc: true } : {}),
       hooks: {
         playerRate: (base) => this.playerRate(base),
         gazeAllowed: (npc) => this.gazeAllowed(npc),
@@ -769,7 +770,7 @@ export class DaySim {
     this.floor.suspicion.value = cont.resumeSuspicion;
     this.floor.player.teleport(tile);
     this.floor.camera?.snap(this.floor.player.y, this.floor.player.x);
-    for (const n of this.floor.npcs) if (n.mode === 'talk' || n.mode === 'tell' || n.mode === 'look') n.interruptLook(this.floor.rng);
+    for (const n of this.floor.npcs) if (n.mode === 'talk' || n.mode === 'tell' || n.mode === 'look') n.interruptLook(this.floor.rngOf(n));
     this.guideState = null; this.trip = null; this.actionDown = null;
     if (this.activeMission) { this.activeMission.state = 'open'; this.activeMission.startedAt = null; delete this.activeMission.run; }
     for (const m of this.missions) if (m.state === 'carry' || m.state === 'active') { m.state = 'open'; m.startedAt = null; delete m.run; }
@@ -1387,7 +1388,7 @@ export class DaySim {
       }
       if (fg.onScreenOnly && !this.floor.isOnScreen(n)) continue;
       if (Math.hypot(n.x - p.x, n.y - p.y) > fg.triggerRangeTiles) continue;
-      if (!n.forceLook(Math.atan2(p.y - n.y, p.x - n.x), this.floor.rng, { tellSec: fg.tellSec, lookSec: fg.lookSec })) continue;
+      if (!n.forceLook(Math.atan2(p.y - n.y, p.x - n.x), this.floor.rngOf(n), { tellSec: fg.tellSec, lookSec: fg.lookSec })) continue;
       this.farewellState.set(id, 'glance');
       this.farewellStats.triggered++;
       this.farewellStats.tellMinSec = Math.min(this.farewellStats.tellMinSec, fg.tellSec);
@@ -2768,7 +2769,7 @@ export class DaySim {
             if (this.rushMissed && er.missedSuspicion > 0) addSuspicion(this.floor.suspicion, this.content.floor.rules.suspicion, er.missedSuspicion);
           } else {
             const [a, b] = L.elevatorWaitSecRange;
-            this.elevatorLeft = a === b ? a : this.floor.rng.range(a, b);
+            this.elevatorLeft = a === b ? a : this.floor.rngFor('elevator').range(a, b);
           }
           // T-302 ⑥ 엘리베이터 안의 상사(놓침 판정 뒤 = 탑승률 불변, INT-11 날 생략). 꺼진 날 lt = null
           if (this.lt) this.elevatorLeft = this.lt.onElevator(!!er && this.rushDepartAt !== null && this.rushMissed, this.elevatorLeft, !!c.ceoElevator);
@@ -2848,7 +2849,7 @@ export class DaySim {
       const guard = this.floor.findNpc((n) => n.def.actorId === g.guardActorId);
       if (guard) {
         const p = this.floor.player.pos;
-        guard.forceLook(Math.atan2(p.y - guard.y, p.x - guard.x), this.floor.rng, { tellSec: guard.def.tellSec, lookSec: guard.def.lookSec });
+        guard.forceLook(Math.atan2(p.y - guard.y, p.x - guard.x), this.floor.rngOf(guard), { tellSec: guard.def.tellSec, lookSec: guard.def.lookSec });
       }
     }
     if (this.gateAttempts >= g.maxAttempts) this.end('overtime');
@@ -2946,7 +2947,7 @@ export class DaySim {
       case 'walker_talk': {
         const variants = Array.isArray(e['patrolVariants']) ? e['patrolVariants'] as string[] : [];
         const id = int.phase === 'leave' && typeof e['leaveVariant'] === 'string' ? e['leaveVariant'] as string
-          : typeof e['patrolId'] === 'string' ? e['patrolId'] as string : this.floor.rng.pick(variants);
+          : typeof e['patrolId'] === 'string' ? e['patrolId'] as string : this.floor.rngFor('patrolVariant').pick(variants);
         const def = id ? pat[id] : undefined;
         if (def) this.floor.addNpc(def); else started = false;
         break;
@@ -3116,7 +3117,7 @@ export class DaySim {
             const pp = this.floor.player.pos;
             const o: { tellSec: number; lookSec: number; coneRange?: number } = { tellSec: numOr(fl['tellSec'], 0.5), lookSec: numOr(fl['lookSec'], 2.5) };
             if (typeof fl['coneRange'] === 'number') o.coneRange = fl['coneRange'];
-            tl.forceLook(Math.atan2(pp.y - tl.y, pp.x - tl.x), this.floor.rng, o);
+            tl.forceLook(Math.atan2(pp.y - tl.y, pp.x - tl.x), this.floor.rngOf(tl), o);
           }
           if (this.floor.suspicion.value >= 1) this.caughtBy = 'snitch';
         }
@@ -3150,7 +3151,7 @@ export class DaySim {
         const ang = dir === 'down' ? Math.PI / 2 : dir === 'up' ? -Math.PI / 2 : dir === 'left' ? Math.PI : 0;
         const o: { tellSec: number; lookSec: number; gazeScale?: number } = { tellSec: numOr(b['tellSec'], npc.def.tellSec), lookSec: npc.def.lookSec };
         if (typeof b['gazeMultiplierScale'] === 'number') o.gazeScale = b['gazeMultiplierScale'] as number;
-        if (npc.forceLook(ang, this.floor.rng, o)) {
+        if (npc.forceLook(ang, this.floor.rngOf(npc), o)) {
           this.scriptDone.add(i);
           if (typeof b['hintKey'] === 'string') this.hint(b['hintKey'] as string);
           this.slowMo(b['slowMo'], o.tellSec);
@@ -3181,7 +3182,7 @@ export class DaySim {
           if (!canSee(f.map, npc.pos, DIR_ANGLE[dir], npc.cone, p.pos)) return;
           const o: { tellSec: number; lookSec: number; gazeScale?: number } = { tellSec: numOr(b['tellSec'], npc.def.tellSec), lookSec: npc.def.lookSec };
           if (typeof b['gazeMultiplierScale'] === 'number') o.gazeScale = b['gazeMultiplierScale'] as number;
-          if (npc.forceLook(DIR_ANGLE[dir], f.rng, o)) {
+          if (npc.forceLook(DIR_ANGLE[dir], f.rngOf(npc), o)) {
             fire();
             if (typeof b['hintKey'] === 'string') this.hint(b['hintKey'] as string);
             this.slowMo(b['slowMo'], o.tellSec);
@@ -3350,7 +3351,7 @@ export class DaySim {
   private startCeoQte(): void {
     const v = this.content.ceoVisit!;
     this.setCeo('qte');
-    this.qte = new GreetQte(v.qte, this.floor.rng, v.qteWindowScale);
+    this.qte = new GreetQte(v.qte, this.floor.rngFor('qte'), v.qteWindowScale);
     this.qteSource = 'ceo';
     this.push({ t: this.time, type: 'qte', source: 'ceo', stage: 'precue' });
   }
@@ -3409,7 +3410,7 @@ export class DaySim {
     this.ceoNpc = null;
     if (this.frozenAll) {
       this.frozenAll = false;
-      for (const n of this.floor.npcs) n.interruptLook(this.floor.rng);
+      for (const n of this.floor.npcs) n.interruptLook(this.floor.rngOf(n));
     }
     this.ceoTalkWindow = false;
     if (this.qteSource === 'ceo') { this.qte = null; this.qteSource = null; }
@@ -3445,7 +3446,7 @@ export class DaySim {
     if (!npc || !this.floor.npcs.includes(npc)) { this.elevatorCeo = 'done'; return; }
     if (this.elevatorCeo === 'tell' && npc.mode === 'hold') {
       this.elevatorCeo = 'qte';
-      this.qte = new GreetQte(this.content.ceoElevator!.qte, this.floor.rng, 1);
+      this.qte = new GreetQte(this.content.ceoElevator!.qte, this.floor.rngFor('qte'), 1);
       this.qteSource = 'elevator';
       this.push({ t: this.time, type: 'qte', source: 'elevator', stage: 'precue' });
     } else if (this.elevatorCeo === 'qte') this.stepQte(this.content.floor.rules.fixedStepSec);

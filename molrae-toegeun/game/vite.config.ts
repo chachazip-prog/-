@@ -275,9 +275,12 @@ function stripDataMemos(): Plugin {
     }
     return out;
   };
+  // T-357: 디버그 쿼리가 꺼진 출시 빌드(vite build, VITE_DEBUG_QUERY 없음)인지. 개발 서버·미리보기 빌드는 ?pacing 강제가 살아 있으므로 false
+  let releaseBuild = false;
   return {
     name: 'mt-strip-data-memos',
     enforce: 'pre',
+    configResolved(c) { releaseBuild = c.command === 'build' && process.env['VITE_DEBUG_QUERY'] !== '1'; },
     transform(code, id) {
       const file = (id.split('?')[0] ?? '').replace(/\\/g, '/');
       if (!file.startsWith(DATA_DIR) || !file.endsWith('.json')) return null;
@@ -301,6 +304,9 @@ function stripDataMemos(): Plugin {
       if (name === 'days.json') {
         const pc = (data['pacing'] ?? {}) as Record<string, unknown>;
         delete pc['targets']; delete pc['earlyAssist'];
+        // T-357: 출시 빌드 + pacing.enabled false면 곡선·덮어쓰기는 읽히지 않음(pacingOn = 데이터 또는 ?pacing 강제, 출시 빌드는 강제 불가) → 빼도 동작 같음.
+        // pacing을 켜면 자동으로 다시 들어감(그때 용량 +약 4.6KB)
+        if (releaseBuild && pc['enabled'] !== true) { delete pc['authoredOverrides']; delete pc['dayPhaseSec']; }
         for (const o of Object.values((pc['authoredOverrides'] ?? {}) as Record<string, Record<string, unknown>>)) { delete o['contentFromDay']; delete o['expectedDurationSec']; }
         for (const d of (data['authoredDays'] ?? []) as Record<string, unknown>[]) delete d['expectedDurationSec'];
         const pu = ((data['stages'] ?? {}) as Record<string, Record<string, unknown>>)['progressUi'];

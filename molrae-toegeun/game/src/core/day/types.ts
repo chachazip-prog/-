@@ -585,6 +585,8 @@ export interface DayContent {
   readonly fun?: import('./fun').FunDef;
   /** T-288 로컬 긴장(tension.json ①②). 없으면 기능 꺼짐 */
   readonly localTension?: import('./localTension').LocalTensionDef;
+  /** T-357: 인물별 RNG 스트림(판 길이 곡선 켬일 때만 true). 없으면 판 RNG 공유(지금과 같음) */
+  readonly rngPerNpc?: boolean;
   /** T-212 v5 1단계(팀장 길게 보기·시계 가속, 걷는 동료). 없으면 기존 판 */
   readonly v5?: import('./v5').V5Def;
   /** T-225 직급 외형·가벼운 성장. 없으면 기존 판 */

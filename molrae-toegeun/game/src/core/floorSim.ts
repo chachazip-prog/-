@@ -135,6 +135,11 @@ export interface FloorOptions {
   readonly hooks?: FloorHooks;
   /** exitZone 도달 시 자동 탈출(기본 true). DaySim은 퇴근 단계가 직접 처리 */
   readonly autoEscape?: boolean;
+  /**
+   * T-357: 인물마다 전용 RNG(시드 '{판 시드}|npc|{id}|{n번째}'). 근무 길이가 조금 바뀌어 사건 시각이 밀려도 다른 인물의 난수열이 밀리지 않음.
+   * 없거나 false면 지금처럼 판 RNG 하나를 공유(결과 불변)
+   */
+  readonly rngPerNpc?: boolean;
 }
 
 export interface FloorContent {
@@ -230,6 +235,25 @@ export class FloorSim {
   private recentlyRemoved: { npc: PatrolNpc; sec: number }[] = [];
   /** T-288: 전용 RNG로 도는 인물(①복귀자). 판 RNG 난수열을 건드리지 않음 */
   private npcRng = new Map<PatrolNpc, Rng>();
+  /** T-357 인물별 RNG(FloorOptions.rngPerNpc) */
+  private readonly rngIso: boolean;
+  private readonly rngSeed: string;
+  private readonly rngCount = new Map<string, number>();
+  private ownRng(def: NpcDef): Rng {
+    const n = this.rngCount.get(def.id) ?? 0;
+    this.rngCount.set(def.id, n + 1);
+    return createRng(`${this.rngSeed}|npc|${def.id}|${n}`);
+  }
+  /** 인물에게 쓰는 RNG(전조·시선 강제 등). 인물별 RNG가 꺼져 있으면 판 RNG(지금과 같음) */
+  rngOf(npc: PatrolNpc): Rng { return this.rngIso ? (this.npcRng.get(npc) ?? this.rng) : this.rng; }
+  private readonly tagRng = new Map<string, Rng>();
+  /** 용도별 RNG(엘리베이터·순찰 변형·QTE 등). 인물별 RNG가 꺼져 있으면 판 RNG(지금과 같음) */
+  rngFor(tag: string): Rng {
+    if (!this.rngIso) return this.rng;
+    let r = this.tagRng.get(tag);
+    if (!r) this.tagRng.set(tag, r = createRng(`${this.rngSeed}|${tag}`));
+    return r;
+  }
 
   constructor(content: FloorContent, seed: string | number, opts: FloorOptions = {}) {
     this.level = content.level;
@@ -240,8 +264,15 @@ export class FloorSim {
     const s = content.level.playerStart;
     if (!isWalkable(this.map, s.x, s.y)) throw new Error('sim: 시작 타일 통행 불가');
     this.rng = createRng(seed);
+    this.rngIso = opts.rngPerNpc === true;
+    this.rngSeed = String(seed);
     this.player = new PlayerMover(s);
-    this.npcs = content.level.npcs.map((d) => new PatrolNpc(d, this.map, this.rng));
+    this.npcs = content.level.npcs.map((d) => {
+      if (!this.rngIso) return new PatrolNpc(d, this.map, this.rng);
+      const r = this.ownRng(d), n = new PatrolNpc(d, this.map, r);
+      this.npcRng.set(n, r);
+      return n;
+    });
     this.seeing = this.npcs.map(() => false);
     this.camera = opts.camera ? new CameraModel(opts.camera.rules, opts.camera.view, this.map.height, this.player.y, this.map.width, this.player.x) : null;
     this.player.canEnter = (x, y) => this.playerCanEnter(x, y);
@@ -320,8 +351,9 @@ export class FloorSim {
   // ── NPC 런타임 추가·제거 (X7) ──
 
   addNpc(def: NpcDef, rng?: Rng): PatrolNpc {
-    const n = new PatrolNpc(def, this.map, rng ?? this.rng);
-    if (rng) this.npcRng.set(n, rng);
+    const r = rng ?? (this.rngIso ? this.ownRng(def) : undefined);
+    const n = new PatrolNpc(def, this.map, r ?? this.rng);
+    if (r) this.npcRng.set(n, r);
     this.npcs.push(n);
     this.seeing.push(false);
     // T-257: 같은 인물(actorId)이 같은 자리에서 다시 생기면(순찰 교체 등) 경고 시간을 이어받음
@@ -345,7 +377,9 @@ export class FloorSim {
   /** 같은 자리에서 순찰 교체(thenPatrol, 방해 이벤트가 앉은 사람을 일으킬 때) */
   replaceNpc(old: PatrolNpc, def: NpcDef): PatrolNpc {
     const i = this.npcs.indexOf(old);
-    const n = new PatrolNpc(def, this.map, this.rng);
+    const r = this.rngIso ? this.ownRng(def) : null;
+    const n = new PatrolNpc(def, this.map, r ?? this.rng);
+    if (r) { this.npcRng.delete(old); this.npcRng.set(n, r); }
     if (i < 0) { this.npcs.push(n); this.seeing.push(false); return n; }
     this.npcs[i] = n;
     this.seeing[i] = false;
