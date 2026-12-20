@@ -37,6 +37,7 @@ if (wi >= 0) {
           row = { day, pac, bot: bn, seed, mode: scenarioModeOf(TD, day, true), ceo: isCeoDay(c), rank: r.rank, outcome: r.outcome, stars: r.stars, timeSec: r.timeSec, dayPhaseSec: r.dayPhaseSec, leaveSec: r.leaveSec, caughtCause: r.caughtCause,
             missionsDone: r.missionsDone, missionsRequired: r.missionsRequired, gateFails: r.gateFails,
             onsetNoLead: f.onsetNoLead, lookShortTell: f.lookShortTell, lookWithoutTell: f.lookWithoutTell, offGaze: f.offscreenGazeTicks, camMis: f.cameraMismatchTicks, unexplained: f.unexplainedRiseTicks,
+            mvDist: r.mv.dist, mvHeld: r.mv.heldSec, mvStuck: r.mv.stuckSec, mvMaxStuck: r.mv.maxStuckSec, mvModeNoDisp: r.mv.modeMovingNoDispSec, mvUnstuck: r.mv.unstuckCount,
             fakes: f.fakes, ceoVisit: r.ceo.visit, ceoCaught: r.ceo.caughtDuring, sig, sig2 };
         } catch (e) { row = { error: String((e as Error).stack ?? e).slice(0, 400), day, pac, bot: bn, seed }; }
         buf.push(JSON.stringify(row));

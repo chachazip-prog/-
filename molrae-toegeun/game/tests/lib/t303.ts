@@ -109,6 +109,9 @@ export function lanyardOf(sim: DaySim, n: PatrolNpc): string {
 }
 export const ARROW_LANYARDS = new Set(['boss', 'guard', 'snitch', 'hr', ...(process.env['QA_NOWALKER'] === '1' ? [] : ['walker'])]);
 
+/** T-360 이전 봇 동작(단일 난수·막힘 무대응)을 재현: QA_LEGACY_BOT=1 */
+export const LEGACY_BOT = process.env['QA_LEGACY_BOT'] === '1';
+
 export class Bot {
   private r: Rng;
   readonly drv: PadDriver;
@@ -153,11 +156,22 @@ export class Bot {
 
   constructor(readonly p: BotParams, readonly sim: DaySim, seed: string) {
     this.r = createRng(`bot-${p.name}-${seed}`);
-    this.doExtra = this.r.chance(p.extraMissionProb);
-    this.drv = new PadDriver(sim, p.noise, createRng(`pad-${p.name}-${seed}`));
+    this.seedStr = seed;
+    this.doExtra = this.rs('extra').chance(p.extraMissionProb);
+    this.drv = new PadDriver(sim, p.noise, createRng(`pad-${p.name}-${seed}`), (n) => createRng(`pad-${p.name}-${seed}-${n}`));
   }
 
-  private delay(): number { return Math.max(0.1, this.p.reactMu + this.p.reactSd * gauss(this.r)); }
+  private seedStr = '';
+  private streams = new Map<string, Rng>();
+  /** T-360: 용도별 난수 스트림(시드 파생). 한 용도의 소비 횟수가 달라져도 다른 용도의 결정은 그대로다. QA_LEGACY_BOT=1이면 옛 단일 난수 */
+  private rs(name: string): Rng {
+    if (LEGACY_BOT) return this.r;
+    let s = this.streams.get(name);
+    if (!s) { s = createRng(`bot-${this.p.name}-${this.seedStr}-${name}`); this.streams.set(name, s); }
+    return s;
+  }
+  private npcKey(n: PatrolNpc): string { return `${n.def.actorId ?? n.def.id}`; }
+  private delay(name = 'react'): number { return Math.max(0.1, this.p.reactMu + this.p.reactSd * gauss(this.rs(name))); }
 
   /** 화면에 보이는 위험 신호 */
   private dangerOf(n: PatrolNpc, th: Threat): 'gaze' | 'talk' | null {
@@ -208,9 +222,9 @@ export class Bot {
       if (d === 'talk') dangerTalk = true;
       if (d && !was) {
         if (d === 'talk' && P.talkReact !== 'none') {
-          const dl = P.talkReactSec ?? this.delay();
-          if (P.talkReactSec !== undefined || !this.r.chance(P.missRate)) this.reactTalkAt = Math.min(this.reactTalkAt, now + dl);
-        } else if (d === 'gaze' && P.disguise && !this.r.chance(P.missRate)) this.reactAt = Math.min(this.reactAt, now + this.delay());
+          const dl = P.talkReactSec ?? this.delay(`react-talk-${this.npcKey(n)}`);
+          if (P.talkReactSec !== undefined || !this.rs(`miss-talk-${this.npcKey(n)}`).chance(P.missRate)) this.reactTalkAt = Math.min(this.reactTalkAt, now + dl);
+        } else if (d === 'gaze' && P.disguise && !this.rs(`miss-gaze-${this.npcKey(n)}`).chance(P.missRate)) this.reactAt = Math.min(this.reactAt, now + this.delay(`react-gaze-${this.npcKey(n)}`));
       }
     }
     // T-298 ② 잠깐만!: 화면 말풍선(또는 가장자리 화살표)·힌트가 뜨면 반응 지연 뒤 멈춤
@@ -232,11 +246,11 @@ export class Bot {
       const q = sim.qte;
       if (this.qteObj !== q) {
         this.qteObj = q; this.qteAt = Infinity;
-        this.qteEarlyAt = this.r.chance(P.qteEarly) ? now + this.r.range(0, q.preCueSec) : Infinity;
+        this.qteEarlyAt = this.rs('qte').chance(P.qteEarly) ? now + this.rs('qte').range(0, q.preCueSec) : Infinity;
       }
       this.drv.pause();
       if (q.phase === 'precue' && now >= this.qteEarlyAt) { sim.tapAction(0.1); this.qteEarlyAt = Infinity; return; }
-      if (q.phase === 'window' && this.qteAt === Infinity) this.qteAt = now + Math.max(0.12, P.qteMu + P.qteSd * gauss(this.r));
+      if (q.phase === 'window' && this.qteAt === Infinity) this.qteAt = now + Math.max(0.12, P.qteMu + P.qteSd * gauss(this.rs('qte')));
       if (q.phase === 'window' && now >= this.qteAt) sim.tapAction(0.1);
       return;
     }
@@ -250,7 +264,7 @@ export class Bot {
     if (sim.frozen) { this.plan(); return; }
     if (this.drv.paused && !sim.frozen && sim.ceoState !== 'none' && this.stoppedAt < 0) this.drv.resume();
     // 공범 제안: 반응 지연 뒤 행동 버튼(수락) 또는 말풍선
-    if (sim.offer && this.offerSeen !== sim.offer) { this.offerSeen = sim.offer; this.offerAcceptAt = this.r.chance(P.acceptOffer) ? now + this.delay() : Infinity; }
+    if (sim.offer && this.offerSeen !== sim.offer) { this.offerSeen = sim.offer; this.offerAcceptAt = this.rs('offer').chance(P.acceptOffer) ? now + this.delay('offer') : Infinity; }
     if (sim.offer && now >= this.offerAcceptAt) {
       this.offerAcceptAt = Infinity;
       if (sim.actionState().kind === 'accept') sim.tapAction(); else sim.acceptOffer();
@@ -333,7 +347,7 @@ export class Bot {
       const phase = up ? m / 2 : 1 - m / 2;
       let target = 0.25;
       while ((target - phase) * C < 0.25) target += 0.5;
-      this.gateTapAt = now + (target - phase) * C + this.p.timingSd * gauss(this.r);
+      this.gateTapAt = now + (target - phase) * C + this.p.timingSd * gauss(this.rs('gate'));
     }
     if (now + 1e-9 >= this.gateTapAt) {
       sim.tapAction(0.1);
@@ -351,7 +365,7 @@ export class Bot {
     const hr = sim.hrCountdown !== null;
     switch (v.kind) {
       case 'pour': {
-        if (this.coffeeTarget < 0) this.coffeeTarget = (v.band[0] + v.band[1]) / 2 + 0.45 * P.timingSd * gauss(this.r);
+        if (this.coffeeTarget < 0) this.coffeeTarget = (v.band[0] + v.band[1]) / 2 + 0.45 * P.timingSd * gauss(this.rs('coffee'));
         if (v.paused) { if (!aware && now - this.clearSince >= P.resumeDelay) tap(); return; }
         if (aware && v.level < v.band[0] - 0.02) { tap(); return; }
         if (v.level >= this.coffeeTarget) { tap(); this.coffeeTarget = -1; }
@@ -368,7 +382,7 @@ export class Bot {
         }
         return;
       case 'nap': {
-        if (this.napThr < 0) this.napThr = 0.6 + 0.35 * P.timingSd * gauss(this.r);
+        if (this.napThr < 0) this.napThr = 0.6 + 0.35 * P.timingSd * gauss(this.rs('nap'));
         if (aware) { if (!v.headUp) tap(); return; }
         if (!v.headUp && v.head >= this.napThr) { tap(); this.napThr = -1; }
         else if (v.headUp && v.head <= 0.08 && now - this.clearSince >= P.resumeDelay) tap();
@@ -394,7 +408,7 @@ export class Bot {
           return;
         }
         if (v.stage === 'window') {
-          if (this.queueTapAt < 0) this.queueTapAt = now + Math.max(0, 0.12 + P.timingSd * gauss(this.r));
+          if (this.queueTapAt < 0) this.queueTapAt = now + Math.max(0, 0.12 + P.timingSd * gauss(this.rs('queue')));
           if (now >= this.queueTapAt) { tap(); this.queueTapAt = -1; }
           return;
         }
@@ -405,7 +419,7 @@ export class Bot {
         if (aware || sim.floor.gazeNow > 0) return;
         if (v.bites === 0 || v.sinceLast >= this.biteTarget) {
           tap();
-          this.biteTarget = Math.max(0.3, 0.8 + P.timingSd * gauss(this.r));
+          this.biteTarget = Math.max(0.3, 0.8 + P.timingSd * gauss(this.rs('bite')));
         }
         return;
       }
@@ -419,14 +433,14 @@ export class Bot {
     const here = p.tile;
     if (this.target !== m.def.id) {
       this.target = m.def.id; this.useAt = Infinity; this.useKey = '';
-      this.restroomExitByPad = this.r.chance(0.5);
-      if (this.r.chance(this.p.chipGuideProb)) { if (sim.tapChip(m.def.id)) this.useStats.chipGuides++; }
+      this.restroomExitByPad = this.rs('restroom').chance(0.5);
+      if (this.rs('chip').chance(this.p.chipGuideProb)) { if (sim.tapChip(m.def.id)) this.useStats.chipGuides++; }
     }
     // 1칸 앞에서 멈춰 버렸고 버튼이 '사용'이면 1칸 보정으로 시작(사람이 흔히 하는 행동, 절반)
     const st = sim.actionState();
     if (p.stoppedAtCenter && this.drv.held === null && st.kind === 'use' && st.missionId === m.def.id && !(here.x === t.x && here.y === t.y)) {
       const k = `a${here.x},${here.y}`;
-      if (this.useKey !== k) { this.useKey = k; this.useAt = this.r.chance(0.5) ? now + this.useDelay() : -1; }
+      if (this.useKey !== k) { this.useKey = k; this.useAt = this.rs('use').chance(0.5) ? now + this.useDelay() : -1; }
       if (this.useAt > 0 && now >= this.useAt) { this.useAt = Infinity; this.useStats.assist1++; this.useStats.presses++; sim.tapAction(0.1); this.drv.stop(); return; }
     }
     if (!(here.x === t.x && here.y === t.y) || !p.stoppedAtCenter) { this.drv.goTo(t); return; }
@@ -447,7 +461,7 @@ export class Bot {
     this.useKey = '';
   }
 
-  private useDelay(): number { return Math.max(0.05, this.p.useMu + this.p.useSd * gauss(this.r)); }
+  private useDelay(): number { return Math.max(0.05, this.p.useMu + this.p.useSd * gauss(this.rs('use'))); }
 
   private plan(): void {
     const sim = this.sim, f = sim.floor, c = sim.content, now = f.time;
@@ -598,7 +612,11 @@ export interface RunResult {
   talk: Record<string, TalkStat>;
   fair: Fairness;
   pad: PadRun;
+  /** T-360 이동 실측: 위치 변화 기준(모드 'moving' 아님) */
+  mv: MoveStat;
 }
+
+export interface MoveStat { dist: number; heldSec: number; stuckSec: number; maxStuckSec: number; modeMovingNoDispSec: number; unstuckCount: number }
 
 export interface PadRun {
   eta: number | null; trips: number; shortestSec: number; movingSec: number; bumps: number; cornerAssists: number;
@@ -690,6 +708,8 @@ export function runDay(content0: DayContent, botP: BotParams, seed: string, opts
   let readyAt: number | null = null; let leftSeatT = -1; let wasSeat = true;
   const goSec = new Map<string, number>(); const backSec = new Map<string, number>(); let backFor: { id: string; t: number } | null = null;
   const maxSteps = Math.round((opts.maxSec ?? 200) / H);
+  const mv: MoveStat = { dist: 0, heldSec: 0, stuckSec: 0, maxStuckSec: 0, modeMovingNoDispSec: 0, unstuckCount: 0 };
+  let mvRun = 0;
 
   for (let i = 0; i < maxSteps && sim.phase !== 'ended'; i++) {
     bot.act();
@@ -706,8 +726,18 @@ export function runDay(content0: DayContent, botP: BotParams, seed: string, opts
       if (!freezeEp) { freezeEp = { held: padHeldFor - H, moved: false }; pad.freezePressEpisodes++; }
       freezeEp.held += H;
     }
+    const px0 = pl.x, py0 = pl.y, held0 = bot.drv.held !== null && !bot.drv.paused;
     const assistOn = pl.onPath && sim.phase === 'day' && !!(sim as unknown as { pendingMission: unknown }).pendingMission;
     sim.step();
+    {
+      const dd = Math.hypot(f.player.x - px0, f.player.y - py0);
+      mv.dist += dd;
+      if (movingBefore && dd < 1e-6) mv.modeMovingNoDispSec += H;
+      if (held0 && !sim.activity && !sim.frozen && f.player.mode !== 'talked' && !f.player.onPath) {
+        mv.heldSec += H;
+        if (dd < 1e-6) { mv.stuckSec += H; mvRun += H; if (mvRun > mv.maxStuckSec) mv.maxStuckSec = mvRun; } else mvRun = 0;
+      } else mvRun = 0;
+    }
     if (freezeEp) {
       if (f.player.mode === 'moving' && !movingBefore) {
         if (freezeEp.held + 1e-9 < sim.controls.freezeStartHoldSec) { pad.freezeMoveViol++; if (pad.freezeViolSamples.length < 3) pad.freezeViolSamples.push(`${content.day}일 ${seed} t=${f.time.toFixed(2)} ceo=${sim.ceoState} 누름 ${freezeEp.held.toFixed(3)}초 mode=${f.player.mode}`); } else pad.freezeStartsOk++;
@@ -988,7 +1018,7 @@ export function runDay(content0: DayContent, botP: BotParams, seed: string, opts
     bgGaze, bgArrow, bgBlocked, bgWaitTicks: bgWait,
     gateStageRise: gateRise, gateStageNonStaleRise: gateNonStale, gateStageSec: gateSec,
     int08TellRise: int08Rise, int08TellTicks: int08Ticks, int04BlockWaitSec: int04Wait,
-    suspGain, talk, fair, pad, readyAt, dayPhaseSec: content.dayPhaseSec,
+    suspGain, talk, fair, pad, mv: { ...mv, unstuckCount: bot.drv.unstuckCount }, readyAt, dayPhaseSec: content.dayPhaseSec,
     ceo: { ...ceo, visit: r?.ceoVisit ?? 'none', eyeContact: r?.eyeContact ?? false },
     elevCeo: { ...elevCeo, caughtAfter: elevCeo.started && r?.outcome === 'caught' },
     acc, continued: r?.continued ?? false, tourGain, toursPlanned: content.bossTours?.[0]?.atSec.length ?? 0, ceoDay: !!(content as unknown as { ceoVisit?: unknown }).ceoVisit,

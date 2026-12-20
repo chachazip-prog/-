@@ -31,6 +31,7 @@ export function scaleNoise(n: PadNoise, k: number, name = `${n.name}x${k}`): Pad
   return { ...n, name, turnMu: n.turnMu * k, turnSd: n.turnSd * k, overP: Math.min(1, n.overP * k), earlyP: Math.min(1, n.earlyP * k), bumpP: Math.min(1, n.bumpP * k), fixMu: n.fixMu * k };
 }
 
+export const LEGACY_PAD = process.env['QA_LEGACY_BOT'] === '1';
 const OPP: Record<Dir, Dir> = { up: 'down', down: 'up', left: 'right', right: 'left' };
 const VEC: Record<Dir, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
@@ -58,7 +59,20 @@ export class PadDriver {
   private pending: { tile: string; dir: Dir; at: number; slip: boolean; tau: number } | null = null;
   private wasOnGoal = false;
 
-  constructor(private readonly sim: DaySim, readonly noise: PadNoise, private readonly r: Rng) {}
+  constructor(private readonly sim: DaySim, readonly noise: PadNoise, private readonly r: Rng, private readonly mk?: (name: string) => Rng) {}
+  /** T-360: 용도별 난수 스트림(mk가 있을 때). 없으면 단일 난수(옛 동작) */
+  private streams = new Map<string, Rng>();
+  private rs(name: string): Rng {
+    if (!this.mk) return this.r;
+    let s = this.streams.get(name);
+    if (!s) { s = this.mk(name); this.streams.set(name, s); }
+    return s;
+  }
+  /** T-360: 막힘 대응 — 누르는데 위치가 안 바뀐 연속 시간. 경로를 다시 잡는다(손 뗌 → 짧은 대기 → 재계획) */
+  private stuckFor = 0; private lastX = NaN; private lastY = NaN;
+  unstuckCount = 0;
+  /** 막힘으로 본 총 시간(통계) */
+  stuckSec = 0;
 
   private set(d: Dir | null): void {
     if (d === this.held) return;
@@ -88,8 +102,19 @@ export class PadDriver {
   drive(): void {
     const sim = this.sim, f = sim.floor, p = f.player, now = f.time, N = this.noise;
     const g = this.goal;
-    if (!g || this.paused) { this.set(null); return; }
-    if (p.onPath) return;
+    if (!g || this.paused) { this.set(null); this.stuckFor = 0; return; }
+    if (p.onPath) { this.stuckFor = 0; return; }
+    // T-360: 막힘 감지 — 방향을 누르는데(모드가 moving이어도) 위치가 그대로면 정지로 본다
+    if (this.held && !this.override && p.mode !== 'talked' && Math.abs(p.x - this.lastX) < 1e-6 && Math.abs(p.y - this.lastY) < 1e-6) this.stuckFor += sim.floor.rules.fixedStepSec; else this.stuckFor = 0;
+    this.lastX = p.x; this.lastY = p.y;
+    if (!LEGACY_PAD && this.stuckFor >= 0.5) {
+      this.stuckSec += this.stuckFor; this.stuckFor = 0; this.unstuckCount++;
+      // 손을 떼고 잠깐 쉰 뒤 경로 재계획(목표·접근 상태 초기화). 막힌 칸이 NPC 등 동적 차단이면 pathTo가 우회 경로를 준다
+      this.pending = null; this.approach = 'none'; this.approachKey = '';
+      this.override = { dir: null, until: now + 0.25 };
+      this.set(null);
+      return;
+    }
     if (p.mode === 'talked') return; // 누른 채 → 말걸기 뒤 heldResumeAfterTalkSec에 출발
     if (this.override) {
       if (now < this.override.until) { this.set(this.override.dir); return; }
@@ -109,7 +134,7 @@ export class PadDriver {
       this.st.overshoots++;
       this.approach = 'done';
       this.set(null);
-      this.override = { dir: null, until: now + Math.max(0.08, N.fixMu + N.fixSd * gauss(this.r)) };
+      this.override = { dir: null, until: now + Math.max(0.08, N.fixMu + N.fixSd * gauss(this.rs('fix'))) };
       return;
     }
     this.wasOnGoal = false;
@@ -119,14 +144,14 @@ export class PadDriver {
     if (!want) { this.set(null); return; }
     if (path.length === 1 && this.approachKey !== gk) {
       this.approachKey = gk;
-      const x = this.r.next();
+      const x = this.rs(`approach-${gk}`).next();
       this.approach = x < N.overP ? 'over' : x < N.overP + N.earlyP ? 'early' : 'normal';
     }
     if (this.approach === 'early' && path.length === 1 && p.mode === 'moving' && this.held === want) {
       this.st.earlies++;
       this.approach = 'done';
       this.set(null);
-      this.override = { dir: null, until: now + Math.max(0.08, N.fixMu + N.fixSd * gauss(this.r)) };
+      this.override = { dir: null, until: now + Math.max(0.08, N.fixMu + N.fixSd * gauss(this.rs('fix'))) };
       return;
     }
     const h = this.held;
@@ -138,8 +163,8 @@ export class PadDriver {
       const [vx, vy] = VEC[h];
       const dist = (here.x + 0.5 - p.x) * vx + (here.y + 0.5 - p.y) * vy;
       const speed = p.manual?.speedTilesPerSec ?? 3;
-      const tau = N.turnMu + N.turnSd * gauss(this.r);
-      this.pending = { tile: tk, dir: want, at: now + Math.max(0, dist) / speed + tau, slip: this.r.chance(N.bumpP), tau };
+      const tau = N.turnMu + N.turnSd * gauss(this.rs('turn'));
+      this.pending = { tile: tk, dir: want, at: now + Math.max(0, dist) / speed + tau, slip: this.rs('slip').chance(N.bumpP), tau };
     }
     if (now + 1e-9 >= this.pending.at) {
       this.st.turns++; this.st.turnDelaySum += this.pending.tau;
