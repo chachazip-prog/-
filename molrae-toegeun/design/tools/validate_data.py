@@ -3392,7 +3392,8 @@ if PC_ is not None:
 GDO_ = (T["days"].get("generator") or {}).get("dayOverrides")
 if GDO_ is not None:
     int_ids_ = {i_["id"] for i_ in T["interrupts"]["interrupts"]}
-    allow_ = {"dayInterrupts", "leaveInterrupts", "missionsPerDay", "missionsRequired", "workQuota", "ceoDayPhaseReductionSec"}
+    allow_ = {"dayInterrupts", "leaveInterrupts", "missionsPerDay", "missionsRequired", "workQuota", "ceoDayPhaseReductionSec", "xm"}
+    mis_ids_ = {m_["id"] for grp_ in (T["missions"].get("missionPool") or {}).values() if isinstance(grp_, list) for m_ in grp_ if isinstance(m_, dict) and "id" in m_}
     gfrom_ = T["days"]["generator"].get("appliesFromDay", 16)
     for k_, o_ in GDO_.items():
         if k_.startswith("_"):
@@ -3405,7 +3406,11 @@ if GDO_ is not None:
         bad_ = [x_ for x_ in o_ if not x_.startswith("_") and x_ not in allow_]
         if bad_:
             err(f"days.generator.dayOverrides.{d_}: 허용 밖 키 {bad_}(판정·전조 수치 금지)")
-        m_ = {**rk_, **{x_: y_ for x_, y_ in o_.items() if not x_.startswith("_")}}
+        if "xm" in o_:  # T-364 그날 후보에서 뺄 미션 id(개발 T-363 bb1db07). 다 빠지면 코드가 원래 목록을 씀
+            xm_ = o_["xm"]
+            if not (isinstance(xm_, list) and xm_ and all(isinstance(x_, str) and x_ in mis_ids_ for x_ in xm_) and len(set(xm_)) == len(xm_)):
+                err(f"days.generator.dayOverrides.{d_}.xm: missions.json missionPool의 미션 id 배열(중복 없음, 빈 배열 금지)")
+        m_ = {**rk_, **{x_: y_ for x_, y_ in o_.items() if not x_.startswith("_") and x_ != "xm"}}
         if any(a_ < b_ for a_, b_ in zip(m_["missionsPerDay"], m_["missionsRequired"])):
             err(f"days.generator.dayOverrides.{d_}: missionsPerDay < missionsRequired")
         for key_ in ("dayInterrupts", "leaveInterrupts"):

@@ -1620,3 +1620,9 @@ powerSave: { enabled; fromDay; startClock: 'HH:MM'; fadeSec; dimAlpha; zonesByRa
 - 검사기(T-352 블록): knots 일차 증가·근무 비감소·첫 값 ≥ 12·마지막·endlessSec ≤ ranks 최대, 생성 날 근무 ≥ 22·대표님 날 ≥ 19, 덮어쓰기 dayPhaseSec = 곡선 값, 1~15일 모두 존재, 필수 0은 1일차만, 가장 싼 필수 조합 + 할당량 ÷ fillPerSec ≤ 근무, 해금 ≤ 근무 − 6, 방해 atSec ≤ 근무 − 3, 스크립트 시각 ≤ 근무 − 2, 전조 ≥ 0.4, 게이트 보정 1~5일·scale 1~2.0·attempts ≤ maxAttempts, 1~5일 튜토리얼 집합 보존, titleKey 존재, expectedDurationSec 30~75, pacing·progressUi 보상·확률 필드 금지, progressUi HUD 높이·연출 길이·stampSfx 매니페스트·문구 글꼴.
 - T-356(D-238 예정) 변경 내역: ① `pacing.dayPhaseSec.knots` → `[[1,16],[2,19.5],[3,22],[4,25],[5,27.5],[6,30.5],[9,31],[40,31],[41,36],[64,36]]`(16일 이후 = 끔 값, 대리만 −1초). authoredOverrides 4·5일 gate_window_scale 1.75·1.5, 8·14·15일 dayPhaseSec 31(해금·방해 시각 비례 갱신). ② 새 필드 `days.generator.dayOverrides{"일차": {dayInterrupts?, leaveInterrupts?, missionsPerDay?, missionsRequired?, workQuota?, ceoDayPhaseReductionSec?}}`: 생성 날 그 일차 rank에 얕게 병합(켬/끔 공통). 🔧 개발 연결 필요(전엔 무시됨). 검사기가 난도 상향·판정 수치 키를 막음.
 - T-358(D-238) 변경 내역: ① `pacing.authoredOverrides` 삭제 → `pacing.ao{"일차": {f?, q?, rq?, t?, m?: [[eventId, unlockAtSec]], g?: [scale, attempts]}}`(규칙 `_aoRule`, 참조 구현 validate_data.py `pace_authored_`). 6~15일은 항목 없음(곡선 ÷ 원본 근무 비율로 시각 자동 환산). ② `pacing.ceoRank`(bool): 대표님 날(마감 날 제외) 근무 = 직급 근무 − 감소(k = 1). ③ knots 6→64일 선형 복원. 🔧 개발 연결 필요(①②, dayOverrides 645행 병합, 출시 빌드 제거 목록에 ao·ceoRank).
+
+- **T-364 (2026-12-21, D-239)**: `days.generator.dayOverrides[일].xm`을 추가했습니다.
+  - 값: 그날 후보에서 뺄 미션 id 배열. id는 `missions.json missionPool`에 있어야 하고, 중복과 빈 배열은 허용하지 않습니다.
+  - 동작: 후보가 다 빠지면 코드가 원래 목록을 씁니다. 데뷔 고정 미션은 대상이 아닙니다.
+  - 구현과 검사: 개발 T-363(bb1db07)에서 구현했고, 검사기 allow_에 추가했습니다.
+  - 지금 쓰는 날: 63일 `["coffee","restroom"]`.
