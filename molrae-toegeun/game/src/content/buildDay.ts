@@ -453,7 +453,7 @@ function rankFor(tables: Tables, day: number): O {
  * 16일차 이후 생성기(days.generator, 요약 구현). 시드 스트림 day-{n}-plan / day-{n}-leave.
  * [부분 구현] 대표님 순시(INT-09)·데뷔 고정·최근 2일 강제 포함 규칙은 아직 반영하지 않음.
  */
-/** T-357 days.generator.dayOverrides 허용 키(검사기 validate_data.py와 같음). 판정·전조·시선 수치는 병합하지 않음 */
+/** T-357 days.generator.dayOverrides 중 rank에 병합하는 키(xm은 generateDay가 직접 읽음). 판정·전조·시선 수치는 병합하지 않음 */
 const DAY_OVERRIDE_KEYS = ['dayInterrupts', 'leaveInterrupts', 'missionsPerDay', 'missionsRequired', 'workQuota', 'ceoDayPhaseReductionSec'] as const;
 
 function dayOverrideOf(tables: Tables, day: number): O { return obj(obj(obj(obj(tables['days'])['generator'])['dayOverrides'])[String(day)]); }
@@ -495,7 +495,11 @@ export function generateDay(tables: Tables, day: number, opts: PlanOptions = {})
   const ceoAtSec = ceoDay ? Math.round(dayPhaseSec * ceoPlan.atFrac * 10) / 10 : -1;
   // D-084: missions.json(v3)이 켜지면 poolByRank가 ranks.eventPool을 대체(ranks.json은 그대로)
   const mv3 = opts.missionsV3 === true;
-  const pool = mv3 ? poolForRank(tables, str(rank['id']), day) : arr(rank['eventPool']).map(obj);
+  const pool0 = mv3 ? poolForRank(tables, str(rank['id']), day) : arr(rank['eventPool']).map(obj);
+  // T-363 dayOverrides[day].xm = 그날 후보에서 뺄 미션 id. 다 빠지면 원래 목록 유지. 데뷔 고정 미션(아래)은 대상 아님
+  const xm = arr(dov['xm']);
+  const kept = pool0.filter((x) => !xm.includes(x['eventId']));
+  const pool = kept.length > 0 ? kept : pool0;
   const picked: string[] = [];
   const left = pool.slice();
   for (let i = 0; i < count && left.length > 0; i++) {
