@@ -1,0 +1,255 @@
+{
+ "name": "t381-craft",
+ "group": "ui",
+ "lean": true,
+ "size": [
+  12,
+  12
+ ],
+ "origin": [
+  0.5,
+  0.5
+ ],
+ "note": "T-381(REQ-049, D-245). 원본 생성: art/tools/t381_src.py. 빨강·글자·로고·반투명 없음.",
+ "frames": [
+  {
+   "name": "postit",
+   "rows": [
+    "............",
+    ".OOOOOOOOO..",
+    ".OCCCCCCCO..",
+    ".OCccccCCO..",
+    ".OCCCCCCCO..",
+    ".OCcccCCCO..",
+    ".OCCCCCCCOO.",
+    ".OCCCCCOOOcO",
+    ".OCCCCCOWCO.",
+    ".OCCCCCOCO..",
+    ".OOOOOOOO...",
+    "..cccccc...."
+   ]
+  },
+  {
+   "name": "pen",
+   "rows": [
+    ".........OO.",
+    "........OPPO",
+    ".......OMPPO",
+    "......OPPMO.",
+    ".....OPPPO..",
+    "....OPPPO...",
+    "...OWPPO....",
+    "...OLWO.....",
+    "..OLLO......",
+    ".OMOO.......",
+    ".OO.........",
+    "............"
+   ]
+  },
+  {
+   "name": "mug",
+   "rows": [
+    "............",
+    "............",
+    ".OOOOOOO....",
+    "OWWWWWWWO...",
+    "OMMMMMMMO...",
+    "ODDDDDDDOOO.",
+    "OWWWWWWWOWWO",
+    "OPPPPPPPO.WO",
+    "OPPPPPPPOWWO",
+    "OWWWWWWWOOO.",
+    ".OLLLLLO....",
+    "..OOOOO....."
+   ]
+  },
+  {
+   "name": "mix",
+   "rows": [
+    "........OOO.",
+    ".......OWLWO",
+    "......OWWWWO",
+    ".....OTTWWO.",
+    "....OTTTTO..",
+    "...OTWTTO...",
+    "..OTTWTO....",
+    ".OtTTTO.....",
+    "OWWTTO......",
+    "OWWWO.......",
+    "OLWO........",
+    ".OO........."
+   ]
+  },
+  {
+   "name": "stamp",
+   "rows": [
+    "....OOOO....",
+    "...OTTTTO...",
+    "...OTWTtO...",
+    "...OTTTtO...",
+    "....OTtO....",
+    "....OTtO....",
+    "...OTTTtO...",
+    ".OOOOOOOOOO.",
+    ".OTTTTTTttO.",
+    ".OOOOOOOOOO.",
+    "..ODDDDDDO..",
+    "...OOOOOO..."
+   ]
+  },
+  {
+   "name": "ink",
+   "rows": [
+    "............",
+    "..OOOOOOOO..",
+    ".ODDDDDDDDO.",
+    ".OMMMMMMMMO.",
+    "OOOOOOOOOOOO",
+    "OLBBBBBBBBLO",
+    "OLBWBBBBBbLO",
+    "OLBBBBBbbbLO",
+    "OOOOOOOOOOOO",
+    "OMMMMMMMMMMO",
+    "ODDDDDDDDDDO",
+    ".OOOOOOOOOO."
+   ]
+  },
+  {
+   "name": "mirror",
+   "rows": [
+    "...OOOOOO...",
+    "..OBBBBBBO..",
+    ".OBCCCCCCBO.",
+    ".OBCWWCCcBO.",
+    ".OBCWCCCcBO.",
+    ".OBCCCCWcBO.",
+    "..OBccccBO..",
+    "...OBBBBO...",
+    "....OOOO....",
+    "....OBbO....",
+    "....OBbO....",
+    ".....OO....."
+   ]
+  },
+  {
+   "name": "clip",
+   "rows": [
+    "....OOOO....",
+    ".OOOOLLOOOO.",
+    ".OTOMMMMOTO.",
+    ".OTWWWWWWTO.",
+    ".OTWMMMMWTO.",
+    ".OTWWWWWWTO.",
+    ".OTWMMMWWTO.",
+    ".OTWWWWWWTO.",
+    ".OTWMMMMWTO.",
+    ".OTWWWWWWTO.",
+    ".OttttttttO.",
+    ".OOOOOOOOOO."
+   ]
+  },
+  {
+   "name": "i/stamp_set",
+   "rows": [
+    "..OOO.......",
+    ".OTTtO......",
+    ".OTWtO.....O",
+    "..OTO.....OG",
+    "..OTO....OGO",
+    ".OTTtOO.OGO.",
+    "OOOOOOOOGOO.",
+    "OTTTttOOOOOO",
+    "ODDDDOOBBBBO",
+    ".OOOOOOBWbbO",
+    ".......OMMMO",
+    ".......OOOOO"
+   ]
+  },
+  {
+   "name": "i/plan",
+   "rows": [
+    "..OO....OO..",
+    ".OOLOOOOLOO.",
+    ".OGGGGGGGGO.",
+    ".OggggggggO.",
+    ".OWWWWWWWWO.",
+    ".OWGWMMMMWO.",
+    ".OWWWWWWWWO.",
+    ".OWGWMMMWWO.",
+    ".OWWWWWWWWO.",
+    ".OWOWMMMMWO.",
+    ".OWWWWWWWWO.",
+    ".OOOOOOOOOO."
+   ]
+  },
+  {
+   "name": "i/coffee",
+   "rows": [
+    "..M..M......",
+    ".M..M.......",
+    "..M..M......",
+    ".OOOOOOO....",
+    "OttttttTO...",
+    "OTTTttttO...",
+    "OWWWWWWWOOO.",
+    "OWWWWWWWOWWO",
+    "OCCCCCCCO.WO",
+    "OWWWWWWWOWWO",
+    ".OLLLLLOOOO.",
+    "..OOOOO....."
+   ]
+  },
+  {
+   "name": "i/mirror",
+   "rows": [
+    ".....OO.....",
+    ".....OO.....",
+    ".OOOOOOOOOO.",
+    "OMCCCCCCCCMO",
+    "OMCWWCCCCcMO",
+    "OMCWCCOOOOOO",
+    "OMCCCCOGGGGO",
+    ".OOOOOOGgggO",
+    "......OGGGGO",
+    "......OGggGO",
+    "......OGGGGO",
+    "......OOOOOO"
+   ]
+  },
+  {
+   "name": "i/clip",
+   "rows": [
+    ".M..OOOO...M",
+    "M..OOLLOO.M.",
+    ".OOOMMMMOOO.",
+    ".OTWWWWWWTOO",
+    ".OTWMMMWWTWO",
+    "OOTWWWWWWTWO",
+    "OWTWMMMMWTWO",
+    "OWTWWWOOWTWO",
+    "OWTWMMOPOTOO",
+    ".OTWWWOPPOO.",
+    ".OttttttOPO.",
+    ".OOOOOOOOOO."
+   ]
+  },
+  {
+   "name": "i/report",
+   "rows": [
+    ".OOOOOOOOO..",
+    ".ObBBBBBBBO.",
+    ".ObBWWWWWBO.",
+    ".ObBWMMMWBO.",
+    ".ObBBBBBBBO.",
+    ".ObBBBOOBBO.",
+    ".ObBBBOGOBO.",
+    ".ObOOOOGGOO.",
+    ".ObOGGGGGGGO",
+    ".ObOOOOGGOO.",
+    ".ObBBBOGOBO.",
+    ".OOOOOOOOOO."
+   ]
+  }
+ ],
+ "prefix": "craft"
+}

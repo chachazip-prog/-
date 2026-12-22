@@ -778,3 +778,8 @@ python3 art/tools/pixelgen.py --preview-tag t130   # 미리보기 파일 접두�
 |---|---|
 | `<senior\|teamlead\|exec\|ceo\|guard\|hr\|snitch>[_m\|_f]/found_down` + anim `found` | 발견: 소품 없는 손으로 옆을 가리킴 + 발견 얼굴을 구움. 가리키는 쪽: 팀장·임원·CEO·경비 화면 왼쪽, 선배·인사팀·고자질 화면 오른쪽 |
 | 플레이어 `caught`·`hide`·`disguise` | 기존 키 그대로 20×26 이식(만세 팔은 어깨 높이에서 손이 볼 옆까지, 캔버스 안) |
+
+## 25. T-381 주섬주섬 아이콘 (REQ-049, D-245)
+- 원본 생성 `python3 art/tools/t381_src.py` → `art/src/sprites/t381-*.json`, 미리보기 `python3 art/tools/t381_preview.py`.
+- 재료 `craft/<id>`, 만든 물건 `craft/i/<id>`(12×12, 중앙 원점. mirror·clip id 중복 때문에 i/ 분리). 반짝 `fx_mat_glint_0~2` + anim `fx_mat_glint`(5×5, 1회 재생, 코드가 2초 주기).
+- 가방 `craft/ui/`: `bag` 66×18(칸 x=2+16i, y=2), `slot_empty|mat|item|sel` 14×14(아이콘은 +1,+1), `dot_mission|safe|score` 5×5(파랑 네모·초록 마름모·노랑 세모), `plus` 7×7, `bar_bg` 12×3 + `bar_fill` 10×1(+1,+1, 남은 비율만큼 crop).

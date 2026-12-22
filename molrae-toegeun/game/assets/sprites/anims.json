@@ -11957,6 +11957,23 @@
    "repeat": 1
   },
   {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "fx_mat_glint_0"
+    },
+    {
+     "frame": "fx_mat_glint_1"
+    },
+    {
+     "frame": "fx_mat_glint_2"
+    }
+   ],
+   "key": "fx_mat_glint",
+   "repeat": 0
+  },
+  {
    "delay": 0,
    "frameRate": 1,
    "frames": [
