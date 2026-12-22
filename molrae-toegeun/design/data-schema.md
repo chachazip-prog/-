@@ -1637,7 +1637,7 @@ interface CraftTable {
   fromDay: 7; offDays: [6]; offModes: ['crackdown'];        // 검사기: crackdown 필수
   bag: 4;                                                     // 검사기: 모든 키트 MIS < bag
   seed: 'day-{day}-craft#a{k}'; cycle: 12;                   // k = 그 일차 도전 횟수 mod cycle, 검사기 {day}·{k}, 1~20
-  tut: { day: 5; kit: [matId, matId]; pathIdx: [3, 6] };      // 자리→첫 미션 최단 경로 칸 번호
+  tut: { day: 5; kit: [matId, matId]; pathIdx: [5, 8] };      // 자리→첫 미션 최단 경로 칸 번호(1부터). T-384: 콘 금지 제외, noTiles만
   pick: { auto: true; radius: 0; fullToastGapSec: 4 };
   place: { cls: { A: [0,1]; B: [2,4] };                       // 우회 칸수 범위, 검사기 0~6
            minFromSeat: 3; minGap: 3; pairGap: 4; deskGap: 2;
@@ -1658,6 +1658,7 @@ interface CraftTable {
 ```
 - 검사기(T-372 블록): 확률·결제·광고·보상 이름 필드 금지(camelCase 토큰), 유료 3종 효과 종류 금지, 효과 범위(work_add ≤ 0.10, susp_sub ≤ 0.20, tell_add 0.1~0.3·stack max, grace 기본 초과~0.45, 지속 ≤ 20초·대표님 제외), 점수 판당 1회·필수 미션당 ≤ 최소 미션 보상 10%·상한 ≤ 20%, 점수 물건 1종·키트당 ≤ 1, 레시피 쌍 중복 금지, 키트 앞 두 쌍 = 레시피·5번째 = 공유 재료·MIS < 가방, 튜토리얼 키트, 직급 크기, 금지 칸 필수 항목, 사용 차단 상태, 문구 존재·자리표시자·숫자 하드코딩·글꼴·24자·금지 단어, items·ads·gifts·social·live·server에서 craft 참조 금지, 효과음 목록 존재(꺼짐 WARN·켜짐 오류).
 - 빌드 포함 크기 추정: craft.json 약 2.2KB + 문구 약 1.8KB.
+- T-384: `tut.pathIdx` [3,6] → [5,8](값만 변경). strings에 `result.craft_report`(`{n}`) 1키 추가(검사기).
 
 ## 35. fun.json `expr` 표정 표시 시간 (T-379, REQ-048·D-244, schemaVersion 2 유지, 2026-12-22)
 

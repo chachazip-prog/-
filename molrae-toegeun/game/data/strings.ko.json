@@ -616,6 +616,7 @@
     "react.sneak.caught": "{name} 씨, 가방… 벌써요? 아직 근무 시간인데?",
     "result.title_sneak_caught": "슬쩍 퇴근 실패!",
     "result.sneak_bonus": "슬쩍 퇴근 보너스 +{n}점",
+    "result.craft_report": "결재판 올려둔 보람! +{n}점",
     "hl.sneak_caught": "가방까지 쌌는데… 문 앞에서 들켰다",
     "hl.caught_after_endure": "들켰다… 그래도 시선 {n}번은 버텼다",
     "hl.caught": "오늘은 손을 조금 늦게 뗐다",

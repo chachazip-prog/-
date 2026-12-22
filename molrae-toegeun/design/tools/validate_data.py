@@ -3605,6 +3605,9 @@ else:
     for k_ in ("craft.title", "craft.notice", "craft.picked", "craft.made", "craft.pick_one", "craft.bag_full", "craft.blocked", "craft.end", "craft.tut_pick", "craft.tut_make", "craft.tut_use"):
         if k_ not in S:
             err(f"craft: strings.{k_} 없음")
+    cr_ = S.get("result.craft_report", "")
+    if "{n}" not in cr_ or not font_ok(cr_) or len(cr_) > 24:
+        err("strings.result.craft_report: {n} 포함·24자 이하·글꼴 안(T-384)")
     for m_ in mats_:
         if st_.get("mat", "").replace("{id}", m_) not in S:
             err(f"craft: strings {st_.get('mat', '').replace('{id}', m_)} 없음")
