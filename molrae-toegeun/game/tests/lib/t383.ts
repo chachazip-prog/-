@@ -245,12 +245,44 @@ export class Bot {
       const det = a + len(m, dest) - (direct === Infinity ? 0 : direct);
       if (det < bd) { bd = det; best = m; }
     }
-    const free = sim.phase === 'day' && (this.craftPolicy === 'grab' || (this.craftPolicy === 'late' && sim.work >= sim.content.work.quota));
+    const free = sim.phase === 'day' && (this.craftPolicy === 'grab' || (this.craftPolicy === 'late' && sim.work >= sim.content.work.quota && (!this.lateEta || (!!best && this.lateRoom(len(from, best) + len(best, sim.content.playerSeat))))));
     if (!best || (!free && bd > 4)) return dest;
     const key = `${best.x},${best.y}`;
     if (this.matGoal?.key !== key) this.matGoal = { key, since: f.time };
     else if (f.time - this.matGoal.since > 12) this.matSkip.add(key);
     return { x: best.x, y: best.y };
+  }
+  /**
+   * T-392 '할당량 후' 재정의: 할당량을 채운 뒤, 재료 왕복 시간 T(지금 칸 → 재료 → 자리, 타일/속도/η)와
+   * 남은 필수 미션 예상 소요 E(끝나지 않은 미션 중 예상 소요가 짧은 남은 필수 수 k개의 합, 미션 1개 예상은 plan()과 같은 식)에 대해
+   * (E + T) × 1.3 + 3초 ≤ 남은 근무 시간 R(dayPhaseSec − dayTime)일 때만 우회 상한 없이 줍는다.
+   * 못 맞추면 '길 위만'(우회 4칸 이내)과 같게 동작. 퇴근 단계는 늘 '길 위만'.
+   * (T를 넣은 이유: 근무 끝 무렵 재료를 주우러 갔다가 퇴근 시작 때 자리에 없어 짐 싸기가 늦어지고 초과근무로 끝나는 판 방지, 62일 진단)
+   */
+  lateEta = false;
+  private lateRoom(tripTiles: number): boolean {
+    const sim = this.sim, c = sim.content, f = sim.floor;
+    if (!Number.isFinite(tripTiles)) return false;
+    const k = Math.max(0, c.missionsRequired - sim.missionsDone());
+    const R = c.dayPhaseSec - sim.dayTime;
+    const T = tripTiles / f.rules.playerSpeedTilesPerSec / (sim.padEta ?? 0.85);
+    let E = 0;
+    if (k > 0) {
+      const ests = sim.missions.filter((m) => m.state !== 'done' && m.state !== 'failed').map((m) => this.missionEst(m)).sort((a, b) => a - b);
+      if (ests.length < k) return false;
+      E = ests.slice(0, k).reduce((a, b) => a + b, 0);
+    }
+    return (E + T) * 1.3 + 3 <= R;
+  }
+  missionEst(m: MissionRuntime): number {
+    const sim = this.sim, f = sim.floor, c = sim.content;
+    let E = m.def.mechanic === 'trip_safe_zone' ? 3.3 + this.p.restroomBonusSec : (ACTION_EST[m.def.mechanic] ?? 6);
+    if (m.def.startsAt === 'arrive_spot') {
+      let len = this.pathLen.get(m.def.id);
+      if (len === undefined) { len = findPath(f.map, c.playerSeat, m.def.spot)?.length ?? 15; this.pathLen.set(m.def.id, len); }
+      E += (len * 2) / f.rules.playerSpeedTilesPerSec / (sim.padEta ?? 0.85) + 0.5 + this.p.useMu;
+    }
+    return E;
   }
   cloakOnAt = -1;
   /** T-390: 출발 전 전조 확인(모든 봇·정책 공통). 서 있다가 걷기 시작할 때 보이는 시선 전조가 있으면 기다림(놓친 전조 제외, 최대 4초) */
@@ -719,6 +751,10 @@ export interface RunOpts {
   craftPolicy?: 'ignore' | 'grab' | 'route' | 'late';
   /** T-390 출발 전 전조 확인 */
   departHold?: boolean;
+  /** T-392 추궁(F8)에 봇이 답함(DaySimOptions.excuseAuto). 없으면 무응답(시간 초과 = 적발) */
+  excuseAuto?: 'correct' | 'wrong';
+  /** T-392 '할당량 후' 정책 재정의(남은 필수 미션 시간 여유가 있을 때만 상한 없이 줍기) */
+  lateEta?: boolean;
   onEnd?: (sim: DaySim) => void;
 }
 
@@ -728,12 +764,13 @@ export function runDay(content0: DayContent, botP: BotParams, seed: string, opts
   const content: DayContent = opts.stripLeaveInterrupts
     ? { ...content0, interrupts: content0.interrupts.filter((i) => i.phase !== 'leave' || i.id === 'INT-01') }
     : content0;
-  const sim = new DaySim(content, { view: VIEW, ...(opts.items ? { items: opts.items } : {}), ...(opts.hideBot ? { hideBot: opts.hideBot } : {}), ...(opts.coWalkBot ? { coWalkBot: true } : {}), ...(opts.craftK !== undefined ? { craftK: opts.craftK } : {}) }, seed);
+  const sim = new DaySim(content, { view: VIEW, ...(opts.items ? { items: opts.items } : {}), ...(opts.hideBot ? { hideBot: opts.hideBot } : {}), ...(opts.coWalkBot ? { coWalkBot: true } : {}), ...(opts.craftK !== undefined ? { craftK: opts.craftK } : {}), ...(opts.excuseAuto ? { excuseAuto: opts.excuseAuto } : {}) }, seed);
 
   const f = sim.floor;
   const bot = new Bot(botP, sim, seed);
   bot.craftPolicy = opts.craftPolicy ?? 'ignore';
   bot.departHold = opts.departHold ?? false;
+  bot.lateEta = opts.lateEta ?? false;
   if (opts.items?.cloak && opts.items.cloakAutoAtSec === undefined) bot.cloakAtLeave = true;
   const H = content.floor.rules.fixedStepSec;
   const qcam = new QaCamera(content, f.map.height, f.player.y);
