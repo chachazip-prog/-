@@ -167,7 +167,7 @@ const legend = authoredMapBundle(T, DEV_LAYOUT_POLICY.sourceMapId).legend;
 }
 
 // ── 4. 생성 층 하루 시뮬레이션 ──
-function play(day: number, opts: BuildOptions, seed?: string): { sim: DaySim; log: string[]; tourViolations: number; seatWhileTour: number; tourStands: number; tourSeated: number; maxAway: number } {
+function play(day: number, opts: BuildOptions, seed?: string, waitFirstTour = false): { sim: DaySim; log: string[]; tourViolations: number; seatWhileTour: number; tourStands: number; tourSeated: number; maxAway: number } {
   const content = buildDayContent(T, day, [], opts);
   const sim = new DaySim(content, { view: VIEW }, seed);
   const log: string[] = [];
@@ -196,6 +196,8 @@ function play(day: number, opts: BuildOptions, seed?: string): { sim: DaySim; lo
     const p = f.player;
     if (sim.qteActive) { if (sim.qte!.phase === 'window') sim.tapQte(0.1); continue; }
     if (sim.frozen) continue;
+    // T-394: waitFirstTour면 첫 순회 시작(stand)까지 자리에서 대기(순회 관측용)
+    if (waitFirstTour && tourStands === 0) continue;
     if (sim.leaveStage === 'gate' && Math.abs(sim.gateMarker - 0.5) < sim.gateWindow / 4) { sim.tapWorld(p.tile.x, p.tile.y); continue; }
     if (sim.phase === 'intro' || i % 6 !== 0) continue;
     const threatened = f.npcs.some((n) => { const th = f.threatOfNpc(n); return (th === 'seeing' || th === 'turning') && n.gazeMultiplier > 0; });
@@ -250,8 +252,9 @@ function fmt(e: DayEvent): string {
   check('순회 중 앉은 순찰(앉은 모드 시선) 없음', seatDup === 0, `${seatDup} 스텝`);
   check('순회 NPC: 전조 없이 방향을 바꾸며 플레이어를 본 스텝 0', viol === 0, `${viol}`);
   // 수작업 맵에서도 순회 강제 가능(?tour=1)
-  const r = play(20, { tours: true });
-  check('수작업 맵 + 순회 강제(20일차)', r.sim.phase === 'ended' && r.tourStands > 0, `순회 ${r.tourStands}/${r.tourSeated}`);
+  // T-394(D-253): 첫 순회가 3초 고정이 아니게 되어 봇이 그 전에 나가면 적발될 수 있음 → 이 항목만 첫 순회 시작까지 자리 대기
+  const r = play(20, { tours: true }, undefined, true);
+  check('수작업 맵 + 순회 강제(20일차)', r.sim.phase === 'ended' && r.tourStands > 0 && r.tourSeated > 0, `순회 ${r.tourStands}/${r.tourSeated}`);
 }
 
 // ── 5. 미션 변형 ──

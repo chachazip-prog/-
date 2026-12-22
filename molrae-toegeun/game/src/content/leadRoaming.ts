@@ -270,7 +270,7 @@ export function buildLeadTour(inp: LeadTourInput): BossTourDef | null {
   const ceoBefore = num(cc?.['returnBeforeSec'], 20), ceoAfter = num(cc?.['departAfterSec'], 20);
   // T-162 ②: 순시 뒤 근무 시계는 예정 시각 + ceoClockSec(퇴장 걷기 + 복귀 지연)에야 다시 순회를 허용 → 'departAfterSec'는 그 뒤부터 잰다
   const ceoClock = Math.max(0, inp.ceoClockSec ?? 0);
-  type PlanEntry = Entry & { moved?: boolean; pulled?: number };
+  type PlanEntry = Entry & { moved?: boolean; pulled?: number; origAt?: number };
   type Resolved = { e: PlanEntry; at: number; away: number };
   /**
    * 실제 밀기 규칙으로 출발 시각 계산: 정렬 → 앞 회차 복귀 + minGap → (T-156 규칙 4) 대표님 충돌. ceoClearance가 없으면 기존 ±20초(밀기 전).
@@ -327,7 +327,7 @@ export function buildLeadTour(inp: LeadTourInput): BossTourDef | null {
           if (r.e.fixed) continue;
           const p = j > 0 ? res[j - 1]! : null;
           const earliest = round1(Math.max(a, p ? p.at + departWait + p.away + minGap : a));
-          if (earliest < r.at - 1e-9 && r.e.at > earliest + 1e-9) { r.e.at = earliest; moved = true; }
+          if (earliest < r.at - 1e-9 && r.e.at > earliest + 1e-9) { r.e.origAt ??= r.e.at; r.e.at = earliest; moved = true; }
         }
         if (moved) continue;
       }
@@ -336,7 +336,7 @@ export function buildLeadTour(inp: LeadTourInput): BossTourDef | null {
         const oi = res.indexOf(over);
         const prev = oi > 0 ? res[oi - 1]! : null;
         const earliest = round1(Math.max(a, prev ? prev.at + departWait + prev.away + minGap : a));
-        if (over.e.pulled !== over.away && earliest < over.e.at - 1e-9) { over.e.pulled = over.away; over.e.at = earliest; continue; }
+        if (over.e.pulled !== over.away && earliest < over.e.at - 1e-9) { over.e.pulled = over.away; over.e.origAt ??= over.e.at; over.e.at = earliest; continue; }
         over.e.pulled = over.away;
       }
       let li = -1;
@@ -367,6 +367,13 @@ export function buildLeadTour(inp: LeadTourInput): BossTourDef | null {
         continue;
       }
       plan.splice(plan.indexOf(res[di]!.e), 1);
+    }
+    // T-394(D-253): 뒤 회차 자리를 만들려 당긴 회차는, 뒤 회차가 삭제·축소돼 필요 없어졌으면 원래 시각으로 되돌림(마감을 넘기면 당긴 채 유지). 앞 회차부터 하나씩
+    for (const e of plan.slice().sort((x, y) => x.at - y.at)) {
+      if (e.origAt === undefined || !(e.origAt > e.at + 1e-9)) continue;
+      const pulledAt = e.at;
+      e.at = e.origAt;
+      if (resolve(plan).some(overOf)) e.at = pulledAt;
     }
   };
   const clonePlan = (p: readonly Entry[]): PlanEntry[] => p.map((e) => ({ ...e, route: e.route.slice() }));
