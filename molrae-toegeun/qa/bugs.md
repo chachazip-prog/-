@@ -791,3 +791,33 @@ BUG-020 번호는 비워 둠(합격선 1·9 미달은 버그가 아니라 밸런
 - 원인: 승진 문구(3~4문장 + 새 능력)로 패널이 화면보다 김. 수정 전 14061fe에서도 잘렸고(315~341, 304~330), T-367의 진행바 줄(+11px, `GameScene.showResultV4`의 STAGE_ROW)로 더 악화
 - 제안(개발): 승진 문구를 별도 팝업/접기로 빼거나, 높이 초과 시 줄 생략(진행바·반응 문구)·간격 축소
 - 증거: `qa/shots-t368/d5-promo-result.png`, `d15-promo-result.png`, `base-d5-promo-result.png`
+
+## T-380 (REQ-048 캐릭터 20×26 회귀, HEAD c120fe0, 리포트 qa/t380-report.md)
+
+### BUG-077 (P2, 신규·T-375 회귀, UI) 마감 챙기는 날 상단 말풍선이 HUD 뒤로 잘림
+- 재현: 개발 서버 `?day=29&seed=a&qaBot=crack`, 360×640(safeTop=24) 또는 393×852(safeTop=59·safeBottom=34), 16:13 무렵 화면 위쪽 팀원의 대사
+- 기대: 말풍선 2줄이 모두 읽힘(16×20 빌드 6eee1ac는 읽힘)
+- 실제: 첫 줄 '"아 맞다, 이것만'이 상단 '팀 업무' 막대 뒤에 가려짐
+- 원인(추정): `scenes/CrackdownScene.ts:362`는 `spriteLift`만큼(+6) 올리지만 상단 제한이 없음(GameScene의 `clampHeadMarkY` 같은 처리 없음)
+- 증거: `qa/shots-t380/crackl-c0365.png` / 비교 `base-crackl-c0365.png`
+
+### BUG-078 (P3, 신규·T-375 회귀, UI) 머리 아이콘이 눈 위에서 잘림
+- 재현: ① 타이틀 화면 진행 막대의 머리 마커 ② 29일 마감 결과의 '17:48 함께 마감' 동료 아이콘
+- 기대: 16×20 때처럼 얼굴(눈)까지 보임
+- 실제: 머리카락·헤드폰과 이마만 보임. 결과 아이콘은 폭도 넓어져 옆 체크칸에 겹침
+- 원인: `ui/stageBar.ts` headPx 9, `scenes/goalRow.ts:14` 12px 고정 자르기가 16×20 기준
+- 증거: `qa/shots-t380/cmp-base-vs-new.png`(왼쪽 이전, 오른쪽 현재)
+
+### BUG-079 (P2, 신규 등록·T-380 이전부터 존재, 문구) 미션 이름에 '{time}까지'가 그대로 표시됨
+- 재현: 개발 서버 `?day=42&seed=a&qaBot=1`, 미션 시작 안내
+- 기대: '몰래 쇼핑 · HH:MM까지'
+- 실제: '몰래 쇼핑 · {time}까지'
+- 원인: `ui/hud.ts` `missionChipLabel`이 변형 라벨(`data/missions.json` mod.deadline)을 치환 값 없이 `str.t` 호출
+- 증거: `qa/shots-t380/d42l-markTop.png`
+
+### BUG-080 (P3, 신규, UI) 발이 상단 예약 줄 바로 아래일 때 머리 위 표식이 예약 줄에 겹침
+- 재현: `?day=28&seed=a&qaBot=1`(safeTop=24) 인사팀 '?', `?day=6&seed=a&qaBot=1`(safeTop=59) 경비 '?'
+- 기대: 표식 윗변 ≥ 예약 줄 아랫변
+- 실제: 윗변 32~34px, 예약 줄 41px(최대 약 9px 겹침, 연속 10~15프레임). 완전히 가려지는지는 화면으로 확인하지 못함
+- 원인: `render/charMetrics.ts` `clampHeadMarkY`의 `Math.min(footY, minTopWorld + markH)`: footY가 minTopWorld + markH보다 작으면 표식 윗변이 minTopWorld 위로 올라감
+- 참고: 16×20 빌드(1일 튜토리얼 상자)에서는 87프레임, 현재는 1프레임으로 크게 개선됨
