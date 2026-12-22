@@ -11,7 +11,7 @@ export interface ProgressUiDef {
   readonly hud: { readonly widthPx: number; readonly heightPx: number; readonly showNumber: boolean };
   readonly title: { readonly showNextRank: boolean; readonly showMilestoneIcons: boolean };
   readonly introCard: boolean;
-  readonly result: { readonly advanceAnim: boolean; readonly advanceSec: number; readonly stampSfx: string; readonly onlyIfUnlockNext: boolean };
+  readonly result: { readonly advanceAnim: boolean; readonly advanceSec: number; readonly startSec: number; readonly fillSec: number; readonly holdSec: number; readonly maxCutSec: number; readonly stampSfx: string; readonly onlyIfUnlockNext: boolean };
   /** 직급 id → 소품 그림 키(ranks[].look.prop, 없으면 없음) */
   readonly props: Readonly<Record<string, string>>;
 }
@@ -34,6 +34,9 @@ export function progressUiOf(tables: Tables): ProgressUiDef | null {
     introCard: ic['show'] !== false,
     result: {
       advanceAnim: r['advanceAnim'] !== false, advanceSec: Math.max(0, Math.min(1, num(r['advanceSec'], 0.6))),
+      // T-367 BUG-075(D-240): 차오름 시작·길이 상한·완료 유지·성공 카드 컷 최대 길이. [임시] 데이터 키가 아직 없어 기본값(키가 생기면 그 값)
+      startSec: Math.max(0, num(r['startSec'], 0.15)), fillSec: Math.max(0, Math.min(num(r['advanceSec'], 0.6), num(r['fillMaxSec'], 0.35))),
+      holdSec: Math.max(0, num(r['holdSec'], 0.7)), maxCutSec: Math.max(0, num(r['maxCutSec'], 1.4)),
       stampSfx: typeof r['stampSfx'] === 'string' ? r['stampSfx'] : 'sfx_stamp', onlyIfUnlockNext: r['onlyIfUnlockNext'] !== false,
     },
     props,

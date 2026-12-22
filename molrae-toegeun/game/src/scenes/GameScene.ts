@@ -52,6 +52,8 @@ import { tk } from '../ui/v4ui';
 import type { CinePlayer, CineHost } from './cinePlayer';
 import { cineOn, goalMarks, goalsToday, logGoals, startCine } from './cineFlow';
 import { drawGoalRow, GOAL_ROW, goalRowInPanel } from './goalRow';
+import { progressUiOf, stageBarModel, type StageBarModel } from '../meta/stageBar';
+import { STAGE_ROW, stageRowInPanel } from '../ui/stageBar';
 import { goalBoardOf, type DayGoals } from '../content/goals';
 import { scenarioDisplay } from './scenarioUi';
 import { debugParam } from '../config/debugQuery';
@@ -1950,6 +1952,16 @@ export class GameScene extends Phaser.Scene {
   /** 야식 광고·아이템 고르기 창(모달) */
   private modal: { hit: (x: number, y: number) => boolean; destroy: () => void } | null = null;
 
+  /** T-367 결과 화면에 남기는 진행 막대(n/64). 통과 = 오늘 칸까지, 실패 = 칸 그대로. 진행 표시 꺼짐·엔드리스 = null */
+  private resultStage(stars: number): { model: StageBarModel; done: number } | null {
+    const V = v4();
+    const pu = V.flags.stages ? progressUiOf(getDataTables()) : null;
+    if (!pu) return null;
+    const model = stageBarModel(V.stages, this.day);
+    if (model.endless) return null;
+    return { model, done: stars >= 1 || !pu.result.onlyIfUnlockNext ? model.day : model.day - 1 };
+  }
+
   /**
    * T-175 결과 화면(features-v4 §2-3·§5·§8): 회사 부제, 기존 결과 줄, 커리어 점수(제출 성공 뒤에만 '랭킹 반영'), 승진·재심사, 안 쓴 망토 반환 안내.
    * 버튼: [보상형 1개(야근 = 야식, 그 외 = 월급 2배)] / [다음 날 출근] / [다시 하기][출근부]
@@ -1993,11 +2005,13 @@ export class GameScene extends Phaser.Scene {
       if (r.cloakUnused) extra.push(str.t('item.cloak.unused_return'));
       const titleName = this.todayTitleName();
       const gm = this.resultGoals();
+      const st = this.resultStage(r.stars);
       const lines = [
         titleName ? ' ' : '', titleName ? str.t('result.new_title') : '',
         V.flags.company ? str.t('result.subtitle_company', { company: companyNameNow(), n: this.day }) : '',
         str.t(r.titleKey),
         gm ? GOAL_ROW : '',
+        st ? STAGE_ROW : '',
         this.highlightLine(),
         this.sneakBonusLine(),
         str.t('result.stars', { n: r.stars }),
@@ -2013,7 +2027,9 @@ export class GameScene extends Phaser.Scene {
       ].filter((l) => l !== '');
       // BUG-069: 칭호 띠(패널 위 끝에 걸침)가 화면 위로 잘리지 않게, 아래 월급·광고·버튼 2줄(RESULT_BELOW_PX, 두 줄 버튼 포함)도 화면 안에
       const bottom = this.panel(lines.join('\n'), LOGICAL_HEIGHT * 0.32, 96, { minTop: titleName ? this.ribbonOverhang() + 1 : 2, below: RESULT_BELOW_PX });
+      const body = this.ovObjects[this.ovObjects.length - 1] as UIText;
       if (gm) this.placeGoalRow(lines, gm);
+      if (st) this.ovObjects.push(...stageRowInPanel(this, body, lines, st.model, st.done, OV + 1));
       this.placeTitleRibbon(titleName);
       const sal = addPixelText(this, 0, 0, str.t('result.salary', { n: this.salaryNow() }), { role: 'body', color: color('outline') }).setScrollFactor(0).setDepth(OV + 1);
       placeText(sal, LOGICAL_WIDTH / 2, bottom + 10, 0.5, 0.5);

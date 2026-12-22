@@ -21,8 +21,6 @@ import { addPixelText, fitPanel, placeText, setWrap, textBox, type UIText } from
 
 const TILE = 16;
 const DEPTH = 12500;
-/** 결과 징글 길이(audio-manifest jingle_result_* durationSec 0.6. 빌드 manifest에서 빠지는 값이라 상수) */
-const JINGLE_SEC = 0.6;
 
 export interface CineHost {
   readonly scene: Phaser.Scene;
@@ -62,6 +60,10 @@ export interface BoardProgress {
   /** 결과 줄 글자(advance = '출근 도장 쾅! n/64', 들킴 = '도장은 내일로…', 이미 = 'n/64일차') */
   readonly text: string;
   readonly advanceSec: number;
+  /** 컷 시작 뒤 차오름 시작 · 완료 상태 유지 · 유지를 위해 늘릴 수 있는 컷 길이 상한 */
+  readonly startSec: number;
+  readonly holdSec: number;
+  readonly maxCutSec: number;
   readonly sfx: string;
 }
 
@@ -69,7 +71,7 @@ type Obj = Phaser.GameObjects.GameObject & { x: number; y: number; visible: bool
 interface BoardRow { objs: { o: Obj; x: number; y: number }[]; cx: number; cy: number; text: UIText | null; boxX: number; boxY: number; done: boolean | null; stamped: boolean; check?: Phaser.GameObjects.Image }
 interface BoardLive { rows: BoardRow[]; stampRow: BoardRow | null; mark: UIText | null; result: boolean; instant: boolean; g: Phaser.GameObjects.Graphics; sounded: number; jingle: string | null; jingleAt: number; prog: ProgLive | null }
 /** T-353 보드 진행 막대(그때그때 다시 그림) */
-interface ProgLive { p: BoardProgress; g: Phaser.GameObjects.Graphics; x: number; y: number; w: number; h: number; text: UIText | null; at: number; stamped: boolean; result: boolean; snd?: number | undefined; vol?: number }
+interface ProgLive { p: BoardProgress; g: Phaser.GameObjects.Graphics; x: number; y: number; w: number; h: number; text: UIText | null; at: number; stamped: boolean; result: boolean; snd?: number | undefined }
 
 interface Live {
   objs: Phaser.GameObjects.GameObject[];
@@ -97,7 +99,7 @@ export class CinePlayer {
   private readonly bars: Phaser.GameObjects.Graphics;
   private readonly cardIdx: number;
 
-  constructor(private readonly host: CineHost, private readonly cuts: readonly CineCut[], private readonly total: number,
+  constructor(private readonly host: CineHost, private readonly cuts: readonly CineCut[], private total: number,
     private readonly ignoreFirstSec: number, private readonly onDone: () => void) {
     const s = host.scene;
     this.bars = s.add.graphics().setScrollFactor(0).setDepth(DEPTH - 2);
@@ -384,17 +386,20 @@ export class CinePlayer {
     }
     // BUG-071: 징글은 마지막 체크음 +0.15초 뒤(체크음과 겹치지 않게). 보드 길이는 그대로(징글은 보드 뒤로 이어 울림)
     const result = lines.some((l) => l.done !== null);
-    const jAt = instant || !result ? 0 : 0.3 + (reduceFxNow() ? 0 : Math.max(0, lines.length - 1) * (bv?.stampStepSec ?? 0.12)) + 0.15;
-    // T-353 한 칸 전진: 징글(없으면 마지막 체크) 0.15초 뒤 시작, 보드 컷 안에서 끝나게 당김(보드 길이 +0초)
+    let jAt = instant || !result ? 0 : 0.3 + (reduceFxNow() ? 0 : Math.max(0, lines.length - 1) * (bv?.stampStepSec ?? 0.12)) + 0.15;
+    // T-367 BUG-075: 한 칸 전진 = 컷 시작 직후 차오르고 '출근 도장' 글자·소리, 완료 상태가 holdSec 남도록 컷을 늘림(상한 maxCutSec)
     if (prog?.result) {
-      const lastCheck = 0.3 + (reduceFxNow() ? 0 : Math.max(0, lines.length - 1) * (bv?.stampStepSec ?? 0.12));
-      const want = (jg ? jAt : lastCheck) + 0.15, dur = live.cut.durSec > 0 ? live.cut.durSec : want + prog.p.advanceSec + 0.1;
-      prog.at = Math.max(0, Math.min(want, dur - prog.p.advanceSec - 0.05));
-      // 도장 소리는 징글(JINGLE_SEC) 끝난 뒤. 보드 안에 못 들어가면 제때 울리되 볼륨을 낮춤(겹침 최소화)
-      const end = jg ? jAt + JINGLE_SEC : 0, at = prog.at + prog.p.advanceSec;
-      prog.snd = at >= end ? at : end <= dur - 0.02 ? end : at;
-      prog.vol = prog.snd < end ? 0.2 : 0.5;
-      if (prog.p.advance && !instant) prog.text?.setVisible(false); else prog.stamped = true;
+      const p = prog.p;
+      prog.at = p.startSec;
+      if (p.advance && !instant) {
+        const stampAt = p.startSec + (reduceFxNow() ? 0 : p.advanceSec);
+        prog.snd = stampAt;
+        prog.text?.setVisible(false);
+        // 도장 소리와 징글이 겹쳐 시작하지 않게 징글은 도장 0.15초 뒤 이후(BUG-071)
+        if (jg) jAt = Math.max(jAt, stampAt + 0.15);
+        const need = Math.min(p.maxCutSec, p.startSec + p.advanceSec + p.holdSec);
+        this.total = Math.max(this.total, live.cut.atSec + need);
+      } else prog.stamped = true;
     }
     live.board = { rows, stampRow, mark, result, instant, g: g2, sounded: 0, jingle: jg ? `jingle_result_${jg}` : null, jingleAt: jAt, prog };
     this.boardFrame(live.board, 0);
@@ -447,7 +452,7 @@ export class CinePlayer {
         done = n - 1 + k;
         if (k >= 1 && !pl.stamped) { pl.stamped = true; pl.text?.setVisible(true); }
       }
-      if (pl.snd !== undefined && !instant && !p.already && tb >= pl.snd) { this.sfx(p.sfx, pl.vol ?? 0.5); pl.snd = undefined; }
+      if (pl.snd !== undefined && !instant && !p.already && tb >= pl.snd) { this.sfx(p.sfx, 0.5); pl.snd = undefined; }
     }
     drawStageBar(pl.g.clear(), pl.x, pl.y, pl.w, pl.h, p.model, done, { today: true, frame: pl.result });
   }

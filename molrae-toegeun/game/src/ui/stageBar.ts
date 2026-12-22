@@ -5,8 +5,13 @@
  */
 import Phaser from 'phaser';
 import { cellX, type StageBarModel } from '../meta/stageBar';
+import { LOGICAL_WIDTH } from '../config/display';
 import { color } from '../render/palette';
 import { ATLAS_KEY } from '../render/sprites';
+import { addPixelText, placeText, setWrap, textBox, type UIText } from './pixelText';
+
+/** 결과 패널 글자 안에서 진행 막대가 들어갈 자리 줄(goalRow의 GOAL_ROW와 다른 값) */
+export const STAGE_ROW = '   ';
 
 export interface BarOpts {
   /** 오늘 칸 강조(지난 칸 수 < 오늘일 때만) */
@@ -81,4 +86,20 @@ export function addMilestoneIcons(scene: Phaser.Scene, x: number, w: number, bot
 /** 플레이어 외형(m|f|null) → 그림 키 */
 export function playerKeyOf(scene: Phaser.Scene, variant: string | null | undefined): string {
   return variant && firstFrame(scene, `player_${variant}/idle_down`) ? `player_${variant}` : 'player';
+}
+
+/** T-367 결과 패널의 STAGE_ROW 자리에 작은 진행 막대 + 'n/64'. done = 채운 칸 수. 엔드리스면 호출하지 않음 */
+export function stageRowInPanel(s: Phaser.Scene, t: UIText, lines: readonly string[], m: StageBarModel, done: number, depth: number): Phaser.GameObjects.GameObject[] {
+  const k = lines.indexOf(STAGE_ROW);
+  if (k < 0) return [];
+  const probe = addPixelText(s, 0, 0, [...lines.slice(0, k), '가'].join('\n'), { role: 'label', align: 'center', lineSpacing: t instanceof Phaser.GameObjects.BitmapText ? t.lineSpacing : 3 });
+  setWrap(probe, (t instanceof Phaser.GameObjects.BitmapText ? t.maxWidth : 0) || 144);
+  const cy = textBox(t).y + textBox(probe).h - 4;
+  probe.destroy();
+  const num = addPixelText(s, 0, 0, `${done}/${m.total}`, { role: 'label', color: color('dark') }).setScrollFactor(0).setDepth(depth);
+  const BW = 80, H = 4, GAP = 5, x = Math.round((LOGICAL_WIDTH - BW - GAP - textBox(num).w) / 2);
+  const g = s.add.graphics().setScrollFactor(0).setDepth(depth);
+  drawStageBar(g, x, Math.round(cy - H / 2), BW, H, m, done, { frame: true });
+  placeText(num, x + BW + GAP, cy, 0, 0.5);
+  return [g, num];
 }

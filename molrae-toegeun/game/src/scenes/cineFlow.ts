@@ -106,7 +106,7 @@ async function boardProgress(slot: CineSlot, day: number, outro: OutroFacts | un
   if (!pu || (slot === 'intro' && !pu.introCard)) return null;
   const str = getStrings(), m = stageBarModel(V.stages, day);
   const chip = m.endless ? str.t('stage.endless_lap', { n: m.endlessDay, k: m.lapK, size: m.lapSize }) : str.t('stage.bar_label', { n: m.day, total: m.total });
-  const base = { model: m, chip, advanceSec: pu.result.advanceSec, sfx: pu.result.stampSfx };
+  const base = { model: m, chip, advanceSec: pu.result.fillSec, startSec: pu.result.startSec, holdSec: pu.result.holdSec, maxCutSec: pu.result.maxCutSec, sfx: pu.result.stampSfx };
   if (slot === 'intro' || !outro) return { ...base, advance: false, already: false, text: chip };
   const prev = await loadProgress(getPlatform().storage).then((p) => p.bestStars[String(day)] ?? 0).catch(() => 0);
   const pass = outro.stars >= 1 || !pu.result.onlyIfUnlockNext;
