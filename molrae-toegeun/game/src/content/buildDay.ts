@@ -108,6 +108,7 @@ import { hhmm } from './time';
 import { buildFun } from './funRules';
 import { buildLocalTension, forceTension } from './tensionRules';
 import { applyLeadSneak, scenarioModeOf } from './scenarioRules';
+import { craftDayOf } from './craftRules';
 import { paceAuthored, pacingCeoRank, pacingOn, pacingSec } from './pacing';
 import { applyGrowth, growthOf } from './growthRules';
 import { applyWalkers, clockRushOf, giftsOf, longLookOf } from './v5Rules';
@@ -325,6 +326,8 @@ export interface BuildOptions {
   readonly scenario?: boolean;
   /** T-353 개발·QA 강제: days.pacing 켬(true)/끔(false). 없으면 forcePacing() 또는 데이터(enabled, 기본 꺼짐) */
   readonly pacing?: boolean;
+  /** T-376 개발·QA 강제: craft.json(주섬주섬) 켬(true)/끔(false). 없으면 forceCraft() 또는 데이터(enabled, 기본 꺼짐) */
+  readonly craft?: boolean;
 }
 
 export interface PlanOptions {
@@ -644,9 +647,13 @@ export function buildDayContent(tables: Tables, day: number, warn: BuildWarnings
   const g = applyGrowth(c, growthOf(tables, c.rankId, warn));
   // T-288 로컬 긴장(REQ-041): 꺼져 있으면 키 자체가 없음(콘텐츠 불변)
   const lt = buildLocalTension(opts.localTension?.length ? forceTension(tables, opts.localTension) : tables, g, warn);
-  const out = lt ? { ...g, localTension: lt } : g;
+  const out0 = lt ? { ...g, localTension: lt } : g;
+  const smode = opts.scenario === undefined ? scenarioModeOf(tables, day) : scenarioModeOf(tables, day, opts.scenario);
+  // T-376 주섬주섬(REQ-049): 꺼져 있으면 키 자체가 없음(콘텐츠 불변). 마감 챙기는 날·6일·인턴(5일 튜토리얼 제외)은 없음
+  const craft = craftDayOf(tables, { day, rankId: g.rankId, ceoDay: !!(g.ceoVisit || g.ceoElevator), mode: smode }, opts.craft);
+  const out = craft ? { ...out0, craft } : out0;
   // T-312 몰래 퇴근하는 날(28일~, scenario.json 켜짐 또는 opts.scenario): 팀장 그림·이름 → 본부장, 걷는 동료 = 팀원. 꺼져 있으면 콘텐츠 불변
-  if ((opts.scenario === undefined ? scenarioModeOf(tables, day) : scenarioModeOf(tables, day, opts.scenario)) !== 'leadSneak') return out;
+  if (smode !== 'leadSneak') return out;
   const ls = applyLeadSneak(tables, out);
   return { ...ls.content, scenario: ls.info };
 }

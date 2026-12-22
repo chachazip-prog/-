@@ -28,6 +28,7 @@ import { applyItemBoost, type CloakView, type DayItems } from './items';
 import { createRng } from '../rng';
 import { LocalTensionRuntime, isReturnee, type LtEvent, type LtStats } from './localTension';
 import { perkValue } from './growth';
+import { CraftRun, craftSeed, placeCraft, type CraftEvent, type CraftSnapshot, type CraftWatcher, type TapResult as CraftTapResult } from './craft';
 import {
   backPassCheck, backPassPoints, bump, comboMultiplier, earnedTitles, excuseOptions, freshStats, matchSituation, pickHighlight, pickLine,
   shrugLine, shrugSfxCandidates, sneakBonus, type DayStats, type ExcuseOption, type ResultFacts,
@@ -121,7 +122,9 @@ export type DayEvent =
   | { t: number; type: 'gift'; stage: 'offer' | 'hand' | 'got' | 'done' | 'fail' | 'expire' | 'end'; id: string; kind: 'good' | 'ask'; npc: string }
   | { t: number; type: 'excuse'; stage: 'ask' | 'ok' | 'wrong'; npc: string | null; actor: string; key: string | null; timeout?: boolean; caught?: boolean }
   /** T-288 로컬 긴장 ①② (켜진 날만) */
-  | LtEvent;
+  | LtEvent
+  /** T-376 주섬주섬(켜진 판만): craftPlace·craftPick·craftMake·craftUse·craftEnd·craftFull·craftBlocked·craftFallback */
+  | CraftEvent;
 
 /** F8 추궁 화면 상태(씬·QA 봇) */
 export interface ExcuseView {
@@ -203,6 +206,12 @@ export interface DaySimOptions {
   readonly hideBot?: 'disguise' | 'none' | { readonly minSuspicion: number; readonly maxTiles: number };
   /** T-302 ⑦ QA 봇: 같이 퇴근 초대를 받으면 동료 바로 뒤를 따라감(사양 §12 '위장 봇은 따라감') */
   readonly coWalkBot?: boolean;
+  /** T-376 주섬주섬 도전 횟수 k(그 일차 n번째 도전, 0부터). 시드 'day-{day}-craft#a{k mod cycle}'. 없으면 0 */
+  readonly craftK?: number;
+  /** T-376 고스트 레이스 판: '{race seed}-craft#a0' 고정 */
+  readonly craftRaceSeed?: string;
+  /** T-376 이어하기 스냅샷 복원(가방·바닥 재료·남은 효과·결재판 사용 여부). 배치는 다시 뽑지 않고 그대로 */
+  readonly craftRestore?: CraftSnapshot;
 }
 
 /** 동료 효과(rules.helper, 확률 0: 효과는 사용자가 고르고 등장 시각만 시드로 정함) */
@@ -494,6 +503,10 @@ export class DaySim {
   private hideBot: { minSuspicion: number; maxTiles: number } | null = null;
   private coWalkBot = false;
 
+  // ── T-376 주섬주섬(켜진 판만, 없으면 null = 기존 판과 완전히 같음) ──
+  craft: CraftRun | null = null;
+  private craftHinted = { pick: false, make: false };
+
   // ── 이어하기(D-050) ──
   continued = false;
   private endedFrom: { phase: DayPhase; leaveStage: LeaveStage } | null = null;
@@ -538,6 +551,8 @@ export class DaySim {
         // T-302 ⑦⑧: 시선 판정 직전 움직이는 가림·어두운 칸 갱신(꺼진 날 lt = null → 아무것도 안 함)
         beforeSight: () => this.lt?.beforeSight(),
         nearCoverExtra: () => this.lt?.coverNear === true,
+        // T-376 바쁜 척 클립보드: 지속 중 입력 유예 덮어쓰기(대표님 시선 제외). 꺼진 판은 훅 자체가 없음
+        ...(content.craft ? { graceSec: () => this.craftGrace() } : {}),
         lanyardOf: (npc) => { if (npc.def.role === 'walker') return 'walker'; if (isReturnee(npc)) return 'returnee'; const a = npc.def.actorId; return a ? this.content.actors[a]?.lanyard : undefined; },
       },
     });
@@ -556,6 +571,171 @@ export class DaySim {
     }
     this.push({ t: 0, type: 'phase', phase: 'intro' });
     if (content.localTension) this.setupLocalTension(content.localTension);
+    if (content.craft) this.setupCraft(opts);
+  }
+
+  // ── T-376 주섬주섬 ───────────────────────────────────
+
+  /** 배치(층 생성 뒤·인트로 전 1회). 판 RNG와 다른 스트림('craft:' 접두) → 맵·상사·미션 난수 불변 */
+  private setupCraft(opts: DaySimOptions): void {
+    const def = this.content.craft!;
+    const c = this.content, map = this.floor.map, W = map.width, H = map.height;
+    const seat = c.playerSeat;
+    const forbid = new Uint8Array(W * H);
+    const mark = (t: { x: number; y: number } | undefined | null, r = 0) => {
+      if (!t) return;
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+        const x = t.x + dx, y = t.y + dy;
+        if (x >= 0 && y >= 0 && x < W && y < H) forbid[y * W + x] = 1;
+      }
+    };
+    const no = new Set(def.place.noTiles);
+    const FAC_KINDS = new Set(['copier', 'printer', 'vending', 'parcel_locker', 'cafe_counter', 'counter', 'elevator']);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x, k = map.kinds[i] ?? '', z = map.zones[i];
+      if (no.has('seat') && k === 'seat') forbid[i] = 1;
+      if (no.has('gate') && (map.gateOnly[i] || z === 'gate' || z === 'exit')) forbid[i] = 1;
+      if (no.has('restroom') && (map.safe[i] || z === 'restroom' || z === 'restroom_stall' || z === 'locker_room' || k === 'door_screened')) forbid[i] = 1;
+      if (no.has('elevator') && (z === 'exit' || z === 'lobby')) forbid[i] = 1;
+      if (no.has('facility') && FAC_KINDS.has(k)) mark({ x, y }, 1);
+    }
+    if (no.has('restroom') && c.facility) for (const sd of [c.facility.restroom.mine, c.facility.restroom.other, c.facility.locker?.mine, c.facility.locker?.other]) if (sd) { for (const t of sd.tiles) mark(t); mark(sd.door, 1); }
+    if (no.has('gate')) { mark(c.leave.gate.spot, 1); mark(c.leave.exitSpot); }
+    // 시설·자리·미션 사용 칸·순회 목적지 = 이름 있는 스팟 전부(사용 칸·문·대기 칸)
+    if (no.has('facility') || no.has('mission_use')) for (const sp of Object.values(c.spots)) mark(sp.tile);
+    if (no.has('mission_use')) for (const m of this.missions) { mark(m.def.spot); mark(this.missionStartTile(m)); }
+    if (no.has('hide_spot')) {
+      for (const t of c.coverSpots) mark(t);
+      for (const h of c.localTension?.hide?.spots ?? []) { mark(h.tile); for (const e of h.entries) mark(e); }
+    }
+    const watchers: CraftWatcher[] = [];
+    const ALL: readonly Dir[] = ['up', 'down', 'left', 'right'];
+    const npcDefs = [...c.floor.level.npcs, ...c.background.map((b) => b.npc)];
+    for (const n of npcDefs) {
+      const live = !n.coneOff && n.gazeMultiplier > 0;
+      if (n.seated) {
+        const w = n.waypoints[0];
+        if (!w) continue;
+        // 앉은 사람 자리 칸 자체는 언제나 금지. 상사(boss) 책상은 deskGap칸 안 금지
+        const ring = n.role === 'boss' ? def.place.deskGap : 0;
+        if (!live) { mark(w, ring); continue; }
+        const dirs = new Set<Dir>(w.lookDirs ?? ALL);
+        if (w.facing) dirs.add(w.facing);
+        watchers.push({ tile: w, cone: n.cone, dirs: [...dirs], ring, kind: 'seated_look' });
+      } else {
+        for (const w of n.waypoints) {
+          if (no.has('npc_stop')) mark(w);
+          const stops = w.waitSec > 0 || (w.lookChance ?? n.lookChance) > 0;
+          if (!stops) continue;
+          if (!live || w.coneOff) { mark(w, 1); continue; }
+          watchers.push({ tile: w, cone: n.cone, dirs: w.lookDirs ?? ALL, ring: 1, kind: 'stop_look' });
+        }
+      }
+    }
+    // 팀장 순회 목적지(멈춰 머묾): ±1칸 + 둘러보기 콘
+    for (const tour of c.bossTours ?? []) {
+      const npc = c.floor.level.npcs.find((n) => n.patrolId === tour.seatPatrolId) ?? Object.values(c.patrols).find((p) => p.patrolId === tour.seatPatrolId);
+      for (const r of tour.routes) for (const st of r) {
+        if (!npc || (st.lookChance ?? 0) <= 0) { mark(st.tile, 1); continue; }
+        watchers.push({ tile: st.tile, cone: npc.cone, dirs: st.facing ? [st.facing] : ALL, ring: 1, kind: 'stop_look' });
+      }
+    }
+    // 통행 불가 = 사람이 앉아 있는 의자(FloorSim.blockedForPlayer와 같은 기준, 판 시작 배치)
+    const occupied = new Set<number>();
+    for (const n of npcDefs) if (n.seated && !n.passable && n.waypoints[0]) occupied.add(n.waypoints[0].y * W + n.waypoints[0].x);
+    occupied.delete(seat.y * W + seat.x);
+    const blocked = (x: number, y: number) => occupied.has(y * W + x);
+    const ends = [...this.missions.map((m) => this.missionStartTile(m)), c.leave.gate.spot];
+    const same = (a: Tile, b: Tile) => a.x === b.x && a.y === b.y;
+    const first = this.missions.find((m) => !same(this.missionStartTile(m), seat));
+    const k = Math.max(0, Math.floor(opts.craftK ?? 0));
+    const seed = craftSeed(def, k, opts.craftRaceSeed);
+    const placement = placeCraft(def, { map, seat, ends, blocked, forbidTiles: forbid, watchers, tutGoal: first ? this.missionStartTile(first) : null }, seed);
+    this.craft = new CraftRun(def, placement, seed, k, {
+      now: () => this.time,
+      addWork: (v) => { this.work = Math.min(this.content.work.max, this.work + v); },
+      unlockNext: () => {
+        const m = this.missions.find((x) => x.state === 'locked');
+        if (!m || this.phase !== 'day') return false;
+        this.openMission(m);
+        return true;
+      },
+      subSuspicion: (v) => addSuspicion(this.floor.suspicion, this.content.floor.rules.suspicion, -v),
+      addScore: (n) => { this.points += n; },
+      requiredMissions: c.missionsRequired,
+      blockedState: () => this.craftBlockedState(),
+      stateOn: (name) => name === 'ceo_visit' && this.ceoVisitLive(),
+    });
+    if (opts.craftRestore) this.craft.restore(opts.craftRestore);
+    this.drainCraft();
+  }
+
+  /** 대표님 순시(전조~퇴장) 진행 중 */
+  private ceoVisitLive(): boolean {
+    const s = this.ceoState;
+    return s === 'tell' || s === 'freeze' || s === 'qte' || s === 'talk' || s === 'exit' || s === 'resume';
+  }
+
+  /** 가방 입력을 막는 상태(craft.use.blocked 이름) */
+  private craftBlockedState(): string | null {
+    const b = this.content.craft?.blocked ?? [];
+    if (b.includes('caught_cutin') && (this.phase === 'ended' || this.floor.outcome === 'caught')) return 'caught_cutin';
+    if (b.includes('ceo_freeze') && this.frozenAll) return 'ceo_freeze';
+    if (b.includes('qte') && this.qteActive) return 'qte';
+    if (b.includes('gate_timing') && this.phase === 'leave' && this.leaveStage === 'gate') return 'gate_timing';
+    if (this.phase !== 'day' && this.phase !== 'leave') return 'phase';
+    return null;
+  }
+
+  /** 클립보드 입력 유예(대표님이 보고 있으면 기본값) */
+  private craftGrace(): number | null {
+    const g = this.craft?.grace();
+    if (!g) return null;
+    const f = this.floor;
+    for (let i = 0; i < f.npcs.length; i++) {
+      const n = f.npcs[i]!;
+      if (f.seeing[i] && (n === this.ceoNpc || n === this.elevNpc || (n.def.actorId !== undefined && g.ex.includes(n.def.actorId)))) return null;
+    }
+    return g.v;
+  }
+
+  private craftStep(dt: number): void {
+    const cr = this.craft!;
+    const live = (this.phase === 'day' || this.phase === 'leave') && this.floor.outcome === 'playing';
+    cr.step(dt, this.floor.player.tile, live);
+    // 5일 튜토리얼 ①: 첫 재료가 가까워지면(화면 안쯤) 한 번
+    if (cr.def.mode === 'tut' && !this.craftHinted.pick && this.phase === 'day') {
+      const p = this.floor.player.tile;
+      if (cr.floorMats.some((m) => Math.abs(m.x - p.x) + Math.abs(m.y - p.y) <= 6)) { this.craftHinted.pick = true; this.hint('craft.tut_pick'); }
+    }
+    this.drainCraft();
+  }
+
+  private drainCraft(): void {
+    const cr = this.craft;
+    if (!cr) return;
+    for (const e of cr.drain()) {
+      this.push(e);
+      if (cr.def.mode !== 'tut') continue;
+      if (e.type === 'craftPick' && !this.craftHinted.make && cr.makeable().size > 0) { this.craftHinted.make = true; this.hint('craft.tut_make'); }
+      if (e.type === 'craftMake' && e.first) this.hint('craft.tut_use');
+    }
+  }
+
+  /** 가방 칸 톡(HUD 탭: 화면 탭·정지로 치지 않음). 조합 0초·사용 즉시, 일시정지 없음 */
+  craftTap(slot: number): CraftTapResult {
+    if (!this.craft) return { kind: 'none' };
+    const r = this.craft.tap(slot);
+    this.drainCraft();
+    return r;
+  }
+
+  /** '어느 걸 만들까?' 띠에서 고름 */
+  craftChoose(slot: number, recipe: string): CraftTapResult {
+    if (!this.craft) return { kind: 'none' };
+    const r = this.craft.make(slot, recipe);
+    this.drainCraft();
+    return r;
   }
 
   /** T-288: 로컬 긴장 런타임(좁은 창으로만 DaySim에 접근) */
@@ -1344,6 +1524,7 @@ export class DaySim {
     this.tourStep();
     this.scriptWatchers();
     this.guideStep(dt);
+    if (this.craft) this.craftStep(dt);
     if ((this.phase as DayPhase) !== 'ended' && this.actionState().kind === 'use') this.tutorial('useAvailable');
     // T-204 F3: 처음 슬쩍 퇴근이 가능해지면 1회 안내(hint.sneak_ready, 본 안내는 seenHints로 다시 안 나옴)
     if (!this.sneakHinted && this.phase === 'day' && this.content.fun?.sneakLeave && this.canSneakLeave()) { this.sneakHinted = true; this.hint('hint.sneak_ready'); }
@@ -1847,6 +2028,7 @@ export class DaySim {
       slackPoints: points, salary, timeSec: this.content.introSec + this.time, clockMin: this.clockMin, caughtBy: by, reactionKey: reaction,
       continued: this.continued, eyeContact: this.eyeContact, ceoVisit,
       ...(this.couponStamps > 0 ? { couponStamps: this.couponStamps } : {}),
+      ...(this.craft && this.craft.scoreGot > 0 ? { craftScore: this.craft.scoreGot } : {}),
       ...this.itemResultFields(),
       ...this.funResultFields({ outcome: outc, stars, peakSuspicion: peak, clockMin: this.clockMin, slackPoints: points, timeSec: this.content.introSec + this.time, eyeContact: this.eyeContact, day: c.day }),
     };
@@ -2444,24 +2626,27 @@ export class DaySim {
 
   private unlockMissions(): void {
     for (const m of this.missions) {
-      if (m.state === 'locked' && this.dayTime >= m.def.unlockAtSec) {
-        m.state = 'open';
-        this.push({ t: this.time, type: 'missionUnlocked', id: m.def.id });
-        if (m.def.facilityMission) this.tutorial(`unlock:${m.def.id}`);
-        if (!this.firstUnlockSeen) {
-          this.firstUnlockSeen = true;
-          // 1일차 ③(control-dpad §6-1): 첫 미션이 열리면 패드 안내 + 길 안내 자동(도착까지)
-          if (this.content.tutorialIds.includes('tut_pad_move')) this.setGuide(m.def.id, this.missionStartTile(m), Infinity, 'auto');
-        }
-        if (this.offerTriggerOf(m) === 'unlock') this.maybeOffer(m);
-        const cl = this.content.facility?.cleaning;
-        if (cl && cl.missionId === m.def.id && this.cleaningUntil === null) {
-          this.cleaningUntil = this.time + cl.windowSec;
-          this.push({ t: this.time, type: 'facility', stage: 'cleaning' });
-        }
-      }
+      if (m.state === 'locked' && this.dayTime >= m.def.unlockAtSec) this.openMission(m);
       // 회의 중 잠김(INT-08 blocksMissions)
       m.blocked = this.missionBlocked(m.def.id);
+    }
+  }
+
+  /** 미션 열기(시각 도달 또는 T-376 오늘 일정표) */
+  private openMission(m: MissionRuntime): void {
+    m.state = 'open';
+    this.push({ t: this.time, type: 'missionUnlocked', id: m.def.id });
+    if (m.def.facilityMission) this.tutorial(`unlock:${m.def.id}`);
+    if (!this.firstUnlockSeen) {
+      this.firstUnlockSeen = true;
+      // 1일차 ③(control-dpad §6-1): 첫 미션이 열리면 패드 안내 + 길 안내 자동(도착까지)
+      if (this.content.tutorialIds.includes('tut_pad_move')) this.setGuide(m.def.id, this.missionStartTile(m), Infinity, 'auto');
+    }
+    if (this.offerTriggerOf(m) === 'unlock') this.maybeOffer(m);
+    const cl = this.content.facility?.cleaning;
+    if (cl && cl.missionId === m.def.id && this.cleaningUntil === null) {
+      this.cleaningUntil = this.time + cl.windowSec;
+      this.push({ t: this.time, type: 'facility', stage: 'cleaning' });
     }
   }
 
@@ -3967,10 +4152,14 @@ export class DaySim {
         this.coverHintOnTell(e.npc);
         // T-214 ⑦ 포스트잇: 팀장 돌아보기 전조 count회 +sec초(길게 보기 포함)
         const gm = this.giftMemo;
+        // T-376 백미러 메모: 대표님 외 전체 +v초. 포스트잇 선물과 같은 종류 → 겹치면 큰 값 하나(꺼진 판 craft = null → 0)
+        const cn = this.craft ? this.floor.findNpc((x) => x.def.id === e.npc) : undefined;
+        const ca = cn && cn !== this.ceoNpc && cn !== this.elevNpc ? this.craft!.tellAdd(cn.def.actorId) : 0;
         if (gm) {
           const n = this.floor.findNpc((x) => x.def.id === e.npc);
-          if (n && n.def.actorId === 'team_lead' && n.extendTell(gm.sec) && --gm.left <= 0) { this.giftMemo = null; this.push({ t: this.time, type: 'gift', stage: 'end', id: 'gift_memo', kind: 'good', npc: '' }); }
-        }
+          if (n && n.def.actorId === 'team_lead' && n.extendTell(Math.max(gm.sec, ca)) && --gm.left <= 0) { this.giftMemo = null; this.push({ t: this.time, type: 'gift', stage: 'end', id: 'gift_memo', kind: 'good', npc: '' }); }
+          else if (ca > 0 && n && n.def.actorId !== 'team_lead') n.extendTell(ca);
+        } else if (ca > 0 && cn) cn.extendTell(ca);
       } else if (e.type === 'caught') {
         let best: PatrolNpc | null = null;
         this.floor.npcs.forEach((n, i) => { if (this.floor.seeing[i] && (!best || n.gazeMultiplier > best.gazeMultiplier)) best = n; });

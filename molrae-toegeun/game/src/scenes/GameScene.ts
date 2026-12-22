@@ -5,6 +5,8 @@ import { buildSoundCues, tellSfxFor, type SoundCues } from '../audio/cues';
 import { DangerStageTracker, stageThresholdsFromCues, type DangerStage } from '../audio/dangerStage';
 import { HUD_TOP_PX, LOGICAL_HEIGHT, LOGICAL_WIDTH, cameraViewNow, deckBottomPx, deckLiftPx, topLinePx, topSafePx } from '../config/display';
 import { HEAD_COMMENT_WRAP_PX, placeHeadComment } from '../ui/headCaption';
+import { CraftFx, craftNoticeLine } from './craftFx';
+import { takeCraftAttempt } from '../state/craftAttempts';
 import { getStrings, lastAuthoredDay, loadDayContent, loadRaceContent } from '../content';
 import { DaySim, conePolygon, isGateOnly, withSnitchRoute, zoneAt, type DayEvent, type PatrolNpc, type SimEvent, type Threat } from '../core';
 import type { ActionKind } from '../core/day/daySim';
@@ -20,7 +22,7 @@ import { ATLAS_KEY, coneOverlayKeys, edgeArrowKey, facing4, spriteKeyFor, type F
 import { TILE, buildTileLayout, missingArt } from '../render/tilemap';
 import { iconFallback } from '../render/sprites';
 import { clampHeadMarkY, halfWiden, headLift, REF_CHAR_H, charSizeOf } from '../render/charMetrics';
-import { PlayerExpression, watcherExpression, type PlayerExpr, type WatcherExpr } from '../render/expression';
+import { CoworkerExpression, PlayerExpression, exprCfgOf, isCoworkerKey, watcherExpression, type CoworkerExpr, type ExprCfg, type PlayerExpr, type WatcherExpr } from '../render/expression';
 import { FaceOverlay } from '../render/faceOverlay';
 import { Hud, missionChipLabel, type BorderStage } from '../ui/hud';
 import type { PlayerVariant } from '../content/gender';
@@ -93,6 +95,8 @@ const RESULT_AD_ROW_PX = 32;
 const RESULT_BELOW_PX = 20 + RESULT_AD_ROW_PX + 4 + 32 + 6 + 32;
 /** 의심 루프 시작 임계·rate 식(sound-list: 0.5부터, rate = 1 + (의심 − 0.5) × 0.8, 최대 1.4) */
 const SUSP_LOOP_FROM = 0.5;
+/** T-379 동료 표정 상태 키: 액터 id(없으면 순찰 id). 따라오는 공범·자리 공범은 'accomplice'로 같음 */
+function coId(n: PatrolNpc): string { return n.def.actorId ?? n.def.id; }
 /** 화면 안에 들어오는 가운데 x(토스트 폭 기준) */
 function textBoxCenterX(t: UIText, cx: number): number { const hw = textBox(t).w / 2 + 5; return Math.min(LOGICAL_WIDTH - hw, Math.max(hw, cx)); }
 
@@ -113,6 +117,7 @@ type Overlay = 'none' | 'cutin' | 'offer' | 'result' | 'busy' | 'excuse' | 'cine
 
 const PLAYER_EXPRS: readonly (PlayerExpr | 'normal')[] = ['normal', 'tense', 'relief', 'caught'];
 const WATCHER_EXPRS: readonly WatcherExpr[] = ['look', 'suspect', 'found'];
+const COWORKER_EXPRS: readonly CoworkerExpr[] = ['happy', 'surprised', 'worried'];
 
 interface ActorView {
   sprite: Phaser.GameObjects.Sprite;
@@ -182,6 +187,12 @@ export class GameScene extends Phaser.Scene {
   /** T-374 표정(표시 전용): 플레이어 표정 상태기·얼굴 오버레이, 직전 의심도 */
   private playerExpr = new PlayerExpression();
   private playerFace: FaceOverlay | null = null;
+  /** T-379 동료 표정(fun.json expr, expression-map §2·§3). 공범 따라오기·도우미 얼굴 */
+  private exprCfg: ExprCfg = exprCfgOf({});
+  private coExpr = new CoworkerExpression();
+  private lastPlayerExpr: PlayerExpr | null = null;
+  private followerFace: FaceOverlay | null = null;
+  private helperFace: { face: FaceOverlay; sprite: Phaser.GameObjects.Sprite } | null = null;
   private prevSusp = 0;
   // ── T-133 ──
   private skipCeo = false;
@@ -256,6 +267,8 @@ export class GameScene extends Phaser.Scene {
   private raceRun: RaceRun | null = null;
   /** D-198 체험 판: 진행·별·월급·랭킹·도감·칭호·미션 기록·카운터 반영 없음, 이어하기·전면광고 없음. 레이스 판도 같음 */
   private get practice(): boolean { return this.ghostRun?.practice === true || this.raceRun !== null; }
+  /** T-376 주섬주섬 표시(켜진 판만) */
+  private craftFx: CraftFx | null = null;
   /** T-271 이 판에 고정된 오늘의 변형(없으면 null) */
   private dailyVariant: DailyVariant | null = null;
 
@@ -308,7 +321,9 @@ export class GameScene extends Phaser.Scene {
     const v4opts = gameV4Init(this.day, this.practice ? {} : this.v4data);
     const qe = urlParam('qaEnd');
     this.qaEnd = getPlatform().name === 'mock' && (qe === 'overtime' || qe === 'caught' || qe === 'leave') ? { outcome: qe, sec: Number(urlParam('qaEndSec')) || 2 } : null;
-    this.sim = new DaySim(content, { view: cameraViewNow(), skipCeoVisit: this.skipCeo, seenHints: this.seenHints, ...v4opts }, urlParam('seed') ?? (this.raceRun ? this.raceRun.seed : content.seed));
+    // T-376 주섬주섬: 켜진 판만 도전 횟수 k(일차별 기기 저장, 이 판 시작 때 +1. 이어하기는 같은 씬이라 증가 없음). 레이스 판은 race 시드 a0 고정
+    const craftOpts = content.craft ? { craftK: this.raceRun ? 0 : takeCraftAttempt(this.day), ...(this.raceRun ? { craftRaceSeed: this.raceRun.seed } : {}) } : {};
+    this.sim = new DaySim(content, { view: cameraViewNow(), skipCeoVisit: this.skipCeo, seenHints: this.seenHints, ...v4opts, ...craftOpts }, urlParam('seed') ?? (this.raceRun ? this.raceRun.seed : content.seed));
     this.qaBot = null;
     this.qaBotPending = false;
     this.qaSneakReady = false;
@@ -388,7 +403,10 @@ export class GameScene extends Phaser.Scene {
     const sk = content.skins;
     this.playerKey = sk && this.atlasHas(`${sk.player}/idle_down`) ? sk.player : (sk?.playerFallback ?? content.playerSpriteKey ?? 'player');
     this.player = this.add.sprite(0, 0, ATLAS_KEY, `${this.playerKey}/idle_up`).setOrigin(0.5, 1);
-    this.playerExpr = new PlayerExpression();
+    this.exprCfg = exprCfgOf(getDataTables());
+    this.playerExpr = new PlayerExpression(this.exprCfg);
+    this.coExpr = new CoworkerExpression(this.exprCfg);
+    this.lastPlayerExpr = null; this.followerFace = null; this.helperFace = null;
     this.playerFace = this.hasAtlas && FaceOverlay.hasAny(this, this.playerKey, PLAYER_EXPRS) ? new FaceOverlay(this, this.playerKey) : null;
     this.prevSusp = 0;
     this.events.once('v4-ready', () => this.v4x.attachPlayer(this.player));
@@ -436,13 +454,16 @@ export class GameScene extends Phaser.Scene {
     });
     this.v4x = new GameV4(this, this.sim, this.day, this.v4data);
     this.hud = new Hud(this, this.sim, str, this.deck.layout, this.v4x.hudOptions());
+    this.craftFx?.destroy();
+    this.craftFx = this.sim.craft ? new CraftFx(this, this.sim, this.deck.layout, () => this.offsetX, (t, sec) => this.showToast(t, sec)) : null;
     this.bannerBg = this.add.rectangle(0, 0, 1, 1, 0xffffff, 0.94).setScrollFactor(0).setDepth(11000).setStrokeStyle(1, color('dark'));
     this.banner = addPixelText(this, 0, 0, '', { role: 'body', color: color('outline'), align: 'center', lineSpacing: 3 }).setScrollFactor(0).setDepth(11001);
     const weekday = str.t(`day.weekday.${content.weekday}`);
     const title = str.variants(content.titleKey) > 1 ? str.t(content.titleKey, undefined, content.day) : str.t(content.titleKey);
     const practiceLine = this.raceRun ? '' : this.practice ? `\n${tk(str, social().ghost.practiceLabelKey)}\n${tk(str, social().ghost.practiceNoteKey)}` : '';
     // T-274 레이스: 가상 일차 번호 대신 '오늘의 사무실 퇴근 경주' + 반영 안내(진행·별 미반영, 기록 2일 노출)
-    setPixelText(this.banner, this.raceRun ? `${tk(str, 'live.race.title')}\n${tk(str, 'live.race.note')}` : `${str.t('day.intro', { n: content.day, weekday })}\n${title}${practiceLine}`);
+    const craftLine = craftNoticeLine(this.sim);
+    setPixelText(this.banner, this.raceRun ? `${tk(str, 'live.race.title')}\n${tk(str, 'live.race.note')}` : `${str.t('day.intro', { n: content.day, weekday })}\n${title}${practiceLine}${craftLine ? `\n${craftLine}` : ''}`);
     // T-212: 층 안내도가 뜨면 날짜 배너는 안내도 아래로
     const gb = this.v5fx?.guideBottom ?? null;
     placeText(this.banner, LOGICAL_WIDTH / 2, gb !== null ? Math.max(LOGICAL_HEIGHT * 0.42, gb + 24) : LOGICAL_HEIGHT * 0.42, 0.5, 0.5);
@@ -470,6 +491,7 @@ export class GameScene extends Phaser.Scene {
     // 개발 빌드 전용: 자동화(스크린샷·수동 디버그) 훅. 프로덕션 번들에서는 제거됨
     if (import.meta.env.DEV) (window as unknown as { __mtDay?: DaySim; __mtScene?: GameScene }).__mtDay = this.sim;
     if (import.meta.env.DEV) (window as unknown as { __mtScene?: GameScene }).__mtScene = this;
+    if (import.meta.env.DEV) (this as unknown as { __craftTapFirst?: (c?: boolean) => string }).__craftTapFirst = (c?: boolean) => this.craftFx?.devTapFirst(c !== false) ?? 'off';
     this.events.emit('v4-ready');
     this.startSocialFx();
     this.syncView(0);
@@ -635,6 +657,8 @@ export class GameScene extends Phaser.Scene {
     }
     // T-175 망토 버튼(HUD 오른쪽 끝). HUD 톡은 이동을 멈추지 않음(hudTapDoesNotStop)
     if (this.v4x.hitCloak(x, y)) return;
+    // T-376 가방·조합 띠(HUD 탭: 정지로 치지 않음). 띠 밖 탭은 띠만 닫고 평소대로 처리
+    if (this.craftFx?.hit(x, y)) return;
     // ③ HUD(칩·제안 말풍선·안내 상자)
     const hit = this.hud.hitTest(x, y);
     if (hit === 'offer') { if (sim.acceptOffer()) audio.sfx('sfx_pop'); return; }
@@ -732,6 +756,7 @@ export class GameScene extends Phaser.Scene {
     for (const e of this.sim.drainEvents()) this.onDayEvent(e);
     for (const e of this.sim.drainFloorEvents()) this.onFloorEvent(e);
     this.socialFx?.update(dt);
+    this.craftFx?.update(dt);
     if (this.result) this.resultAge += dt;
     this.overlayAge += dt;
     if (this.overlay === 'cutin') { this.cutinLeft -= dt; if (this.cutinLeft <= 0) void this.afterCutin(); }
@@ -794,6 +819,7 @@ export class GameScene extends Phaser.Scene {
     this.v5fx?.onDayEvent(e);
     this.tensionFx?.onDayEvent(e);
     this.ltFx?.onDayEvent(e);
+    if (this.craftFx && e.type.startsWith('craft')) this.craftFx.onEvent(e);
     if (this.qaBot && (e.type === 'shrug' || e.type === 'safe' || e.type === 'sneak' || e.type === 'result' || e.type === 'combo' || e.type === 'backPass' || e.type === 'excuse')) console.info(`[qa] ${e.type} ${e.type === 'result' ? e.result.outcome : ''}`);
     switch (e.type) {
       case 'hint':
@@ -806,14 +832,19 @@ export class GameScene extends Phaser.Scene {
       // T-199 F2: 세이프 연출이 켜진 날은 도장이 토스트를 대신함
       case 'closeCall': this.playerExpr.onRelief(); if (!this.sim.content.fun?.safe) this.showToast(str.t('hud.close_call')); break;
       case 'graze': this.playerExpr.onRelief(); break;
-      case 'safe': this.playerExpr.onRelief(); this.fun.onSafe(e, { x: this.player.x, y: this.player.y - 6 }); this.momentFx?.onSafe(); break;
+      case 'safe': this.coworkerSignal('safe', 'near'); this.playerExpr.onRelief(); this.fun.onSafe(e, { x: this.player.x, y: this.player.y - 6 }); this.momentFx?.onSafe(); break;
       case 'sneak': if (e.stage === 'start' && audio.knows('sfx_chair_push')) audio.sfx('sfx_chair_push'); break;
       case 'shrug': this.fun.onShrug(e, (npc, text, sec) => this.npcSay(npc, text, sec)); break;
       // T-205 재미 2차
       case 'combo': this.fun.onCombo(e, (t) => this.showToast(t)); break;
       case 'backPass': this.fun.onBackPass(e, (t) => this.showToast(t)); break;
       case 'excuse': this.onExcuse(e); break;
-      case 'missionDone': this.showToast(str.t('hud.mission_done')); audio.sfx('sfx_mission_complete'); break;
+      case 'missionDone':
+        this.showToast(str.t('hud.mission_done')); audio.sfx('sfx_mission_complete');
+        // T-379: 수다 성공 = 옆 팀 동기 기뻐함, 커피 성공 + 공범 동행 = 공범 기뻐함
+        if (e.id === 'chat') for (const [n, v] of this.views) if (v.base.startsWith('bg_buddy')) this.coExpr.signal(coId(n), 'happy');
+        if (e.id === 'coffee' && this.sim.follower) this.coExpr.signal('accomplice', 'happy');
+        break;
       case 'ceo':
         if (e.stage === 'tell') this.showCenter(str.t('hud.ceo_freeze'), 2.2);
         break;
@@ -824,7 +855,7 @@ export class GameScene extends Phaser.Scene {
       case 'eyeContact': audio.sfx('sfx_mission_complete'); break;
       case 'offer': audio.sfx(this.cues.interrupt['INT-12'] ?? 'sfx_pop'); break;
       case 'accomplice':
-        if (e.action === 'cough') { audio.sfx('sfx_cough'); this.npcSayFollower(str.t('npc.accomplice.cough')); }
+        if (e.action === 'cough') { audio.sfx('sfx_cough'); this.npcSayFollower(str.t('npc.accomplice.cough')); this.coExpr.signal('accomplice', 'cough'); }
         break;
       case 'say': this.npcSay(this.sim.floor.findNpc((n) => n.def.id === e.npc), str.t(e.key, { name: str.t('ui.player_default_name') }), e.sec); break;
       case 'routeHint': this.showRoutes(e.routes, e.sec); break;
@@ -897,9 +928,16 @@ export class GameScene extends Phaser.Scene {
         break;
       }
       case 'phase': if (e.phase === 'day') { this.banner.setVisible(false); this.bannerBg.setVisible(false); this.showBannerRow(false); } break;
-      case 'result': this.onResult(); break;
+      case 'result': {
+        // T-379: 들킴 = near 안 동료 놀람 → 걱정(끝까지), 퇴근 성공 = 화면 안 동료 기뻐함(끝까지)
+        const oc = e.result.outcome;
+        if (oc === 'caught') this.coworkerSignal('caught', 'near');
+        else if (oc === 'leave' || oc === 'leave_short') this.coworkerSignal('leave', 'screen');
+        this.onResult();
+        break;
+      }
       case 'cloak':
-      case 'helper': this.v4x.onEvent(e, (npc, text, sec) => this.npcSay(npc, text, sec), (t) => this.showToast(t)); break;
+      case 'helper': if (e.stage === 'missionDone' || e.stage === 'distractEnd') this.coExpr.signal('helper', 'happy'); this.v4x.onEvent(e, (npc, text, sec) => this.npcSay(npc, text, sec), (t) => this.showToast(t)); break;
       default: break;
     }
   }
@@ -1011,7 +1049,7 @@ export class GameScene extends Phaser.Scene {
     const bubble = addPixelText(this, 0, 0, '', { role: 'label', color: color('outline') }).setDepth(D.overhead + 2).setVisible(false);
     setWrap(bubble, 110);
     const tex = this.textures.get(ATLAS_KEY);
-    const face = this.hasAtlas && FaceOverlay.hasAny(this, base, WATCHER_EXPRS) ? new FaceOverlay(this, base) : null;
+    const face = this.hasAtlas && FaceOverlay.hasAny(this, base, isCoworkerKey(base) ? COWORKER_EXPRS : WATCHER_EXPRS) ? new FaceOverlay(this, base) : null;
     v = { sprite, mark, bubble, bubbleBg, base, lanyard, lift: this.hasAtlas ? headLift(tex, base) : 0, widen: this.hasAtlas ? halfWiden(tex, base) : 0, face };
     if (bg && bg.behavior !== 'walk' && bg.idleAnims.length > 0) v.bgIdle = { anims: bg.idleAnims, next: 0, range: bg.idleAnimEverySecRange };
     this.views.set(npc, v);
@@ -1110,6 +1148,9 @@ export class GameScene extends Phaser.Scene {
       });
       this.prevSusp = susp;
       this.playerFace?.sync(this.player, pe ?? 'normal');
+      this.lastPlayerExpr = pe;
+      this.coExpr.update(dt);
+      this.syncHelperFace();
     }
     setPixelText(this.playerLabel, label).setVisible(label !== '' && !hidden);
     placeText(this.playerLabel, pw.x, Math.round(pw.y) + FOOT_PX - 22 - this.pLift, 0.5, 1);
@@ -1219,7 +1260,12 @@ export class GameScene extends Phaser.Scene {
         else this.playAnim(v.sprite, `${v.base}/idle_${dir}`);
       }
       // T-374 상사·시선 인물 표정(두리번·의심·발견). 얼음·붙잡힘 중에는 없음
-      if (v.face) {
+      if (v.face && isCoworkerKey(v.base)) {
+        // T-379 동료(같은 편): 플레이어 긴장 + near 안 = 걱정. 대표님 정지 중이면 걱정만
+        const id = coId(npc);
+        if (this.lastPlayerExpr === 'tense' && this.nearPlayer(npc.x, npc.y)) this.coExpr.tenseNow(id);
+        v.face.sync(v.sprite, this.coExpr.get(id, isFrozen));
+      } else if (v.face) {
         const we: WatcherExpr | null = isFrozen ? null : watcherExpression({ seeing: floor.seeing[i] === true && npc.gazeMultiplier > 0, mode: npc.mode, checking });
         v.face.sync(v.sprite, we);
       }
@@ -1583,8 +1629,9 @@ export class GameScene extends Phaser.Scene {
       const want = sim.content.skins?.byActor['accomplice'];
       this.followerBase = want && this.atlasHas(`${want}/idle_down`) ? want : 'accomplice';
       this.follower = this.add.sprite(0, 0, ATLAS_KEY, `${this.followerBase}/idle_down`).setOrigin(0.5, 1);
+      this.followerFace = this.hasAtlas && FaceOverlay.hasAny(this, this.followerBase, COWORKER_EXPRS) ? new FaceOverlay(this, this.followerBase) : null;
     }
-    if (!f && this.follower) { this.follower.destroy(); this.follower = null; }
+    if (!f && this.follower) { this.follower.destroy(); this.follower = null; this.followerFace?.destroy(); this.followerFace = null; }
     if (f && this.follower) {
       const w = this.toWorld(f.x, f.y);
       const sy = Math.round(w.y) + FOOT_PX;
@@ -1592,6 +1639,10 @@ export class GameScene extends Phaser.Scene {
       const d = facing4(f.facing);
       const fb = this.followerBase;
       this.playAnim(this.follower, f.moving ? `${fb}/walk_${d}` : `${fb}/idle_${d}`, `${fb}/idle_${d}`);
+      if (this.followerFace) {
+        if (this.lastPlayerExpr === 'tense' && this.nearPlayer(f.x, f.y)) this.coExpr.tenseNow('accomplice');
+        this.followerFace.sync(this.follower, this.coExpr.get('accomplice', sim.frozen));
+      }
       this.shadows.fillEllipse(Math.round(w.x), sy - 1, 11 + 2 * this.pWiden, 4);
       if (this.followerSay > 0) {
         this.followerSay -= dt;
@@ -1965,6 +2016,7 @@ export class GameScene extends Phaser.Scene {
       gm ? GOAL_ROW : '',
       this.highlightLine(),
       this.sneakBonusLine(),
+      this.craftScoreLine(),
       str.t('result.stars', { n: r.stars }),
       reaction,
       r.eyeContact ? str.t('boss.ceo.eye_contact') : '',
@@ -2079,7 +2131,7 @@ export class GameScene extends Phaser.Scene {
       const titleName = this.todayTitleName();
       const gm = this.resultGoals();
       const st = resultStage(this.day, r.stars);
-      const highlight = this.highlightLine(), sneak = this.sneakBonusLine(), hint = this.handSettingLine();
+      const highlight = this.highlightLine(), sneak = this.sneakBonusLine(), hint = this.handSettingLine(), craftSc = this.craftScoreLine();
       const eye = r.eyeContact ? str.t('boss.ceo.eye_contact') : '';
       const challenge = challengeLine(str, this.ghostRun, r), skippedLine = skipped ? str.t(skipped) : '';
       const subtitle = V.flags.company ? str.t('result.subtitle_company', { company: companyNameNow(), n: this.day }) : '';
@@ -2091,6 +2143,7 @@ export class GameScene extends Phaser.Scene {
         st ? STAGE_ROW : '',
         highlight,
         sneak,
+        craftSc,
         str.t('result.stars', { n: r.stars }),
         reaction,
         eye,
@@ -2107,7 +2160,7 @@ export class GameScene extends Phaser.Scene {
       const minTop = titleName ? this.ribbonOverhang() + 1 : 2;
       const below = RESULT_BELOW_PX + deckLiftPx();
       // 덜 중요한 순(넘칠 때 앞에서부터 뺌): 조작 설정 안내, 하이라이트, 몰래 보너스, 반응 대사, 도전 비교, 눈맞춤, 회사 부제
-      const optional = [hint, highlight, sneak, reaction, challenge, eye, subtitle];
+      const optional = [hint, highlight, craftSc, sneak, reaction, challenge, eye, subtitle];
       const lines = this.fitResultLines(full, LOGICAL_HEIGHT - 2 - below - minTop - 8, optional, promo ? { from: full.length - 1 - extra.length + promo.at, n: promo.n, short: promo.short } : null);
       const bottom = this.panel(lines.join('\n'), LOGICAL_HEIGHT * 0.32, 96, { minTop, below });
       const body = this.ovObjects[this.ovObjects.length - 1] as UIText;
@@ -2361,6 +2414,45 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** 슬쩍 퇴근 보너스 줄(result.sneak_bonus) */
+  /** T-379 플레이어와 중심 거리(타일) ≤ fun.expr.near */
+  private nearPlayer(x: number, y: number): boolean {
+    const p = this.sim.floor.player;
+    return Math.hypot(p.x - x, p.y - y) <= this.exprCfg.nearTiles + 1e-9;
+  }
+
+  /** T-379 동료 전체에 신호(near = 플레이어 근처, screen = 화면 안). 공범 따라오기·도우미 포함 */
+  private coworkerSignal(s: 'safe' | 'caught' | 'leave', scope: 'near' | 'screen'): void {
+    const floor = this.sim.floor;
+    const ok = (x: number, y: number) => (scope === 'near' ? this.nearPlayer(x, y) : !floor.camera || floor.camera.isOnScreen(y, x));
+    for (const [n, v] of this.views) if (isCoworkerKey(v.base) && floor.npcs.includes(n) && ok(n.x, n.y)) this.coExpr.signal(coId(n), s);
+    const f = this.sim.follower;
+    if (f && ok(f.x, f.y)) this.coExpr.signal('accomplice', s);
+    const h = this.v4x.helperView;
+    if (h) { const tx = (h.sprite.x - this.offsetX) / TILE, ty = (h.sprite.y - FOOT_PX) / TILE; if (ok(tx, ty)) this.coExpr.signal('helper', s); }
+  }
+
+  /** T-379 도우미 얼굴(정면으로 선 도우미) */
+  private syncHelperFace(): void {
+    const h = this.v4x.helperView;
+    if (!h) { this.helperFace?.face.destroy(); this.helperFace = null; return; }
+    if (!this.helperFace || this.helperFace.sprite !== h.sprite) {
+      this.helperFace?.face.destroy();
+      this.helperFace = this.hasAtlas && FaceOverlay.hasAny(this, h.base, COWORKER_EXPRS) ? { face: new FaceOverlay(this, h.base), sprite: h.sprite } : null;
+    }
+    if (!this.helperFace) return;
+    const tx = (h.sprite.x - this.offsetX) / TILE, ty = (h.sprite.y - FOOT_PX) / TILE;
+    if (this.lastPlayerExpr === 'tense' && this.nearPlayer(tx, ty)) this.coExpr.tenseNow('helper');
+    this.helperFace.face.sync(h.sprite, this.coExpr.get('helper', this.sim.frozen));
+  }
+
+  /** T-376 칼퇴 결재판 점수 한 줄(쓴 판만). 전용 문구 키(result.craft_report)가 없으면 '{이름} +n' */
+  private craftScoreLine(): string {
+    const n = this.sim.result?.craftScore ?? 0;
+    if (n <= 0) return '';
+    const str = getStrings();
+    return str.has('result.craft_report') ? str.t('result.craft_report', { n }) : `${str.t('craft.i.report.name')} +${n}`;
+  }
+
   private sneakBonusLine(): string {
     const b = this.sim.result?.sneakLeave?.bonus ?? 0;
     const str = getStrings();

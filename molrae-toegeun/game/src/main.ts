@@ -22,6 +22,8 @@ import { forcePacing } from './content/pacing';
 import { forceCinematics } from './content/cinematics';
 import { loadCineSetting } from './state/cine';
 import { loadFxSettings } from './state/fxSettings';
+import { loadCraftAttempts } from './state/craftAttempts';
+import { forceCraft } from './content/craftRules';
 import { forceMoments } from './content/momentsRules';
 import { intakeInviteLink, startupIap } from './state/services';
 import { refreshCompanyName } from './state/v4';
@@ -51,6 +53,8 @@ async function start(): Promise<void> {
   await loadCineSetting(platform.storage).catch(() => null);
   // T-339 진동·화면 효과 줄이기 설정 + 긴장 순간 피로 카운터
   await loadFxSettings(platform.storage).catch(() => null);
+  // T-376 주섬주섬 도전 횟수(일차별, 기기 로컬). 판 생성이 동기라 부팅 때 미리 읽음
+  await loadCraftAttempts(platform.storage).catch(() => null);
   if (platform.name === 'mock') {
     const sc = debugParam('scenario'), ci = debugParam('cine'), mo = debugParam('moments'); // T-329: 개발·미리보기 빌드만
     if (sc === '1' || sc === '0') forceScenario(sc === '1');
@@ -58,6 +62,8 @@ async function start(): Promise<void> {
     if (mo === '1' || mo === '0') forceMoments(mo === '1');
     const pc = debugParam('pacing'); // T-353: 판 길이 곡선 강제(프로덕션 빌드는 debugParam이 항상 null)
     if (pc === '1' || pc === '0') forcePacing(pc === '1');
+    const cf = debugParam('craft'); // T-376: 주섬주섬 강제(개발·미리보기 빌드만)
+    if (cf === '1' || cf === '0') forceCraft(cf === '1');
   }
   // T-175: 받은 동료 링크(?inv=숫자 코드) 저장 + 회사 이름 읽기(기능이 꺼져 있으면 아무것도 안 함). 결제 미지급 주문 재지급은 뒤에서
   await intakeInviteLink().catch(() => null);

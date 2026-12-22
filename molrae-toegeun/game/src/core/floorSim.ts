@@ -128,6 +128,8 @@ export interface FloorHooks {
   beforeSight?(): void;
   /** T-302 ③: 엄폐물 옆으로 침(위장 정체 면제). true면 nearCover와 같음 */
   nearCoverExtra?(): boolean;
+  /** T-376: 지금 입력 유예(초) 덮어쓰기. null·없음 = rules.suspicion.graceSec 그대로('아슬아슬' 판정 창은 별개라 불변) */
+  graceSec?(): number | null;
 }
 
 export interface FloorOptions {
@@ -589,7 +591,9 @@ export class FloorSim {
     const stale = this.playerStill && !(this.rules.suspicion.disguiseStaleExemptNearCover && (nearCover(this.map, t.x, t.y) || this.hooks.nearCoverExtra?.() === true));
     // 위장 정체(X5)는 '콘 안에서 멈춰 있던 시간'으로 판정(T-140, rules.suspicion._designNote '콘 안에서 3초 넘게 서 있을 때만')
     this.stillExposedSec = mult > 0 && this.playerStill ? this.stillExposedSec + dt : 0;
-    updateSuspicionRate(this.suspicion, this.rules.suspicion, mult, rate, dt, { decay: p.mode !== 'moving', stale, staleSec: this.stillExposedSec });
+    const gs = this.hooks.graceSec?.() ?? null;
+    const srules = gs === null ? this.rules.suspicion : { ...this.rules.suspicion, graceSec: Math.max(this.rules.suspicion.graceSec, gs) };
+    updateSuspicionRate(this.suspicion, srules, mult, rate, dt, { decay: p.mode !== 'moving', stale, staleSec: this.stillExposedSec });
 
     this.updatePathDistances();
     this.updateWarned(dt);

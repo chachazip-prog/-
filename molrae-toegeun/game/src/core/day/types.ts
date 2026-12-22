@@ -593,6 +593,8 @@ export interface DayContent {
   readonly growth?: import('./growth').GrowthDef;
   /** T-312 직책자 시나리오(scenario.json, 28일~). 몰래 퇴근하는 날 = 팀원 말풍선(표시 전용). 없으면 기존 판. 단속하는 날은 CrackdownSim이 따로 돌림 */
   readonly scenario?: import('../../content/scenarioRules').LeadSneakInfo;
+  /** T-376 주섬주섬(craft.json). 없으면 기능 꺼짐(판 동작·RNG·결과 불변) */
+  readonly craft?: import('./craft').CraftDayDef;
 }
 
 export type DayPhase = 'intro' | 'day' | 'leave' | 'ended';
@@ -642,4 +644,6 @@ export interface DayResult {
   readonly titles?: readonly string[];
   /** 슬쩍 퇴근으로 시작한 판(F3): 시작 시각(분), 받은 보너스 */
   readonly sneakLeave?: { readonly startClockMin: number; readonly bonus: number };
+  /** T-376 칼퇴 결재판 점수(주섬주섬 켜진 판에서 썼을 때만) */
+  readonly craftScore?: number;
 }

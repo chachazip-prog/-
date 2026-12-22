@@ -38,6 +38,9 @@ export class GameV4 {
   private cloakFx: Phaser.GameObjects.Sprite | null = null;
   private dustLeft = 0;
   private helperSprite: Phaser.GameObjects.Sprite | null = null;
+  private helperBase = '';
+  /** T-379 도우미 그림(동료 표정 오버레이용). 없으면 null */
+  get helperView(): { readonly sprite: Phaser.GameObjects.Sprite; readonly base: string } | null { return this.helperSprite ? { sprite: this.helperSprite, base: this.helperBase } : null; }
   private helperLeft = 0;
   private readonly moveMul: number;
   private readonly helperName: string;
@@ -134,6 +137,7 @@ export class GameV4 {
     const anim = effect === 'distract_lead' ? `${base}/talk_right` : `${base}/wave`;
     if (this.scene.anims.exists(anim)) sp.play(anim);
     this.helperSprite = sp;
+    this.helperBase = base;
     this.helperLeft = effect === 'distract_lead' ? V.helper.distractSec + 0.5 : 1.8;
   }
 

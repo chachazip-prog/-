@@ -8,10 +8,76 @@ export type PlayerExpr = 'tense' | 'relief' | 'caught';
 /** 평상시 얼굴(T-375 아트: 플레이어 normal). 상태기 결과가 null일 때 씀 */
 export type BaseExpr = 'normal';
 export type WatcherExpr = 'look' | 'suspect' | 'found';
-export type Expr = PlayerExpr | WatcherExpr | BaseExpr;
+/** T-379 동료(같은 편) 표정: 기뻐함 / 놀람 / 걱정. 플레이어가 들켜도 웃지 않음(design/expression-map.md) */
+export type CoworkerExpr = 'happy' | 'surprised' | 'worried';
+export type Expr = PlayerExpr | WatcherExpr | BaseExpr | CoworkerExpr;
 
-/** 표정 유지 시간 기본값(초, 표시 전용). [임시] 데이터 키가 생기면 그 값으로(PM 요청 예정) */
-export const EXPR_DEFAULTS = { reliefSec: 1.2, tenseHoldSec: 0.4 } as const;
+/** 표정 유지 시간 기본값(초, 표시 전용). fun.json expr(data-schema §35)이 없을 때 */
+export const EXPR_DEFAULTS = { reliefSec: 1.2, tenseHoldSec: 0.4, nearTiles: 4 } as const;
+export interface ExprCfg { readonly reliefSec: number; readonly tenseHoldSec: number; readonly nearTiles: number }
+
+/** T-379 fun.json expr {relief, tense, near} → 설정(없거나 잘못된 값은 기본값) */
+export function exprCfgOf(tables: Readonly<Record<string, unknown>>): ExprCfg {
+  const fun = tables['fun'];
+  const e = fun && typeof fun === 'object' ? (fun as Record<string, unknown>)['expr'] : undefined;
+  const o = e && typeof e === 'object' ? e as Record<string, unknown> : {};
+  const n = (k: string, d: number, min: number) => (typeof o[k] === 'number' && Number.isFinite(o[k]) && (o[k] as number) >= min ? o[k] as number : d);
+  return { reliefSec: n('relief', EXPR_DEFAULTS.reliefSec, 0), tenseHoldSec: n('tense', EXPR_DEFAULTS.tenseHoldSec, 0), nearTiles: n('near', EXPR_DEFAULTS.nearTiles, 0) };
+}
+
+/** 동료 표정을 붙이는 그림 키(공범·옆 팀 동기·배경 A~C·도우미, 남녀·옷 변형 포함) */
+export function isCoworkerKey(base: string): boolean {
+  return /^(accomplice|bg_buddy|bg_[abc]|helper)(_|$)/.test(base);
+}
+
+/**
+ * T-379 동료 표정 상태(expression-map §2·§3). 표시 전용·결정적(dt만).
+ * 신호: happy(미션 성공·도우미) / cough(공범 헛기침 = worried) / safe(놀람 → 기뻐함) / caught(놀람 → 끝까지 걱정) / leave(끝까지 기뻐함).
+ * 실시간: 플레이어 긴장(near 안) = worried(최소 tense초). 겹치면 들킴 > 세이프 > worried > happy. 대표님 정지 중이면 worried만
+ */
+type CoSignal = 'happy' | 'cough' | 'safe' | 'caught' | 'leave';
+const CO_PRI: Readonly<Record<CoSignal | 'tense', number>> = { caught: 4, safe: 3, cough: 2, tense: 2, happy: 1, leave: 1 };
+export class CoworkerExpression {
+  private readonly sig = new Map<string, { s: CoSignal; t: number }>();
+  private readonly tense = new Map<string, number>();
+  constructor(private readonly cfg: ExprCfg = EXPR_DEFAULTS) {}
+
+  /** 지금 이 신호가 보이는 표정(끝났으면 null) */
+  private exprOf(s: CoSignal, t: number): CoworkerExpr | null {
+    const { reliefSec: r, tenseHoldSec: k } = this.cfg;
+    switch (s) {
+      case 'happy': return t < r ? 'happy' : null;
+      case 'cough': return t < r ? 'worried' : null;
+      case 'safe': return t < k ? 'surprised' : t < k + r ? 'happy' : null;
+      case 'caught': return t < k ? 'surprised' : 'worried';
+      case 'leave': return 'happy';
+    }
+  }
+
+  signal(id: string, s: CoSignal): void {
+    const cur = this.sig.get(id);
+    if (cur && this.exprOf(cur.s, cur.t) !== null && CO_PRI[cur.s] > CO_PRI[s]) return;
+    this.sig.set(id, { s, t: 0 });
+  }
+
+  /** 플레이어 긴장(near 안) — 이번 프레임 */
+  tenseNow(id: string): void { this.tense.set(id, this.cfg.tenseHoldSec); }
+
+  update(dt: number): void {
+    for (const v of this.sig.values()) v.t += dt;
+    for (const [k, v] of this.tense) this.tense.set(k, Math.max(0, v - dt));
+  }
+
+  get(id: string, frozen = false): CoworkerExpr | null {
+    const g = this.sig.get(id);
+    const e = g ? this.exprOf(g.s, g.t) : null;
+    const tense = (this.tense.get(id) ?? 0) > 0;
+    let out: CoworkerExpr | null = e;
+    if (tense && (!g || e === null || CO_PRI[g.s] < CO_PRI.tense)) out = 'worried';
+    if (frozen) return 'worried';
+    return out;
+  }
+}
 
 export interface PlayerExprInput {
   readonly caught: boolean;
