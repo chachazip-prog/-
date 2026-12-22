@@ -253,20 +253,20 @@
         },
         "35": {
           "stars": {
-            "s2NeedWork": 1.04,
-            "s3NeedWork": 1.1
+            "s2NeedWork": 1.01,
+            "s3NeedWork": 1.09
           }
         },
         "45": {
           "stars": {
-            "s2NeedWork": 1.02,
-            "s3NeedWork": 1.1
+            "s2NeedWork": 1.01,
+            "s3NeedWork": 1.08
           }
         },
         "47": {
           "stars": {
-            "s2NeedWork": 1.02,
-            "s3NeedWork": 1.05
+            "s2NeedWork": 1.04,
+            "s3NeedWork": 1.1
           }
         },
         "49": {
@@ -276,14 +276,14 @@
         },
         "51": {
           "stars": {
-            "s2NeedWork": 1.0,
+            "s2NeedWork": 1.02,
             "s3NeedWork": 1.05
           }
         },
         "55": {
           "stars": {
-            "s2NeedWork": 1.06,
-            "s3NeedWork": 1.12
+            "s2NeedWork": 1.03,
+            "s3NeedWork": 1.11
           }
         },
         "57": {
@@ -293,13 +293,38 @@
         },
         "59": {
           "stars": {
-            "s2NeedWork": 1.1,
+            "s2NeedWork": 1.07,
             "s3NeedWork": 1.1
           }
         },
         "61": {
           "stars": {
-            "s3NeedWork": 1.05
+            "s3NeedWork": 1.02,
+            "s2NeedWork": 1.0
+          }
+        },
+        "29": {
+          "stars": {
+            "s2NeedWork": 1.08,
+            "s3NeedWork": 1.15
+          }
+        },
+        "39": {
+          "stars": {
+            "s2NeedWork": 1.07,
+            "s3NeedWork": 1.13
+          }
+        },
+        "65": {
+          "stars": {
+            "s2NeedWork": 1.05,
+            "s3NeedWork": 1.1
+          }
+        },
+        "67": {
+          "stars": {
+            "s2NeedWork": 1.03,
+            "s3NeedWork": 1.1
           }
         }
       },
@@ -483,7 +508,10 @@
       "sneak": {
         "count": 1,
         "seed": "day-{day}-crackdown#insp-sneak",
-        "afterEnterSec": [1.0, 3.0],
+        "afterEnterSec": [
+          1.0,
+          3.0
+        ],
         "act": "phone",
         "tellSec": 0.6,
         "staySec": 5,
