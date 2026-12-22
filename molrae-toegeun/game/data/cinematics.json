@@ -435,7 +435,7 @@
           "actors": [
             {
               "sprite": "player",
-              "anim": "carry_cup_idle_down"
+              "anim": "carry_cup_down"
             }
           ],
           "lineKey": "cine.in.wd.coffee"

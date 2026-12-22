@@ -1349,5 +1349,6 @@
       "visual": "edge_arrow_size",
       "_why": "멀면 작게, 가까우면 크게. 화살표 크기와 같은 단계"
     }
-  }
+  },
+  "expr": {"relief": 1.2, "tense": 0.4, "near": 4}
 }
