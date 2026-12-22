@@ -1747,5 +1747,12 @@ crackdown.mood?: {                         // C 오늘의 팀 분위기·업무 
 - 새 문구 34키: `crack.finale.*` 3·`crack.fb.*` 3·`crack.insp.*` 9·`crack.mood.*` 13·`crack.trait.*` 6.
 - 새 소리 후보 `sfxNew: sfx_snack_chime`(없으면 `sfx`로 재생, moments 관례).
 - 새 그림 키: `ui/icon_returning`, `ui/trait_quick`·`trait_careful`·`trait_calm`·`trait_steady`, 소품 `prop_snack_box`(없으면 `iconFallback`·소품 생략).
-- 검사기(T-402 블록): 세 블록 enabled bool, 점수·보상·확률형·성별 필드 이름 금지, 오디오·문구 키 존재, byDay·byRank의 세 블록 덮어쓰기 금지, A(막판 < 17:48 < 18:00, F 5~8초, planShare 0.2~0.35, 막판 away 금지, 동시 ≤ 3·간격 ≥ 0.8초, workNormalize true, BGM ≤ 1.1, 컷인 ≤ 0.8초·건너뛰기, 정지 프레임 ≤ 0.1초, 자리 점 = ★3 함수), B(1회, 17:20 이전·막판 전, 전조 ≥ 1.0초·화살표, 둘러보기 전조 ≥ 0.4초, 멈춤 0·화면 밖 무판정, 상승 ≤ 1.5/초·묶임 ≤ 2초·점검당 1회·뒤 콘 끔, 자리 업무 계속, 러시 간격 ≥ 0.8초·≤ 2건, 직급 4종 looks, **13일 + 65·67일 시작 창 ≥ 1.0초**), C(13일 정확히, 연속 중복 금지, 종류당 ≥ 2회, 사건 전조 ≥ 0.4초·10:00~막판 전, pull 간격 ≥ 0.8초, 헛기침 반경·쿨다운 범위, 짝꿍 neverFake·자리 거리 배정, 업무 스타일 3~4종 ≥ 최대 팀 인원·별도 시드·성별 무시·효과 범위·허용 필드), 새 문구 추가 금칙어·글꼴·글자 수.
+- 검사기(T-402 블록): 세 블록 enabled bool, 점수·보상·확률형·성별 필드 이름 금지, 오디오·문구 키 존재, byDay·byRank의 세 블록 덮어쓰기 금지, A(막판 < 17:48 < 18:00, F 5~8초, planShare 0.2~0.35, 막판 away 금지, 동시 ≤ 3·간격 ≥ 0.8초, workNormalize true, BGM ≤ 1.1, 컷인 ≤ 0.8초·건너뛰기, 정지 프레임 ≤ 0.1초, 자리 점 = ★3 함수), B(1회, 17:20 이전·막판 전, 전조 ≥ 1.0초·화살표, 둘러보기 전조 ≥ 0.4초, 멈춤 0·화면 밖 무판정, 상승 ≤ 1.5/초·묶임 ≤ 2초·점검당 1회·뒤 콘 끔, 자리 업무 계속, 러시 간격 ≥ 0.8초·≤ 2건(T-410: ≥ max(0.8, 막판 간격)·≤ 4건·건수×간격 ≤ 8초), 직급 4종 looks, **13일 + 65·67일 시작 창 ≥ 1.0초**), C(13일 정확히, 연속 중복 금지, 종류당 ≥ 2회, 사건 전조 ≥ 0.4초·10:00~막판 전, pull 간격 ≥ 0.8초, 헛기침 반경·쿨다운 범위, 짝꿍 neverFake·자리 거리 배정, 업무 스타일 3~4종 ≥ 최대 팀 인원·별도 시드·성별 무시·효과 범위·허용 필드), 새 문구 추가 금칙어·글꼴·글자 수.
 - 빌드 포함 크기(주석 `_` 제외 압축 전): finale 약 1.0KB, inspection 약 1.5KB, mood 약 2.0KB, 문구 약 1.8KB.
+
+### 36-1. T-410 변경 내역 (schemaVersion 2 유지, 2026-12-22, D-264)
+- 값 변경(키 의미 그대로): `inspection.window` [11:00, 14:00] → [11:00, 13:00], `inspection.rush.maxActs` 2 → 4·`gapSec` 0.8 → 1.6, `mood.list.buddy.deferMaxSec` 3 → 5, `mood.list.snack_arrival.pull.offsetsSec` [0, 0.8] → [0, 2.4].
+- **새 키** `mood.traits.nameMinSec`(number, 0.5~1.0, 값 0.6): 업무 스타일 이름 말풍선 1명당 최소 표시 초. 코드는 T-409에서 이미 읽음(없으면 0.6) → 개발 작업 없음.
+- **새 블록** `crackdown.funStars` { byRank?: {rankId: {stars: {s2NeedWork?, s3NeedWork?}}}, byDay?: {"일차": {stars: {…}}} }: finale·inspection·mood 중 하나라도 enabled일 때만 byRank → byDay 다음에 같은 얕은 병합으로 덮어씀. 셋 다 꺼지면 무시(끔 불변). 🔧 개발 미구현(지금은 아무도 안 읽음) — A·B·C를 켜기 전에 연결 필요.
+- 검사기: rush 범위 변경, `buddy.deferMaxSec` 3~6초, `traits.nameMinSec` 0.5~1.0초, `funStars` 키 제한(마감 날·직급 id, stars의 s2·s3만)·켬 상태 모든 날 s2 ≥ 1.0·s2 ≤ s3 ≤ 1.2. 실행 시 켬 상태 기준표 한 줄 출력.
+

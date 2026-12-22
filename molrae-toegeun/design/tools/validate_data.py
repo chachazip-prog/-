@@ -3725,6 +3725,31 @@ if SCN_ is not None and any(k_ in SCN_.get("crackdown", {}) for k_ in ("finale",
         for dk_, ov_ in ov_all_.items():
             if not dk_.startswith("_") and isinstance(ov_, dict) and {"finale", "inspection", "mood"} & set(ov_):
                 err(f"scenario.crackdown.{ov_name_}.{dk_}: finale·inspection·mood 덮어쓰기 금지(T-402, 일차 난이도는 stars만)")
+    # T-410 funStars: A·B·C 켤 때만 쓰는 ★ 기준 덮어쓰기(stars만·마감 날·직급 id). 최종 s2 ≥ 1.0(인트로 '팀 업무 100%'), s3 ≥ s2
+    fs_ = cr_.get("funStars")
+    if fs_ is not None:
+        _rk_ids_ = {r_["id"] for r_ in T["ranks"]["ranks"]}
+        def _eff_(d_, rk_, fun_):
+            st_ = dict(cr_.get("stars", {}))
+            for src_ in ([cr_.get("byRank", {}).get(rk_, {}), cr_.get("byDay", {}).get(str(d_), {})] + ([fs_.get("byRank", {}).get(rk_, {}), fs_.get("byDay", {}).get(str(d_), {})] if fun_ else [])):
+                st_.update(src_.get("stars", {}))
+            return st_
+        for sec_, keys_ok_ in (("byRank", _rk_ids_), ("byDay", {str(d_) for d_ in SCN_CRACK_DAYS} | {"65", "67"})):
+            for k_, v_ in (fs_.get(sec_) or {}).items():
+                if k_.startswith("_"):
+                    continue
+                if k_ not in keys_ok_ or not isinstance(v_, dict) or set(v_) - {"stars"} or set(v_.get("stars", {})) - {"s2NeedWork", "s3NeedWork"}:
+                    err(f"scenario.crackdown.funStars.{sec_}.{k_}: 마감 날·직급 id만, stars의 s2NeedWork·s3NeedWork만(T-410)")
+        _fd_ = []
+        for d_ in SCN_CRACK_DAYS + [65, 67]:
+            rk_ = next(r_["id"] for r_ in T["ranks"]["ranks"] if r_["dayRange"][0] <= d_ and (r_["dayRange"][1] is None or d_ <= r_["dayRange"][1]))
+            e_ = _eff_(d_, rk_, True)
+            if e_.get("s2NeedWork", 1) < 1.0 - 1e-9:
+                err(f"scenario.crackdown.funStars: {d_}일 켬 상태 s2NeedWork {e_['s2NeedWork']} < 1.0(인트로 '팀 업무 100%'와 어긋남)")
+            if e_.get("s3NeedWork", 9) < e_.get("s2NeedWork", 1) - 1e-9 or e_.get("s3NeedWork", 0) > 1.2:
+                err(f"scenario.crackdown.funStars: {d_}일 켬 상태 s2 ≤ s3 ≤ 1.2 위반")
+            _fd_.append(f"{d_}:{e_.get('s2NeedWork')}/{e_.get('s3NeedWork')}")
+        print("T-410 마감 날 A·B·C 켬 ★ 기준(s2/s3) " + " ".join(_fd_))
     # 근무 길이 D(일차) = days.pacing 곡선(켬일 때) 또는 직급 dayPhaseSec
     _pc_ = T["days"].get("pacing") or {}
     _kn_ = (_pc_.get("dayPhaseSec") or {}).get("knots") or []
@@ -3815,8 +3840,9 @@ if SCN_ is not None and any(k_ in SCN_.get("crackdown", {}) for k_ in ("finale",
         if tm_.get("seatedWorkContinues") is not True or tm_.get("blockNewTells") is not True:
             err("scenario.crackdown.inspection.team: 자리 팀원 업무 계속·새 전조 막기 필수(팀원 불이익 없음)")
         ru_ = ins_.get("rush", {})
-        if ru_.get("gapSec", 0) < 0.8 or not (1 <= ru_.get("maxActs", 0) <= 2):
-            err("scenario.crackdown.inspection.rush: 간격 ≥ 0.8초·최대 2건")
+        # T-410: 밀린 행동 전부를 간격 두고 풀도록 최대 4건(간격 ≥ 막판 전조 간격, 4건 × 간격 ≤ 8초 = 막판 전 소화)
+        if ru_.get("gapSec", 0) < max(0.8, fi_.get("tellStartGapSec", 0.8) if fi_ else 0.8) or not (1 <= ru_.get("maxActs", 0) <= 4) or ru_.get("maxActs", 0) * ru_.get("gapSec", 0) > 8.0 + 1e-9:
+            err("scenario.crackdown.inspection.rush: 간격 ≥ 0.8초(막판 전조 간격 이상)·최대 4건·건수 × 간격 ≤ 8초")
         if ins_.get("actor", {}).get("bossId") not in {b_["id"] for b_ in T["bosses"]["bosses"]}:
             err("scenario.crackdown.inspection.actor.bossId: bosses에 없음")
         if "{day}" not in ins_.get("seed", ""):
@@ -3876,7 +3902,12 @@ if SCN_ is not None and any(k_ in SCN_.get("crackdown", {}) for k_ in ("finale",
                 err(f"scenario.crackdown.mood.list.{mid_}.cough: 반경 기본~6칸·쿨다운 ≥ 기본(더 넓으면 더 드물게)")
             if mid_ == "buddy" and (m_.get("neverFake") is not True or m_.get("event", {}).get("pair") != "nearestSeats"):
                 err("scenario.crackdown.mood.list.buddy: neverFake true·pair 'nearestSeats'(성별·세대 무관 배정)")
+        bu_ = lst_.get("buddy")
+        if bu_ is not None and not (3.0 <= bu_.get("deferMaxSec", 3.0) <= 6.0):
+            err("scenario.crackdown.mood.list.buddy.deferMaxSec: 3~6초(T-410, 짝꿍 장면이 너무 늦게 밀리지 않게)")
         tr_ = md_.get("traits", {})
+        if "nameMinSec" in tr_ and not (0.5 <= tr_["nameMinSec"] <= 1.0):
+            err("scenario.crackdown.mood.traits.nameMinSec: 0.5~1.0초(T-410, 이름 말풍선 1명당 최소 표시)")
         tl_all_ = tr_.get("list", {})
         if not (3 <= len(tl_all_) <= 4) or len(tl_all_) < max(cr_.get("teamSizeByRank", {}).values()):
             err("scenario.crackdown.mood.traits.list: 3~4종·가장 큰 팀 인원 이상(팀 안 서로 다르게)")
