@@ -3596,6 +3596,53 @@ else:
         err("craft.place.noTiles: restroom·seat·mission_use·gate 필수")
     if pl_.get("minGap", 0) < 2 or pl_.get("pairGap", 0) < pl_.get("minGap", 0):
         err("craft.place: minGap ≥ 2, pairGap ≥ minGap")
+    # T-391: placeByDay(T-388 코드). [{days:[from,to], ...place 필드 일부}], 첫 일치 1개만, cls는 A/B 개별 병합, 배열은 통째로 교체
+    pbd_ = CF_.get("placeByDay")
+    if pbd_ is not None:
+        _pnum_ = {"minFromSeat": (0, 12), "minGap": (2, 12), "pairGap": (2, 12), "deskGap": (0, 6), "tries": (1, 256)}
+        _pok_ = {"days", "cls", "noCone", "noTiles", "fallback", *_pnum_}
+        if not isinstance(pbd_, list):
+            err("craft.placeByDay: 배열이어야 함")
+            pbd_ = []
+        seen_ = []
+        for i_, e_ in enumerate(pbd_):
+            w_ = f"craft.placeByDay[{i_}]"
+            if not isinstance(e_, dict):
+                err(f"{w_}: 객체여야 함"); continue
+            for k_ in e_:
+                if not k_.startswith("_") and k_ not in _pok_:
+                    err(f"{w_}.{k_}: 허용 안 된 필드(days·cls·minFromSeat·minGap·pairGap·deskGap·noCone·noTiles·tries·fallback)")
+            dd_ = e_.get("days")
+            if not (isinstance(dd_, list) and len(dd_) == 2 and all(isinstance(x_, int) and not isinstance(x_, bool) for x_ in dd_) and 1 <= dd_[0] <= dd_[1]):
+                err(f"{w_}.days: 정수 2개 [from, to], 1 ≤ from ≤ to")
+                continue
+            for j_, (a_, b_) in enumerate(seen_):
+                if dd_[0] <= b_ and a_ <= dd_[1]:
+                    err(f"{w_}.days: [{j_}]번 구간과 겹침(첫 일치만 쓰므로 뒤 항목 일부가 무시됨)")
+            seen_.append((dd_[0], dd_[1]))
+            for k_, (lo_, hi_) in _pnum_.items():
+                if k_ in e_ and not (isinstance(e_[k_], int) and not isinstance(e_[k_], bool) and lo_ <= e_[k_] <= hi_):
+                    err(f"{w_}.{k_}: 정수 {lo_}~{hi_}")
+            if "cls" in e_:
+                if not isinstance(e_["cls"], dict) or not set(e_["cls"]) <= {"A", "B"}:
+                    err(f"{w_}.cls: A·B만")
+                else:
+                    for c_, v_ in e_["cls"].items():
+                        if not (isinstance(v_, list) and len(v_) == 2 and all(isinstance(x_, int) and not isinstance(x_, bool) for x_ in v_) and 0 <= v_[0] <= v_[1] <= 6):
+                            err(f"{w_}.cls.{c_}: 정수 [lo, hi], 우회 0~6칸(판 길이 보호)")
+            for k_ in ("noCone", "noTiles"):
+                if k_ in e_ and not (isinstance(e_[k_], list) and all(isinstance(x_, str) for x_ in e_[k_])):
+                    err(f"{w_}.{k_}: 문자열 배열")
+            if "fallback" in e_ and e_["fallback"] != pl_.get("fallback"):
+                err(f"{w_}.fallback: place.fallback과 같은 값만({pl_.get('fallback')})")
+            # 병합 결과도 place 필수 조건을 지켜야 함
+            m_ = {**pl_, **{k_: v_ for k_, v_ in e_.items() if k_ != "cls"}, "cls": {**pl_.get("cls", {}), **(e_.get("cls") if isinstance(e_.get("cls"), dict) else {})}}
+            if not {"seated_look", "stop_look"} <= set(m_.get("noCone", [])):
+                err(f"{w_}: 병합 후 noCone에 seated_look·stop_look 필수")
+            if not {"restroom", "seat", "mission_use", "gate"} <= set(m_.get("noTiles", [])):
+                err(f"{w_}: 병합 후 noTiles에 restroom·seat·mission_use·gate 필수")
+            if m_.get("minGap", 0) < 2 or m_.get("pairGap", 0) < m_.get("minGap", 0):
+                err(f"{w_}: 병합 후 minGap ≥ 2, pairGap ≥ minGap")
     ub_ = CF_.get("use", {}).get("blocked", [])
     if not {"caught_cutin", "ceo_freeze", "qte", "gate_timing"} <= set(ub_):
         err("craft.use.blocked: caught_cutin·ceo_freeze·qte·gate_timing 필수")

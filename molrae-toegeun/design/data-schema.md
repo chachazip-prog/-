@@ -1660,6 +1660,17 @@ interface CraftTable {
 - 빌드 포함 크기 추정: craft.json 약 2.2KB + 문구 약 1.8KB.
 - T-384: `tut.pathIdx` [3,6] → [5,8](값만 변경). strings에 `result.craft_report`(`{n}`) 1키 추가(검사기).
 - T-387(BUG-086): `tut.pathIdx` [5,8] → [2,8](값만 변경, 키·형식·검사기 변경 없음). 5일 머그가 화장실 최단 경로 2개 모두에 놓이게 함. `enabled`는 false 유지.
+- T-391(D-251) **변경 내역: 선택 키 `placeByDay` 추가**(코드 T-388 `craftRules.placeOf`, schemaVersion 2 유지, 키가 없으면 지금과 같음).
+  ```ts
+  placeByDay?: { days: [from: int, to: int];                 // 양끝 포함, 1 ≤ from ≤ to
+                 cls?: { A?: [lo, hi]; B?: [lo, hi] };       // A·B 각각 place.cls에 병합, 0~6
+                 minFromSeat?: int; minGap?: int; pairGap?: int; deskGap?: int; tries?: int;
+                 noCone?: string[]; noTiles?: string[];      // 배열은 통째로 교체
+                 fallback?: 'other_cls' }[];                 // place.fallback과 같은 값만
+  ```
+  - 그날을 포함하는 **첫 항목 1개만** 적용, 나머지 숫자는 덮어씀. `_`로 시작하는 키는 주석.
+  - 검사기: 배열·객체, `days` 정수 2개(from ≤ to), 허용 필드 외 금지, 정수 범위(minFromSeat 0~12, minGap·pairGap 2~12, deskGap 0~6, tries 1~256), cls 0~6, 문자열 배열, **구간 겹침 금지**(첫 일치만 쓰므로 뒤 항목이 조용히 무시되는 것 방지), **병합 결과**도 place 필수 조건(noCone seated_look·stop_look, noTiles restroom·seat·mission_use·gate, minGap ≥ 2·pairGap ≥ minGap).
+  - 현재 값: `[{ days: [7, 15], deskGap: 3 }]` — 사원 구간 상사 책상 둘레 금지 2 → 3칸. 근거: 30시드 스윕에서 7일 '길 위만' ★3 +25.6 → -1.1, 14일 +18.9 → +10.0, 7~15일 구간 ★3 +7.9 → +2.5(기준 ≤ +6).
 
 ## 35. fun.json `expr` 표정 표시 시간 (T-379, REQ-048·D-244, schemaVersion 2 유지, 2026-12-22)
 
