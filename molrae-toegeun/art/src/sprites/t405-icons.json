@@ -1,0 +1,82 @@
+{
+ "name": "t405-icons",
+ "group": "ui",
+ "lean": true,
+ "size": [
+  8,
+  8
+ ],
+ "origin": [
+  0.5,
+  0.5
+ ],
+ "note": "T-405(REQ-050, D-260). 원본 생성: art/tools/t405_src.py. 빨강·글자·로고·반투명 없음.",
+ "prefix": "ui",
+ "frames": [
+  {
+   "name": "icon_returning",
+   "rows": [
+    "..O.....",
+    ".OCOOO..",
+    "OCCCCCO.",
+    ".OCOOCCO",
+    "..O..OCO",
+    "....OCCO",
+    ".OOCCCO.",
+    ".OOOOO.."
+   ]
+  },
+  {
+   "name": "trait_quick",
+   "rows": [
+    "...OOOO.",
+    "..OYYYO.",
+    ".OYYYO..",
+    "OYYYYOOO",
+    "OOOYYYYO",
+    "..OYYO..",
+    ".OYOO...",
+    ".OO....."
+   ]
+  },
+  {
+   "name": "trait_careful",
+   "rows": [
+    ".OOOO...",
+    "OCCCCO..",
+    "OCWCCO..",
+    "OCCCCO..",
+    "OCCCCO..",
+    ".OOOOTO.",
+    ".....OTO",
+    "......OO"
+   ]
+  },
+  {
+   "name": "trait_calm",
+   "rows": [
+    "....OOOO",
+    "..OOGGGO",
+    ".OGGGgGO",
+    "OGGGgGGO",
+    "OGGgGGO.",
+    "OGgGGOO.",
+    ".gOOOO..",
+    "OO......"
+   ]
+  },
+  {
+   "name": "trait_steady",
+   "rows": [
+    "..OOOO..",
+    "..OBBO..",
+    "..ObbO..",
+    "OOOOOOOO",
+    "OBBOOBBO",
+    "ObbOObbO",
+    "OOOOOOOO",
+    "........"
+   ]
+  }
+ ]
+}

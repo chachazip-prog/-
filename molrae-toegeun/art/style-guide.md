@@ -783,3 +783,18 @@ python3 art/tools/pixelgen.py --preview-tag t130   # 미리보기 파일 접두�
 - 원본 생성 `python3 art/tools/t381_src.py` → `art/src/sprites/t381-*.json`, 미리보기 `python3 art/tools/t381_preview.py`.
 - 재료 `craft/<id>`, 만든 물건 `craft/i/<id>`(12×12, 중앙 원점. mirror·clip id 중복 때문에 i/ 분리). 반짝 `fx_mat_glint_0~2` + anim `fx_mat_glint`(5×5, 1회 재생, 코드가 2초 주기).
 - 가방 `craft/ui/`: `bag` 66×18(칸 x=2+16i, y=2), `slot_empty|mat|item|sel` 14×14(아이콘은 +1,+1), `dot_mission|safe|score` 5×5(파랑 네모·초록 마름모·노랑 세모), `plus` 7×7, `bar_bg` 12×3 + `bar_fill` 10×1(+1,+1, 남은 비율만큼 crop).
+
+## 26. T-405 마감 챙기는 날 아이콘·소품 (REQ-050, D-260, design/manager-fun-spec.md §2-4·§4)
+- 원본 생성 `python3 art/tools/t405_src.py` → `art/src/sprites/t405-*.json`, 미리보기 `python3 art/tools/t405_preview.py` → `art/preview/req050/`.
+- 키 매핑(값은 `game/data/scenario.json` `crackdown.*`와 같음). 8×8은 남색 외곽선 1px, 배경 원 없이 실루엣으로 구분, 원점 중앙.
+
+| 키 | 크기·원점 | 그림 | 데이터 |
+|---|---|---|---|
+| `ui/icon_returning` | 8×8 (0.5, 0.5) | 하늘색 U자 되돌이 화살표(`cool`, 화면 끝 화살표와 같은 색). 2Hz 깜빡임은 코드 | `finale.ui.returning.icon` |
+| `ui/trait_quick` | 8×8 (0.5, 0.5) | 노랑 번개 | `mood.traits.list.quick.icon` |
+| `ui/trait_careful` | 8×8 (0.5, 0.5) | 하늘색 돋보기 | `…careful.icon` |
+| `ui/trait_calm` | 8×8 (0.5, 0.5) | 초록 잎 | `…calm.icon` |
+| `ui/trait_steady` | 8×8 (0.5, 0.5) | 보라 블록 3개 쌓기 | `…steady.icon` |
+| `prop_snack_box` | 16×16 (0.5, 1) | 뚜껑 열린 종이 상자 + 쿠키·봉지 과자(글자·로고 없음) | `mood.list.snack_arrival.event.prop` |
+
+- 업무 스타일 아이콘은 평가로 읽히는 모양(별·등수·막대그래프·체크·느낌표·표정)을 쓰지 않는다. 빨강 없음.
