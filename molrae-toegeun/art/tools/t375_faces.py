@@ -266,6 +266,15 @@ def build_faces(by):
         "frames": frames,
     }
     save("t375-face.json", face)
+    # 발견 전신 프레임에 '발견' 얼굴을 굽는다(원본 역할 얼굴 기준, 변형도 상속)
+    fr = {f["name"]: f["rows"] for f in frames}
+    for fam in sorted(POINT_SIDE):
+        fn = "char-%s.json" % fam.replace("_", "-")
+        d = load(fn)
+        d["stamps"] = [s for s in d["stamps"] if s.get("slot") != "found_face"]
+        d["stamps"].append({"frames": ["found_down"], "x": FX, "y": FY, "slot": "found_face",
+                            "rows": fr["%s_found" % fam]})
+        save(fn, d)
     return len(frames)
 
 

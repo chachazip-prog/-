@@ -142,6 +142,23 @@
     "...............O____",
     "...............O____"
    ]
+  },
+  {
+   "frames": [
+    "found_down"
+   ],
+   "x": 2,
+   "y": 7,
+   "slot": "found_face",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...CCCOOOOCCC...",
+    "...WOWOSSOWOW...",
+    "...SSSSOOSSSS...",
+    "...OOOsOOsOOO..."
+   ]
   }
  ],
  "post": [

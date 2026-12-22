@@ -150,6 +150,22 @@ def migrate(d, fn):
     return d
 
 
+ROWMAP24 = [0, 1, 2, 3] + [r + 4 for r in ROWMAP]  # 16x24(팔 올린 연출 포즈, 위 4행 여유) → 20x30
+
+
+def migrate_tall(d):
+    d = copy.deepcopy(d)
+    if d.get("size") != [16, 24]:
+        return None
+    d["size"] = [NW, 30]
+    for f in d.get("frames", []):
+        if f.get("rows"):
+            f["rows"] = remap_frame_rows(f["rows"], COLMAP, ROWMAP24)
+    d["post"] = ["thin"]
+    d["note"] = d.get("note", "") + " | T-375: 16x24 → 20x30(위 4행 여유 + 20x26 몸)"
+    return d
+
+
 def migrate_pfull(d):
     d = copy.deepcopy(d)
     if d.get("size") != [16, 36]:
@@ -168,25 +184,47 @@ def dump(path, d):
         fp.write("\n")
 
 
+THIN_PREFIX = ("char-", "t313-pose-player", "t313-clap-accomplice", "zz-t344-pose-player",
+               "zz-t344-cup-accomplice", "t178-cloak.json", "t226-gear", "t313-phone", "t313-pocket")
+
+
+def hand_fix(fn, d):
+    """손보정(시안 피드백): 팀장 눈썹 2행 → 1행(눈과 1px 띄움). 여성 키트는 눈썹이 옆머리·앞머리와 붙지 않게."""
+    if fn == "char-teamlead.json":
+        st = [s for s in d["stamps"] if s.get("dir") == "down" and s.get("slot") == "head"][0]
+        st["rows"][9] = ".OHHSSSSSSSSSSSSHHO."
+    if fn == "kit-head-teamlead-f.json":
+        r = d["stamps"][0]["rows"]
+        r[7] = ".OHHHSSSSSSSSSSHHHO."
+        r[8] = ".OHHSHHHSSSSHHHSHHO."
+        r[9] = ".OHHSSSSSSSSSSSSHHO."
+
+
 def main():
+    """항상 보관본(16x20)에서 다시 만든다. 이후 t375_hair_detail.py → t375_faces.py 순서로 돌린다."""
     if not os.path.isdir(ARCH):
         shutil.copytree(os.path.join(ART, "src"), ARCH)
         print("보관:", ARCH)
     n = 0
-    for fn in sorted(os.listdir(SRC)):
+    asd = os.path.join(ARCH, "sprites")
+    for fn in sorted(os.listdir(asd)):
         if not fn.endswith(".json"):
             continue
-        p = os.path.join(SRC, fn)
-        d = json.load(open(p, encoding="utf-8"))
+        d = json.load(open(os.path.join(asd, fn), encoding="utf-8"))
         if fn == "t143-pfull.json":
             nd = migrate_pfull(d)
-        elif fn.startswith(CHAR_FILES_PREFIX):
+        elif fn.startswith(CHAR_FILES_PREFIX) and d.get("size") == [16, 24]:
+            nd = migrate_tall(d)
+        elif fn.startswith(CHAR_FILES_PREFIX) and not fn.startswith("t178-cloakbtn"):
             nd = migrate(d, fn)
         else:
             continue
         if nd is None:
             continue
-        dump(p, nd)
+        if fn.startswith(THIN_PREFIX) and not nd.get("variantOf"):
+            nd["post"] = ["thin"]
+        hand_fix(fn, nd)
+        dump(os.path.join(SRC, fn), nd)
         n += 1
     print("이전한 파일", n)
 

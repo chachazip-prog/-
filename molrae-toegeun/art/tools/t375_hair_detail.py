@@ -43,6 +43,8 @@ def main():
         if d.get("variantOf"):
             continue
         d["stamps"] = [s for s in d.get("stamps", []) if s.get("slot") != "hair_detail"]
+        if "dark" in d.get("swap", {}):  # 'D'가 다른 색으로 바뀌는 캐릭터(helper 청바지)는 건너뜀
+            continue
         for dr in ("right", "up"):
             f = by.get("%s/idle_%s" % (d["name"], dr))
             if not f:
