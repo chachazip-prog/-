@@ -322,6 +322,23 @@
     ".....D.........D....",
     ".....D.........D...."
    ]
+  },
+  {
+   "frames": [
+    "found_down"
+   ],
+   "x": 0,
+   "y": 14,
+   "slot": "found_arm",
+   "rows": [
+    ".OOOO...............",
+    "OSSPPP..............",
+    ".OSOOp..............",
+    "____O...............",
+    "____O...............",
+    "____O...............",
+    "____O..............."
+   ]
   }
  ],
  "frames": [
@@ -393,6 +410,10 @@
     21,
     4
    ]
+  },
+  {
+   "name": "found_down",
+   "from": "idle_down"
   }
  ],
  "anims": [
@@ -472,6 +493,14 @@
    "key": "lean_right",
    "frames": [
     "lean_right"
+   ],
+   "frameRate": 1,
+   "repeat": -1
+  },
+  {
+   "key": "found",
+   "frames": [
+    "found_down"
    ],
    "frameRate": 1,
    "repeat": -1

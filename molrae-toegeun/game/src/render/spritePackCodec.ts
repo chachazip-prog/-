@@ -4,7 +4,7 @@
  *
  * 형식(v2, T-374): 이름·애니·크기 런·좌표 목록을 그룹 간에 따로 공유한다(이전 v1은 넷이 모두 같아야 공유 → 변형 캐릭터마다 이름·애니가 중복).
  *  a: 앵커[[x,y]..]
- *  n: 이름 목록(그룹 안 상대 이름을 공백으로 이은 문자열)[]
+ *  n: 이름 목록(그룹 안 상대 이름을 공백으로 이은 문자열)[]. 앞 이름과 겹치는 앞부분 k(2~25)자는 대문자 하나(chr(65+k))로 줄임(이름에 대문자·공백 금지)
  *  r: 크기·앵커 런[[w,h,앵커idx(-1=없음),개수,..]..]
  *  m: 애니 목록[[[상대키,fps,repeat(-1→0, n→n+1),[그룹 내 idx..]]..]..]
  *  p: 좌표 차분[[dx1,dy1,dx2,dy2..]..](첫 프레임 기준, 직전 프레임과의 차)
@@ -26,6 +26,25 @@ export interface SpritePack {
   x: [string, number, number, string[]][];
 }
 
+/** 앞 이름과 같은 앞부분(2~25자)을 대문자 하나로(A=0 기준 길이). 공백 구분 */
+export function frontCode(names: readonly string[]): string {
+  let prev = '';
+  return names.map((n) => {
+    let k = 0;
+    while (k < 25 && k < prev.length && k < n.length && prev[k] === n[k]) k++;
+    prev = n;
+    return k >= 2 ? String.fromCharCode(65 + k) + n.slice(k) : n;
+  }).join(' ');
+}
+export function frontDecode(s: string): string[] {
+  let prev = '';
+  return s.split(' ').map((t) => {
+    const c = t.charCodeAt(0);
+    prev = c >= 65 && c <= 90 ? prev.slice(0, c - 65) + t.slice(1) : t;
+    return prev;
+  });
+}
+
 export function encodeSpritePack(sheet: SheetJson, anims: AnimsJson): SpritePack {
   const anchors: [number, number][] = [];
   type G = { name: string; names: string[]; xy: number[]; runs: number[]; anims: PackAnim[] };
@@ -35,7 +54,7 @@ export function encodeSpritePack(sheet: SheetJson, anims: AnimsJson): SpritePack
     const slash = name.indexOf('/');
     const g = slash < 0 ? '' : name.slice(0, slash);
     const rest = slash < 0 ? name : name.slice(slash + 1);
-    if (rest.includes(' ')) throw new Error('sprite-pack: 프레임 이름에 공백 불가 ' + name);
+    if (/[A-Z ]/.test(rest)) throw new Error('sprite-pack: 프레임 이름에 공백·대문자 불가 ' + name);
     let cur = groups[groups.length - 1];
     if (!cur || cur.name !== g) { cur = { name: g, names: [], xy: [], runs: [], anims: [] }; groups.push(cur); }
     let ai = -1;
@@ -71,7 +90,7 @@ export function encodeSpritePack(sheet: SheetJson, anims: AnimsJson): SpritePack
   for (const g of groups) {
     const d: number[] = [];
     for (let i = 2; i < g.xy.length; i += 2) d.push(g.xy[i]! - g.xy[i - 2]!, g.xy[i + 1]! - g.xy[i - 1]!);
-    out.g.push([g.name, put('n', g.names.join(' ')), put('r', g.runs), put('m', g.anims), put('p', d), g.xy[0]!, g.xy[1]!]);
+    out.g.push([g.name, put('n', frontCode(g.names)), put('r', g.runs), put('m', g.anims), put('p', d), g.xy[0]!, g.xy[1]!]);
   }
   return out;
 }
@@ -83,7 +102,7 @@ export function decodeSpritePack(pack: SpritePack, onFrame: (f: DecodedFrame) =>
   const anim = (key: string, frameRate: number, rep: number, frames: string[]): void =>
     onAnim({ key, frameRate, repeat: rep === 0 ? -1 : rep - 1, frames });
   for (const [g, ni, ri, mi, pi, x0, y0] of pack.g) {
-    const names = pack.n[ni]!.split(' ');
+    const names = frontDecode(pack.n[ni]!);
     const runs = pack.r[ri]!, d = pack.p[pi]!;
     const pre = g ? `${g}/` : '';
     let r = 0, left = 0, w = 0, h = 0, ai = -1, x = x0, y = y0;

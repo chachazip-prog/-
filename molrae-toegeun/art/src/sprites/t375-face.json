@@ -1,0 +1,1781 @@
+{
+ "name": "t375-face",
+ "prefix": "face",
+ "group": "fx",
+ "lean": true,
+ "size": [
+  16,
+  7
+ ],
+ "origin": [
+  0.5,
+  2.714286
+ ],
+ "note": "T-375 정면 얼굴 오버레이(art/tools/t375_faces.py 가 생성, 손으로 고치지 말고 스크립트를 고침). 16x7, 20x26 몸 프레임의 (x 2, y 7)에 겹친다. origin 은 몸과 같은 좌표에 놓으면 맞도록 (0.5, 19/7). 정면(idle_down·walk_down_*)에서만 쓰며 walk_down_1·_3 은 bob 1 만큼 아래로.",
+ "frames": [
+  {
+   "name": "accomplice_happy",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...SOOSSSSOOS...",
+    "...OSSOSSOSSO...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "accomplice_surprised",
+   "rows": [
+    "................",
+    "....OO....OO....",
+    "...SWWSSSSWWS...",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "accomplice_worried",
+   "rows": [
+    "................",
+    "..............W.",
+    "...SOSSSSSSOS.CC",
+    "...SSOSSSSOSS.c.",
+    "...SOOSOSOOOS...",
+    "...SSSOSOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "accomplice_f_happy",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...SOOSSSSOOS...",
+    "...OSSOSSOSSO...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "accomplice_f_surprised",
+   "rows": [
+    "................",
+    "....OO....OO....",
+    "...SWWSSSSWWS...",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "accomplice_f_worried",
+   "rows": [
+    "................",
+    "..............W.",
+    "...SOSSSSSSOS.CC",
+    "...SSOSSSSOSS.c.",
+    "...SOOSOSOOOS...",
+    "...SSSOSOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "accomplice_m_happy",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...SOOSSSSOOS...",
+    "...OSSOSSOSSO...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "accomplice_m_surprised",
+   "rows": [
+    "................",
+    "....OO....OO....",
+    "...SWWSSSSWWS...",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "accomplice_m_worried",
+   "rows": [
+    "................",
+    "..............W.",
+    "...SOSSSSSSOS.CC",
+    "...SSOSSSSOSS.c.",
+    "...SOOSOSOOOS...",
+    "...SSSOSOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "bg_a_happy",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...SOOSSSSOOS...",
+    "...OSSOSSOSSO...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "bg_a_surprised",
+   "rows": [
+    "................",
+    "....OO....OO....",
+    "...SWWSSSSWWS...",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "bg_a_worried",
+   "rows": [
+    "................",
+    "..............W.",
+    "...SOSSSSSSOS.CC",
+    "...SSOSSSSOSS.c.",
+    "...SOOSOSOOOS...",
+    "...SSSOSOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "bg_a_f_happy",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSS.......",
+    "...SOOSSSSOOS...",
+    "...OSSOSSOSSO...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "bg_a_f_surprised",
+   "rows": [
+    "................",
+    "....OO..........",
+    "...SWWSSS.WW....",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "bg_a_f_worried",
+   "rows": [
+    "................",
+    "..............W.",
+    "...SOSSSS.....CC",
+    "...SSOSSSSOSS.c.",
+    "...SOOSOSOOOS...",
+    "...SSSOSOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "bg_a_m_happy",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...SOOSSSSOOS...",
+    "...OSSOSSOSSO...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "bg_a_m_surprised",
+   "rows": [
+    "................",
+    "....OO....OO....",
+    "...SWWSSSSWWS...",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "bg_a_m_worried",
+   "rows": [
+    "................",
+    "..............W.",
+    "...SOSSSSSSOS.CC",
+    "...SSOSSSSOSS.c.",
+    "...SOOSOSOOOS...",
+    "...SSSOSOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "bg_b_happy",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...SOOSSSSOOS...",
+    "...OSSOSSOSSO...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "bg_b_surprised",
+   "rows": [
+    "................",
+    "....OO....OO....",
+    "...SWWSSSSWWS...",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "bg_b_worried",
+   "rows": [
+    "................",
+    "..............W.",
+    "...SOSSSSSSOS.CC",
+    "...SSOSSSSOSS.c.",
+    "...SOOSOSOOOS...",
+    "...SSSOSOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "bg_b_f_happy",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...SOOSSSSOOS...",
+    "...OSSOSSOSSO...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "bg_b_f_surprised",
+   "rows": [
+    "................",
+    "....OO....OO....",
+    "...SWWSSSSWWS...",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "bg_b_f_worried",
+   "rows": [
+    "................",
+    "..............W.",
+    "...SOSSSSSSOS.CC",
+    "...SSOSSSSOSS.c.",
+    "...SOOSOSOOOS...",
+    "...SSSOSOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "bg_b_m_happy",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...SOOSSSSOOS...",
+    "...OSSOSSOSSO...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "bg_b_m_surprised",
+   "rows": [
+    "................",
+    "....OO....OO....",
+    "...SWWSSSSWWS...",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "bg_b_m_worried",
+   "rows": [
+    "................",
+    "..............W.",
+    "...SOSSSSSSOS.CC",
+    "...SSOSSSSOSS.c.",
+    "...SOOSOSOOOS...",
+    "...SSSOSOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "bg_buddy_happy",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...SOOSSSSOOS...",
+    "...OSSOSSOSSO...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "bg_buddy_surprised",
+   "rows": [
+    "................",
+    "....OO....OO....",
+    "...SWWSSSSWWS...",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "bg_buddy_worried",
+   "rows": [
+    "................",
+    "..............W.",
+    "...SOSSSSSSOS.CC",
+    "...SSOSSSSOSS.c.",
+    "...SOOSOSOOOS...",
+    "...SSSOSOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "bg_buddy_f_happy",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...SOOSSSSOOS...",
+    "...OSSOSSOSSO...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "bg_buddy_f_surprised",
+   "rows": [
+    "................",
+    "....OO....OO....",
+    "...SWWSSSSWWS...",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "bg_buddy_f_worried",
+   "rows": [
+    "................",
+    "..............W.",
+    "...SOSSSSSSOS.CC",
+    "...SSOSSSSOSS.c.",
+    "...SOOSOSOOOS...",
+    "...SSSOSOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "bg_buddy_m_happy",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...SOOSSSSOOS...",
+    "...OSSOSSOSSO...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "bg_buddy_m_surprised",
+   "rows": [
+    "................",
+    "....OO....OO....",
+    "...SWWSSSSWWS...",
+    "...SWOSSSSOWS...",
+    "...sWWSSSSWWs...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "bg_buddy_m_worried",
+   "rows": [
+    "................",
+    "..............W.",
+    "...SOSSSSSSOS.CC",
+    "...SSOSSSSOSS.c.",
+    "...sOOSOSOOOs...",
+    "...SSSOSOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "bg_c_happy",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...SOOSSSSOOS...",
+    "...OSSOSSOSSO...",
+    "...SSSSOOSSSS...",
+    "......ssss......"
+   ]
+  },
+  {
+   "name": "bg_c_surprised",
+   "rows": [
+    "................",
+    "....OO....OO....",
+    "...SWWSSSSWWS...",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "......ssss......"
+   ]
+  },
+  {
+   "name": "bg_c_worried",
+   "rows": [
+    "................",
+    "..............W.",
+    "...SOSSSSSSOS.CC",
+    "...SSOSSSSOSS.c.",
+    "...SOOSOSOOOS...",
+    "...SSSOSOSSSS...",
+    "......ssss......"
+   ]
+  },
+  {
+   "name": "bg_c_f_happy",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...SOOSSSSOOS...",
+    "...OSSOSSOSSO...",
+    "...SSSSOOSSSS...",
+    "......ssss......"
+   ]
+  },
+  {
+   "name": "bg_c_f_surprised",
+   "rows": [
+    "................",
+    "....OO....OO....",
+    "...SWWSSSSWWS...",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "......ssss......"
+   ]
+  },
+  {
+   "name": "bg_c_f_worried",
+   "rows": [
+    "................",
+    "..............W.",
+    "...SOSSSSSSOS.CC",
+    "...SSOSSSSOSS.c.",
+    "...SOOSOSOOOS...",
+    "...SSSOSOSSSS...",
+    "......ssss......"
+   ]
+  },
+  {
+   "name": "bg_c_m_happy",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...SOOSSSSOOS...",
+    "...OSSOSSOSSO...",
+    "...SSSSOOSSSS...",
+    "......ssss......"
+   ]
+  },
+  {
+   "name": "bg_c_m_surprised",
+   "rows": [
+    "................",
+    "....OO....OO....",
+    "...SWWSSSSWWS...",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "......ssss......"
+   ]
+  },
+  {
+   "name": "bg_c_m_worried",
+   "rows": [
+    "................",
+    "..............W.",
+    "...SOSSSSSSOS.CC",
+    "...SSOSSSSOSS.c.",
+    "...SOOSOSOOOS...",
+    "...SSSOSOSSSS...",
+    "......ssss......"
+   ]
+  },
+  {
+   "name": "ceo_look",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...OOWSSSOOWS...",
+    "...OOSSSSOOSS...",
+    "...SSSSssSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "ceo_suspect",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...OOOSSSSOOO...",
+    "...SSOSSSOOSS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "ceo_found",
+   "rows": [
+    "................",
+    "....OO....OO....",
+    "...SWWSSSSWWS...",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOsOOsOOO..."
+   ]
+  },
+  {
+   "name": "ceo_f_look",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...OOWSSSOOWS...",
+    "...OOSSSSOOSS...",
+    "...SSSSssSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "ceo_f_suspect",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...OOOSSSSOOO...",
+    "...SSOSSSOOSS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "ceo_f_found",
+   "rows": [
+    "................",
+    "....OO....OO....",
+    "...SWWSSSSWWS...",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOsOOsOOO..."
+   ]
+  },
+  {
+   "name": "ceo_m_look",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...OOWSSSOOWS...",
+    "...OOSSSSOOSS...",
+    "...SSSSssSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "ceo_m_suspect",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...OOOSSSSOOO...",
+    "...SSOSSSOOSS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "ceo_m_found",
+   "rows": [
+    "................",
+    "....OO....OO....",
+    "...SWWSSSSWWS...",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOsOOsOOO..."
+   ]
+  },
+  {
+   "name": "exec_look",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...OOWSSSOOWS...",
+    "...OOSSSSOOSS...",
+    "...SSSSssSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "exec_suspect",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...OOOSSSSOOO...",
+    "...SSOSSSOOSS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "exec_found",
+   "rows": [
+    "................",
+    "....OO....OO....",
+    "...SWWSSSSWWS...",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOsOOsOOO..."
+   ]
+  },
+  {
+   "name": "exec_f_look",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...OOWSSSOOWS...",
+    "...OOSSSSOOSS...",
+    "...SSSSssSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "exec_f_suspect",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...OOOSSSSOOO...",
+    "...SSOSSSOOSS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "exec_f_found",
+   "rows": [
+    "................",
+    "....OO....OO....",
+    "...SWWSSSSWWS...",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOsOOsOOO..."
+   ]
+  },
+  {
+   "name": "exec_m_look",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...OOWSSSOOWS...",
+    "...OOSSSSOOSS...",
+    "...SSSSssSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "exec_m_suspect",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...OOOSSSSOOO...",
+    "...SSOSSSOOSS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "exec_m_found",
+   "rows": [
+    "................",
+    "....OO....OO....",
+    "...SWWSSSSWWS...",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOsOOsOOO..."
+   ]
+  },
+  {
+   "name": "guard_look",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...OOWSSSOOWS...",
+    "...OOSSSSOOSS...",
+    "...SSSSssSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "guard_suspect",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...OOOSSSSOOO...",
+    "...SSOSSSOOSS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "guard_found",
+   "rows": [
+    "................",
+    "....OO....OO....",
+    "...SWWSSSSWWS...",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOsOOsOOO..."
+   ]
+  },
+  {
+   "name": "guard_f_look",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...OOWSSSOOWS...",
+    "...OOSSSSOOSS...",
+    "...SSSSssSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "guard_f_suspect",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...OOOSSSSOOO...",
+    "...SSOSSSOOSS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "guard_f_found",
+   "rows": [
+    "................",
+    "....OO....OO....",
+    "...SWWSSSSWWS...",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOsOOsOOO..."
+   ]
+  },
+  {
+   "name": "guard_m_look",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...OOWSSSOOWS...",
+    "...OOSSSSOOSS...",
+    "...SSSSssSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "guard_m_suspect",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...OOOSSSSOOO...",
+    "...SSOSSSOOSS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "guard_m_found",
+   "rows": [
+    "................",
+    "....OO....OO....",
+    "...SWWSSSSWWS...",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOsOOsOOO..."
+   ]
+  },
+  {
+   "name": "helper_happy",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSS.......",
+    "...SOOSSSSOOS...",
+    "...OSSOSSOSSO...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "helper_surprised",
+   "rows": [
+    "................",
+    "....OO..........",
+    "...SWWSSS.WW....",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "helper_worried",
+   "rows": [
+    "................",
+    "..............W.",
+    "...SOSSSS.....CC",
+    "...SSOSSSSOSS.c.",
+    "...SOOSOSOOOS...",
+    "...SSSOSOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "helper_f_happy",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSS.......",
+    "...SOOSSSSOOS...",
+    "...OSSOSSOSSO...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "helper_f_surprised",
+   "rows": [
+    "................",
+    "....OO..........",
+    "...SWWSSS.WW....",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "helper_f_worried",
+   "rows": [
+    "................",
+    "..............W.",
+    "...SOSSSS.....CC",
+    "...SSOSSSSOSS.c.",
+    "...SOOSOSOOOS...",
+    "...SSSOSOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "helper_f_outfit_a_happy",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSS.......",
+    "...SOOSSSSOOS...",
+    "...OSSOSSOSSO...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "helper_f_outfit_a_surprised",
+   "rows": [
+    "................",
+    "....OO..........",
+    "...SWWSSS.WW....",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "helper_f_outfit_a_worried",
+   "rows": [
+    "................",
+    "..............W.",
+    "...SOSSSS.....CC",
+    "...SSOSSSSOSS.c.",
+    "...SOOSOSOOOS...",
+    "...SSSOSOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "helper_f_outfit_b_happy",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSS.......",
+    "...SOOSSSSOOS...",
+    "...OSSOSSOSSO...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "helper_f_outfit_b_surprised",
+   "rows": [
+    "................",
+    "....OO..........",
+    "...SWWSSS.WW....",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "helper_f_outfit_b_worried",
+   "rows": [
+    "................",
+    "..............W.",
+    "...SOSSSS.....CC",
+    "...SSOSSSSOSS.c.",
+    "...SOOSOSOOOS...",
+    "...SSSOSOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "helper_f_outfit_c_happy",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSS.......",
+    "...SOOSSSSOOS...",
+    "...OSSOSSOSSO...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "helper_f_outfit_c_surprised",
+   "rows": [
+    "................",
+    "....OO..........",
+    "...SWWSSS.WW....",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "helper_f_outfit_c_worried",
+   "rows": [
+    "................",
+    "..............W.",
+    "...SOSSSS.....CC",
+    "...SSOSSSSOSS.c.",
+    "...SOOSOSOOOS...",
+    "...SSSOSOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "helper_m_happy",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSS.......",
+    "...SOOSSSSOOS...",
+    "...OSSOSSOSSO...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "helper_m_surprised",
+   "rows": [
+    "................",
+    "....OO..........",
+    "...SWWSSS.WW....",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "helper_m_worried",
+   "rows": [
+    "................",
+    "..............W.",
+    "...SOSSSS.....CC",
+    "...SSOSSSSOSS.c.",
+    "...SOOSOSOOOS...",
+    "...SSSOSOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "helper_m_outfit_a_happy",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSS.......",
+    "...SOOSSSSOOS...",
+    "...OSSOSSOSSO...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "helper_m_outfit_a_surprised",
+   "rows": [
+    "................",
+    "....OO..........",
+    "...SWWSSS.WW....",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "helper_m_outfit_a_worried",
+   "rows": [
+    "................",
+    "..............W.",
+    "...SOSSSS.....CC",
+    "...SSOSSSSOSS.c.",
+    "...SOOSOSOOOS...",
+    "...SSSOSOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "helper_m_outfit_b_happy",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSS.......",
+    "...SOOSSSSOOS...",
+    "...OSSOSSOSSO...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "helper_m_outfit_b_surprised",
+   "rows": [
+    "................",
+    "....OO..........",
+    "...SWWSSS.WW....",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "helper_m_outfit_b_worried",
+   "rows": [
+    "................",
+    "..............W.",
+    "...SOSSSS.....CC",
+    "...SSOSSSSOSS.c.",
+    "...SOOSOSOOOS...",
+    "...SSSOSOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "helper_m_outfit_c_happy",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSS.......",
+    "...SOOSSSSOOS...",
+    "...OSSOSSOSSO...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "helper_m_outfit_c_surprised",
+   "rows": [
+    "................",
+    "....OO..........",
+    "...SWWSSS.WW....",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "helper_m_outfit_c_worried",
+   "rows": [
+    "................",
+    "..............W.",
+    "...SOSSSS.....CC",
+    "...SSOSSSSOSS.c.",
+    "...SOOSOSOOOS...",
+    "...SSSOSOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "hr_look",
+   "rows": [
+    "................",
+    "................",
+    "....SSSSSSSS....",
+    "...OOWSSSOOWS...",
+    "...OOSSSSOOSS...",
+    "...SSSSssSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "hr_suspect",
+   "rows": [
+    "................",
+    "................",
+    "....SSSSSSSS....",
+    "...OOOSSSSOOO...",
+    "...SSOSSSOOSS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "hr_found",
+   "rows": [
+    "................",
+    "....OO....OO....",
+    "....WWSSSSWW....",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOsOOsOOO..."
+   ]
+  },
+  {
+   "name": "hr_f_look",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...OOWSSSOOWS...",
+    "...OOSSSSOOSS...",
+    "...SSSSssSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "hr_f_suspect",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...OOOSSSSOOO...",
+    "...SSOSSSOOSS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "hr_f_found",
+   "rows": [
+    "................",
+    "....OO....OO....",
+    "...SWWSSSSWWS...",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOsOOsOOO..."
+   ]
+  },
+  {
+   "name": "hr_m_look",
+   "rows": [
+    "................",
+    "................",
+    "....SSSSSSSS....",
+    "...OOWSSSOOWS...",
+    "...OOSSSSOOSS...",
+    "...SSSSssSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "hr_m_suspect",
+   "rows": [
+    "................",
+    "................",
+    "....SSSSSSSS....",
+    "...OOOSSSSOOO...",
+    "...SSOSSSOOSS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "hr_m_found",
+   "rows": [
+    "................",
+    "....OO....OO....",
+    "....WWSSSSWW....",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOsOOsOOO..."
+   ]
+  },
+  {
+   "name": "player_normal",
+   "rows": [
+    "................",
+    "................",
+    "...SSSS.SSSSS...",
+    "...SOOSSSSOOS...",
+    "...SOOSSSSOOS...",
+    "...SSSSssSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "player_tense",
+   "rows": [
+    "................",
+    "..............W.",
+    "...SSSS.SSSSS.CC",
+    "...OOWSSSOOWS.c.",
+    "...OOSSOSOOSS...",
+    "...SSSOSOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "player_relief",
+   "rows": [
+    "................",
+    "................",
+    "...SSSS.SSSSS...",
+    "...OSSOSSOSSO...",
+    "...SOOSSSSOOS...",
+    "...SSSSOsSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "player_caught",
+   "rows": [
+    "................",
+    "....OO....OO..W.",
+    "...SWWS.SSWWS.CC",
+    "...SWOSSSSOWS.c.",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOsOOsOOO..."
+   ]
+  },
+  {
+   "name": "player_f_normal",
+   "rows": [
+    "................",
+    "................",
+    "...SSSS.SSSSS...",
+    "...SOOSSSSOOS...",
+    "...SOOSSSSOOS...",
+    "...SSSSssSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "player_f_tense",
+   "rows": [
+    "................",
+    "..............W.",
+    "...SSSS.SSSSS.CC",
+    "...OOWSSSOOWS.c.",
+    "...OOSSOSOOSS...",
+    "...SSSOSOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "player_f_relief",
+   "rows": [
+    "................",
+    "................",
+    "...SSSS.SSSSS...",
+    "...OSSOSSOSSO...",
+    "...SOOSSSSOOS...",
+    "...SSSSOsSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "player_f_caught",
+   "rows": [
+    "................",
+    "....OO....OO..W.",
+    "...SWWS.SSWWS.CC",
+    "...SWOSSSSOWS.c.",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOsOOsOOO..."
+   ]
+  },
+  {
+   "name": "player_m_normal",
+   "rows": [
+    "................",
+    "................",
+    "...SSSS.SSSSS...",
+    "...SOOSSSSOOS...",
+    "...SOOSSSSOOS...",
+    "...SSSSssSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "player_m_tense",
+   "rows": [
+    "................",
+    "..............W.",
+    "...SSSS.SSSSS.CC",
+    "...OOWSSSOOWS.c.",
+    "...OOSSOSOOSS...",
+    "...SSSOSOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "player_m_relief",
+   "rows": [
+    "................",
+    "................",
+    "...SSSS.SSSSS...",
+    "...OSSOSSOSSO...",
+    "...SOOSSSSOOS...",
+    "...SSSSOsSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "player_m_caught",
+   "rows": [
+    "................",
+    "....OO....OO..W.",
+    "...SWWS.SSWWS.CC",
+    "...SWOSSSSOWS.c.",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOsOOsOOO..."
+   ]
+  },
+  {
+   "name": "senior_look",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...OOWSSSOOWS...",
+    "...OOSSSSOOSS...",
+    "...SSSSssSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "senior_suspect",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...OOOSSSSOOO...",
+    "...SSOSSSOOSS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "senior_found",
+   "rows": [
+    "................",
+    "....OO....OO....",
+    "...SWWSSSSWWS...",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOsOOsOOO..."
+   ]
+  },
+  {
+   "name": "senior_f_look",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...OOWSSSOOWS...",
+    "...OOSSSSOOSS...",
+    "...SSSSssSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "senior_f_suspect",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...OOOSSSSOOO...",
+    "...SSOSSSOOSS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "senior_f_found",
+   "rows": [
+    "................",
+    "....OO....OO....",
+    "...SWWSSSSWWS...",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOsOOsOOO..."
+   ]
+  },
+  {
+   "name": "senior_m_look",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...OOWSSSOOWS...",
+    "...OOSSSSOOSS...",
+    "...SSSSssSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "senior_m_suspect",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...OOOSSSSOOO...",
+    "...SSOSSSOOSS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "senior_m_found",
+   "rows": [
+    "................",
+    "....OO....OO....",
+    "...SWWSSSSWWS...",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOsOOsOOO..."
+   ]
+  },
+  {
+   "name": "snitch_look",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...CCCOOOOCCC...",
+    "...OCCOSSOOCC...",
+    "...SSSSssSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "snitch_suspect",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...CCCOOOOCCC...",
+    "...OOCOSSOOOC...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "snitch_found",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...CCCOOOOCCC...",
+    "...WOWOSSOWOW...",
+    "...SSSSOOSSSS...",
+    "...OOOsOOsOOO..."
+   ]
+  },
+  {
+   "name": "snitch_f_look",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...CCCOOOOCCC...",
+    "...OCCOSSOOCC...",
+    "...SSSSssSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "snitch_f_suspect",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...CCCOOOOCCC...",
+    "...OOCOSSOOOC...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "snitch_f_found",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...CCCOOOOCCC...",
+    "...WOWOSSOWOW...",
+    "...SSSSOOSSSS...",
+    "...OOOsOOsOOO..."
+   ]
+  },
+  {
+   "name": "snitch_m_look",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...CCCOOOOCCC...",
+    "...OCCOSSOOCC...",
+    "...SSSSssSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "snitch_m_suspect",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...CCCOOOOCCC...",
+    "...OOCOSSOOOC...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "snitch_m_found",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...CCCOOOOCCC...",
+    "...WOWOSSOWOW...",
+    "...SSSSOOSSSS...",
+    "...OOOsOOsOOO..."
+   ]
+  },
+  {
+   "name": "teamlead_look",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...OOWSSSOOWS...",
+    "...OOSSSSOOSS...",
+    "...SSSSssSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "teamlead_suspect",
+   "rows": [
+    "................",
+    "...S........S...",
+    "...SSHSSSSHSS...",
+    "...OOOSSSSOOO...",
+    "...SSOSSSOOSS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "teamlead_found",
+   "rows": [
+    "...HHH....HHH...",
+    "...SSS....SSS...",
+    "...SWWSSSSWWS...",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOsOOsOOO..."
+   ]
+  },
+  {
+   "name": "teamlead_f_look",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...OOWSSSOOWS...",
+    "...OOSSSSOOSS...",
+    "...SSSSssSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "teamlead_f_suspect",
+   "rows": [
+    "................",
+    "...S........S...",
+    "...SSHSSSSHSS...",
+    "...OOOSSSSOOO...",
+    "...SSOSSSOOSS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "teamlead_f_found",
+   "rows": [
+    "...HHH....HHH...",
+    "...SSS....SSS...",
+    "...SWWSSSSWWS...",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOsOOsOOO..."
+   ]
+  },
+  {
+   "name": "teamlead_m_look",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...OOWSSSOOWS...",
+    "...OOSSSSOOSS...",
+    "...SSSSssSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "teamlead_m_suspect",
+   "rows": [
+    "................",
+    "...S........S...",
+    "...SSHSSSSHSS...",
+    "...OOOSSSSOOO...",
+    "...SSOSSSOOSS...",
+    "...SSSSOOSSSS...",
+    "...OOOssssOOO..."
+   ]
+  },
+  {
+   "name": "teamlead_m_found",
+   "rows": [
+    "...HHH....HHH...",
+    "...SSS....SSS...",
+    "...SWWSSSSWWS...",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOsOOsOOO..."
+   ]
+  }
+ ]
+}

@@ -3624,8 +3624,12 @@ else:
             if re.search(r"\d", S[dk_]):
                 err(f"strings.{dk_}: 효과 수치 하드코딩 금지(자리표시자 사용)")
     for k_, v_ in S.items():
-        if k_.startswith("craft.") and (not font_ok(v_) or len(v_) > 24):
-            err(f"strings.{k_}: 글꼴 밖 글자 또는 24자 초과(180px 한 줄)")
+        lim_ = 36 if k_.endswith(".desc") else 24  # T-378: 설명은 완성 토스트 2줄(대표님 순시 제외 고지), 나머지 한 줄
+        if k_.startswith("craft.") and (not font_ok(v_) or len(v_) > lim_):
+            err(f"strings.{k_}: 글꼴 밖 글자 또는 {lim_}자 초과")
+    for k_ in ("craft.i.mirror.desc", "craft.i.clip.desc"):
+        if "대표님" not in S.get(k_, ""):
+            err(f"strings.{k_}: 대표님 순시 중 효과 없음 고지 필요(T-377)")
         if k_.startswith("craft.") and any(w_ in v_ for w_ in ("아이템", "뽑기", "확률", "랜덤", "대성공", "포인트", "보상", "술", "담배", "약")):
             err(f"strings.{k_}: 금지 단어(유료 아이템·확률·약물 연상, T-373 §4)")
     for t_ in ("items", "ads", "gifts", "social", "live", "server"):

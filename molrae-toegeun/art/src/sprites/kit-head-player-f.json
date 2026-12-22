@@ -58,7 +58,8 @@
     "pose_nap_on_sofa_down_0",
     "pose_nap_on_sofa_down_1",
     "disguise_step_back_down_0",
-    "disguise_step_back_down_1"
+    "disguise_step_back_down_1",
+    "found_down"
    ],
    "x": 0,
    "y": 14,

@@ -34,7 +34,8 @@
     "walk_down_3",
     "sit_down",
     "rise_down_0",
-    "rise_down_1"
+    "rise_down_1",
+    "found_down"
    ],
    "x": 0,
    "y": 14,

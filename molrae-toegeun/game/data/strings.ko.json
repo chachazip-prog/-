@@ -1112,13 +1112,13 @@
     "craft.i.coffee.desc": "한 모금이면 의심이 {pct}% 내려가요",
     "craft.i.coffee.line": "후… 여유로운 척",
     "craft.i.mirror.name": "백미러 메모",
-    "craft.i.mirror.desc": "{sec}초 동안 눈치 신호가 길게 보여요",
+    "craft.i.mirror.desc": "{sec}초간 눈치 신호가 길게. 대표님 순시 땐 효과 없음",
     "craft.i.mirror.line": "뒤통수에도 눈이 생겼다",
     "craft.i.clip.name": "바쁜 척 클립보드",
-    "craft.i.clip.desc": "{sec}초 동안 눈 마주쳐도 잠깐 괜찮아요",
+    "craft.i.clip.desc": "{sec}초간 눈 마주쳐도 잠깐 OK. 대표님 순시 땐 효과 없음",
     "craft.i.clip.line": "저 지금 엄청 바빠요",
     "craft.i.report.name": "칼퇴 결재판",
-    "craft.i.report.desc": "땡땡이 점수 +{n}점, 하루 한 번",
+    "craft.i.report.desc": "필수 할 일당 +{n}점, 한 판에 한 번",
     "craft.i.report.line": "오늘 일은 오늘 끝!"
   },
   "uiIcons": {
