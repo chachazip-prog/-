@@ -53,12 +53,22 @@ function minifyJsonAssets(): Plugin {
  * T-210·T-374: 스프라이트 아틀라스(sheet.json)·애니메이션(anims.json)을 빌드 시 압축형으로 바꿔 가상 모듈로 내보낸다(원본은 그대로).
  * 형식·복원은 src/render/spritePackCodec.ts(이름·애니·런·좌표 목록을 그룹 간 공유). 개발 서버·빌드 모두 같은 경로를 쓴다.
  */
+const SPRITE_DIR_OVERRIDE = process.env['MT_SPRITE_DIR'] ? process.env['MT_SPRITE_DIR'].replace(/\/?$/, '/') : null;
 function spritePack(): Plugin {
   const VID = 'virtual:sprite-pack';
-  const dir = fileURLToPath(new URL('./assets/sprites/', import.meta.url));
+  // T-374: 시트 바꿔 끼우기(MT_SPRITE_DIR=<sheet.json·anims.json·sheet.png 폴더>). 16×20·20×26 시트 비교 확인용(QA·개발). 평소 빌드는 쓰지 않음
+  const def = fileURLToPath(new URL('./assets/sprites/', import.meta.url));
+  let alt: string | null = null;
+  let dir = def;
   return {
     name: 'mt-sprite-pack',
-    resolveId(source) { return source === VID ? '\0' + VID : null; },
+    enforce: 'pre',
+    configResolved(c) { alt = SPRITE_DIR_OVERRIDE; dir = alt ?? def; if (alt && c.command === 'build') console.warn('[sprite-pack] MT_SPRITE_DIR 시트로 빌드: ' + alt); },
+    resolveId(source) {
+      if (source === VID) return '\0' + VID;
+      if (alt && /\/assets\/sprites\/sheet\.png\?url$/.test(source)) return alt + 'sheet.png?url';
+      return null;
+    },
     load(id) {
       if (id !== '\0' + VID) return null;
       this.addWatchFile(dir + 'sheet.json');
@@ -346,5 +356,5 @@ export default defineConfig({
       },
     },
   },
-  server: { port: 5173, fs: { allow: [PROJECT_ROOT] } },
+  server: { port: 5173, fs: { allow: [PROJECT_ROOT, ...(SPRITE_DIR_OVERRIDE ? [SPRITE_DIR_OVERRIDE] : [])] } },
 });

@@ -7,10 +7,9 @@ import { faceKey, isFrontFrame, type Expr } from './expression';
  * T-374(REQ-048·D-244): 정면 얼굴 오버레이. 몸 스프라이트 위에 `face/<캐릭터키>_<표정>`을 겹친다(표시 전용).
  * 키가 아틀라스에 없으면 아무것도 그리지 않는다(아트 반영 전·16×20 시트에서도 안전).
  *
- * 배치 규약 [추측 — 아트 style-guide 확정 시 맞춤]:
- *  - 얼굴 프레임이 몸(`<키>/idle_down`)과 같은 크기면 몸과 같은 자리·같은 원점(0.5, 1)에 통째로 겹친다.
- *  - 더 작으면 몸 캔버스 '윗변 가운데'를 기준점으로 둔다. 프레임 앵커(시트 메타 anchor)가 있으면 그 피벗이 기준점에 오고,
- *    없으면 원점 (0.5, 0)(얼굴 프레임 윗변 가운데 = 머리 윗변 가운데).
+ * 배치 규약:
+ *  - 프레임 앵커(시트 메타 anchor)가 있으면 몸과 같은 발 위치에 그 피벗을 둔다(T-375 아트 규약: 얼굴 16×7, anchor (0.5, 19/7) = 발에서 19px 위가 얼굴 윗변).
+ *  - [추측] 앵커가 없으면: 몸과 같은 크기 = 원점 (0.5, 1)로 통째 겹침, 더 작으면 원점 (0.5, 0)을 머리 윗변 가운데에.
  *  - 걷기 들썩임: 몸 프레임의 첫 불투명 행이 idle_down보다 내려간 만큼 얼굴도 내린다(시트 픽셀에서 1회 측정·캐시).
  */
 export class FaceOverlay {
@@ -39,13 +38,9 @@ export class FaceOverlay {
     const f = tex.get(key);
     this.sp.setFrame(key);
     const bob = this.bobOf(fname);
-    if (f.width === size.w && f.height === size.h) {
-      if (!f.customPivot) this.sp.setOrigin(0.5, 1);
-      this.sp.setPosition(body.x, body.y + bob);
-    } else {
-      if (!f.customPivot) this.sp.setOrigin(0.5, 0);
-      this.sp.setPosition(body.x, body.y - size.h + bob);
-    }
+    if (f.customPivot) this.sp.setPosition(body.x, body.y + bob); // 앵커 = 발 기준(T-375 아트: 16×7, anchor (0.5, 19/7))
+    else if (f.width === size.w && f.height === size.h) this.sp.setOrigin(0.5, 1).setPosition(body.x, body.y + bob);
+    else this.sp.setOrigin(0.5, 0).setPosition(body.x, body.y - size.h + bob);
     this.sp.setDepth(body.depth + 0.2).setAlpha(body.alpha).setVisible(true);
   }
 

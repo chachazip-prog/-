@@ -32,6 +32,8 @@ function mulText(m: number): string { return `×${Math.round(m * 100) / 100}`; }
 
 /** 표시 기준값(게임플레이 수치 아님) */
 const HEAD_DY = 21;
+/** T-374: 넓은 캐릭터(20×26)에서 땀 겹침 x 보정(px, 아트 T-375 인계값) */
+const SWEAT_DX_WIDE = 3;
 const STAMP_POP_SEC = 0.12;
 /** 도장 중심이 화면(카메라) 위에서 떨어지는 최소 거리(px): HUD 2줄 + 도장 반 높이 */
 const STAMP_TOP_MARGIN = 52;
@@ -213,7 +215,9 @@ export class FunFx {
       const on = this.sweatLeft > 0 && player.visible;
       // 플레이어와 같은 x·y(원점 0.5,1), 깊이 +0.5, 왼쪽을 보면 좌우 반전
       const left = player.frame.name.includes('left');
-      if (this.sweat) this.sweat.setVisible(on).setPosition(player.x, player.y).setDepth(player.depth + 0.5).setFlipX(left);
+      // T-374: 20×26 그림은 머리가 오른쪽으로 3px 넓어짐(T-375 인계) → 땀 겹침(24×24, 16×20 기준 그림)을 바라보는 쪽으로 3px
+      const sdx = spriteWiden(player) > 0 ? SWEAT_DX_WIDE : 0;
+      if (this.sweat) this.sweat.setVisible(on).setPosition(player.x + (left ? -sdx : sdx), player.y).setDepth(player.depth + 0.5).setFlipX(left);
       if (this.sweatGfx) {
         this.sweatGfx.clear();
         if (on) {

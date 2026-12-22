@@ -1,12 +1,14 @@
 /**
  * T-374(REQ-048·D-244): 캐릭터 표정 상태(순수 함수, Phaser 무관 → 헤드리스 확인 가능). 판정·점수에는 쓰지 않는다(표시 전용).
  * 표정 그림은 얼굴 오버레이 `face/<캐릭터키>_<표정>`(render/faceOverlay.ts). 키가 아틀라스에 없으면 표시하지 않는다.
- *  - 플레이어: tense(의심 상승·시선 근접) / relief(위기 통과 직후) / caught(들킴)
+ *  - 플레이어: normal(평상시) / tense(의심 상승·시선 근접) / relief(위기 통과 직후) / caught(들킴)
  *  - 상사·시선 인물: look(두리번) / suspect(의심 전조 '!') / found(발견 = 지금 보는 중)
  */
 export type PlayerExpr = 'tense' | 'relief' | 'caught';
+/** 평상시 얼굴(T-375 아트: 플레이어 normal). 상태기 결과가 null일 때 씀 */
+export type BaseExpr = 'normal';
 export type WatcherExpr = 'look' | 'suspect' | 'found';
-export type Expr = PlayerExpr | WatcherExpr;
+export type Expr = PlayerExpr | WatcherExpr | BaseExpr;
 
 /** 표정 유지 시간 기본값(초, 표시 전용). [임시] 데이터 키가 생기면 그 값으로(PM 요청 예정) */
 export const EXPR_DEFAULTS = { reliefSec: 1.2, tenseHoldSec: 0.4 } as const;

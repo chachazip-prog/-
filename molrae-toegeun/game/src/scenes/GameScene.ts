@@ -111,7 +111,7 @@ export interface GameSceneData {
 
 type Overlay = 'none' | 'cutin' | 'offer' | 'result' | 'busy' | 'excuse' | 'cine' | 'moment';
 
-const PLAYER_EXPRS: readonly PlayerExpr[] = ['tense', 'relief', 'caught'];
+const PLAYER_EXPRS: readonly (PlayerExpr | 'normal')[] = ['normal', 'tense', 'relief', 'caught'];
 const WATCHER_EXPRS: readonly WatcherExpr[] = ['look', 'suspect', 'found'];
 
 interface ActorView {
@@ -1109,7 +1109,7 @@ export class GameScene extends Phaser.Scene {
         gazeNear: this.lastTurnSee || [...threats.entries()].some(([n, th]) => th === 'approaching' && n.gazeMultiplier > 0),
       });
       this.prevSusp = susp;
-      this.playerFace?.sync(this.player, pe);
+      this.playerFace?.sync(this.player, pe ?? 'normal');
     }
     setPixelText(this.playerLabel, label).setVisible(label !== '' && !hidden);
     placeText(this.playerLabel, pw.x, Math.round(pw.y) + FOOT_PX - 22 - this.pLift, 0.5, 1);
@@ -1147,6 +1147,7 @@ export class GameScene extends Phaser.Scene {
     const camTop = this.cameraTop();
     const rsv = this.topReservedBottom();
     const markMinTop = this.cameras.main.scrollY + Math.max(topSafePx(), rsv !== null ? Math.ceil(rsv) + 2 : 0);
+    const markBodyLine = this.cameras.main.scrollY + topSafePx();
     for (let i = 0; i < floor.npcs.length; i++) {
       const npc = floor.npcs[i]!;
       seen.add(npc);
@@ -1213,6 +1214,8 @@ export class GameScene extends Phaser.Scene {
           this.playAnim(v.sprite, `${v.base}/sit_${sd}`);
           v.sprite.setY(sy - 3);
         } else if (pose) this.playAnim(v.sprite, pose);
+        // T-375·T-374: 정면으로 서서 플레이어를 보는 중이면 발견 포즈(<키>/found, 정면 1장). 없으면 idle
+        else if (dir === 'down' && floor.seeing[i] === true && npc.gazeMultiplier > 0 && this.anims.exists(`${v.base}/found`)) this.playAnim(v.sprite, `${v.base}/found`);
         else this.playAnim(v.sprite, `${v.base}/idle_${dir}`);
       }
       // T-374 상사·시선 인물 표정(두리번·의심·발견). 얼음·붙잡힘 중에는 없음
@@ -1248,7 +1251,7 @@ export class GameScene extends Phaser.Scene {
       }
       // 머리 위 표시: 말걸기 전조 = 말풍선(hud/talk) + 문구, 돌아보기 전조 = '!'(hud.tell_mark 대신 아트 ui/suspect), 보는 중 = ui/alert
       // T-374: 키 큰 그림(20×26)이면 그만큼 위로, 몸이 화면에 보이면 상단 HUD·예약 줄 아래로 제한(공정성 tell이 HUD 뒤로 숨지 않게)
-      const headY = clampHeadMarkY(sy - 21 - v.lift, v.mark.height, sy, markMinTop);
+      const headY = clampHeadMarkY(sy - 21 - v.lift, v.mark.height, sy, markMinTop, markBodyLine);
       const qteHere = sim.qteActive && npc === sim.ceoOnFloor;
       if (qteHere) {
         // 인사 QTE: '?'(예고) → '!'(지금 톡)
@@ -1278,6 +1281,8 @@ export class GameScene extends Phaser.Scene {
         const mk = fsv.cue ? (this.atlasHas('icon_door_alert') ? 'icon_door_alert' : 'ui/alert') : sim.content.skins?.mark[fsv.relation];
         if (mk && this.atlasHas(mk)) { v.mark.anims.stop(); v.mark.setFrame(mk).setVisible(true).setPosition(sx, headY); }
       }
+      // T-374: 이번 프레임에 바뀐 표식 높이로 상단 제한을 다시 적용(프레임마다 표식 그림 높이가 달라 1프레임 늦게 걸리던 것 방지)
+      if (v.mark.visible) v.mark.setY(clampHeadMarkY(v.mark.y, v.mark.height, sy, markMinTop, markBodyLine));
       // 대사 말풍선
       const say = this.sayLeft.get(npc);
       if (say !== undefined) { const left = say - dt; if (left <= 0) this.sayLeft.delete(npc); else this.sayLeft.set(npc, left); }

@@ -65,9 +65,11 @@ export function spriteWiden(sp: SpriteLike): number {
  * @param markY 표식 아랫변(월드)
  * @param markH 표식 높이(px)
  * @param footY 발 y(월드)
- * @param minTopWorld 표식 윗변이 올 수 있는 최소 월드 y(= scrollY + 안전선)
+ * @param minTopWorld 표식 윗변이 올 수 있는 최소 월드 y(= scrollY + max(안전선, 상단 예약 줄 아래))
+ * @param bodyLineWorld 발이 이 선(= scrollY + HUD 안전선) 아래면 '화면에 있는 인물'로 보고 제한. 기본 = minTopWorld
  */
-export function clampHeadMarkY(markY: number, markH: number, footY: number, minTopWorld: number): number {
-  if (footY <= minTopWorld) return markY;
-  return Math.max(markY, Math.min(footY, minTopWorld + markH));
+export function clampHeadMarkY(markY: number, markH: number, footY: number, minTopWorld: number, bodyLineWorld = minTopWorld): number {
+  if (footY <= bodyLineWorld) return markY;
+  // 몸이 상단 예약 줄(안내 상자 등) 뒤에 있으면 표식을 그 줄 바로 아래로(발보다 아래일 수 있음, 전조가 가려지지 않게)
+  return Math.max(markY, footY > minTopWorld ? Math.min(footY, minTopWorld + markH) : minTopWorld + markH);
 }
