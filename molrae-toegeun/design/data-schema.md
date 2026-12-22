@@ -1691,3 +1691,61 @@ expr: { relief: 1.2, tense: 0.4, near: 4 }
 
 - 표시 전용: 판정·점수·난수에 쓰지 않음. 블록이 없으면 코드 기본값(1.2 / 0.4 / 4).
 - 동료 표정의 상태 매핑: `design/expression-map.md`.
+
+## 36. scenario.crackdown 마감 개선 A·B·C (T-402, REQ-050·D-260, schemaVersion 2 유지, 2026-12-22)
+
+> **새 선택 블록 3개, 모두 `enabled: false`**. 기존 필드 키·값·의미 변경 없음(꺼짐 = 지금과 완전히 같음, 주 시드 난수 소비 불변). 규칙 정본 `design/manager-fun-spec.md`, 문구 검수본 `design/manager-fun-copy.md`. 🔧 개발 미구현(BUG-088 작업 뒤 연결).
+
+```ts
+crackdown.finale?: {                       // A 17:30 막판 스퍼트
+  enabled: boolean; startClock: 'HH:MM';   // 막판 시작 시계(< window.endClock)
+  durSec: { fracOfDay: 0.1~0.3; min: 5~8; max: ≤8; roundTo: 0.5|1 };  // F = clamp(round(D×frac), min, max)
+  windowFrac: [lo, hi≤0.97];               // 켬일 때 crackdown.windowFrac 대체
+  planShare: 0.2~0.35;                      // 계획 뒤쪽 round(N×share)건을 [D−F, hi×D]로 순서 유지 재배치
+  acts: ActId[];                            // 막판 허용 행동('away' 금지, 막판 away → coffee)
+  maxConcurrent: ≤3; tellStartGapSec: ≥0.8;
+  workMul: 1~2; workNormalize: true;        // 분모 D → (D−F)+F×workMul
+  ui: { bannerKey; bannerSec; bannerPlace: 'underHud'; clockColor;
+        dots: { place: 'hudUnderBar'; sizePx; gapPx; on; off; sameAs: 'stars.s3AllTogether' };
+        returning: { icon; iconFallback; blinkHz; edgeArrow; from: 'always' } };
+  bgm: { rate: 1~1.1; rampSec };
+  endCut: { sec: ≤0.8; skippable: true; allKey; partKey; visual; sfx };
+  feedback: { deterred{lineKey,sec,expr}; fakeIgnored{lineKey,sec,who}; disguise{lineKey,sec}; caughtFreezeSec: ≤0.1; brink{memberGaugeAt,visual,oncePerAct} };
+};
+crackdown.inspection?: {                   // B 본부장 마감 점검
+  enabled: boolean; seed: 'day-{day}-crackdown#insp'; count: 1;
+  actor: { bossId: 'director'; sprite; casting; cone; speedFrom };   // 값은 다른 테이블 경로(재사용)
+  window: ['11:00','14:00']; mustLeaveBy: ≤'17:20'; gapBeforeMoodSec;
+  route: { from: 'lobby'; to: 'teamAisleAnchor'; back: 'lobby'; anchorRule };
+  looksByRank: { [rankId]: 1|2 }; maxOnFloorSecByLooks: { '1': sec; '2': sec };
+  tell: { sec: ≥1.0; sfx; arrow: true; lineKey }; stopLook: { tellSec: ≥0.4; lookSec; sfx; where };
+  player: { gainPerSecMovingInCone: ≤1.5; stoppedGain: 0; offscreenNoGain: true; decayPerSec; fullAt; brinkAt;
+            talkSec: ≤2.0; nodShortenSec; maxTalksPerInspection: 1; coneOffAfterTalk: true;
+            talkLineKeys; afterLineKey; nodBtnKey; hintKey; hintFirstN };
+  team: { blockNewTells: true; tellInProgress: 'sitBack'; seatedWorkContinues: true; awayMembers: 'unchanged'; busyLineKey };
+  rush: { delaySec; maxActs: 1~2; gapSec: ≥0.8; pullAheadSec; reliefLineKey; sfx };
+  cutoff: { lineKey; coneOff: true }; bgmDuck: { mainVol; inSec; outSec };
+};
+crackdown.mood?: {                         // C 오늘의 팀 분위기·업무 스타일
+  enabled: boolean;
+  byDay: { [마감 날 13일]: MoodId }; endlessCycle: MoodId[4];   // 65일~: [((day−65)÷2) mod 4]
+  labelKey;
+  list: {
+    quiet_floor:    { nameKey; descKey; cough: { radiusTiles: 기본~6; cooldownSec: ≥기본 } };
+    snack_arrival:  { nameKey; descKey; event: { atClock; tellSec; sfx; sfxDetune; sfxNew; arrowTo; lineKey; prop };
+                      pull: { n: 1~2; act; offsetsSec; distinctMembers: true } };
+    slow_afternoon: { nameKey; descKey; window: [HH:MM, HH:MM]; forceAct; pull{n, offsetsSec, distinctMembers}; catchGainMul: 0.7~1 };
+    buddy:          { nameKey; descKey; event: { atClock; pair: 'nearestSeats'; act; tellSec; leadLineKey; followLineKey; caughtLineKey };
+                      sharedGauge; caughtBothReturn; neverFake: true; deferMaxSec };
+  };
+  traits: { seed: 'day-{day}-crackdown#trait'; assign: 'shuffleDistinct'; assignIgnore: ['gender','generation','rank'];
+            labelKey; hintKey; hintFirstN; showSec;
+            list: { [id]: { nameKey; icon; reactSecRange?; fakeChance?; speedTilesPerSec? } } };  // 3~4종, 이 세 효과 키만
+};
+```
+- 이벤트 시각 규칙: `event.atClock` = 본 행동 시작, 전조는 `atClock − tellSec`. 시계→초는 막판 켬이면 구간별 선형(사양 §1-1).
+- 새 문구 34키: `crack.finale.*` 3·`crack.fb.*` 3·`crack.insp.*` 9·`crack.mood.*` 13·`crack.trait.*` 6.
+- 새 소리 후보 `sfxNew: sfx_snack_chime`(없으면 `sfx`로 재생, moments 관례).
+- 새 그림 키: `ui/icon_returning`, `ui/trait_quick`·`trait_careful`·`trait_calm`·`trait_steady`, 소품 `prop_snack_box`(없으면 `iconFallback`·소품 생략).
+- 검사기(T-402 블록): 세 블록 enabled bool, 점수·보상·확률형·성별 필드 이름 금지, 오디오·문구 키 존재, byDay·byRank의 세 블록 덮어쓰기 금지, A(막판 < 17:48 < 18:00, F 5~8초, planShare 0.2~0.35, 막판 away 금지, 동시 ≤ 3·간격 ≥ 0.8초, workNormalize true, BGM ≤ 1.1, 컷인 ≤ 0.8초·건너뛰기, 정지 프레임 ≤ 0.1초, 자리 점 = ★3 함수), B(1회, 17:20 이전·막판 전, 전조 ≥ 1.0초·화살표, 둘러보기 전조 ≥ 0.4초, 멈춤 0·화면 밖 무판정, 상승 ≤ 1.5/초·묶임 ≤ 2초·점검당 1회·뒤 콘 끔, 자리 업무 계속, 러시 간격 ≥ 0.8초·≤ 2건, 직급 4종 looks, **13일 + 65·67일 시작 창 ≥ 1.0초**), C(13일 정확히, 연속 중복 금지, 종류당 ≥ 2회, 사건 전조 ≥ 0.4초·10:00~막판 전, pull 간격 ≥ 0.8초, 헛기침 반경·쿨다운 범위, 짝꿍 neverFake·자리 거리 배정, 업무 스타일 3~4종 ≥ 최대 팀 인원·별도 시드·성별 무시·효과 범위·허용 필드), 새 문구 추가 금칙어·글꼴·글자 수.
+- 빌드 포함 크기(주석 `_` 제외 압축 전): finale 약 1.0KB, inspection 약 1.5KB, mood 약 2.0KB, 문구 약 1.8KB.

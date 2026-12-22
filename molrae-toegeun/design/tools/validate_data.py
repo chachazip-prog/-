@@ -3692,6 +3692,226 @@ else:
     LAUNCH_REPORT.append(f"craft {'켬' if CF_.get('enabled') else '끔'}")
     print(f"T-372 주섬주섬 {'켬' if CF_.get('enabled') else '끔'}: 재료 {len(mats_)}·물건 {len(rec_)}·가방 {bag_}칸·키트 MIS 최대 {max(_mis_(k_) for k_ in CF_.get('kits4', []) + CF_.get('kits5', []))}")
 
+
+# ── T-402(REQ-050·D-260) 마감 챙기는 날 A 막판·B 본부장 점검·C 분위기/업무 스타일 ──
+T402_REPORT = None
+if SCN_ is not None and any(k_ in SCN_.get("crackdown", {}) for k_ in ("finale", "inspection", "mood")):
+    cr_ = SCN_["crackdown"]
+    fi_, ins_, md_ = cr_.get("finale") or {}, cr_.get("inspection") or {}, cr_.get("mood") or {}
+    _hm2 = lambda s_: int(s_[:2]) * 60 + int(s_[3:5])
+    _T402_BANNED = ["감시", "적발", "벌점", "게으", "농땡", "땡땡이", "불량", "낙오", "꾸중", "혼낸", "잔소리", "평가", "등급", "점수", "1등", "꼴찌"]
+    _T402_FORBID_TOKENS = ("point", "score", "reward", "prob", "chanceTo", "gacha", "loot", "catchCount", "gender", "generation")
+    # 공통: 세 블록 enabled bool·기본 false(개발 전 기존 판 불변), 보상·점수·확률형·성별 필드 금지
+    for nm_, b_ in (("finale", fi_), ("inspection", ins_), ("mood", md_)):
+        if not b_:
+            continue
+        if not isinstance(b_.get("enabled"), bool):
+            err(f"scenario.crackdown.{nm_}.enabled: bool 필수(T-402)")
+        for p_, k_, v_ in walk_json(b_):
+            if k_.startswith("_") or k_ in ("assignIgnore",):
+                continue
+            if any(t_.lower() in k_.lower() for t_ in _T402_FORBID_TOKENS) and k_ not in ("fakeChance",):
+                err(f"scenario.crackdown.{nm_}{p_}: 금지 필드 '{k_}'(점수·보상·확률형·성별 연결 금지, D-220·D-260)")
+            if isinstance(v_, str) and v_.startswith("sfx_") and k_ != "sfxNew" and v_ not in akeys:
+                err(f"scenario.crackdown.{nm_}{p_}: 오디오 키 없음 '{v_}'")
+            if isinstance(v_, str) and (k_.endswith("Key") or k_.endswith("Keys")) and v_ not in S:
+                err(f"scenario.crackdown.{nm_}{p_}: 문구 키 없음 '{v_}'")
+        for p_, k_, v_ in walk_json(b_):
+            if k_.endswith("Keys") and isinstance(v_, list):
+                for x_ in v_:
+                    if x_ not in S:
+                        err(f"scenario.crackdown.{nm_}{p_}: 문구 키 없음 '{x_}'")
+    for ov_name_, ov_all_ in (("byDay", cr_.get("byDay") or {}), ("byRank", cr_.get("byRank") or {})):
+        for dk_, ov_ in ov_all_.items():
+            if not dk_.startswith("_") and isinstance(ov_, dict) and {"finale", "inspection", "mood"} & set(ov_):
+                err(f"scenario.crackdown.{ov_name_}.{dk_}: finale·inspection·mood 덮어쓰기 금지(T-402, 일차 난이도는 stars만)")
+    # 근무 길이 D(일차) = days.pacing 곡선(켬일 때) 또는 직급 dayPhaseSec
+    _pc_ = T["days"].get("pacing") or {}
+    _kn_ = (_pc_.get("dayPhaseSec") or {}).get("knots") or []
+    _rt_ = (_pc_.get("dayPhaseSec") or {}).get("roundTo", 0.5)
+    def _t402_D(d_):
+        if _pc_.get("enabled") and _kn_:
+            if d_ > _kn_[-1][0]:
+                return _pc_["dayPhaseSec"].get("endlessSec", _kn_[-1][1])
+            for a_, b_ in zip(_kn_, _kn_[1:]):
+                if a_[0] <= d_ <= b_[0]:
+                    return round((a_[1] + (b_[1] - a_[1]) * (d_ - a_[0]) / (b_[0] - a_[0])) / _rt_) * _rt_
+        rk_ = next(r_ for r_ in T["ranks"]["ranks"] if r_["dayRange"][0] <= d_ and (r_["dayRange"][1] is None or d_ <= r_["dayRange"][1]))
+        return rk_["dayPhaseSec"]
+    _days_ = SCN_CRACK_DAYS + [65, 67]
+    _rank_of = lambda d_: next(r_["id"] for r_ in T["ranks"]["ranks"] if r_["dayRange"][0] <= d_ and (r_["dayRange"][1] is None or d_ <= r_["dayRange"][1]))
+    act_ids_ = {a_["id"] for a_ in cr_.get("acts", [])}
+    wn_ = cr_.get("window", {})
+    end_min_ = _hm2(wn_.get("endClock", "17:48"))
+    # A 막판
+    F_ = lambda D_: D_
+    if fi_:
+        du_ = fi_.get("durSec", {})
+        if not (0.1 <= du_.get("fracOfDay", 0) <= 0.3 and 5 <= du_.get("min", 0) <= du_.get("max", 0) <= 8 and du_.get("roundTo") in (0.5, 1)):
+            err("scenario.crackdown.finale.durSec: fracOfDay 0.1~0.3·5 ≤ min ≤ max ≤ 8·roundTo 0.5|1(막판 = 근무의 일부)")
+        F_ = lambda D_: min(du_.get("max", 8), max(du_.get("min", 6), round(D_ * du_.get("fracOfDay", 0.2) / du_.get("roundTo", 0.5)) * du_.get("roundTo", 0.5)))
+        if not (_hm2(fi_.get("startClock", "99:99")) < end_min_ < _hm2(wn_.get("mustEndBefore", "18:00"))):
+            err("scenario.crackdown.finale.startClock: 막판 시작 < 17:48 마감 < 18:00(D-220 정시 이후 장면 금지)")
+        wf_ = fi_.get("windowFrac", [0, 1])
+        if not (0.1 <= wf_[0] < wf_[1] <= 0.97):
+            err("scenario.crackdown.finale.windowFrac: 0.1 ≤ 시작 < 끝 ≤ 0.97")
+        if not (0.2 <= fi_.get("planShare", 0) <= 0.35):
+            err("scenario.crackdown.finale.planShare: 0.2~0.35(🧪 막판 행동 시작 25~35%)")
+        if not set(fi_.get("acts", [])) <= act_ids_ or "away" in fi_.get("acts", []) or not fi_.get("acts"):
+            err("scenario.crackdown.finale.acts: 기존 행동 id만, 'away' 금지(정시 직전 로비 = 퇴근 오독, D-220)")
+        if not (cr_.get("maxConcurrent", 2) <= fi_.get("maxConcurrent", 0) <= 3):
+            err("scenario.crackdown.finale.maxConcurrent: 기본값 이상·3 이하")
+        if fi_.get("tellStartGapSec", 0) < 0.8:
+            err("scenario.crackdown.finale.tellStartGapSec: ≥ 0.8초(동시 전조 몰림 방지, 공정성)")
+        if not (1.0 <= fi_.get("workMul", 0) <= 2.0) or fi_.get("workNormalize") is not True:
+            err("scenario.crackdown.finale.workMul 1.0~2.0·workNormalize true(★ 기준 유지, D-222·D-227)")
+        if not (1.0 <= fi_.get("bgm", {}).get("rate", 1) <= 1.1):
+            err("scenario.crackdown.finale.bgm.rate: 1.0~1.1")
+        ec_ = fi_.get("endCut", {})
+        if not (0 < ec_.get("sec", 0) <= 0.8) or ec_.get("skippable") is not True:
+            err("scenario.crackdown.finale.endCut: 0.8초 이하·건너뛰기 가능(판 길이 가드)")
+        fb_ = fi_.get("feedback", {})
+        if not (0 < fb_.get("caughtFreezeSec", 0) <= 0.1) or not (0 < fb_.get("brink", {}).get("memberGaugeAt", 0) < 1):
+            err("scenario.crackdown.finale.feedback: 정지 프레임 ≤ 0.1초(REQ-045)·벼랑 끝 0~1")
+        if fi_.get("ui", {}).get("dots", {}).get("sameAs") != "stars.s3AllTogether":
+            err("scenario.crackdown.finale.ui.dots.sameAs: 'stars.s3AllTogether'(표시 = 판정 같은 함수)")
+    # B 본부장 점검
+    def _clk(D_, hm_):
+        pre_ = D_ - (F_(D_) if fi_ else 0)
+        span_ = (_hm2(fi_.get("startClock", "17:30")) if fi_ else end_min_) - _hm2(wn_.get("startClock", "09:00"))
+        return (_hm2(hm_) - _hm2(wn_.get("startClock", "09:00"))) / span_ * pre_
+    def _mood_of(d_):
+        if not md_:
+            return None
+        if str(d_) in md_.get("byDay", {}):
+            return md_["byDay"][str(d_)]
+        cyc_ = md_.get("endlessCycle") or []
+        return cyc_[((d_ - 65) // 2) % len(cyc_)] if d_ >= 65 and cyc_ else None
+    def _mood_start(D_, mid_):
+        m_ = (md_.get("list") or {}).get(mid_) or {}
+        if "event" in m_:
+            return _clk(D_, m_["event"]["atClock"]) - m_["event"].get("tellSec", 0)
+        if "window" in m_:
+            return _clk(D_, m_["window"][0])
+        return None
+    ins_rows_ = []
+    if ins_:
+        if ins_.get("count") != 1:
+            err("scenario.crackdown.inspection.count: 1(시간 예산, 사양 §3-1)")
+        if not (_hm2(ins_.get("mustLeaveBy", "99:99")) <= _hm2("17:20") and (not fi_ or _hm2(ins_["mustLeaveBy"]) < _hm2(fi_.get("startClock", "17:30")))):
+            err("scenario.crackdown.inspection.mustLeaveBy: ≤ 17:20 그리고 막판 시작 전(D-260)")
+        if ins_.get("tell", {}).get("sec", 0) < 1.0 or ins_.get("tell", {}).get("arrow") is not True:
+            err("scenario.crackdown.inspection.tell: 전조 ≥ 1.0초·화면 끝 화살표 필수(공정성)")
+        if ins_.get("stopLook", {}).get("tellSec", 0) < 0.4:
+            err("scenario.crackdown.inspection.stopLook.tellSec: ≥ 0.4초")
+        pl_ = ins_.get("player", {})
+        if pl_.get("stoppedGain") != 0 or pl_.get("offscreenNoGain") is not True:
+            err("scenario.crackdown.inspection.player: 멈춤 = 0(위장)·화면 밖 무판정 필수(공정성 가드)")
+        if not (0 < pl_.get("gainPerSecMovingInCone", 0) <= 1.5) or not (0 < pl_.get("talkSec", 0) <= 2.0) or pl_.get("maxTalksPerInspection") != 1 or pl_.get("coneOffAfterTalk") is not True:
+            err("scenario.crackdown.inspection.player: 상승 ≤ 1.5/초(콘 안 이동 ≥ 0.67초 뒤 말걸기)·묶임 ≤ 2.0초·점검당 1회·말걸기 뒤 콘 끔")
+        if not (0 <= pl_.get("brinkAt", 0) < pl_.get("fullAt", 1) <= 1):
+            err("scenario.crackdown.inspection.player: brinkAt < fullAt ≤ 1")
+        tm_ = ins_.get("team", {})
+        if tm_.get("seatedWorkContinues") is not True or tm_.get("blockNewTells") is not True:
+            err("scenario.crackdown.inspection.team: 자리 팀원 업무 계속·새 전조 막기 필수(팀원 불이익 없음)")
+        ru_ = ins_.get("rush", {})
+        if ru_.get("gapSec", 0) < 0.8 or not (1 <= ru_.get("maxActs", 0) <= 2):
+            err("scenario.crackdown.inspection.rush: 간격 ≥ 0.8초·최대 2건")
+        if ins_.get("actor", {}).get("bossId") not in {b_["id"] for b_ in T["bosses"]["bosses"]}:
+            err("scenario.crackdown.inspection.actor.bossId: bosses에 없음")
+        if "{day}" not in ins_.get("seed", ""):
+            err("scenario.crackdown.inspection.seed: {day} 포함(결정론)")
+        lb_ = ins_.get("looksByRank", {})
+        mf_ = ins_.get("maxOnFloorSecByLooks", {})
+        for rk_ in ("manager", "deputy_general_manager", "general_manager", "executive"):
+            if lb_.get(rk_) not in (1, 2) or str(lb_.get(rk_)) not in mf_:
+                err(f"scenario.crackdown.inspection.looksByRank.{rk_}: 1|2 + maxOnFloorSecByLooks 항목")
+        for d_ in _days_:
+            D_ = _t402_D(d_)
+            lk_ = lb_.get(_rank_of(d_), 1)
+            mx_ = mf_.get(str(lk_), 10.0)
+            tl_ = ins_.get("tell", {}).get("sec", 1.5)
+            lo_ = _clk(D_, ins_["window"][0])
+            hi_ = min(_clk(D_, ins_["window"][1]), _clk(D_, ins_["mustLeaveBy"]) - tl_ - mx_)
+            ms_ = _mood_start(D_, _mood_of(d_)) if md_ else None
+            if ms_ is not None:
+                hi_ = min(hi_, ms_ - ins_.get("gapBeforeMoodSec", 1.0) - tl_ - mx_)
+            if lo_ < D_ * (fi_.get("windowFrac", cr_.get("windowFrac"))[0] if fi_ else cr_["windowFrac"][0]):
+                err(f"scenario.crackdown.inspection: {d_}일 시작 하한 {lo_:.1f}초가 워밍업 안")
+            if hi_ - lo_ < 1.0:
+                err(f"scenario.crackdown.inspection: {d_}일 시작 창 [{lo_:.1f}, {hi_:.1f}]초 < 1.0초(17:20·분위기 사건과 겹침)")
+            ins_rows_.append(f"{d_}:{lo_:.1f}~{hi_:.1f}")
+    # C 분위기·업무 스타일
+    if md_:
+        bd_ = md_.get("byDay", {})
+        lst_ = md_.get("list", {})
+        if sorted(int(k_) for k_ in bd_ if not k_.startswith("_")) != SCN_CRACK_DAYS:
+            err("scenario.crackdown.mood.byDay: 마감 챙기는 날 13일 전부 정확히(사양 §4-1 표)")
+        seq_ = [bd_[str(d_)] for d_ in SCN_CRACK_DAYS if str(d_) in bd_]
+        if any(v_ not in lst_ for v_ in seq_) or any(v_ not in lst_ for v_ in md_.get("endlessCycle", [])):
+            err("scenario.crackdown.mood: byDay·endlessCycle 값이 list에 없음")
+        if any(a_ == b_ for a_, b_ in zip(seq_, seq_[1:])):
+            err("scenario.crackdown.mood.byDay: 같은 분위기 연속 금지")
+        if seq_ and min(seq_.count(k_) for k_ in lst_) < 2:
+            err("scenario.crackdown.mood.byDay: 분위기마다 2회 이상")
+        if set(md_.get("endlessCycle", [])) != set(lst_):
+            err("scenario.crackdown.mood.endlessCycle: list 4종 모두 한 번씩")
+        for mid_, m_ in lst_.items():
+            if any(k_ in m_ for k_ in ("catch", "fake", "acts", "window_", "reactSecRange")):
+                err(f"scenario.crackdown.mood.list.{mid_}: 공정성 블록 덮어쓰기 금지")
+            ev_ = m_.get("event")
+            if ev_ and ev_.get("tellSec", 0) < 0.4:
+                err(f"scenario.crackdown.mood.list.{mid_}.event: 전조 ≥ 0.4초")
+            if ev_ and not (_hm2("10:00") <= _hm2(ev_["atClock"]) < _hm2(fi_.get("startClock", "17:30") if fi_ else "17:30")):
+                err(f"scenario.crackdown.mood.list.{mid_}.event.atClock: 10:00~막판 전")
+            pu_ = m_.get("pull")
+            if pu_ and (not (1 <= pu_.get("n", 0) <= 2) or pu_.get("distinctMembers") is not True or any(b_ - a_ < 0.8 - 1e-9 for a_, b_ in zip(pu_.get("offsetsSec", []), pu_.get("offsetsSec", [])[1:])) or len(pu_.get("offsetsSec", [])) != pu_.get("n")):
+                err(f"scenario.crackdown.mood.list.{mid_}.pull: n 1~2·서로 다른 팀원·간격 ≥ 0.8초·offsets 개수 = n")
+            if "act" in (pu_ or {}) and pu_["act"] not in act_ids_ or m_.get("forceAct", "phone") not in act_ids_:
+                err(f"scenario.crackdown.mood.list.{mid_}: 행동 id 없음")
+            if "catchGainMul" in m_ and not (0.7 <= m_["catchGainMul"] <= 1.0):
+                err(f"scenario.crackdown.mood.list.{mid_}.catchGainMul: 0.7~1.0")
+            cg_ = m_.get("cough")
+            if cg_ and (not (cr_["cough"]["radiusTiles"] <= cg_.get("radiusTiles", 0) <= 6) or cg_.get("cooldownSec", 0) < cr_["cough"]["freezeSec"] or cg_.get("cooldownSec", 0) < cr_["cough"]["cooldownSec"]):
+                err(f"scenario.crackdown.mood.list.{mid_}.cough: 반경 기본~6칸·쿨다운 ≥ 기본(더 넓으면 더 드물게)")
+            if mid_ == "buddy" and (m_.get("neverFake") is not True or m_.get("event", {}).get("pair") != "nearestSeats"):
+                err("scenario.crackdown.mood.list.buddy: neverFake true·pair 'nearestSeats'(성별·세대 무관 배정)")
+        tr_ = md_.get("traits", {})
+        tl_all_ = tr_.get("list", {})
+        if not (3 <= len(tl_all_) <= 4) or len(tl_all_) < max(cr_.get("teamSizeByRank", {}).values()):
+            err("scenario.crackdown.mood.traits.list: 3~4종·가장 큰 팀 인원 이상(팀 안 서로 다르게)")
+        if not {"gender", "generation"} <= set(tr_.get("assignIgnore", [])) or tr_.get("assign") != "shuffleDistinct" or "{day}" not in tr_.get("seed", "") or tr_.get("seed") == cr_.get("seed"):
+            err("scenario.crackdown.mood.traits: assignIgnore gender·generation·shuffleDistinct·별도 시드({day} 포함, 주 시드와 다름)")
+        rr0_ = cr_.get("reactSecRange", [0.25, 0.55])
+        for tid_, t_ in tl_all_.items():
+            if "reactSecRange" in t_ and not (rr0_[0] <= t_["reactSecRange"][0] < t_["reactSecRange"][1] <= rr0_[1]):
+                err(f"scenario.crackdown.mood.traits.{tid_}.reactSecRange: 기본 범위 안")
+            if "fakeChance" in t_ and not (0 <= t_["fakeChance"] <= cr_["fake"]["capChance"] <= 0.35):
+                err(f"scenario.crackdown.mood.traits.{tid_}.fakeChance: ≤ capChance ≤ 0.35")
+            if "speedTilesPerSec" in t_ and not (1.5 <= t_["speedTilesPerSec"] <= 2.5):
+                err(f"scenario.crackdown.mood.traits.{tid_}.speedTilesPerSec: 1.5~2.5")
+            if set(t_) - {"nameKey", "icon", "reactSecRange", "fakeChance", "speedTilesPerSec"} - {k_ for k_ in t_ if k_.startswith("_")}:
+                err(f"scenario.crackdown.mood.traits.{tid_}: 허용 필드 밖(전조·판정 가드 덮어쓰기 금지)")
+    # 새 문구: 금칙어(낙인·압박) + 글자 수
+    _lim_ = {"crack.trait.": 4, "crack.mood.label": 22, ".name": 9, ".desc": 16, "crack.finale.banner": 18}
+    for k_ in [k_ for k_ in S if k_.startswith(("crack.finale.", "crack.fb.", "crack.insp.", "crack.mood.", "crack.trait."))]:
+        for t_ in (S[k_] if isinstance(S[k_], list) else [S[k_]]):
+            for w_ in _T402_BANNED:
+                if w_ in t_:
+                    err(f"strings.{k_}: T-402 금칙어 '{w_}'(낙인·압박·평가 표현)")
+            if not font_ok(t_):
+                err(f"strings.{k_}: 비트맵 글꼴(EUC-KR) 밖 글자")
+            lim_ = 22
+            for p_, n_ in _lim_.items():
+                if (k_.startswith(p_) and k_ not in ("crack.trait.label", "crack.trait.hint")) or k_.endswith(p_) or k_ == p_:
+                    lim_ = n_
+            if k_ in ("crack.trait.label",):
+                lim_ = 8
+            if len(t_.replace("{mood}", max((S.get(m_.get("nameKey", ""), "") for m_ in (md_.get("list") or {}).values()), key=len, default=""))) > lim_:
+                err(f"strings.{k_}: {lim_}자 초과({len(t_)}자)")
+    on_ = [n_ for n_, b_ in (("A", fi_), ("B", ins_), ("C", md_)) if b_.get("enabled")]
+    T402_REPORT = f"T-402 마감 개선 A·B·C {'켬 ' + ','.join(on_) if on_ else '모두 끔'} · 막판 F {F_(32.5) if fi_ else '-'}~{F_(36) if fi_ else '-'}초 · 점검 시작 창(초) " + " ".join(ins_rows_)
+
 print("출시 플래그(T-259): " + " · ".join(LAUNCH_REPORT) + f" · 서버 {'켬' if SRV_.get('enabled') else '끔'} · 결제 끔")
 for line_ in SOC_REPORT:
     print("소셜(T-240): " + line_)
@@ -3721,6 +3941,8 @@ for r_ in (globals().get("CIN_REPORT"), globals().get("SCN_REPORT")):
         print("T-311 " + r_)
 if globals().get("MOM_REPORT"):
     print("T-337 " + MOM_REPORT)
+if globals().get("T402_REPORT"):
+    print(T402_REPORT)
 if globals().get("PACE_REPORT"):
     print("T-352 " + " · ".join(PACE_REPORT))
 print("OK" if not errors else f"{len(errors)} error(s)")
