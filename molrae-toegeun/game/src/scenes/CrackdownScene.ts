@@ -112,6 +112,9 @@ export class CrackdownScene extends Phaser.Scene {
   private cut: (() => void) | null = null;
   private snack: Phaser.GameObjects.Image | null = null;
   private snackArrow = 0;
+  /** T-409 말풍선 시작 순서(겹치면 나중 것을 비켜 놓음, 표시 전용) */
+  private sayAt = new Map<UIText, number>();
+  private saySeq = 0;
 
   constructor() { super(SceneKey.Crackdown); }
 
@@ -189,7 +192,7 @@ export class CrackdownScene extends Phaser.Scene {
     // T-406 C: 인트로 카드 아래 '오늘의 팀 분위기 · 이름' + 설명 1줄(판 중에는 표시 없음)
     const mo = this.sim.content.mood, mk = (k: unknown) => (typeof k === 'string' && str.has(k) ? str.t(k, { mood: str.has(mo?.raw.nameKey) ? str.t(mo!.raw.nameKey) : '' }) : '');
     const lines = [str.t('day.intro', { n: this.day, weekday: str.t(`day.weekday.${this.content.weekday}`) }), scenarioDisplay.modeLine(str, this.day), scenarioDisplay.modeSub(str, this.day), mo?.raw.nameKey ? mk(mo.label) : '', mk(mo?.raw.descKey)].filter((x): x is string => !!x);
-    setPixelText(this.banner, lines.join('\n'));
+    setPixelText(this.banner, this.balanceLines(lines, LOGICAL_WIDTH - 30).join('\n'));
     placeText(this.banner, LOGICAL_WIDTH / 2, LOGICAL_HEIGHT * 0.42, 0.5, 0.5);
     fitPanel(this.bannerBg, this.banner, 10, 7);
     // T-343 배너 아래 목표 아이콘 줄
@@ -324,6 +327,7 @@ export class CrackdownScene extends Phaser.Scene {
     if (!key || !str.has(key)) return;
     setPixelText(v.bubble, str.t(key, { name: str.t('ui.player_default_name') }, variant));
     v.bubble.setVisible(true); v.bubbleBg.setVisible(true);
+    this.sayAt.set(v.bubble, ++this.saySeq);
     setLeft(sec);
   }
 
@@ -420,9 +424,10 @@ export class CrackdownScene extends Phaser.Scene {
       }
       case 'buddy': if (e.stage === 'tell') { const ev = c.mood!.raw.event; sayM(e.members[0], ev.leadLineKey, 0.9); sayM(e.members[1], ev.followLineKey, 0.9); } break;
       case 'phase':
-        // 근무 시작: 업무 스타일 이름 말풍선을 한 명씩 차례로(이웃 자리 말풍선 겹침 0, showSec을 인원수로 나눔) + 처음 2회 안내는 위 띠
+        // 근무 시작: 업무 스타일 이름 말풍선을 한 명씩 차례로(이웃 자리 말풍선 겹침 0) + 처음 2회 안내는 위 띠
+        // T-409: 이름당 max(showSec ÷ 인원, nameMinSec) — 4명 팀 0.375초는 누구 이름인지 연결이 어려움(QA T-407). nameMinSec 데이터 없으면 0.6 [임시]
         if (e.phase === 'day' && c.mood?.traitRaw) {
-          const T = c.mood.traitRaw, gap = Math.max(0.2, (T.showSec ?? 1.5) / sim.members.length);
+          const T = c.mood.traitRaw, gap = Math.max(typeof T.nameMinSec === 'number' ? T.nameMinSec : 0.6, (T.showSec ?? 1.5) / sim.members.length);
           sim.members.forEach((m, i) => this.time.delayedCall(i * gap * 1000, () => sayM(m.id, T.list?.[m.trait ?? '']?.nameKey, gap)));
           void this.firstN('mt.crack.traitHint', T.hintFirstN ?? 2).then((ok) => { if (ok && this.scene.isActive()) this.showStrip(T.hintKey, 1.5); });
         }
@@ -472,11 +477,13 @@ export class CrackdownScene extends Phaser.Scene {
     };
     const ins = sim.ins, I = sim.content.insp;
     if (ins && I && this.dirSp) {
-      const onF = ins.st === 'in' || ins.st === 'lookTell' || ins.st === 'look' || ins.st === 'out';
+      // T-409(BUG-091): 층 위 + 층 밖 접근로·퇴장로(ins.vis)에서 걸어 들어오고 나감. 화면 밖 칸·출입구에서 시작/끝
+      const onF = ins.st === 'in' || ins.st === 'lookTell' || ins.st === 'look' || ins.st === 'out' || ins.vis;
       const dw = this.worldOf(ins.x, ins.y), df = facing4(ins.facing);
       this.dirSp.setVisible(onF).setPosition(dw.x, dw.y).setDepth(dw.y);
-      if (onF) this.anim(this.dirSp, ins.st === 'in' || ins.st === 'out' ? `${this.dirKey}/walk_${df}` : `${this.dirKey}/idle_${df}`, `${this.dirKey}/idle_${df}`);
-      if (ins.st === 'tell') { const d = this.worldOf(ins.door.x + 0.5, ins.door.y + 0.5); arrow(d.x, d.y, color('point')); }
+      if (onF) this.anim(this.dirSp, ins.moving || ins.st === 'in' || ins.st === 'out' ? `${this.dirKey}/walk_${df}` : `${this.dirKey}/idle_${df}`, `${this.dirKey}/idle_${df}`);
+      // 전조 화살표 = 본부장이 오는 쪽(화면 밖이면 그 방향 끝, 이미 보이면 화살표 없음)
+      if (ins.st === 'tell') { const at = ins.vis ? ins : { x: ins.door.x + 0.5, y: ins.door.y + 0.5 }; if (!sim.camera.isOnScreen(at.y, at.x)) { const d = this.worldOf(at.x, at.y); arrow(d.x, d.y, color('point')); } }
       if (ins.cone && ins.on) {
         const o = overlay(ins.gauge > 0 ? 'cone_alert' : 'cone_boss');
         const poly = conePolygon(sim.map, ins, ins.facing, I.cone, CONE_RAYS).map((q) => new Phaser.Math.Vector2(this.offsetX + q.x * TILE, q.y * TILE));
@@ -520,6 +527,7 @@ export class CrackdownScene extends Phaser.Scene {
     });
     sim.members.forEach((m, i) => { if (this.views[i]!.ret && m.state === 'back' && m.backReason === 'act' && !m.onScreen) { const w = this.worldOf(m.x, m.y); arrow(w.x, w.y, color('cool')); } });
     for (let k = ai; k < this.arrows.length; k++) this.arrows[k]!.setVisible(false);
+    this.unstackBubbles();
     // HUD
     const str = getStrings();
     const g = this.hudG;
@@ -559,6 +567,51 @@ export class CrackdownScene extends Phaser.Scene {
       actionPressed: this.actPressed > 0, pulseAction: false, pulsePad: false, handRelease: false,
       padText: '', actionLabel: talk && str.has(nk) ? str.t(nk) : str.has(cg.buttonKey) ? str.t(cg.buttonKey) : '',
     });
+  }
+
+  /** T-409(BUG-092): 보이는 말풍선끼리 겹치면 나중에 뜬 것을 가장 가까운 빈 자리(다른 말풍선 바로 위·아래)로 비켜 놓음. 매 프레임 머리 기준 자리에서 다시 계산(누적 없음) */
+  private unstackBubbles(): void {
+    const all: Bub[] = [...this.views, { bubble: this.pBubble, bubbleBg: this.pBubbleBg }, ...(this.dBub ? [this.dBub] : [])];
+    const list = all.filter((b) => b.bubble.visible && b.bubbleBg.visible).sort((a, b) => (this.sayAt.get(a.bubble) ?? 0) - (this.sayAt.get(b.bubble) ?? 0));
+    const top = this.cameras.main.scrollY + topSafePx() + 2;
+    const placed: { x: number; y: number; w: number; h: number }[] = [];
+    const hit = (r: { x: number; y: number; w: number; h: number }) => placed.find((o) => r.x < o.x + o.w && o.x < r.x + r.w && r.y < o.y + o.h && o.y < r.y + r.h);
+    for (const b of list) {
+      const g = b.bubbleBg, r = { x: g.x, y: g.y, w: g.width, h: g.height };
+      if (hit(r)) {
+        // 후보 = 이미 놓인 말풍선 바로 위·아래. 겹치지 않고 화면 위 경계 아래인 것 중 원래 자리와 가장 가까운 곳
+        let best: number | null = null;
+        for (const o of placed) for (const y of [o.y - 1 - r.h, o.y + o.h + 1]) {
+          if (y < top || hit({ ...r, y })) continue;
+          if (best === null || Math.abs(y - r.y) < Math.abs(best - r.y)) best = y;
+        }
+        if (best !== null) { const dy = best - r.y; r.y = best; b.bubble.y += dy; g.y += dy; }
+      }
+      placed.push(r);
+    }
+  }
+
+  /** T-409(BUG-093): 배너 한 줄이 폭을 넘으면 '·' > ',' > 공백 순으로, 두 줄이 다 들어가는 가장 고른 자리에서 나눔(이름 중간 끊김 방지) */
+  private balanceLines(lines: readonly string[], maxW: number): string[] {
+    const m = addPixelText(this, -1000, -1000, '', { role: 'body' }).setVisible(false);
+    const w = (x: string) => { setPixelText(m, x); return textBox(m).w; };
+    const out: string[] = [];
+    for (const ln of lines) {
+      if (w(ln) <= maxW) { out.push(ln); continue; }
+      let best: [string, string] | null = null, bestScore = Infinity;
+      for (let i = 1; i < ln.length - 1; i++) {
+        if (ln[i] !== ' ') continue;
+        let a = ln.slice(0, i), b = ln.slice(i + 1), rank = 2;
+        if (b.startsWith('· ')) { b = b.slice(2); rank = 0; } else if (a.endsWith(' ·')) { a = a.slice(0, -2); rank = 0; } else if (a.endsWith(',')) rank = 1;
+        const wa = w(a), wb = w(b);
+        if (wa > maxW || wb > maxW) continue;
+        const score = rank * 1000 + Math.abs(wa - wb);
+        if (score < bestScore) { bestScore = score; best = [a, b]; }
+      }
+      if (best) out.push(...best); else out.push(ln);
+    }
+    m.destroy();
+    return out;
   }
 
   /** 머리 위 말풍선. 화면에 있는 인물인데 위 자리가 HUD·세이프 에어리어에 가리면 발 아래로(BUG-077, 표시 전용) */
