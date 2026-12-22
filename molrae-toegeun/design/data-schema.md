@@ -1634,7 +1634,7 @@ powerSave: { enabled; fromDay; startClock: 'HH:MM'; fadeSec; dimAlpha; zonesByRa
 ```ts
 interface CraftTable {
   schemaVersion: 2; enabled: false; featureFlag: 'craft';
-  fromDay: 7; offDays: [6]; offModes: ['crackdown'];        // 검사기: crackdown 필수
+  fromDay: 7; offDays: [6, 40]; offModes: ['crackdown'];    // 검사기: crackdown 필수. T-397: 40일 추가
   bag: 4;                                                     // 검사기: 모든 키트 MIS < bag
   seed: 'day-{day}-craft#a{k}'; cycle: 12;                   // k = 그 일차 도전 횟수 mod cycle, 검사기 {day}·{k}, 1~20
   tut: { day: 5; kit: [matId, matId]; pathIdx: [2, 8] };      // 자리→첫 미션 최단 경로 칸 번호(1부터). T-384: 콘 금지 제외, noTiles만. T-387: 모든 최단 경로 공통 칸
@@ -1671,6 +1671,10 @@ interface CraftTable {
   - 그날을 포함하는 **첫 항목 1개만** 적용, 나머지 숫자는 덮어씀. `_`로 시작하는 키는 주석.
   - 검사기: 배열·객체, `days` 정수 2개(from ≤ to), 허용 필드 외 금지, 정수 범위(minFromSeat 0~12, minGap·pairGap 2~12, deskGap 0~6, tries 1~256), cls 0~6, 문자열 배열, **구간 겹침 금지**(첫 일치만 쓰므로 뒤 항목이 조용히 무시되는 것 방지), **병합 결과**도 place 필수 조건(noCone seated_look·stop_look, noTiles restroom·seat·mission_use·gate, minGap ≥ 2·pairGap ≥ minGap).
   - 현재 값: `[{ days: [7, 15], deskGap: 3 }]` — 사원 구간 상사 책상 둘레 금지 2 → 3칸. 근거: 30시드 스윕에서 7일 '길 위만' ★3 +25.6 → -1.1, 14일 +18.9 → +10.0, 7~15일 구간 ★3 +7.9 → +2.5(기준 ≤ +6).
+- T-397(D-255) **값만 변경**(키·형식·검사기 변경 없음, schemaVersion 2 유지):
+  - `placeByDay`에 4항목 추가: `{days:[22,23], cls:{B:[0,1]}}`, `{days:[25,25], cls:{B:[0,1]}}`, `{days:[46,46], cls:{A:[6,6], B:[6,6]}}`, `{days:[52,52], cls:{B:[0,1]}}`. 구간 겹침 없음. 우회는 격자 특성상 짝수라 [0,1] = 0칸.
+  - `offDays` [6] → [6, 40].
+  - 근거·측정: `design/item-craft-spec.md` §4-3c. 개발 코드 변경 없음(T-388 `placeOf`·`craftDayOf`가 그대로 읽음).
 
 ## 35. fun.json `expr` 표정 표시 시간 (T-379, REQ-048·D-244, schemaVersion 2 유지, 2026-12-22)
 
