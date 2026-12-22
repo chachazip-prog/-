@@ -231,6 +231,8 @@ export class PatrolNpc {
   ended = false;
   /** 외부(DaySim)에서 시선을 끔(통화·회의·얼음 등). true면 콘 없음 */
   suppressed = false;
+  /** BUG-087(T-395): 걷기 중 뒤돌아보기·목적지 도착 둘러보기·연속 보기·강제 돌아보기(forceLook) 새로 시작 안 함(퇴근 전 복귀가 급한 팀장 순회, daySim이 켬) */
+  noGlance = false;
   /** 마지막 말걸기 전조가 취소된 이유(표시용) */
   lastTalkCancel: 'disguised' | 'escaped' | 'missed' | 'door' | null = null;
   /** 현재 대기 중인 웨이포인트의 stopId (hold·도착 판정용) */
@@ -431,7 +433,7 @@ export class PatrolNpc {
       return;
     }
     const chance = wp.lookChance ?? this.def.lookChance;
-    if (waitSec > 0 && rng.chance(chance)) {
+    if (waitSec > 0 && !this.noGlance && rng.chance(chance)) {
       this.startLook(DIR_ANGLE[this.pickDir(wp, rng)], 'wait', rng, wp.lookTellSec !== undefined ? { tellSec: wp.lookTellSec } : {}, true);
     } else if (waitSec > 0) {
       this.setMode('wait');
@@ -527,6 +529,7 @@ export class PatrolNpc {
    * 걷기·대기·정지 상태에서만 받는다. 성공 여부 반환
    */
   forceLook(angle: number, rng: Rng, opts: { tellSec: number; lookSec: number; coneRange?: number; gazeScale?: number }): boolean {
+    if (this.noGlance) return false; // BUG-087(T-395): 퇴근 전 복귀가 급한 순회 중엔 강제 돌아보기(소음·고자질 등)도 새로 시작 안 함
     if (!(this.mode === 'walk' || this.mode === 'wait' || this.mode === 'done' || this.mode === 'hold')) return false;
     const resume: Resume = this.mode === 'walk' ? 'walk' : this.mode === 'wait' && this.waitLeft > 0 ? 'wait' : 'next';
     const lo: LookOpts = { tellSec: opts.tellSec, lookSec: opts.lookSec, noFake: true };
@@ -753,6 +756,7 @@ export class PatrolNpc {
         if (this.timer <= 0) {
           if (this.returnFacing !== null) this.facing = this.returnFacing;
           this.returnFacing = null;
+          if (this.pendingSecond && this.noGlance) this.pendingSecond = null; // BUG-087: 급하면 연속 보기 생략
           if (this.pendingSecond) {
             const o = this.pendingSecond;
             this.pendingSecond = null;
@@ -860,7 +864,7 @@ export class PatrolNpc {
       if (this.nodeIndex >= seg.length) {
         this.arrive((this.wpIndex + 1) % this.segments.length, rng, ctx);
         if (this.mode !== 'walk') return;
-      } else if (this.def.glanceBackChancePerTile > 0 && rng.chance(this.def.glanceBackChancePerTile)) {
+      } else if (!this.noGlance && this.def.glanceBackChancePerTile > 0 && rng.chance(this.def.glanceBackChancePerTile)) {
         this.startLook(this.facing + Math.PI, 'walk', rng, {}, true);
         return;
       }

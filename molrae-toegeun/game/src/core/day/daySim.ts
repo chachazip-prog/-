@@ -13,7 +13,7 @@
  *  - tapWorld·tapMission: 옛 API 호환(화면 톡·칩 톡으로 연결, 이동하지 않음)
  */
 import { FloorSim, type SimEvent } from '../floorSim';
-import { tileOf, zoneAt, type Tile } from '../grid';
+import { tileCenter, tileOf, zoneAt, type Tile } from '../grid';
 import { DIR_ANGLE, canSee, type Dir } from '../vision';
 import { DIR_VEC } from '../player';
 import { Follower } from './follower';
@@ -273,7 +273,7 @@ const TUTORIAL_ON: Readonly<Record<string, string>> = {
 /** 공범 망보기 헛기침 대상(상사) */
 const BOSS_ROLE = 'boss';
 
-interface TourState { next: number; npc: PatrolNpc | null; index: number; route: BossTourDef['routes'][number]; endTellShown: Set<number>; cutShort?: boolean }
+interface TourState { next: number; npc: PatrolNpc | null; index: number; route: BossTourDef['routes'][number]; endTellShown: Set<number>; cutShort?: boolean; hurry?: boolean }
 
 export class DaySim {
   readonly content: DayContent;
@@ -1637,6 +1637,8 @@ export class DaySim {
   }
 
   private talkAllowed(npc: PatrolNpc): boolean {
+    // BUG-087(T-395): 퇴근 전 복귀가 급한 순회 중 상사는 새 말걸기 없음
+    for (const st of this.tours.values()) if (st.npc === npc && st.hurry) return false;
     const actor = npc.def.actorId ? this.content.actors[npc.def.actorId] : undefined;
     const intId = actor?.talkEnabledBy;
     if (!intId) return false;
@@ -3745,32 +3747,78 @@ export class DaySim {
     return n;
   }
 
-  /** 퇴근 mustBeSeatedBeforeLeaveSec 전 복귀(leadRoaming.schedule.rule): 목적지 대기 중 남은 시간이 부족하면 체류를 끊고 바로 자리로 */
+  /** 지금 칸에서 자리로 곧장 돌아갈 때 걸리는 시간 = 복귀 전조 + 걷기 + 모퉁이 전조(조건부지만 상한으로 모두 셈) + 앉기 */
+  private tourReturnSec(def: BossTourDef, npc: PatrolNpc, here: { x: number; y: number }, seat: { x: number; y: number }, withTell: boolean): number {
+    // BUG-087: findPath는 출발 칸을 빼고 돌려준다 → 걸음 수 = path.length(옛 계산은 1칸 적게 셌음), 모퉁이도 출발 칸부터 셈
+    const found = findPath(this.floor.map, here, seat);
+    const path = found ? [here, ...found] : null;
+    let corners = 0;
+    if (path) for (let i = 2; i < path.length; i++) if (path[i]!.x - path[i - 1]!.x !== path[i - 1]!.x - path[i - 2]!.x || path[i]!.y - path[i - 1]!.y !== path[i - 1]!.y - path[i - 2]!.y) corners++;
+    // (4 + 2×모퉁이)스텝 = 고정 스텝 오차(전조 끝마다 1스텝 look, 앉기 끝 → 앉은 순찰 교체 다음 스텝 등)
+    return (4 + 2 * corners) * this.content.floor.rules.fixedStepSec + (withTell ? def.returnTellSec ?? 0 : 0) + (found ? found.length : 0) / Math.max(0.1, npc.def.speedTilesPerSec) + corners * (npc.def.turnTellSec ?? npc.def.tellSec) + (def.sitSec ?? 0);
+  }
+
+  /**
+   * BUG-087(T-395): 끊을 수 없는 지연(뒤돌아보기·말걸기) 1회의 최대 길이(데이터 범위 상한).
+   * 퇴근 전 복귀 여유가 이보다 적으면 새 지연을 시작하지 않는다
+   */
+  private tourDelayMaxSec(npc: PatrolNpc): number {
+    const d = npc.def;
+    const tell = Math.max(d.stopLookTellSec ?? 0, d.tellSecRange?.[1] ?? d.tellSec, d.turnTellSec ?? 0);
+    const look = d.lookSecRange?.[1] ?? d.lookSec;
+    const dl = d.doubleLook;
+    const glance = tell + look + (dl ? (dl.gapSec ?? 0) + (dl.secondTellSec ?? tell) + (dl.secondLookSecRange?.[1] ?? look) : 0) + (d.returnSec ?? 0);
+    const t = d.talk;
+    const talk = t ? Math.max(t.tellSec ?? t.warnSec ?? 0, d.tellSec) + t.durationSec : 0;
+    return Math.max(glance, talk);
+  }
+
+  /**
+   * 퇴근 mustBeSeatedBeforeLeaveSec 전 복귀(leadRoaming.schedule.rule): 목적지 대기 중 남은 시간이 부족하면 체류를 끊고 바로 자리로.
+   * BUG-087(T-395): 걷기 지연(뒤돌아보기·말걸기)으로 계획보다 늦어진 경우도 보장 —
+   *  ① 남은 시간 ≤ 복귀 + 4초 + 지연 1회 최대면 '급함': 새 뒤돌아보기·말걸기 없음(이미 시작한 것은 끝까지)
+   *  ② 가는 길(목적지 도착 전) 걷는 중 칸 중심에서 남은 시간 ≤ 복귀 + 4초 + 2칸이면 그 자리에서 복귀 전조 뒤 돌아감
+   *  ③ 끊고 돌아가는 순찰은 뒤돌아보기 없음
+   */
   private tourReturnEarly(def: BossTourDef, st: TourState): void {
     const npc = st.npc!;
     const must = def.mustBeSeatedBeforeLeaveSec;
-    if (must === undefined || st.cutShort || this.phase !== 'day' || npc.mode !== 'wait' || npc.stopId === 'stop_tour_stand') return;
-    // T-164: 이미 자리에 돌아와 앉는 중(stop_tour_sit)이거나, 목적지 칸이 아닌 곳의 멈춤(걷는 중 말걸기 뒤 대기 등)에서는 끊지 않음
-    if (npc.stopId === 'stop_tour_sit' || npc.waypointIndex >= npc.def.waypoints.length - 1) return;
+    if (must === undefined || this.phase !== 'day') return;
     const left = this.content.dayPhaseSec - this.dayTime;
     if (left > must + 25) return;
     const seatWp = npc.def.waypoints[npc.def.waypoints.length - 1]!;
     const here = tileOf(npc);
-    const cwp = npc.def.waypoints[npc.waypointIndex];
-    if (!cwp || cwp.x !== here.x || cwp.y !== here.y) return;
-    const path = findPath(this.floor.map, here, { x: seatWp.x, y: seatWp.y });
+    const nw = npc.def.waypoints.length;
+    const lastLeg = npc.stopId === 'stop_tour_sit' || npc.waypointIndex >= nw - 1;
+    // 마지막 목적지를 떠나 자리로 가는 중(복귀 전조·걷기): 끊지 않고, 복귀 전조도 다시 셈하지 않음
+    const homeward = lastLeg || (npc.waypointIndex >= nw - 2 && npc.mode !== 'wait');
+    if (!st.hurry && left <= must + this.tourReturnSec(def, npc, here, seatWp, !homeward && !st.cutShort) + this.tourDelayMaxSec(npc)) {
+      st.hurry = true;
+      npc.noGlance = true;
+    }
+    if (st.cutShort || lastLeg) return;
+    if (st.hurry && npc.mode === 'walk' && homeward) return;
     const rt = def.returnTellSec ?? 0;
-    // 복귀 = 복귀 전조 + 걷기 + 모퉁이 전조(조건부지만 상한으로 모두 셈) + 앉기
-    let corners = 0;
-    if (path) for (let i = 2; i < path.length; i++) if (path[i]!.x - path[i - 1]!.x !== path[i - 1]!.x - path[i - 2]!.x || path[i]!.y - path[i - 1]!.y !== path[i - 1]!.y - path[i - 2]!.y) corners++;
-    const ret = rt + (path ? path.length - 1 : 0) / Math.max(0.1, npc.def.speedTilesPerSec) + corners * (npc.def.turnTellSec ?? npc.def.tellSec) + (def.sitSec ?? 0);
-    if (left > must + ret) return;
+    const cwp = npc.def.waypoints[npc.waypointIndex];
+    let cut = false;
+    if (npc.mode === 'wait' && npc.stopId !== 'stop_tour_stand') {
+      // T-164: 목적지 칸이 아닌 곳의 멈춤(걷는 중 말걸기 뒤 대기 등)에서는 끊지 않음
+      if (!cwp || cwp.x !== here.x || cwp.y !== here.y) return;
+      cut = left <= must + this.tourReturnSec(def, npc, here, seatWp, true);
+    } else if (npc.mode === 'walk' && st.hurry && npc.waypointIndex + 1 < nw - 1) {
+      // ② 가는 길: 칸 중심(이번 스텝 이동량 이내)에서만 돌아섬
+      const c = tileCenter(here);
+      const eps = npc.def.speedTilesPerSec * this.content.floor.rules.fixedStepSec + 1e-6;
+      if (Math.abs(npc.x - c.x) > eps || Math.abs(npc.y - c.y) > eps) return;
+      cut = left <= must + this.tourReturnSec(def, npc, here, seatWp, true) + 2 / Math.max(0.1, npc.def.speedTilesPerSec); // 한 칸 더 가면 그 칸에서 돌아오는 길도 한 칸 늘어남
+    }
+    if (!cut) return;
     // BUG-018: 바로 걷지 않고 복귀 전조(몸 돌림, 시선 없음) 뒤 출발
     const back: NpcDef = {
-      ...npc.def, id: `${npc.def.id}_back`,
+      ...npc.def, id: `${npc.def.id}_back`, glanceBackChancePerTile: 0,
       waypoints: [{ x: here.x, y: here.y, waitSec: 0, lookChance: 0, ...(rt > 0 ? { departTellSec: rt, stopId: 'stop_tour_return' } : {}) }, seatWp],
     };
-    try { st.npc = this.floor.replaceNpc(npc, back); st.cutShort = true; st.route = []; } catch { /* 경로 없음: 그대로 */ }
+    try { st.npc = this.floor.replaceNpc(npc, back); st.npc.noGlance = true; st.cutShort = true; st.hurry = true; st.route = []; } catch { /* 경로 없음: 그대로 */ }
   }
 
   /** 미션 진행 기록 시작(T-145 MissionRunStats) */
@@ -3909,6 +3957,7 @@ export class DaySim {
       st.route = route;
       st.endTellShown = new Set();
       st.cutShort = false;
+      st.hurry = false;
       st.next++;
       st.index++;
       const first = route[0]!;
