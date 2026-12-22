@@ -99,8 +99,10 @@ export interface CraftWatcher {
 export interface CraftPlaceInput {
   readonly map: GridMap;
   readonly seat: Tile;
-  /** 핵심 경로 끝점(각 미션 사용 칸, 게이트). 자리↔끝점 */
+  /** 핵심 경로 끝점 = 자리가 아닌 각 미션 시작 칸(T-385: 게이트·엘리베이터 경로 제외). 자리→끝점 */
   readonly ends: readonly Tile[];
+  /** 미션 끝점이 하나도 없을 때만 쓰는 예비 끝점(게이트). 정상 일차에서는 쓰지 않음 */
+  readonly spareEnds?: readonly Tile[];
   /** 통행 불가(다른 사람 의자) */
   readonly blocked: BlockedFn;
   /** 금지 칸(noTiles 반영 결과, 1 = 금지) */
@@ -114,8 +116,8 @@ export interface CraftPlaced { readonly id: string; readonly x: number; readonly
 export interface CraftPlacement {
   readonly mats: CraftPlaced[];
   readonly fallbacks: { id: string; want: CraftCls | 'T'; got: string }[];
-  /** QA·디버그: 금지 칸·우회 칸수(-1 = 도달 불가). JSON 비교에서 빠지게 열거 불가 */
-  readonly debug?: { readonly forbid: Uint8Array; readonly det: Int32Array };
+  /** QA·디버그: 금지 칸·우회 칸수(-1 = 도달 불가)·재료별 후보 층(refs)·자리 거리 상한(reach). JSON 비교에서 빠지게 열거 불가 */
+  readonly debug?: { readonly forbid: Uint8Array; readonly det: Int32Array; readonly refs?: readonly CraftRef[]; readonly reach?: number };
 }
 
 /** 금지 칸 전체(타일 + 감시 콘 + 감시자 둘레). 1 = 금지 */
@@ -143,6 +145,23 @@ export function craftForbidden(def: CraftDayDef, inp: CraftPlaceInput): Uint8Arr
   }
   return out;
 }
+
+/**
+ * T-385(BUG-083) 자리 기준 걷기 거리 상한 여유: 후보 칸은 d(자리, 칸) ≤ (그날 미션 시작 칸 중 가장 먼 걷기 거리) + 이 값.
+ * 우회 B 상한(4칸)과 같게 둠. 미션 경로 기준 우회만 쓰면 자동으로 지켜지는 안전장치
+ */
+export const CRAFT_SEAT_REACH_PAD = 4;
+/**
+ * 재료 하나를 놓을 후보 층(순서대로, 앞 층이 비거나 간격 조건으로 못 고르면 다음 층). 등급은 그대로라 폴백으로 치지 않음.
+ * - mission: 자리→미션 경로 기준 우회 + 상한(최원 미션 + 4)
+ * - gate: 미션 경로로는 등급이 안 맞고 게이트 경로까지 넣으면 맞는 칸, 같은 상한
+ * - gate+8: 같은 조건, 상한 여유 8칸
+ * - gate_nocap: 상한 없음(T-376 동작). 폴백 0을 지키기 위한 마지막 안전장치
+ */
+export type CraftRef = 'mission' | 'gate' | 'gate+8' | 'gate_nocap';
+const CRAFT_LAYERS: readonly (readonly [CraftRef, number, boolean])[] = [
+  ['mission', CRAFT_SEAT_REACH_PAD, false], ['gate', CRAFT_SEAT_REACH_PAD, true], ['gate+8', 8, true], ['gate_nocap', Infinity, true],
+];
 
 const man = (a: Tile, b: Tile) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 
@@ -184,48 +203,70 @@ export function placeCraft(def: CraftDayDef, inp: CraftPlaceInput, seed: string)
     return withDebug({ mats, fallbacks }, inp.forbidTiles, new Int32Array(N).fill(-1));
   }
 
-  // 우회 칸수 det(t) = min over 끝점 e: d(seat,t) + d(t,e) − d(seat,e)
-  const det = new Int32Array(N).fill(-1);
-  const ends = inp.ends.map((e) => ({ f: distanceField(map, e, inp.blocked), d: fromSeat[e.y * W + e.x]! })).filter((e) => e.d >= 0);
-  for (let i = 0; i < N; i++) {
-    const ds = fromSeat[i]!;
-    if (ds < 0 || !map.walkable[i]) continue;
-    let best = Infinity;
-    for (const e of ends) { const de = e.f[i]!; if (de >= 0) best = Math.min(best, ds + de - e.d); }
-    if (best !== Infinity) det[i] = best;
-  }
-  const cand: Record<CraftCls, Tile[]> = { A: [], B: [] };
+  // T-385(BUG-083): 우회 기준 = 자리→각 미션 시작 칸 최단 경로(게이트·엘리베이터 경로 제외, 자리 미션은 경로가 없어 뺌).
+  // 재료마다 CRAFT_LAYERS 순서로 후보 층을 넓힘(미션 경로 → 게이트 경로 추가·상한 유지 → 상한 완화). 자리 미션만 있는 날은 게이트 경로가 기준
+  const endsOf = (ts: readonly Tile[]) => ts.map((e) => ({ f: distanceField(map, e, inp.blocked), d: fromSeat[e.y * W + e.x]! })).filter((e) => e.d > 0);
+  const missionEnds = endsOf(inp.ends);
+  const spareEnds = endsOf(inp.spareEnds ?? []);
+  const base = missionEnds.length > 0 ? missionEnds : spareEnds;
+  const far = base.reduce((m, e) => Math.max(m, e.d), 0);
+  const detOf = (ends: readonly { f: Int32Array; d: number }[]) => {
+    const out = new Int32Array(N).fill(-1);
+    for (let i = 0; i < N; i++) {
+      const ds = fromSeat[i]!;
+      if (ds < 0 || !map.walkable[i]) continue;
+      let best = Infinity;
+      for (const e of ends) { const de = e.f[i]!; if (de >= 0) best = Math.min(best, ds + de - e.d); }
+      if (best !== Infinity) out[i] = best;
+    }
+    return out;
+  };
+  const detM = detOf(base);
+  const detG = missionEnds.length > 0 && spareEnds.length > 0 ? detOf([...missionEnds, ...spareEnds]) : detM;
+  const inCls = (d: number, cls: CraftCls) => d >= 0 && (cls === 'A' ? d >= def.place.clsA[0] && d <= def.place.clsA[1] : d >= def.place.clsB[0] && d <= def.place.clsB[1]);
+  // 층별·등급별 후보((y, x) 정렬). 한 칸은 처음 들어가는 층에만
+  const layers = CRAFT_LAYERS.map(([ref, pad, gate]) => ({ ref, gate, reach: far + pad, pool: { A: [] as Tile[], B: [] as Tile[] } }));
   for (let y = 0; y < map.height; y++) for (let x = 0; x < W; x++) {
     const i = y * W + x;
-    if (forbid[i] || det[i]! < 0 || fromSeat[i]! < def.place.minFromSeat || !isWalkable(map, x, y) || inp.blocked(x, y)) continue;
-    const d = det[i]!;
-    if (d >= def.place.clsA[0] && d <= def.place.clsA[1]) cand.A.push({ x, y });
-    else if (d >= def.place.clsB[0] && d <= def.place.clsB[1]) cand.B.push({ x, y });
+    if (forbid[i] || fromSeat[i]! < def.place.minFromSeat || !isWalkable(map, x, y) || inp.blocked(x, y)) continue;
+    for (const cls of ['A', 'B'] as const) {
+      const L = layers.find((l) => fromSeat[i]! <= l.reach && inCls(l.gate ? detG[i]! : detM[i]!, cls));
+      if (!L) continue;
+      L.pool[cls].push({ x, y });
+    }
   }
   const rng = createRng(`craft:${seed}`);
-  const pool: Record<CraftCls, Tile[]> = { A: cand.A.slice(), B: cand.B.slice() };
   const mats: CraftPlaced[] = [];
+  const refs: CraftRef[] = [];
   const partner = (a: string, b: string) => def.recipes.some((r) => (r.in[0] === a && r.in[1] === b) || (r.in[0] === b && r.in[1] === a));
   const fits = (id: string, t: Tile) => mats.every((m) => man(m, t) >= (partner(m.id, id) ? Math.max(def.place.pairGap, def.place.minGap) : def.place.minGap));
-  const take = (cls: CraftCls, id: string): Tile | null => {
-    const p = pool[cls];
-    for (let n = 0; n < def.place.tries && p.length > 0; n++) {
-      const k = rng.int(0, p.length - 1);
-      const t = p.splice(k, 1)[0]!;
-      if (fits(id, t)) return t;
+  const take = (cls: CraftCls, id: string): { t: Tile; L: (typeof layers)[number] } | null => {
+    for (const L of layers) {
+      const p = L.pool[cls];
+      for (let n = 0; n < def.place.tries && p.length > 0; n++) {
+        const k = rng.int(0, p.length - 1);
+        const t = p.splice(k, 1)[0]!;
+        if (fits(id, t)) return { t, L };
+      }
     }
     return null;
   };
   def.kit.forEach((id, k) => {
     const want = def.slots[k] ?? 'A';
-    let t = take(want, id);
+    let r = take(want, id);
     let got: CraftCls = want;
-    if (!t && def.place.fallback === 'other_cls') { got = want === 'A' ? 'B' : 'A'; t = take(got, id); }
-    if (!t) { fallbacks.push({ id, want, got: 'none' }); return; }
+    if (!r && def.place.fallback === 'other_cls') { got = want === 'A' ? 'B' : 'A'; r = take(got, id); }
+    if (!r) { fallbacks.push({ id, want, got: 'none' }); return; }
     if (got !== want) fallbacks.push({ id, want, got });
-    mats.push({ id, x: t.x, y: t.y, cls: got, det: det[t.y * W + t.x]! });
+    const i = r.t.y * W + r.t.x;
+    refs.push(missionEnds.length === 0 ? 'gate' : r.L.ref);
+    mats.push({ id, x: r.t.x, y: r.t.y, cls: got, det: r.L.gate ? detG[i]! : detM[i]! });
   });
-  return withDebug({ mats, fallbacks }, forbid, det);
+  // debug.det = 미션 경로 기준 우회 칸수(자리 미션만 있는 날은 게이트 경로 기준)
+  const out = withDebug({ mats, fallbacks }, forbid, detM);
+  Object.defineProperty(out.debug!, 'refs', { value: refs, enumerable: false });
+  Object.defineProperty(out.debug!, 'reach', { value: far + CRAFT_SEAT_REACH_PAD, enumerable: false });
+  return out;
 }
 
 function nearestAllowed(map: GridMap, from: Tile, ok: (x: number, y: number) => boolean): Tile | null {

@@ -455,7 +455,7 @@ export class GameScene extends Phaser.Scene {
     this.v4x = new GameV4(this, this.sim, this.day, this.v4data);
     this.hud = new Hud(this, this.sim, str, this.deck.layout, this.v4x.hudOptions());
     this.craftFx?.destroy();
-    this.craftFx = this.sim.craft ? new CraftFx(this, this.sim, this.deck.layout, () => this.offsetX, (t, sec) => this.showToast(t, sec)) : null;
+    this.craftFx = this.sim.craft ? new CraftFx(this, this.sim, this.deck.layout, () => this.offsetX, (t, sec) => this.showToast(t, sec), () => this.hud.bottomPanelsTop()) : null;
     this.bannerBg = this.add.rectangle(0, 0, 1, 1, 0xffffff, 0.94).setScrollFactor(0).setDepth(11000).setStrokeStyle(1, color('dark'));
     this.banner = addPixelText(this, 0, 0, '', { role: 'body', color: color('outline'), align: 'center', lineSpacing: 3 }).setScrollFactor(0).setDepth(11001);
     const weekday = str.t(`day.weekday.${content.weekday}`);
@@ -642,6 +642,8 @@ export class GameScene extends Phaser.Scene {
     }
     if (sim.phase === 'ended') return;
     const x = pointer.x, y = pointer.y, id = pointer.id;
+    // T-385(BUG-082) 고르기 띠 밖 탭(패드·행동 버튼 포함)은 띠를 먼저 닫고, 그 탭은 아래에서 평소대로 처리
+    this.craftFx?.dismissBandOutside(x, y);
     // ① 방향 패드: 이 터치는 뗄 때까지 패드 입력(포인터 잡기, 멀티터치 패드 1 + 행동 1)
     if (this.padPtr === null && this.deck.hitPad(x, y)) {
       this.padPtr = id;

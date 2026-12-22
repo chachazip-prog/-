@@ -645,12 +645,13 @@ export class DaySim {
     for (const n of npcDefs) if (n.seated && !n.passable && n.waypoints[0]) occupied.add(n.waypoints[0].y * W + n.waypoints[0].x);
     occupied.delete(seat.y * W + seat.x);
     const blocked = (x: number, y: number) => occupied.has(y * W + x);
-    const ends = [...this.missions.map((m) => this.missionStartTile(m)), c.leave.gate.spot];
+    // T-385(BUG-083): 우회 기준 = 자리→각 미션 시작 칸 경로만(게이트·엘리베이터 경로 제외). 게이트는 미션 끝점이 없을 때의 예비
     const same = (a: Tile, b: Tile) => a.x === b.x && a.y === b.y;
+    const ends = this.missions.map((m) => this.missionStartTile(m)).filter((t) => !same(t, seat));
     const first = this.missions.find((m) => !same(this.missionStartTile(m), seat));
     const k = Math.max(0, Math.floor(opts.craftK ?? 0));
     const seed = craftSeed(def, k, opts.craftRaceSeed);
-    const placement = placeCraft(def, { map, seat, ends, blocked, forbidTiles: forbid, watchers, tutGoal: first ? this.missionStartTile(first) : null }, seed);
+    const placement = placeCraft(def, { map, seat, ends, spareEnds: [c.leave.gate.spot], blocked, forbidTiles: forbid, watchers, tutGoal: first ? this.missionStartTile(first) : null }, seed);
     this.craft = new CraftRun(def, placement, seed, k, {
       now: () => this.time,
       addWork: (v) => { this.work = Math.min(this.content.work.max, this.work + v); },

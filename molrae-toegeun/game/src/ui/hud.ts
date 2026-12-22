@@ -337,6 +337,25 @@ export class Hud {
     this.drawBorder(t, stage, dt);
   }
 
+  /** 하단 진행 패널(미션 행동·가방 챙기기·게이트)이 보이는 상태인지(drawPanel의 show와 같은 조건) */
+  private panelShown(): boolean {
+    const sim = this.sim;
+    if (sim.phase === 'ended') return false;
+    if (sim.activityView()) return true;
+    return sim.phase === 'leave' && (sim.leaveStage === 'pack' || sim.leaveStage === 'gate');
+  }
+
+  /**
+   * T-385(BUG-081) 지금 보이는 하단 패널(진행 패널·공범 제안)의 윗변 y. 없으면 null.
+   * 현재 sim 상태로 계산하므로 그리기 순서와 무관(가방 HUD가 이 값 위로 피함)
+   */
+  bottomPanelsTop(): number | null {
+    // 공범 제안만 보일 때는 가방(조작대 바로 위)과 높이가 달라 겹치지 않음. 진행 패널과 함께면 제안까지 피함
+    if (!this.panelShown()) return null;
+    const top = LOGICAL_HEIGHT - deckBottomPx() - 22;
+    return this.sim.offer && this.sim.phase === 'day' ? top - 26 : top;
+  }
+
   /** 미션 행동·가방·게이트 진행 패널(하단 칩 바로 위) */
   private drawPanel(t: number): void {
     const sim = this.sim, g = this.g;

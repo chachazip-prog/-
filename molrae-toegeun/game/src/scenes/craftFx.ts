@@ -1,7 +1,8 @@
 /**
  * T-376(REQ-049) 주섬주섬 표시·입력(판정은 core/day/craft.ts). 켜진 판만 만들어짐(꺼진 판 = 없음 = 화면 불변).
  * - 바닥 재료: craft/<id> 12×12(중앙), 2초마다 fx_mat_glint 1회. 아트 키가 없으면 임시 사각형 + 첫 글자
- * - 가방 4칸 HUD: craft/ui/bag 66×18(칸 x = 2 + 16i, y = 2). 조작대 바로 위, 패드 쪽 끝(상단 HUD·하단 조작대와 겹침 없음)
+ * - 가방 4칸 HUD: craft/ui/bag 66×18(칸 x = 2 + 16i, y = 2). 조작대 바로 위, 패드 쪽 끝(상단 HUD·하단 조작대와 겹침 없음).
+ *   하단 진행 패널이 보이는 동안은 패널 위로 올림(T-385 BUG-081)
  * - 탭 1번 조합(일시정지 없음), 짝이 둘이면 '어느 걸 만들까?' 띠 2초(띠 밖 탭 = 띠 닫고 평소 처리)
  * - 완성 토스트(첫 완성만 설명 2줄, 한 줄 18자), 사용 대사, 지속 효과 남은 시간 막대·끝 2초 전 깜빡임
  */
@@ -51,22 +52,26 @@ export class CraftFx {
   private readonly floor = new Map<string, FloorView>();
   private readonly slots: SlotView[] = [];
   private readonly bagX: number;
-  private readonly bagY: number;
+  /** 가방 윗변 y. 기본 = 조작대 바로 위(baseY), 하단 진행 패널이 보이면 그 위로 올림(T-385 BUG-081) */
+  private bagY: number;
+  private readonly baseY: number;
+  private readonly bagBg: Img | Phaser.GameObjects.Rectangle;
   private readonly plus: Img | Phaser.GameObjects.Rectangle;
   private band: { slot: number; options: readonly string[]; left: number; objs: Phaser.GameObjects.GameObject[]; hits: { x: number; y: number; w: number; h: number; recipe: string }[] } | null = null;
   private made: { obj: Img | Phaser.GameObjects.Rectangle; left: number } | null = null;
   private t = 0;
 
-  constructor(private readonly scene: Phaser.Scene, private readonly sim: DaySim, deck: DeckLayout, private readonly offsetX: () => number, private readonly toast: (t: string, sec?: number) => void) {
+  constructor(private readonly scene: Phaser.Scene, private readonly sim: DaySim, deck: DeckLayout, private readonly offsetX: () => number, private readonly toast: (t: string, sec?: number) => void,
+    private readonly panelTop: () => number | null = () => null) {
     this.run = sim.craft!;
     this.view = craftViewOf(getDataTables());
     this.tex = scene.textures.exists(ATLAS_KEY) ? scene.textures.get(ATLAS_KEY) : null;
     // 조작대 윗변 바로 위, 패드 쪽(오른손 = 오른쪽 끝, 왼손 = 왼쪽 끝)
     this.bagX = deck.hand === 'right' ? LOGICAL_WIDTH - BAG_W - 2 : 2;
-    this.bagY = deck.top - BAG_H - 2;
+    this.bagY = this.baseY = deck.top - BAG_H - 2;
     const fixed = <T extends Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.ScrollFactor & Phaser.GameObjects.Components.Depth>(o: T, d = 0): T => { o.setScrollFactor(0); o.setDepth(DEPTH + d); return o; };
-    if (this.has('craft/ui/bag')) fixed(scene.add.image(this.bagX, this.bagY, ATLAS_KEY, 'craft/ui/bag').setOrigin(0, 0));
-    else fixed(scene.add.rectangle(this.bagX, this.bagY, BAG_W, BAG_H, 0xffffff, 0.92).setOrigin(0, 0).setStrokeStyle(1, color('dark')));
+    this.bagBg = this.has('craft/ui/bag') ? fixed(scene.add.image(this.bagX, this.bagY, ATLAS_KEY, 'craft/ui/bag').setOrigin(0, 0))
+      : fixed(scene.add.rectangle(this.bagX, this.bagY, BAG_W, BAG_H, 0xffffff, 0.92).setOrigin(0, 0).setStrokeStyle(1, color('dark')));
     for (let i = 0; i < this.run.def.bag; i++) {
       const sx = this.bagX + 2 + 16 * i, sy = this.bagY + 2;
       const frame = this.has('craft/ui/slot_empty') ? fixed(scene.add.image(sx, sy, ATLAS_KEY, 'craft/ui/slot_empty').setOrigin(0, 0), 1)
@@ -104,6 +109,7 @@ export class CraftFx {
   update(dt: number): void {
     this.t += dt;
     this.syncFloor();
+    this.placeBag();
     this.syncBag();
     if (this.band) { this.band.left -= dt; if (this.band.left <= 0) this.closeBand(); }
     if (this.made) { this.made.left -= dt; if (this.made.left <= 0) { this.made.obj.destroy(); this.made = null; } }
@@ -135,6 +141,23 @@ export class CraftFx {
       v.img?.destroy(); v.box?.destroy(); v.label?.destroy(); v.glint?.destroy();
       this.floor.delete(k);
     }
+  }
+
+  /**
+   * T-385(BUG-081) 하단 진행 패널('가방 챙기는 중'·미션 행동·게이트)이 보이는 동안 가방을 패널 윗변 2px 위로 올림(겹침 0).
+   * 패널이 사라지면 제자리. 위치가 바뀌면 칸 아이콘은 다시 만들고 띠는 닫음(띠 탭 영역이 옛 위치 기준)
+   */
+  private placeBag(): void {
+    const pt = this.panelTop();
+    const y = pt === null ? this.baseY : Math.min(this.baseY, pt - BAG_H - 2);
+    if (y === this.bagY) return;
+    const dy = y - this.bagY;
+    this.bagY = y;
+    this.bagBg.setY(y);
+    this.slots.forEach((sv) => { sv.frame.setY(y + 2); sv.sel.setY(y + 2); sv.key = '\u0000'; });
+    this.plus.setY(y - 5);
+    if (this.made) this.made.obj.setY(this.made.obj.y + dy);
+    this.closeBand();
   }
 
   private syncBag(): void {
@@ -179,6 +202,16 @@ export class CraftFx {
       sv.sel.setVisible(mk.has(i) && blink);
     });
     this.plus.setVisible(mk.size > 0);
+  }
+
+  /**
+   * T-385(BUG-082) 띠 밖 탭이면 띠만 닫음(그 탭은 호출한 쪽이 평소대로 처리). 패드·행동 버튼처럼 hit()보다 먼저
+   * 처리되는 입력도 사양 §2-3 '띠 밖 탭 = 띠 닫힘'을 지키도록 입력 맨 앞에서 부름
+   */
+  dismissBandOutside(x: number, y: number): void {
+    if (!this.band) return;
+    if (this.band.hits.some((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h)) return;
+    this.closeBand();
   }
 
   /** 가방·띠 탭. 처리했으면 true(HUD 탭 = 화면 탭·정지로 치지 않음). 띠 밖 탭은 띠만 닫고 false */
