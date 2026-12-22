@@ -519,6 +519,8 @@ export interface LtHost {
   turningThreat(): boolean;
   /** 호출에 쓸 수 없는 인물(회의·응대·말걸기·순시 대본 중) */
   unavailable(npc: PatrolNpc): boolean;
+  /** BUG-088(T-400): 이 인물을 sec 동안 붙잡아도(숨기 확인) 되는가(순회 퇴근 전 착석 규칙). 없으면 항상 됨 */
+  holdOk?(npc: PatrolNpc, sec: number): boolean;
   /** 이 인물의 말걸기가 INT-01(팀장 말걸기)인가 */
   int01Npc(npc: PatrolNpc): boolean;
   /** ③ 위장 정착(손 뗀 정지 + 안착) */
@@ -1380,7 +1382,14 @@ export class LocalTensionRuntime {
       for (const pk of sp.peeks) {
         const pt = findPath(f.map, from, pk);
         if (!pt || pt.length > c.maxPathTiles) continue;
-        if (!best || pt.length < best.path.length) best = { npc: n, path: pt };
+        if (best && pt.length >= best.path.length) continue;
+        // BUG-088(T-400): 붙잡는 시간 상한(전조 + 최소 여유 대기 + 왕복 걷기 + 들여다보기 전조 + 들여다보기·들킴 대화)이 순회 퇴근 전 착석을 깨면 이 사람은 제외
+        if (host.holdOk) {
+          const walk = (pt.length + 1) / (Math.max(0.5, n.def.speedTilesPerSec) * c.walkSpeedMul);
+          const hold = c.tellSec + Math.max(0, c.minEscapeSec - (c.tellSec + walk + c.peekTellSec)) + 2 * walk + c.peekTellSec + Math.max(c.peekSec, c.foundTalkSec, SHRUG_SEC);
+          if (!host.holdOk(n, hold)) continue;
+        }
+        best = { npc: n, path: pt };
       }
     }
     if (!best) { st.checkSkip.nochecker++; return; }

@@ -756,6 +756,7 @@ export class DaySim {
       turningThreat: () => f.npcs.some((n) => n.gazeMultiplier > 0 && f.isOnScreen(n) && f.threatOfNpc(n) === 'turning'),
       unavailable: (n) => n.suppressed || n.mode === 'talk' || n.mode === 'spawn' || (n.mode === 'tell' && n.tellKind === 'talk') || f.talkingNpc === n
         || (this.frozenAll && n !== this.ceoNpc),
+      holdOk: (n, sec) => this.tourHoldOk(n, sec) && !this.greetLateNpc(n),
       int01Npc: (n) => (n.def.actorId ? this.content.actors[n.def.actorId]?.talkEnabledBy : undefined) === 'INT-01',
       playerSettledStill: () => {
         const p = f.player;
@@ -3749,13 +3750,50 @@ export class DaySim {
 
   /** 지금 칸에서 자리로 곧장 돌아갈 때 걸리는 시간 = 복귀 전조 + 걷기 + 모퉁이 전조(조건부지만 상한으로 모두 셈) + 앉기 */
   private tourReturnSec(def: BossTourDef, npc: PatrolNpc, here: { x: number; y: number }, seat: { x: number; y: number }, withTell: boolean): number {
+    return this.walkSecTo(npc, here, seat) + (withTell ? def.returnTellSec ?? 0 : 0) + (def.sitSec ?? 0);
+  }
+
+  /** here → to 걷기 시간(지연 없음) = 걷기 + 모퉁이 전조(상한으로 모두 셈) + 고정 스텝 오차 */
+  private walkSecTo(npc: PatrolNpc, here: { x: number; y: number }, to: { x: number; y: number }): number {
     // BUG-087: findPath는 출발 칸을 빼고 돌려준다 → 걸음 수 = path.length(옛 계산은 1칸 적게 셌음), 모퉁이도 출발 칸부터 셈
-    const found = findPath(this.floor.map, here, seat);
+    const found = findPath(this.floor.map, here, to);
     const path = found ? [here, ...found] : null;
     let corners = 0;
     if (path) for (let i = 2; i < path.length; i++) if (path[i]!.x - path[i - 1]!.x !== path[i - 1]!.x - path[i - 2]!.x || path[i]!.y - path[i - 1]!.y !== path[i - 1]!.y - path[i - 2]!.y) corners++;
     // (4 + 2×모퉁이)스텝 = 고정 스텝 오차(전조 끝마다 1스텝 look, 앉기 끝 → 앉은 순찰 교체 다음 스텝 등)
-    return (4 + 2 * corners) * this.content.floor.rules.fixedStepSec + (withTell ? def.returnTellSec ?? 0 : 0) + (found ? found.length : 0) / Math.max(0.1, npc.def.speedTilesPerSec) + corners * (npc.def.turnTellSec ?? npc.def.tellSec) + (def.sitSec ?? 0);
+    return (4 + 2 * corners) * this.content.floor.rules.fixedStepSec + (found ? found.length : 0) / Math.max(0.1, npc.def.speedTilesPerSec) + corners * (npc.def.turnTellSec ?? npc.def.tellSec);
+  }
+
+  /**
+   * BUG-088(T-400): 순회 중 상사를 sec 동안 붙잡아도(숨기 확인: 끝나면 원래 좌표로 돌아옴) 퇴근 mustBeSeatedBeforeLeaveSec 전에 앉을 수 있는가.
+   * 순회 NPC가 아니거나 규칙 밖(근무 단계 아님·must 없음)이면 true. 여유 = 복귀 + 지연 1회 최대(tourReturnEarly '급함' 기준과 같음)
+   */
+  tourHoldOk(npc: PatrolNpc, sec: number): boolean {
+    for (const [def, st] of this.tours) {
+      if (st.npc !== npc) continue;
+      const must = def.mustBeSeatedBeforeLeaveSec;
+      if (must === undefined || this.phase !== 'day') return true;
+      const left = this.content.dayPhaseSec - this.dayTime;
+      const nw = npc.def.waypoints.length;
+      const homeward = npc.stopId === 'stop_tour_sit' || npc.waypointIndex >= nw - 1 || (npc.waypointIndex >= nw - 2 && npc.mode !== 'wait');
+      return left - sec > must + this.tourReturnSec(def, npc, tileOf(npc), npc.def.waypoints[nw - 1]!, !homeward && !st.cutShort) + this.tourDelayMaxSec(npc);
+    }
+    return true;
+  }
+
+  /** BUG-088(T-400): 퇴근 직전(must + 25초 안) 인사 중인 NPC — 붙잡으면 안 됨 */
+  private greetLateNpc(npc: PatrolNpc): boolean {
+    const g = this.content.greeting;
+    if (!g || this.greetState === 'idle' || npc.def.actorId !== g.greeterActorId || npc.def.seated) return false;
+    const must = this.greetMustSec(g.greeterActorId);
+    return must !== null && this.content.dayPhaseSec - this.dayTime <= must + 25;
+  }
+
+  /** BUG-088(T-400): 인사(INT-10 teamLeadGreeting)하는 액터의 퇴근 전 착석 규칙(그 액터 순회의 mustBeSeatedBeforeLeaveSec). 없으면 null */
+  private greetMustSec(actorId: string): number | null {
+    if (this.phase !== 'day') return null;
+    const def = this.content.bossTours?.find((t) => t.actorId === actorId && t.mustBeSeatedBeforeLeaveSec !== undefined);
+    return def?.mustBeSeatedBeforeLeaveSec ?? null;
   }
 
   /**
@@ -3984,6 +4022,10 @@ export class DaySim {
       const tl = this.floor.findNpc((n) => n.def.actorId === g.greeterActorId && !!n.def.seated && n.def.patrolId === this.content.patrols['p_tl_seat']?.patrolId);
       if (!tl || tl.mode === 'talk' || (tl.mode === 'tell' && tl.tellKind === 'talk')) return;
       const seat = tl.def.waypoints[0]!;
+      // BUG-088(T-400): 퇴근 must 전에 인사 지점까지 갔다 자리로 돌아올 수 없으면 인사 생략(본부장이 구역을 나갈 때까지 다시 안 봄)
+      const must = this.greetMustSec(g.greeterActorId);
+      const late = must !== null && this.content.dayPhaseSec - this.dayTime <= must + 25;
+      if (late && this.content.dayPhaseSec - this.dayTime <= must! + this.walkSecTo(tl, seat, g.greetSpot) + this.walkSecTo(tl, g.greetSpot, seat)) { this.greetSkipUntilLeave = true; return; }
       const def: NpcDef = {
         ...tl.def, id: `${tl.def.id}_greet`, patrolId: `${tl.def.patrolId ?? 'tl'}_greet`, seated: false, loop: false, coneOff: true,
         thenPatrol: tl.def.patrolId ?? 'p_tl_seat',
@@ -3995,6 +4037,7 @@ export class DaySim {
       };
       const { talk: _t, phone: _p, fake: _f, doubleLook: _d, ...rest } = def;
       const n = this.floor.replaceNpc(tl, rest);
+      if (late) n.noGlance = true; // BUG-088: 퇴근 직전 인사는 걷는 중 새 돌아보기 없음(복귀 시간 보장, 순회 '급함'과 같은 처리)
       this.greetState = 'greeting';
       this.greetTimer = 0;
       this.greetHeld = 0;
@@ -4008,6 +4051,13 @@ export class DaySim {
       const cap = this.content.greeting?.holdMaxSec;
       if (cap !== undefined && greeter.mode === 'hold' && this.greetHeld >= cap) {
         greeter.release(); this.greetState = 'returning'; this.greetSkipUntilLeave = inZ;
+        return;
+      }
+      // BUG-088(T-400): 퇴근 must 전 착석에 필요한 복귀 시간만 남으면 인사 대기를 끊고 자리로
+      const must = this.greetMustSec(g.greeterActorId);
+      if (must !== null && greeter.mode === 'hold' && this.content.dayPhaseSec - this.dayTime <= must + 25
+        && this.content.dayPhaseSec - this.dayTime <= must + this.walkSecTo(greeter, tileOf(greeter), greeter.def.waypoints[greeter.def.waypoints.length - 1]!) + this.content.floor.rules.fixedStepSec) {
+        greeter.noGlance = true; greeter.release(); this.greetState = 'returning'; this.greetSkipUntilLeave = inZ;
         return;
       }
       if (inZ) { this.greetTimer = 0; return; }
