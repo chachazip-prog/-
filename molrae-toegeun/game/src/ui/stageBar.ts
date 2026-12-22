@@ -8,6 +8,7 @@ import { cellX, type StageBarModel } from '../meta/stageBar';
 import { LOGICAL_WIDTH } from '../config/display';
 import { color } from '../render/palette';
 import { ATLAS_KEY } from '../render/sprites';
+import { REF_CHAR_H } from '../render/charMetrics';
 import { addPixelText, placeText, setWrap, textBox, type UIText } from './pixelText';
 
 /** 결과 패널 글자 안에서 진행 막대가 들어갈 자리 줄(goalRow의 GOAL_ROW와 다른 값) */
@@ -36,6 +37,9 @@ export function drawStageBar(g: Phaser.GameObjects.Graphics, x: number, y: numbe
   for (const s of m.segs) if (s.from > 1) g.fillStyle(color('outline'), 1).fillRect(cellX(x, w, T, s.from), y, 1, h);
   if (o.frame) g.lineStyle(1, color('mid'), 1).strokeRect(x - 0.5, y - 0.5, w + 1, h + 1);
 }
+
+/** 키 큰 그림 머리 마커에서 정수리 쪽에 남기는 줄 수 */
+const HAIR_PX = 3;
 
 /** 아틀라스에 있는 첫 프레임(없으면 undefined) */
 const firstFrame = (scene: Phaser.Scene, ...fs: string[]): string | undefined => {
@@ -69,10 +73,19 @@ function addCropped(scene: Phaser.Scene, frame: string, cx: number, bottom: numb
   return scene.add.image(Math.round(cx - bb.w / 2) - bb.x, Math.round(bottom - h) - y, ATLAS_KEY, frame).setOrigin(0, 0).setScrollFactor(0).setDepth(depth).setCrop(bb.x, y, bb.w, h);
 }
 
-/** 오늘 칸 위 플레이어 머리(idle_down 위쪽 headPx줄). key/idle_down → player/idle_down */
+/**
+ * 오늘 칸 위 플레이어 머리(idle_down 위쪽 headPx줄). key/idle_down → player/idle_down.
+ * 키 큰 그림(20×26)은 정수리 3줄(삐침머리 아래 둥근 윤곽) + 눈·턱 줄을 이어 붙여 같은 높이로(위 글자 줄에 안 겹치고 눈이 보임, BUG-078)
+ */
 export function addHeadMarker(scene: Phaser.Scene, key: string, cx: number, bottom: number, headPx = 9, depth = 0): void {
   const fr = firstFrame(scene, `${key}/idle_down`, 'player/idle_down');
-  if (fr) addCropped(scene, fr, cx, bottom, headPx, depth, true);
+  if (!fr) return;
+  const h = scene.textures.get(ATLAS_KEY).get(fr).height;
+  if (h <= REF_CHAR_H) { addCropped(scene, fr, cx, bottom, headPx, depth, true); return; }
+  const bb = frameBBox(scene, fr), x = Math.round(cx - bb.w / 2) - bb.x, crown = h - 22, chin = h - 12, face = headPx - HAIR_PX;
+  for (const [from, rows, at] of [[crown, HAIR_PX, bottom - headPx], [chin - face, face, bottom - face]] as const) {
+    scene.add.image(x, at - from, ATLAS_KEY, fr).setOrigin(0, 0).setScrollFactor(0).setDepth(depth).setCrop(bb.x, from, bb.w, rows);
+  }
 }
 
 /** 직급 경계 아이콘(다음 직급 소품 ranks.look.prop, 8px 높이까지) */

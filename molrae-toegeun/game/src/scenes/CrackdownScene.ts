@@ -9,7 +9,7 @@
 import Phaser from 'phaser';
 import { AdFlow } from '../ads/adFlow';
 import { audio } from '../audio/audio';
-import { HUD_TOP_PX, LOGICAL_HEIGHT, LOGICAL_WIDTH, cameraViewNow, deckLiftPx, topLinePx } from '../config/display';
+import { HUD_TOP_PX, LOGICAL_HEIGHT, LOGICAL_WIDTH, cameraViewNow, deckLiftPx, topLinePx, topSafePx } from '../config/display';
 import { getStrings, loadDayContent } from '../content';
 import type { PlayerVariant } from '../content/gender';
 import { buildCrackdown, crackMemberSprites, crackTitlesEarned } from '../content/scenarioRules';
@@ -29,8 +29,9 @@ import { controlHandOr } from '../state/controlHand';
 import { removeAdsEntitled, submitCareerIfNeeded } from '../state/services';
 import { v4 } from '../state/v4';
 import { UiButton } from '../ui/button';
+import { placeHeadComment } from '../ui/headCaption';
 import { Deck } from '../ui/dpad';
-import { addPixelText, fitPanel, placeText, setPixelText, setWrap, type UIText } from '../ui/pixelText';
+import { addPixelText, fitPanel, placeText, setPixelText, setWrap, textBox, type UIText } from '../ui/pixelText';
 import type { CinePlayer, CineHost } from './cinePlayer';
 import { cineOn, goalMarks, goalsToday, logGoals, startCine, resultStage } from './cineFlow';
 import { drawGoalRow, GOAL_ROW, goalRowInPanel } from './goalRow';
@@ -330,7 +331,7 @@ export class CrackdownScene extends Phaser.Scene {
     const f4 = facing4(sim.facing);
     this.player.setPosition(pw.x, pw.y).setDepth(pw.y);
     this.anim(this.player, p.mode === 'moving' ? `${this.playerKey}/walk_${f4}` : `${this.playerKey}/idle_${f4}`, `${this.playerKey}/idle_${f4}`);
-    if (this.pSay > 0) { this.pSay -= dt; placeText(this.pBubble, pw.x, pw.y - 30 - spriteLift(this.player), 0.5, 1); fitPanel(this.pBubbleBg, this.pBubble, 3, 2); if (this.pSay <= 0) { this.pBubble.setVisible(false); this.pBubbleBg.setVisible(false); } }
+    if (this.pSay > 0) { this.pSay -= dt; this.placeBubble(this.pBubble, pw, pw.y - 30 - spriteLift(this.player)); fitPanel(this.pBubbleBg, this.pBubble, 3, 2); if (this.pSay <= 0) { this.pBubble.setVisible(false); this.pBubbleBg.setVisible(false); } }
     // 플레이어 콘(그리기 = 판정: conePolygon·canSee 같은 함수). 행동 중인 팀원이 보이면 경고색
     this.cones.clear();
     if (sim.phase !== 'ended') {
@@ -359,7 +360,7 @@ export class CrackdownScene extends Phaser.Scene {
       }
       if (v.sayLeft > 0) {
         v.sayLeft -= dt;
-        placeText(v.bubble, w.x, w.y - 30 - spriteLift(v.sp), 0.5, 1); fitPanel(v.bubbleBg, v.bubble, 3, 2);
+        this.placeBubble(v.bubble, w, w.y - 30 - spriteLift(v.sp)); fitPanel(v.bubbleBg, v.bubble, 3, 2);
         if (v.sayLeft <= 0) { v.bubble.setVisible(false); v.bubbleBg.setVisible(false); }
       }
       // 화면 밖 전조 화살표(전조 내내 = ≥ 0.4초 선행)
@@ -400,6 +401,14 @@ export class CrackdownScene extends Phaser.Scene {
       actionPressed: this.actPressed > 0, pulseAction: false, pulsePad: false, handRelease: false,
       padText: '', actionLabel: str.has(cg.buttonKey) ? str.t(cg.buttonKey) : '',
     });
+  }
+
+  /** 머리 위 말풍선. 화면에 있는 인물인데 위 자리가 HUD·세이프 에어리어에 가리면 발 아래로(BUG-077, 표시 전용) */
+  private placeBubble(t: UIText, foot: { x: number; y: number }, aboveY: number): void {
+    const cam = this.cameras.main;
+    const hidden = foot.y > cam.scrollY + topLinePx() && Math.round(aboveY) - textBox(t).h < cam.scrollY + topSafePx() + 2;
+    if (hidden) placeHeadComment(t, cam, foot.x, aboveY, foot.y + 4);
+    else placeText(t, foot.x, aboveY, 0.5, 1);
   }
 
   /** 팀원 자세(그림 전용). 새 그림이 없으면 기존 그림 */

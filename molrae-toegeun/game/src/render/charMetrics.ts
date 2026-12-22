@@ -70,6 +70,6 @@ export function spriteWiden(sp: SpriteLike): number {
  */
 export function clampHeadMarkY(markY: number, markH: number, footY: number, minTopWorld: number, bodyLineWorld = minTopWorld): number {
   if (footY <= bodyLineWorld) return markY;
-  // 몸이 상단 예약 줄(안내 상자 등) 뒤에 있으면 표식을 그 줄 바로 아래로(발보다 아래일 수 있음, 전조가 가려지지 않게)
-  return Math.max(markY, footY > minTopWorld ? Math.min(footY, minTopWorld + markH) : minTopWorld + markH);
+  // 표식 윗변은 예약 줄 위로 올라가지 않는다. 발이 그 줄 바로 아래·뒤면 표식 아랫변이 발보다 아래일 수 있음(전조가 가려지지 않게, BUG-080)
+  return Math.max(markY, minTopWorld + markH);
 }

@@ -8,10 +8,13 @@ import { color } from '../render/palette';
 import { ATLAS_KEY } from '../render/sprites';
 import { addPixelText, placeText, setWrap, textBox, type UIText } from '../ui/pixelText';
 
-/** 목표 아이콘(12px). 인물처럼 큰 프레임은 위쪽 12px(머리)만 잘라 (x, y) 가운데에 */
+/** 목표 아이콘(12px). 인물처럼 큰 프레임은 머리 12px만 잘라 (x, y) 가운데에. 20×26은 눈·턱이 들어오게 2줄 내려 자르고, 폭은 16px(옆 체크칸에 안 겹침, BUG-078) */
 export function goalIcon(s: Phaser.Scene, x: number, y: number, f: string, depth: number): Phaser.GameObjects.Image {
   const im = s.add.image(x, y, ATLAS_KEY, f).setScrollFactor(0).setDepth(depth);
-  if (im.height > 12) im.setCrop(0, 0, im.width, 12).setOrigin(0.5, 6 / im.height);
+  if (im.height > 12) {
+    const top = Math.max(0, im.height - 24), w = Math.min(im.width, 16);
+    im.setCrop((im.width - w) / 2, top, w, 12).setOrigin(0.5, (top + 6) / im.height);
+  }
   return im;
 }
 

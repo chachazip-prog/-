@@ -470,8 +470,11 @@ function fmtClock(clockMin: number): string {
  * 판정·비용·보상은 같고 문구만 다름
  */
 export function missionChipLabel(str: Strings, def: MissionDef): string {
+  // BUG-079: 마감 시각 변형 라벨 '{time}까지' = 생성기가 조건 args에 채운 시각(before_clock)
+  const time = def.modifiers?.find((m) => m.condition?.id === 'before_clock')?.condition?.args?.['time'];
+  const vars = typeof time === 'string' ? { time } : undefined;
   const labels = (def.modifierLabels ?? [])
     .map((l) => (def.facilityMission && l.facilityLabelKey ? l.facilityLabelKey : l.labelKey))
-    .filter((k): k is string => !!k && str.has(k)).map((k) => str.t(k));
+    .filter((k): k is string => !!k && str.has(k)).map((k) => str.t(k, vars));
   return [str.t(def.nameKey), ...labels].join(' · ');
 }

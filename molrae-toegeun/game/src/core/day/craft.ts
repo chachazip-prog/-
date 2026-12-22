@@ -159,28 +159,29 @@ export function placeCraft(def: CraftDayDef, inp: CraftPlaceInput, seed: string)
   const fallbacks: CraftPlacement['fallbacks'] = [];
 
   if (def.mode === 'tut') {
-    // 5일 튜토리얼: 자리 → 첫 미션 사용 칸 최단 경로의 n번째 칸(금지 칸이면 경로상 다음 칸). 시드 무관
+    // 5일 튜토리얼: 자리 → 첫 미션 사용 칸 최단 경로의 n번째 칸(금지 칸이면 경로상 다음 칸). 시드 무관.
+    // T-384: 반드시 지나는 길이라 시선 콘·감시자 둘레 금지는 빼고 고정 타일 금지(forbidTiles)만 적용
     const path = inp.tutGoal ? findPath(map, inp.seat, inp.tutGoal, inp.blocked) ?? [] : [];
     const mats: CraftPlaced[] = [];
     let last = -1;
     def.kit.forEach((id, k) => {
       let i = Math.max(last + 1, (def.tutPathIdx[k] ?? (k + 1) * 3) - 1);
-      while (i < path.length && forbid[path[i]!.y * W + path[i]!.x]) i++;
+      while (i < path.length && inp.forbidTiles[path[i]!.y * W + path[i]!.x]) i++;
       let t = path[i];
       if (t) last = i;
       else {
-        // 경로가 전부 금지 칸(앉은 상사 콘을 지나는 층): 원래 칸(path[n−1])에서 가장 가까운 허용 칸(BFS, 같은 거리면 y·x 순). 폴백 기록
+        // 경로 끝까지 타일 금지(안전장치): 원래 칸(path[n−1])에서 가장 가까운 허용 칸(BFS, 같은 거리면 y·x 순). 폴백 기록
         const want = path[Math.min(path.length - 1, Math.max(0, (def.tutPathIdx[k] ?? (k + 1) * 3) - 1))];
         t = want ? nearestAllowed(map, want, (x, y) => {
           const j = y * W + x;
-          return !forbid[j] && !inp.blocked(x, y) && fromSeat[j]! >= def.place.minFromSeat && mats.every((m) => man(m, { x, y }) >= def.place.minGap);
+          return !inp.forbidTiles[j] && !inp.blocked(x, y) && fromSeat[j]! >= def.place.minFromSeat && mats.every((m) => man(m, { x, y }) >= def.place.minGap);
         }) ?? undefined : undefined;
         fallbacks.push({ id, want: 'T', got: t ? 'near' : 'none' });
         if (!t) return;
       }
       mats.push({ id, x: t.x, y: t.y, cls: 'T', det: 0 });
     });
-    return withDebug({ mats, fallbacks }, forbid, new Int32Array(N).fill(-1));
+    return withDebug({ mats, fallbacks }, inp.forbidTiles, new Int32Array(N).fill(-1));
   }
 
   // 우회 칸수 det(t) = min over 끝점 e: d(seat,t) + d(t,e) − d(seat,e)
