@@ -33,6 +33,20 @@ export interface CraftDayCtx {
   readonly mode: string;
 }
 
+/**
+ * 그날 place. placeByDay: [{ days: [from, to], ...place 필드 일부 }]에서 day를 포함하는(양끝 포함) 첫 항목을 덮어씀.
+ * 적은 필드만 교체(cls는 A/B 각각, 배열은 통째로). 키가 없거나 맞는 구간이 없으면 place 그대로
+ */
+function placeOf(c: O, day: number): O {
+  const base = obj(c['place']);
+  const hit = arr(c['placeByDay']).map(obj).find((e) => {
+    const [from, to] = arr(e['days']);
+    return typeof from === 'number' && typeof to === 'number' && day >= from && day <= to;
+  });
+  if (!hit) return base;
+  return { ...base, ...hit, cls: { ...obj(base['cls']), ...obj(hit['cls']) } };
+}
+
 /** 그날 정의. 꺼진 날이면 null */
 export function craftDayOf(tables: Tables, ctx: CraftDayCtx, force?: boolean | null): CraftDayDef | null {
   if (!craftOn(tables, force === undefined ? forced : force)) return null;
@@ -68,7 +82,7 @@ export function craftDayOf(tables: Tables, ctx: CraftDayCtx, force?: boolean | n
       fx: { t, v: num(fx['v'], 0), alt: num(fx['alt'], 0), sec: num(fx['sec'], 0), ex: strs(fx['ex']), perReq: num(fx['perReq'], 0), cap: num(fx['cap'], Infinity), once: fx['once'] === true },
     }];
   });
-  const p = obj(c['place']);
+  const p = placeOf(c, ctx.day);
   const cls = obj(p['cls']);
   const rng2 = (v: unknown, d: [number, number]): [number, number] => { const a = arr(v); return [num(a[0], d[0]), num(a[1], d[1])]; };
   const use = obj(c['use']);
