@@ -247,6 +247,7 @@ export class Bot {
     }
     const free = sim.phase === 'day' && (this.craftPolicy === 'grab' || (this.craftPolicy === 'late' && sim.work >= sim.content.work.quota && (!this.lateEta || (!!best && this.lateRoom(len(from, best) + len(best, sim.content.playerSeat))))));
     if (!best || (!free && bd > 4)) return dest;
+    if (!free && this.routeEta && this.craftPolicy === 'route' && !this.routeRoom(bd, len(from, dest))) return dest;
     const key = `${best.x},${best.y}`;
     if (this.matGoal?.key !== key) this.matGoal = { key, since: f.time };
     else if (f.time - this.matGoal.since > 12) this.matSkip.add(key);
@@ -271,6 +272,35 @@ export class Bot {
       const ests = sim.missions.filter((m) => m.state !== 'done' && m.state !== 'failed').map((m) => this.missionEst(m)).sort((a, b) => a - b);
       if (ests.length < k) return false;
       E = ests.slice(0, k).reduce((a, b) => a + b, 0);
+    }
+    return (E + T) * 1.3 + 3 <= R;
+  }
+  /**
+   * T-396(D-254 B): '길 위만' 시간 점검(옵션 routeEta, 기본 끔). lateRoom과 같은 식 (E + T) × 1.3 + 3초 ≤ R, 못 맞추면 줍지 않음.
+   * T = 이번 우회 추가 칸(재료 경유 − 직행) 시간. 근무 단계: E = 남은 필수 미션 예상 합(lateRoom과 같음),
+   * R = dayPhaseSec − dayTime. 퇴근 단계: E = 지금 칸 → 게이트 걷기 시간 + 5초(게이트·엘리베이터 여유, 짐 싸기 중이면 + packSec),
+   * R = 초과근무 시각까지 남은 초((overtimeAtMin − clockMin) / leaveMinPerSec).
+   */
+  routeEta = false;
+  private routeRoom(detourTiles: number, directTiles: number): boolean {
+    const sim = this.sim, c = sim.content, f = sim.floor;
+    const spd = f.rules.playerSpeedTilesPerSec * (sim.padEta ?? 0.85);
+    const T = Math.max(0, detourTiles) / spd;
+    let E = 0, R: number;
+    if (sim.phase === 'leave') {
+      const ck = c.clock as unknown as { overtimeAtMin: number; leaveMinPerSec: number };
+      R = (ck.overtimeAtMin - sim.clockMin) / Math.max(1e-6, ck.leaveMinPerSec);
+      const g = c.leave.gate.spot, here = f.player.tile;
+      const toGate = findPath(f.map, here, g, f.blockedForPlayer)?.length ?? directTiles;
+      E = (Number.isFinite(toGate) ? toGate : 30) / spd + 5 + (sim.leaveStage === 'pack' ? ((c.leave as unknown as { packSec?: number }).packSec ?? 0) : 0);
+    } else {
+      R = c.dayPhaseSec - sim.dayTime;
+      const k = Math.max(0, c.missionsRequired - sim.missionsDone());
+      if (k > 0) {
+        const ests = sim.missions.filter((m) => m.state !== 'done' && m.state !== 'failed').map((m) => this.missionEst(m)).sort((a, b) => a - b);
+        if (ests.length < k) return false;
+        E = ests.slice(0, k).reduce((a, b) => a + b, 0);
+      }
     }
     return (E + T) * 1.3 + 3 <= R;
   }
@@ -755,6 +785,8 @@ export interface RunOpts {
   excuseAuto?: 'correct' | 'wrong';
   /** T-392 '할당량 후' 정책 재정의(남은 필수 미션 시간 여유가 있을 때만 상한 없이 줍기) */
   lateEta?: boolean;
+  /** T-396 '길 위만' 시간 점검(시간 여유가 없으면 우회하지 않음) */
+  routeEta?: boolean;
   onEnd?: (sim: DaySim) => void;
 }
 
@@ -771,6 +803,7 @@ export function runDay(content0: DayContent, botP: BotParams, seed: string, opts
   bot.craftPolicy = opts.craftPolicy ?? 'ignore';
   bot.departHold = opts.departHold ?? false;
   bot.lateEta = opts.lateEta ?? false;
+  bot.routeEta = opts.routeEta ?? false;
   if (opts.items?.cloak && opts.items.cloakAutoAtSec === undefined) bot.cloakAtLeave = true;
   const H = content.floor.rules.fixedStepSec;
   const qcam = new QaCamera(content, f.map.height, f.player.y);

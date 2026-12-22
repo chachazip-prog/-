@@ -30,6 +30,7 @@ const NAME = { route: '길 위만', late: '할당량 후' } as const;
 interface Row { day: number; i: number; pol: string; bot: string; stars: number; outcome: string; slack: number; error?: string }
 const EXC = (process.env['T392_EXCUSE'] ?? 'correct') as 'none' | 'correct' | 'wrong';
 const LATE = process.env['T392_LATE'] !== '0';
+const ROUTE_ETA = process.env['T396_ROUTE'] === '1'; // T-396: '길 위만' 시간 점검(기본 끔)
 const OUT = resolve(process.env['QA_OUT'] ?? 'tests/.out/t392-sweep');
 
 const args = process.argv.slice(2);
@@ -45,7 +46,7 @@ if (args[0] === '--worker') {
       for (const bn of Object.keys(ALL_BOTS)) {
         let row: object;
         try {
-          const r = runDay(c, ALL_BOTS[bn] as never, `qa383-${day}-${i}`, { maxSec: 260, hideBot: 'disguise', coWalkBot: bn !== 'novice', departHold: true, craftK: i % 12, craftPolicy: pol, lateEta: LATE, ...(EXC !== 'none' ? { excuseAuto: EXC } : {}) });
+          const r = runDay(c, ALL_BOTS[bn] as never, `qa383-${day}-${i}`, { maxSec: 260, hideBot: 'disguise', coWalkBot: bn !== 'novice', departHold: true, craftK: i % 12, craftPolicy: pol, lateEta: LATE, routeEta: ROUTE_ETA, ...(EXC !== 'none' ? { excuseAuto: EXC } : {}) });
           row = { day, i, pol, bot: bn, stars: r.stars, outcome: r.outcome, slack: r.slack, t: r.timeSec, by: r.caughtBy, ls: r.leaveStart, rd: r.readyAt };
         } catch (e) { row = { day, i, pol, bot: bn, error: String((e as Error).stack ?? e).slice(0, 500) }; }
         appendFileSync(join(OUT, `p-${k}.jsonl`), JSON.stringify(row) + '\n');
@@ -124,7 +125,7 @@ if (args[0] === '--worker') {
       const d = diff(sel);
       bands.push(`| ${tag} | ${NAME[pol]} | ${d.n} | ${cells(d)} | ${bandViol(pol, lo, d).join(', ') || '통과'} |`);
     }
-    const md = [`# T-392 스윕(추궁 ${EXC}, 할당량 후 재정의 ${LATE ? 'on' : 'off'}): 일차 ${spec}, 시드 ${nS}, ${all.length}판, 오류 ${errors.length}, ${((Date.now() - t0) / 1000).toFixed(0)}초`,
+    const md = [`# T-392 스윕(추궁 ${EXC}, 할당량 후 재정의 ${LATE ? 'on' : 'off'}, 길 위 시간 점검 ${ROUTE_ETA ? 'on' : 'off'}): 일차 ${spec}, 시드 ${nS}, ${all.length}판, 오류 ${errors.length}, ${((Date.now() - t0) / 1000).toFixed(0)}초`,
       `제외(마감 챙기는 날 ${skipped.length}개): ${skipped.join(', ') || '없음'}`, '단위: 안 줍는 봇 대비 %p, 점수는 %', '', '## 구간 합계', ...bands, '', '## 일차별', ...table, '', `## 일차 위반(안전선·점수) ${bad3.length}건`, ...bad3, ''].join('\n');
     writeFileSync(join(OUT, 'sweep.md'), md);
     console.log(md);
