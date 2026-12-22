@@ -18,6 +18,7 @@ import { goalIcon } from './goalRow';
 import type { StageBarModel } from '../meta/stageBar';
 import { drawStageBar } from '../ui/stageBar';
 import { addPixelText, fitPanel, placeText, setWrap, textBox, type UIText } from '../ui/pixelText';
+import { REF_CHAR_H, spriteLift } from '../render/charMetrics';
 
 const TILE = 16;
 const DEPTH = 12500;
@@ -214,7 +215,8 @@ export class CinePlayer {
       const o = s.add.sprite(0, 0, ATLAS_KEY, fr).setVisible(false);
       if (a.screen) o.setScrollFactor(0);
       if (!rd && s.anims.exists(m.f)) o.play(m.f);
-      const big = o.height > 24;
+      // T-374: 인물 크기 겹침(16×20·20×26 공통)은 머리 위가 아니라 몸에 겹침 → 인물 키 + 4px보다 큰 것만 'big'(16×20이면 기존 24 그대로)
+      const big = o.height > REF_CHAR_H + spriteLift(a.sp) + 4;
       // 손에 든 소품(cine/prop/*, T-347 경비 손전등 flash_beam 원점 0,0.5): 인물 손 높이, 왼쪽 걷기면 좌우 반전
       const held = m.f.startsWith('cine/prop/');
       o.setOrigin(held ? 0 : 0.5, big || held ? 0.5 : 1);
@@ -293,7 +295,7 @@ export class CinePlayer {
     for (const m of live.marks) {
       const a = live.actors[m.on]!.sp;
       const on = tc >= m.at && (m.hz <= 0 || Math.floor((tc - m.at) * m.hz * 2) % 2 === 0);
-      m.o.setVisible(on).setPosition(a.x + (m.o.originX === 0 ? 4 : m.o.originX === 1 ? -4 : 0), m.big ? a.y - 10 : a.y - a.height - 1).setDepth(a.depth + 0.01);
+      m.o.setVisible(on).setPosition(a.x + (m.o.originX === 0 ? 4 : m.o.originX === 1 ? -4 : 0), m.big ? a.y - Math.round(10 * (REF_CHAR_H + spriteLift(a)) / REF_CHAR_H) : a.y - a.height - 1).setDepth(a.depth + 0.01);
     }
     if (live.board) this.boardFrame(live.board, tc);
   }
@@ -362,7 +364,9 @@ export class CinePlayer {
       const c = s.add.graphics().setScrollFactor(0).setDepth(D + 1).setPosition(cx, cy);
       c.fillStyle(color('light'), 1).fillCircle(0, 0, 10).lineStyle(1, color('outline'), 1).strokeCircle(0, 0, 9.5);
       const sp = s.add.sprite(cx, cy + 9, ATLAS_KEY, this.frameFor(this.host.spriteKey(st.sprite), 'idle_down')).setOrigin(0.5, 1).setScrollFactor(0).setDepth(D + 2);
-      sp.setCrop(0, 0, sp.width, 17);
+      // T-374: 원 안에 머리 쪽만(윗변 = 원 중심 − 11, 높이 17, 폭 최대 18 가운데). 16×20이면 기존과 같음
+      const cw = Math.min(sp.width, 18);
+      sp.setY(cy - 11 + sp.height).setCrop(Math.floor((sp.width - cw) / 2), 0, cw, 17);
       placeText(stT, cx + 14, cy, 0, 0.5);
       live.objs.push(c, sp);
       stampRow = row([c, sp, stT] as Obj[], cy, null, null);

@@ -2,7 +2,7 @@
  "name": "exec",
  "group": "boss",
  "base": "body-b",
- "note": "임원(상사). 바디 B + 청록 정장(cool_sh/dark) + 흰 깃 + 빨간 사원증 줄(D-037) + 금(노랑) 배지 + 테이크아웃 커피(허당: 커피 흘림 연출용). 머리: 올백(앞머리 없이 뒤로 넘김, 광택 하이라이트 L 4px). 얼굴: 가로 2px 느긋한 눈",
+ "note": "임원(상사). 바디 B + 청록 정장(cool_sh/dark) + 흰 깃 + 빨간 사원증 줄(D-037) + 금(노랑) 배지 + 테이크아웃 커피(허당: 커피 흘림 연출용). 머리: 올백(앞머리 없이 뒤로 넘김, 광택 하이라이트 L 4px). 얼굴: 가로 2px 느긋한 눈 | T-375: 20x26 이전(행 0·5·6·12·13·17, 열 2·5·10·13 복제) 후 손보정",
  "swap": {
   "shirt": "cool_sh",
   "shirt_sh": "dark",
@@ -16,17 +16,20 @@
    "y": 0,
    "slot": "head",
    "rows": [
-    "................",
-    "..OOOOOOOOOOOO..",
-    "..OHHHLLLLHHHO..",
-    ".OHHHHHHMMHHHHO.",
-    ".OHHHHHHHHHHHHO.",
-    ".OHSSSSSSSSSSHO.",
-    ".OSSSSSSSSSSSSO.",
-    ".OSSOOSSSSOOSSO.",
-    ".OSSSSSSSSSSSSO.",
-    ".OSSSSSssSSSSSO.",
-    "..OOOOssssOOOO.."
+    "....................",
+    "....................",
+    "..OOOOOOOOOOOOOOOO..",
+    "..OOHHHHLLLLHHHHOO..",
+    ".OHHHHHHHHMMHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHSSSSSSSSSSSSHHO.",
+    ".OHHSSSSSSSSSSSSHHO.",
+    ".OSSSSSSSSSSSSSSSSO.",
+    ".OSSSSSSSSSSSSSSSSO.",
+    ".OSSSOOOSSSSOOOSSSO.",
+    ".OSSSSSSSSSSSSSSSSO.",
+    ".OSSSSSSSssSSSSSSSO.",
+    "..OOOOOOssssOOOOOO.."
    ]
   },
   {
@@ -36,17 +39,20 @@
    "y": 0,
    "slot": "head",
    "rows": [
-    "................",
-    "..OOOOOOOOOOOO..",
-    "..OHHHLLLLHHHO..",
-    ".OHHHHMMHHHHHHO.",
-    ".OHHHHHHHHHHHHO.",
-    ".OHHHHHHHHHHHHO.",
-    ".OHHHHHHHHHHHHO.",
-    ".OHHHHHHHHHHHHO.",
-    ".OSHHHHHHHHHHSO.",
-    ".OHHHHHHHHHHHHO.",
-    "..OOOOssssOOOO.."
+    "....................",
+    "....................",
+    "..OOOOOOOOOOOOOOOO..",
+    "..OOHHHHLLLLHHHHOO..",
+    ".OHHHHHHMMHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OSSHHHHHHHHHHHHSSO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    "..OOOOOOssssOOOOOO.."
    ]
   },
   {
@@ -56,84 +62,127 @@
    "y": 0,
    "slot": "head",
    "rows": [
-    "................",
-    "..OOOOOOOOOO....",
-    "..OHHHLLLLHO....",
-    ".OHHHHHHMHHHO...",
-    ".OHHHHHHHHHHHO..",
-    ".OHHHHHHHSSSSO..",
-    ".OHHHHHHSSSSSO..",
-    ".OHHHHHSSSOOSO..",
-    ".OHHHHHsSSSSSO..",
-    ".OHHHHHSSSSSSO..",
-    "..OOOOOsssOOO..."
+    "....................",
+    "....................",
+    "..OOOOOOOOOOOOO.....",
+    "..OOHHHHLLLLHHO.....",
+    ".OHHHHHHHHMHHHHO....",
+    ".OHHHHHHHHHHHHHHOO..",
+    ".OHHHHHHHHHSSSSSOO..",
+    ".OHHHHHHHHHSSSSSOO..",
+    ".OHHHHHHHHSSSSSSOO..",
+    ".OHHHHHHHHSSSSSSOO..",
+    ".OHHHHHHHSSSOOOSOO..",
+    ".OHHHHHHHsSSSSSSOO..",
+    ".OHHHHHHHSSSSSSSOO..",
+    "..OOOOOOOsssOOOO...."
    ]
   },
   {
    "dir": "down",
-   "x": 7,
-   "y": 11,
+   "x": 9,
+   "y": 14,
    "rows": [
     "WW"
    ]
   },
   {
    "dir": "down",
-   "x": 4,
-   "y": 12,
+   "x": 5,
+   "y": 15,
    "rows": [
+    "Y",
     "Y"
    ]
   },
   {
    "dir": "down",
-   "x": 12,
-   "y": 11,
+   "x": 15,
+   "y": 14,
    "rows": [
-    "OOOO",
-    "OMMO",
-    "OWWO",
-    "SWWO",
-    "OOOO"
+    "OOOOO",
+    "OMMMO",
+    "OMMMO",
+    "OWWWO",
+    "OWWWO",
+    "SWWWO",
+    "OOOOO"
    ]
   },
   {
    "dir": "up",
    "x": 0,
-   "y": 11,
+   "y": 14,
    "rows": [
-    "OOOO",
-    "OMMO",
-    "OWWO",
-    "OWWS",
-    "OOOO"
+    "OOOOO",
+    "OMMMO",
+    "OMMMO",
+    "OWWWO",
+    "OWWWO",
+    "OWWWS",
+    "OOOOO"
+   ]
+  },
+  {
+   "dir": "right",
+   "x": 12,
+   "y": 14,
+   "rows": [
+    "WW"
    ]
   },
   {
    "dir": "right",
    "x": 10,
-   "y": 11,
+   "y": 15,
    "rows": [
-    "W"
-   ]
-  },
-  {
-   "dir": "right",
-   "x": 8,
-   "y": 12,
-   "rows": [
+    "Y",
     "Y"
    ]
   },
   {
    "dir": "right",
-   "x": 6,
-   "y": 13,
+   "x": 8,
+   "y": 17,
    "rows": [
+    "OOOO",
     "OOOO",
     "OMMO",
     "SWWO",
     "OOOO"
+   ]
+  },
+  {
+   "dir": "right",
+   "x": 0,
+   "y": 5,
+   "over": [
+    "H"
+   ],
+   "slot": "hair_detail",
+   "rows": [
+    "......D.............",
+    ".....D..............",
+    ".....D..D...........",
+    "....D..D............",
+    "....D..D............",
+    "......D............."
+   ]
+  },
+  {
+   "dir": "up",
+   "x": 0,
+   "y": 5,
+   "over": [
+    "H"
+   ],
+   "slot": "hair_detail",
+   "rows": [
+    "..........D.........",
+    ".........D..........",
+    "......D...DD..D.....",
+    ".....D.........D....",
+    ".....D.........D...."
    ]
   }
  ],
@@ -143,7 +192,7 @@
    "from": "idle_right",
    "bob": [
     2,
-    16,
+    21,
     4
    ]
   }
@@ -157,5 +206,8 @@
    "frameRate": 1,
    "repeat": -1
   }
+ ],
+ "post": [
+  "thin"
  ]
 }

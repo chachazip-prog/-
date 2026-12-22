@@ -3475,6 +3475,169 @@ else:
     if not RT_.get("enabled"):
         warns.append("rules.rating.enabled false: 출시 빌드 전에 등급분류번호 입력 후 켜야 함(R-02 차단)")
     LAUNCH_REPORT.append(f"등급 표시 {'켬' if RT_.get('enabled') else '끔'} {RT_.get('showSec')}초")
+# T-372(REQ-049, D-243, 컴플라이언스 T-373): 사무실 줍기·조합(craft.json). 사양 design/item-craft-spec.md
+CF_ = T.get("craft")
+if not isinstance(CF_, dict):
+    err("craft.json 없음(T-372)")
+else:
+    def _cf_bad_keys_(o_, p_):
+        if isinstance(o_, dict):
+            for k_, v_ in o_.items():
+                if k_.startswith("_"):
+                    continue
+                tk_ = {w_.lower() for w_ in re.findall(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])", k_)}
+                if tk_ & {"chance", "prob", "probability", "random", "rand", "weight", "sku", "iap", "price", "ad", "ads", "reward", "gacha", "lottery"}:
+                    err(f"craft{p_}.{k_}: 확률·결제·광고·보상 필드 금지(T-373 §4)")
+                _cf_bad_keys_(v_, f"{p_}.{k_}")
+        elif isinstance(o_, list):
+            for i_, v_ in enumerate(o_):
+                _cf_bad_keys_(v_, f"{p_}[{i_}]")
+    _cf_bad_keys_(CF_, "")
+    if CF_.get("pause") is not False:
+        err("craft.pause: false 고정(일시정지로 콘 읽기 방지)")
+    if "crackdown" not in CF_.get("offModes", []):
+        err("craft.offModes: crackdown 필수(마감 챙기는 날 처리, T-373 ⑦)")
+    sd_ = CF_.get("seed", "")
+    if "{day}" not in sd_ or "{k}" not in sd_:
+        err("craft.seed: {day}·{k} 필요(일차 + 도전 횟수, T-373 ②)")
+    if not (isinstance(CF_.get("cycle"), int) and 1 <= CF_["cycle"] <= 20):
+        err("craft.cycle: 1~20 정수(QA가 모든 배치를 전수 검사할 수 있게)")
+    tut_ = CF_.get("tut", {})
+    if not (1 <= tut_.get("day", 0) <= 5 and tut_.get("day", 0) < CF_.get("fromDay", 0)):
+        err("craft.tut.day: 1~5일이고 fromDay보다 앞")
+    if CF_.get("fromDay", 0) < 6:
+        err("craft.fromDay ≥ 6(인턴 1~5일은 튜토리얼 고정 배치만)")
+    mats_ = CF_.get("mats", [])
+    if not (6 <= len(mats_) <= 8) or len(set(mats_)) != len(mats_):
+        err("craft.mats: 6~8종, 중복 금지")
+    rec_ = CF_.get("recipes", [])
+    if not (5 <= len(rec_) <= 7):
+        err("craft.recipes: 강화 물건 5~7종")
+    PAID_FX_ = {i_.get("effect", {}).get("type") for i_ in (T["items"].get("items") or [])}
+    OK_FX_ = {"work_add", "unlock_next", "susp_sub", "tell_add", "grace", "score"}
+    pairs_ = {}
+    score_ids_ = set()
+    for r_ in rec_:
+        id_, in_, fx_ = r_.get("id"), r_.get("in", []), r_.get("fx", {})
+        t_ = fx_.get("t")
+        if len(in_) != 2 or len(set(in_)) != 2 or any(m_ not in mats_ for m_ in in_):
+            err(f"craft.recipes.{id_}: 서로 다른 재료 2개(mats 안)")
+        key_ = frozenset(in_)
+        if key_ in pairs_:
+            err(f"craft.recipes.{id_}: 같은 재료 쌍이 {pairs_[key_]}와 겹침(결과 고정)")
+        pairs_[key_] = id_
+        if t_ in PAID_FX_ or t_ not in OK_FX_:
+            err(f"craft.recipes.{id_}: 효과 종류 {t_} 금지(유료 3종과 겹침 또는 미정의, T-373 §4-8)")
+        v_ = fx_.get("v")
+        if t_ == "work_add" and not (0 < v_ <= 0.10):
+            err(f"craft.recipes.{id_}: work_add 0~0.10(자리 업무 2.5초 이하)")
+        if t_ == "unlock_next" and not (0 <= fx_.get("alt", 0) <= 0.05):
+            err(f"craft.recipes.{id_}: unlock_next.alt 0~0.05")
+        if t_ == "susp_sub" and not (0 < v_ <= 0.20):
+            err(f"craft.recipes.{id_}: susp_sub 0~0.20")
+        if t_ in ("tell_add", "grace"):
+            if not (0 < fx_.get("sec", 0) <= 20) or "ceo" not in fx_.get("ex", []):
+                err(f"craft.recipes.{id_}: sec 0~20, 대표님 제외(ex ceo, CEO 생존율 보호)")
+        if t_ == "tell_add" and (not (0.1 <= v_ <= 0.3) or fx_.get("stack") != "max"):
+            err(f"craft.recipes.{id_}: tell_add 0.1~0.3초, stack max(동료 선물과 곱하지 않음)")
+        if t_ == "grace" and not (rules["suspicion"]["graceSec"] < v_ <= 0.45):
+            err(f"craft.recipes.{id_}: grace 기본 graceSec 초과 ~0.45")
+        if t_ == "score":
+            score_ids_.add(id_)
+            minrw_ = min(e_["reward"]["slackPoints"] for e_ in T["events"]["events"])
+            if fx_.get("once") is not True or fx_.get("perReq", 999) > 0.10 * minrw_ or fx_.get("cap", 999) > 0.10 * minrw_ * 2:
+                err(f"craft.recipes.{id_}: 점수는 판당 1회·필수 미션당 ≤ 최소 미션 보상의 10%({minrw_ * 0.1:.0f})·상한 ≤ {minrw_ * 0.2:.0f}(T-373 ⑤)")
+    if len(score_ids_) > 1:
+        err("craft: 점수 물건은 1종만")
+    R_IN_ = {frozenset(r_.get("in", [])): r_.get("id") for r_ in rec_}
+    bag_ = CF_.get("bag", 0)
+    def _mis_(ks_):
+        best_ = 0
+        for n_ in range(len(ks_) + 1):
+            for c_ in itertools.combinations(ks_, n_):
+                if all(frozenset((a_, b_)) not in R_IN_ for a_, b_ in itertools.combinations(c_, 2)):
+                    best_ = max(best_, n_)
+        return best_
+    for nm_, n_ in (("kits4", 4), ("kits5", 5)):
+        kl_ = CF_.get(nm_, [])
+        if len(kl_) != 6:
+            err(f"craft.{nm_}: 6개(일차 순환)")
+        cls_ = CF_.get("slots", {}).get(str(n_), [])
+        if len(cls_) != n_ or any(c_ not in CF_.get("place", {}).get("cls", {}) for c_ in cls_):
+            err(f"craft.slots.{n_}: 길이 {n_}, 등급은 place.cls 안")
+        for i_, k_ in enumerate(kl_):
+            if len(k_) != n_ or len(set(k_)) != n_ or any(m_ not in mats_ for m_ in k_):
+                err(f"craft.{nm_}[{i_}]: 서로 다른 재료 {n_}개")
+                continue
+            if frozenset(k_[0:2]) not in R_IN_ or frozenset(k_[2:4]) not in R_IN_:
+                err(f"craft.{nm_}[{i_}]: 앞 두 쌍은 레시피여야 함(짝 순서 = slots 등급 순서)")
+            if n_ == 5 and not any(frozenset((k_[4], m_)) in R_IN_ for m_ in k_[:4]):
+                err(f"craft.{nm_}[{i_}]: 다섯째(공유) 재료는 다른 재료와 조합돼야 함")
+            if _mis_(k_) >= bag_:
+                err(f"craft.{nm_}[{i_}]: 조합 안 되는 재료 묶음 {_mis_(k_)} ≥ 가방 {bag_}칸(가방이 막힘)")
+            if sum(1 for a_, b_ in itertools.combinations(k_, 2) if R_IN_.get(frozenset((a_, b_))) in score_ids_) > 1:
+                err(f"craft.{nm_}[{i_}]: 점수 물건 레시피는 키트당 1개 이하")
+    tk_ = tut_.get("kit", [])
+    if len(tk_) != 2 or frozenset(tk_) not in R_IN_ or R_IN_.get(frozenset(tk_)) in score_ids_:
+        err("craft.tut.kit: 레시피 한 쌍(점수 물건 제외)")
+    sz_ = CF_.get("size", {})
+    for rk_ in T["ranks"]["ranks"]:
+        if sz_.get(rk_["id"]) not in (0, 4, 5):
+            err(f"craft.size.{rk_['id']}: 0·4·5")
+        if rk_["id"] != "intern" and rk_["dayRange"][0] >= CF_.get("fromDay", 99) and sz_.get(rk_["id"]) == 0:
+            err(f"craft.size.{rk_['id']}: fromDay 뒤 직급은 4 이상")
+    pl_ = CF_.get("place", {})
+    for c_, (lo_, hi_) in pl_.get("cls", {}).items():
+        if not (0 <= lo_ <= hi_ <= 6):
+            err(f"craft.place.cls.{c_}: 우회 0~6칸(판 길이 보호)")
+    if not {"seated_look", "stop_look"} <= set(pl_.get("noCone", [])):
+        err("craft.place.noCone: seated_look·stop_look 필수(시선 안 미끼 금지)")
+    if not {"restroom", "seat", "mission_use", "gate"} <= set(pl_.get("noTiles", [])):
+        err("craft.place.noTiles: restroom·seat·mission_use·gate 필수")
+    if pl_.get("minGap", 0) < 2 or pl_.get("pairGap", 0) < pl_.get("minGap", 0):
+        err("craft.place: minGap ≥ 2, pairGap ≥ minGap")
+    ub_ = CF_.get("use", {}).get("blocked", [])
+    if not {"caught_cutin", "ceo_freeze", "qte", "gate_timing"} <= set(ub_):
+        err("craft.use.blocked: caught_cutin·ceo_freeze·qte·gate_timing 필수")
+    if "ceo_visit" not in CF_.get("use", {}).get("blockedFx", {}).get("susp_sub", []):
+        err("craft.use.blockedFx.susp_sub: ceo_visit 필수(눈도장 판정 보호)")
+    st_ = CF_.get("str", {})
+    for k_ in ("craft.title", "craft.notice", "craft.picked", "craft.made", "craft.pick_one", "craft.bag_full", "craft.blocked", "craft.end", "craft.tut_pick", "craft.tut_make", "craft.tut_use"):
+        if k_ not in S:
+            err(f"craft: strings.{k_} 없음")
+    for m_ in mats_:
+        if st_.get("mat", "").replace("{id}", m_) not in S:
+            err(f"craft: strings {st_.get('mat', '').replace('{id}', m_)} 없음")
+    for r_ in rec_:
+        for f_ in ("name", "desc", "line"):
+            k_ = st_.get(f_, "").replace("{id}", r_.get("id", ""))
+            if k_ not in S:
+                err(f"craft: strings.{k_} 없음")
+        dk_ = st_.get("desc", "").replace("{id}", r_.get("id", ""))
+        ph_ = st_.get("ph", {}).get(r_.get("id"))
+        if ph_ is None:
+            err(f"craft.str.ph.{r_.get('id')} 없음")
+        elif dk_ in S:
+            for p_ in ph_:
+                if "{" + p_ + "}" not in S[dk_]:
+                    err(f"strings.{dk_}: 자리표시자 {{{p_}}} 필요")
+            if re.search(r"\d", S[dk_]):
+                err(f"strings.{dk_}: 효과 수치 하드코딩 금지(자리표시자 사용)")
+    for k_, v_ in S.items():
+        if k_.startswith("craft.") and (not font_ok(v_) or len(v_) > 24):
+            err(f"strings.{k_}: 글꼴 밖 글자 또는 24자 초과(180px 한 줄)")
+        if k_.startswith("craft.") and any(w_ in v_ for w_ in ("아이템", "뽑기", "확률", "랜덤", "대성공", "포인트", "보상", "술", "담배", "약")):
+            err(f"strings.{k_}: 금지 단어(유료 아이템·확률·약물 연상, T-373 §4)")
+    for t_ in ("items", "ads", "gifts", "social", "live", "server"):
+        if '"craft' in json.dumps(T.get(t_, {})):
+            err(f"{t_}.json: craft 참조 금지(유료·광고·선물·서버와 분리, T-373 ④)")
+    AM_ = json.dumps(json.load(open(os.path.join(ROOT, "..", "assets", "audio", "audio-manifest.json"), encoding="utf-8")))
+    for k_, v_ in CF_.get("sfx", {}).items():
+        if not k_.startswith("_") and f'"{v_}"' not in AM_:
+            (err if CF_.get("enabled") else warns.append)(f"craft.sfx.{k_}: {v_} 오디오 목록에 없음")
+    LAUNCH_REPORT.append(f"craft {'켬' if CF_.get('enabled') else '끔'}")
+    print(f"T-372 주섬주섬 {'켬' if CF_.get('enabled') else '끔'}: 재료 {len(mats_)}·물건 {len(rec_)}·가방 {bag_}칸·키트 MIS 최대 {max(_mis_(k_) for k_ in CF_.get('kits4', []) + CF_.get('kits5', []))}")
+
 print("출시 플래그(T-259): " + " · ".join(LAUNCH_REPORT) + f" · 서버 {'켬' if SRV_.get('enabled') else '끔'} · 결제 끔")
 for line_ in SOC_REPORT:
     print("소셜(T-240): " + line_)

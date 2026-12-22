@@ -1,7 +1,7 @@
 {
  "name": "kit-carry-b",
  "kit": true,
- "note": "T-149 바디 B용 들고 걷기 키트. kit-carry(바디 A)와 프레임·애니메이션 이름이 같음(carry_<box|paper|cup>_<dir>[_0|_1], pose_hold_<item>_<dir>_<0|1>). 바디 B 는 어깨가 1px씩 넓어 정면 손·상자·출력물을 2px 넓히고 뒷모습 소품을 바깥으로 1px 옮김. 지금 데이터에서 쓰는 캐릭터는 없음(바디 B 역할이 물건을 들게 되면 \"kits\": [\"kit-carry-b\"] 한 줄)",
+ "note": "T-149 바디 B용 들고 걷기 키트. kit-carry(바디 A)와 프레임·애니메이션 이름이 같음(carry_<box|paper|cup>_<dir>[_0|_1], pose_hold_<item>_<dir>_<0|1>). 바디 B 는 어깨가 1px씩 넓어 정면 손·상자·출력물을 2px 넓히고 뒷모습 소품을 바깥으로 1px 옮김. 지금 데이터에서 쓰는 캐릭터는 없음(바디 B 역할이 물건을 들게 되면 \"kits\": [\"kit-carry-b\"] 한 줄) | T-375: 20x26 이전(행 0·5·6·12·13·17, 열 2·5·10·13 복제) 후 손보정",
  "frames": [
   {
    "name": "carry_box_down",
@@ -12,15 +12,15 @@
    "from": "walk_down_0",
    "bob": [
     1,
-    16
+    21
    ]
   },
   {
    "name": "carry_box_down_1",
-   "from": "walk_down_1",
+   "from": "walk_down_2",
    "bob": [
     1,
-    16
+    21
    ]
   },
   {
@@ -32,15 +32,15 @@
    "from": "walk_up_0",
    "bob": [
     1,
-    16
+    21
    ]
   },
   {
    "name": "carry_box_up_1",
-   "from": "walk_up_1",
+   "from": "walk_up_2",
    "bob": [
     1,
-    16
+    21
    ]
   },
   {
@@ -53,7 +53,7 @@
   },
   {
    "name": "carry_box_right_1",
-   "from": "walk_right_1"
+   "from": "walk_right_2"
   },
   {
    "name": "carry_box_left",
@@ -100,15 +100,15 @@
    "from": "walk_down_0",
    "bob": [
     1,
-    16
+    21
    ]
   },
   {
    "name": "carry_paper_down_1",
-   "from": "walk_down_1",
+   "from": "walk_down_2",
    "bob": [
     1,
-    16
+    21
    ]
   },
   {
@@ -120,15 +120,15 @@
    "from": "walk_up_0",
    "bob": [
     1,
-    16
+    21
    ]
   },
   {
    "name": "carry_paper_up_1",
-   "from": "walk_up_1",
+   "from": "walk_up_2",
    "bob": [
     1,
-    16
+    21
    ]
   },
   {
@@ -141,7 +141,7 @@
   },
   {
    "name": "carry_paper_right_1",
-   "from": "walk_right_1"
+   "from": "walk_right_2"
   },
   {
    "name": "carry_paper_left",
@@ -188,15 +188,15 @@
    "from": "walk_down_0",
    "bob": [
     1,
-    16
+    21
    ]
   },
   {
    "name": "carry_cup_down_1",
-   "from": "walk_down_1",
+   "from": "walk_down_2",
    "bob": [
     1,
-    16
+    21
    ]
   },
   {
@@ -208,15 +208,15 @@
    "from": "walk_up_0",
    "bob": [
     1,
-    16
+    21
    ]
   },
   {
    "name": "carry_cup_up_1",
-   "from": "walk_up_1",
+   "from": "walk_up_2",
    "bob": [
     1,
-    16
+    21
    ]
   },
   {
@@ -229,7 +229,7 @@
   },
   {
    "name": "carry_cup_right_1",
-   "from": "walk_right_1"
+   "from": "walk_right_2"
   },
   {
    "name": "carry_cup_left",
@@ -588,10 +588,12 @@
     "pose_hold_paper_down_*"
    ],
    "x": 1,
-   "y": 12,
+   "y": 15,
    "rows": [
-    "S............S",
-    "S............S"
+    "S................S",
+    "S................S",
+    "S................S",
+    "S................S"
    ],
    "_note": "두 손으로 앞에 듦(정면). 손 = 소품 양옆"
   },
@@ -601,11 +603,12 @@
     "carry_paper_up*",
     "carry_cup_up*"
    ],
-   "x": 3,
-   "y": 13,
+   "x": 4,
+   "y": 17,
    "rows": [
-    "p........p",
-    "p........p"
+    "p..........p",
+    "p..........p",
+    "p..........p"
    ],
    "_note": "뒷모습: 손이 앞으로 가서 안 보임"
   },
@@ -614,12 +617,14 @@
     "carry_*_right*",
     "pose_hold_*_right_*"
    ],
-   "x": 5,
-   "y": 12,
+   "x": 6,
+   "y": 15,
    "rows": [
-    "PPpPPS",
-    "PPPPPP",
-    "PPPPPP"
+    "PPPpPPSS",
+    "PPPpPPSS",
+    "PPPPPPPP",
+    "PPPPPPPP",
+    "PPPPPPPP"
    ],
    "_note": "옆모습: 팔을 앞으로(손 x10)"
   },
@@ -629,14 +634,16 @@
     "pose_hold_box_down_0"
    ],
    "x": 2,
-   "y": 10,
+   "y": 13,
    "rows": [
-    "OOOOOOOOOOOO",
-    "OTTTTttTTTTO",
-    "OTTTTttTTTTO",
-    "OttWWTTttttO",
-    "OttLLTTttttO",
-    "OOOOOOOOOOOO"
+    "OOOOOOOOOOOOOOOO",
+    "OOTTTTTttTTTTTOO",
+    "OOTTTTTttTTTTTOO",
+    "OOTTTTTttTTTTTOO",
+    "OOttWWWTTtttttOO",
+    "OOttWWWTTtttttOO",
+    "OOttLLLTTtttttOO",
+    "OOOOOOOOOOOOOOOO"
    ],
    "_note": "택배 상자(정면): 턱 밑까지 듦, 위 테이프 + 앞면 흰 송장"
   },
@@ -645,14 +652,16 @@
     "pose_hold_box_down_1"
    ],
    "x": 2,
-   "y": 9,
+   "y": 12,
    "rows": [
-    "OOOOOOOOOOOO",
-    "OTTTTttTTTTO",
-    "OTTTTttTTTTO",
-    "OttWWTTttttO",
-    "OttLLTTttttO",
-    "OOOOOOOOOOOO"
+    "OOOOOOOOOOOOOOOO",
+    "OOTTTTTttTTTTTOO",
+    "OOTTTTTttTTTTTOO",
+    "OOttWWWTTtttttOO",
+    "OOttWWWTTtttttOO",
+    "OOttLLLTTtttttOO",
+    "OOttLLLTTtttttOO",
+    "OOOOOOOOOOOOOOOO"
    ],
    "_note": "송장 확인하는 척: 상자 1px 들어 올림"
   },
@@ -661,9 +670,9 @@
     "pose_hold_box_down_1"
    ],
    "x": 2,
-   "y": 15,
+   "y": 20,
    "rows": [
-    "OOOOOOOOOOOO"
+    "OOOOOOOOOOOOOOOO"
    ]
   },
   {
@@ -671,14 +680,16 @@
     "carry_box_up*"
    ],
    "x": 0,
-   "y": 10,
+   "y": 13,
    "rows": [
-    "OO............OO",
-    "OT............TO",
-    "OT............TO",
-    "Ot............tO",
-    "Ot............tO",
-    "OO............OO"
+    "OO................OO",
+    "OT................TO",
+    "OT................TO",
+    "OT................TO",
+    "Ot................tO",
+    "Ot................tO",
+    "Ot................tO",
+    "OO................OO"
    ],
    "_note": "뒷모습: 몸 양옆으로 상자 모서리"
   },
@@ -687,15 +698,17 @@
     "carry_box_right*",
     "pose_hold_box_right_0"
    ],
-   "x": 11,
-   "y": 10,
+   "x": 14,
+   "y": 13,
    "rows": [
-    "OOOOO",
-    "OTTTO",
-    "OTTTO",
-    "OtWtO",
-    "OtttO",
-    "OOOOO"
+    "OOOOOO",
+    "OTTTTO",
+    "OTTTTO",
+    "OTTTTO",
+    "OtWWtO",
+    "OtWWtO",
+    "OttttO",
+    "OOOOOO"
    ],
    "_note": "옆모습: 몸 앞 상자"
   },
@@ -703,25 +716,27 @@
    "match": [
     "pose_hold_box_right_1"
    ],
-   "x": 11,
-   "y": 9,
+   "x": 14,
+   "y": 12,
    "rows": [
-    "OOOOO",
-    "OTTTO",
-    "OTTTO",
-    "OtWtO",
-    "OtttO",
-    "OOOOO"
+    "OOOOOO",
+    "OTTTTO",
+    "OTTTTO",
+    "OtWWtO",
+    "OtWWtO",
+    "OttttO",
+    "OttttO",
+    "OOOOOO"
    ]
   },
   {
    "match": [
     "pose_hold_box_right_1"
    ],
-   "x": 11,
-   "y": 15,
+   "x": 14,
+   "y": 20,
    "rows": [
-    "OOOOO"
+    "OOOOOO"
    ]
   },
   {
@@ -730,13 +745,15 @@
     "pose_hold_paper_down_0"
    ],
    "x": 2,
-   "y": 11,
+   "y": 14,
    "rows": [
-    "OOOOOOOOOOOO",
-    "OWWWWWWWWWWO",
-    "OWWMMMWMMWWO",
-    "OLLLLLLLLLLO",
-    "OOOOOOOOOOOO"
+    "OOOOOOOOOOOOOOOO",
+    "OOWWWWWWWWWWWWOO",
+    "OOWWWWWWWWWWWWOO",
+    "OOWWMMMMWMMMWWOO",
+    "OOWWMMMMWMMMWWOO",
+    "OOLLLLLLLLLLLLOO",
+    "OOOOOOOOOOOOOOOO"
    ],
    "_note": "출력물(정면): 가슴 앞 종이 묶음, 윗장 인쇄 줄"
   },
@@ -745,13 +762,15 @@
     "pose_hold_paper_down_1"
    ],
    "x": 2,
-   "y": 11,
+   "y": 14,
    "rows": [
-    "OOOOOOOOOOOO",
-    "OWWWWWWWWWWO",
-    "OWWMMWMMMWWO",
-    "OLLLLLLLLLLO",
-    "OOOOOOOOOOOO"
+    "OOOOOOOOOOOOOOOO",
+    "OOWWWWWWWWWWWWOO",
+    "OOWWWWWWWWWWWWOO",
+    "OOWWMMMWMMMMWWOO",
+    "OOWWMMMWMMMMWWOO",
+    "OOLLLLLLLLLLLLOO",
+    "OOOOOOOOOOOOOOOO"
    ],
    "_note": "검토하는 척: 윗장 줄이 바뀜(한 장 넘김)"
   },
@@ -760,12 +779,14 @@
     "carry_paper_up*"
    ],
    "x": 0,
-   "y": 11,
+   "y": 14,
    "rows": [
-    "OO............OO",
-    "OW............WO",
-    "OL............LO",
-    "OO............OO"
+    "OO................OO",
+    "OW................WO",
+    "OW................WO",
+    "OL................LO",
+    "OL................LO",
+    "OO................OO"
    ]
   },
   {
@@ -773,27 +794,31 @@
     "carry_paper_right*",
     "pose_hold_paper_right_0"
    ],
-   "x": 11,
-   "y": 11,
+   "x": 14,
+   "y": 14,
    "rows": [
-    "OOOO",
-    "OWWO",
-    "OLLO",
-    "OOOO"
+    "OOOOO",
+    "OWWWO",
+    "OWWWO",
+    "OLLLO",
+    "OLLLO",
+    "OOOOO"
    ]
   },
   {
    "match": [
     "pose_hold_paper_right_1"
    ],
-   "x": 11,
-   "y": 10,
+   "x": 14,
+   "y": 13,
    "rows": [
-    "OOOO",
-    "OWWO",
-    "OWMO",
-    "OLLO",
-    "OOOO"
+    "OOOOO",
+    "OWWWO",
+    "OWMMO",
+    "OWMMO",
+    "OLLLO",
+    "OLLLO",
+    "OOOOO"
    ]
   },
   {
@@ -801,9 +826,10 @@
     "carry_cup_down*",
     "pose_hold_cup_down_0"
    ],
-   "x": 12,
-   "y": 13,
+   "x": 15,
+   "y": 17,
    "rows": [
+    "p",
     "p",
     "p"
    ],
@@ -814,14 +840,16 @@
     "carry_cup_down*",
     "pose_hold_cup_down_0"
    ],
-   "x": 7,
-   "y": 11,
+   "x": 9,
+   "y": 14,
    "rows": [
-    "OOOO.",
-    "OLLO.",
-    "OWWOS",
-    "OTTOS",
-    "OOOO."
+    "OOOOO.",
+    "OLLOO.",
+    "OLLOO.",
+    "OWWOOS",
+    "OWWOOS",
+    "OTTOOS",
+    "OOOOO."
    ],
    "_note": "카페 컵(정면): 가슴 앞 한 손"
   },
@@ -829,9 +857,10 @@
    "match": [
     "pose_hold_cup_down_1"
    ],
-   "x": 12,
-   "y": 13,
+   "x": 15,
+   "y": 17,
    "rows": [
+    "p",
     "p",
     "p"
    ]
@@ -840,14 +869,15 @@
    "match": [
     "pose_hold_cup_down_1"
    ],
-   "x": 7,
-   "y": 8,
+   "x": 9,
+   "y": 11,
    "rows": [
-    "OOOO.",
-    "OLLO.",
-    "OWWO.",
-    "OTTOS",
-    "OOOOS"
+    "OOOOO.",
+    "OLLOO.",
+    "OWWOO.",
+    "OTTOOS",
+    "OOOOOS",
+    "OOOOOS"
    ],
    "_note": "홀짝: 컵을 입가로"
   },
@@ -855,14 +885,16 @@
    "match": [
     "carry_cup_up*"
    ],
-   "x": 12,
-   "y": 11,
+   "x": 15,
+   "y": 14,
    "rows": [
-    "OOOO",
-    "OLLO",
-    "OWWO",
-    "OTTO",
-    "OOOO"
+    "OOOOO",
+    "OLLLO",
+    "OLLLO",
+    "OWWWO",
+    "OWWWO",
+    "OTTTO",
+    "OOOOO"
    ],
    "_note": "뒷모습: 오른손 옆에 컵"
   },
@@ -871,28 +903,30 @@
     "carry_cup_right*",
     "pose_hold_cup_right_0"
    ],
-   "x": 11,
-   "y": 10,
+   "x": 14,
+   "y": 13,
    "rows": [
-    "OOOO",
-    "OLLO",
-    "OWWO",
-    "OTTO",
-    "OOOO"
+    "OOOOO",
+    "OLLLO",
+    "OWWWO",
+    "OWWWO",
+    "OTTTO",
+    "OTTTO",
+    "OOOOO"
    ]
   },
   {
    "match": [
     "pose_hold_cup_right_1"
    ],
-   "x": 11,
-   "y": 7,
+   "x": 14,
+   "y": 10,
    "rows": [
-    "OOOO",
-    "OLLO",
-    "OWWO",
-    "OTTO",
-    "OOOO"
+    "OOOOO",
+    "OLLLO",
+    "OWWWO",
+    "OTTTO",
+    "OOOOO"
    ],
    "_note": "옆모습 홀짝: 컵을 입가로"
   },
@@ -900,21 +934,22 @@
    "match": [
     "pose_hold_cup_right_1"
    ],
-   "x": 5,
-   "y": 12,
+   "x": 6,
+   "y": 15,
    "rows": [
-    "PPpPPP"
+    "PPPpPPPP",
+    "PPPpPPPP"
    ]
   },
   {
    "match": [
     "pose_hold_cup_right_1"
    ],
-   "x": 10,
-   "y": 9,
+   "x": 12,
+   "y": 12,
    "rows": [
-    "S",
-    "S"
+    "SS",
+    "SS"
    ]
   }
  ]

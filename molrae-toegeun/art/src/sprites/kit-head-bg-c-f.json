@@ -1,7 +1,7 @@
 {
  "name": "kit-head-bg-c-f",
  "kit": true,
- "note": "T-154 머리 키트(바디 A, 머리 길이 T): 배경 C 여: 정수리 위로 크게 올린 똥머리(모든 방향에서 위로 2px 튀어나옴). D-101: 남녀가 머리 모양으로 한눈에 갈리게. D-093: 체형·피부·옷·소품·줄 색은 역할 원본과 같음",
+ "note": "T-154 머리 키트(바디 A, 머리 길이 T): 배경 C 여: 정수리 위로 크게 올린 똥머리(모든 방향에서 위로 2px 튀어나옴). D-101: 남녀가 머리 모양으로 한눈에 갈리게. D-093: 체형·피부·옷·소품·줄 색은 역할 원본과 같음 | T-375: 20x26 이전(행 0·5·6·12·13·17, 열 2·5·10·13 복제) 후 손보정",
  "stamps": [
   {
    "dir": "down",
@@ -9,17 +9,20 @@
    "x": 0,
    "y": 0,
    "rows": [
-    "....OOOOOO......",
-    "...OHHDHHHO.....",
-    "...OOHHMHOOOO...",
-    "..OHHHHHHHHHHO..",
-    ".OHHHHHHHHHHHHO.",
-    ".OHHSSSSSSSSHHO.",
-    ".OHSSSSSSSSSSHO.",
-    ".OHSSOSSSSOSSHO.",
-    ".OSSSOSSSSOSSSO.",
-    "..OSSSSssSSSSO..",
-    "...OOOssssOOO..."
+    ".....OOOOOOO........",
+    ".....OOOOOOO........",
+    "....OHHHDHHHOO......",
+    "....OOHHHMHOOOOO....",
+    "..OOHHHHHHHHHHHHOO..",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHSSSSSSSSSSHHHO.",
+    ".OHHHSSSSSSSSSSHHHO.",
+    ".OHHSSSSSSSSSSSSHHO.",
+    ".OHHSSSSSSSSSSSSHHO.",
+    ".OHHSSOOSSSSOOSSHHO.",
+    ".OSSSSOOSSSSOOSSSSO.",
+    "..OOSSSSSssSSSSSOO..",
+    "....OOOOssssOOOO...."
    ]
   },
   {
@@ -28,17 +31,20 @@
    "x": 0,
    "y": 0,
    "rows": [
-    "......OOOOOO....",
-    ".....OHHHDHHO...",
-    "...OOOOHMHHOOO..",
-    "..OHHHHHHHHHHO..",
-    ".OHHHHHHHHHHHHO.",
-    ".OHHHHHHHHHHHHO.",
-    ".OHHHHHHHHHHHHO.",
-    ".OHHHHHHHHHHHHO.",
-    ".OSHHHHHHHHHHSO.",
-    "..OHHHHHHHHHHO..",
-    "...OOOssssOOO..."
+    "........OOOOOOO.....",
+    "........OOOOOOO.....",
+    "......OOHHHDHHHO....",
+    "....OOOOOHMHHHOOOO..",
+    "..OOHHHHHHHHHHHHOO..",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OSSHHHHHHHHHHHHSSO.",
+    "..OOHHHHHHHHHHHHOO..",
+    "....OOOOssssOOOO...."
    ],
    "match": [
     "sit_type_*"
@@ -50,17 +56,20 @@
    "x": 0,
    "y": 0,
    "rows": [
-    ".OOOOO..........",
-    "OHHDHHO.........",
-    "OHHHHHOOOO......",
-    ".OOMHHHHHHOO....",
-    ".OHHHHHHHHHHO...",
-    ".OHHHHHHHHSSSO..",
-    ".OHHHHHHSSSSSO..",
-    ".OHHHHHSSSSOSO..",
-    ".OHHHHHsSSSOSO..",
-    "..OHHHHSSSSSSO..",
-    "...OOOOsssOOO..."
+    ".OOOOOOO............",
+    ".OOOOOOO............",
+    "OHHHDHHHO...........",
+    "OHHHHHHHOOOO........",
+    ".OOOMHHHHHHHOOO.....",
+    ".OHHHHHHHHHHHHHO....",
+    ".OHHHHHHHHHHSSSSOO..",
+    ".OHHHHHHHHHHSSSSOO..",
+    ".OHHHHHHHHSSSSSSOO..",
+    ".OHHHHHHHHSSSSSSOO..",
+    ".OHHHHHHHSSSSSOSOO..",
+    ".OHHHHHHHsSSSSOSOO..",
+    "..OOHHHHHSSSSSSSOO..",
+    "....OOOOOsssOOOO...."
    ]
   }
  ]

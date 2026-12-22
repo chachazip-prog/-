@@ -9,6 +9,7 @@ import { color } from '../render/palette';
 import { ATLAS_KEY } from '../render/sprites';
 import { TILE } from '../render/tilemap';
 import { addPixelText, placeText, setPixelText, type UIText } from '../ui/pixelText';
+import { spriteLift } from '../render/charMetrics';
 
 /**
  * T-228 긴장 요소 연출(design/tension-spec.md). 판정은 DaySim, 여기는 그리기·소리만(새 그림 0).
@@ -101,7 +102,7 @@ export class TensionFx {
       const npc = floor.findNpc((n) => n.def.id === m.npc);
       const sp = npc ? npcSprite(npc) : undefined;
       if (m.left <= 0 || !sp) { m.img.destroy(); this.snitchMark = null; }
-      else m.img.setPosition(sp.x, sp.y - 21).setVisible(Math.floor(this.t / 0.1) % 2 === 0);
+      else m.img.setPosition(sp.x, sp.y - 21 - spriteLift(sp)).setVisible(Math.floor(this.t / 0.1) % 2 === 0);
     }
     const tv = f.tattle ? sim.tattleView : null;
     if (tv && playing) {
@@ -114,8 +115,8 @@ export class TensionFx {
       }
       if (sp && f.tattle!.remainingBar) {
         const w = 16, k = Math.max(0, Math.min(1, tv.left / tv.total));
-        g.fillStyle(color('dark'), 0.8).fillRect(Math.round(sp.x) - w / 2, Math.round(sp.y) - 26, w, 3);
-        g.fillStyle(color('point'), 1).fillRect(Math.round(sp.x) - w / 2, Math.round(sp.y) - 26, Math.round(w * k), 3);
+        g.fillStyle(color('dark'), 0.8).fillRect(Math.round(sp.x) - w / 2, Math.round(sp.y) - 26 - spriteLift(sp), w, 3);
+        g.fillStyle(color('point'), 1).fillRect(Math.round(sp.x) - w / 2, Math.round(sp.y) - 26 - spriteLift(sp), Math.round(w * k), 3);
       }
     }
     // §2 찍힘
@@ -133,7 +134,7 @@ export class TensionFx {
       if (sp && sp.visible && this.scene.textures.get(ATLAS_KEY).has(f.marked!.leadIcon)) {
         if (!this.leadIcon) this.leadIcon = this.scene.add.image(0, 0, ATLAS_KEY, f.marked!.leadIcon).setOrigin(0.5, 1).setDepth(5000 + 4);
         // 기존 머리 위 표식(전조 '!')과 겹치지 않게 그 위에
-        this.leadIcon.setVisible(true).setPosition(sp.x, sp.y - 33).setAlpha(0.85);
+        this.leadIcon.setVisible(true).setPosition(sp.x, sp.y - 33 - spriteLift(sp)).setAlpha(0.85);
       } else this.leadIcon?.setVisible(false);
     } else { this.badge?.setVisible(false); this.leadIcon?.setVisible(false); }
     // §3 엘리베이터 카운트다운

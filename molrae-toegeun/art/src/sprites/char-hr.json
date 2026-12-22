@@ -2,7 +2,7 @@
  "name": "hr",
  "group": "npc",
  "base": "body-a",
- "note": "인사팀(NPC, 근태 점검). 바디 A + 흰 셔츠(white/light) + 보라 사원증 줄(D-037) + 출입 명부 클립보드(회색 판 + 흰 종이 + 집게). 머리: 가운데 가르마 + 양옆으로 갈라진 커튼 앞머리. 깔끔한 프로. T-130: 흰 셔츠에 카드가 묻히던 문제 보정 — 카드에 외곽선 + 보라 띠(윗줄) + 회색 사진칸을 넣어 정면·옆에서 카드가 보이게 함",
+ "note": "인사팀(NPC, 근태 점검). 바디 A + 흰 셔츠(white/light) + 보라 사원증 줄(D-037) + 출입 명부 클립보드(회색 판 + 흰 종이 + 집게). 머리: 가운데 가르마 + 양옆으로 갈라진 커튼 앞머리. 깔끔한 프로. T-130: 흰 셔츠에 카드가 묻히던 문제 보정 — 카드에 외곽선 + 보라 띠(윗줄) + 회색 사진칸을 넣어 정면·옆에서 카드가 보이게 함 | T-375: 20x26 이전(행 0·5·6·12·13·17, 열 2·5·10·13 복제) 후 손보정",
  "swap": {
   "shirt": "white",
   "shirt_sh": "light",
@@ -15,17 +15,20 @@
    "x": 0,
    "y": 0,
    "rows": [
-    "................",
-    ".....OOOOOO.....",
-    "...OOHHMHHHOO...",
-    "..OHHHHMHHHHHO..",
-    ".OHHHHHMHHHHHHO.",
-    ".OHHHHSSSHHHHHO.",
-    ".OHHHSSSSSSHHHO.",
-    ".OHSSOSSSSOSSHO.",
-    ".OSSSOSSSSOSSSO.",
-    "..OSSSSssSSSSO..",
-    "...OOOssssOOO..."
+    "....................",
+    "....................",
+    "......OOOOOOOO......",
+    "....OOHHHMHHHHOO....",
+    "..OOHHHHHMHHHHHHOO..",
+    ".OHHHHHHHMHHHHHHHHO.",
+    ".OHHHHHHSSSHHHHHHHO.",
+    ".OHHHHHHSSSHHHHHHHO.",
+    ".OHHHHSSSSSSSSHHHHO.",
+    ".OHHHHSSSSSSSSHHHHO.",
+    ".OHHSSOOSSSSOOSSHHO.",
+    ".OSSSSOOSSSSOOSSSSO.",
+    "..OOSSSSSssSSSSSOO..",
+    "....OOOOssssOOOO...."
    ],
    "slot": "head"
   },
@@ -35,17 +38,20 @@
    "x": 0,
    "y": 0,
    "rows": [
-    "................",
-    ".....OOOOOO.....",
-    "...OOHHHMHHOO...",
-    "..OHHHHHMHHHHO..",
-    ".OHHHHHHMHHHHHO.",
-    ".OHHHHHHHHHHHHO.",
-    ".OHHHHHHHHHHHHO.",
-    ".OHHHHHHHHHHHHO.",
-    ".OSHHHHHHHHHHSO.",
-    "..OHHHHHHHHHHO..",
-    "...OOOssssOOO..."
+    "....................",
+    "....................",
+    "......OOOOOOOO......",
+    "....OOHHHHMHHHOO....",
+    "..OOHHHHHHMHHHHHOO..",
+    ".OHHHHHHHHMHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OSSHHHHHHHHHHHHSSO.",
+    "..OOHHHHHHHHHHHHOO..",
+    "....OOOOssssOOOO...."
    ],
    "slot": "head"
   },
@@ -55,76 +61,123 @@
    "x": 0,
    "y": 0,
    "rows": [
-    "................",
-    "....OOOOOO......",
-    "...OHHHHHHOO....",
-    "..OHHHHHHMHHO...",
-    ".OHHHHHHHHMHHO..",
-    ".OHHHHHHHHHHHO..",
-    ".OHHHHHHHSSHHO..",
-    ".OHHHHHSSSSOSO..",
-    ".OHHHHHsSSSOSO..",
-    "..OHHHHSSSSSSO..",
-    "...OOOOsssOOO..."
+    "....................",
+    "....................",
+    ".....OOOOOOO........",
+    "....OHHHHHHHOOO.....",
+    "..OOHHHHHHHMHHHO....",
+    ".OHHHHHHHHHHMMHHOO..",
+    ".OHHHHHHHHHHHHHHOO..",
+    ".OHHHHHHHHHHHHHHOO..",
+    ".OHHHHHHHHHSSSHHOO..",
+    ".OHHHHHHHHHSSSHHOO..",
+    ".OHHHHHHHSSSSSOSOO..",
+    ".OHHHHHHHsSSSSOSOO..",
+    "..OOHHHHHSSSSSSSOO..",
+    "....OOOOOsssOOOO...."
    ],
    "slot": "head"
   },
   {
    "dir": "down",
    "x": 0,
-   "y": 11,
+   "y": 14,
    "rows": [
-    "OOOOO",
-    "OWDWO",
-    "OWMWO",
-    "OWWWS",
-    "OWMWO",
-    "OOOOO"
+    "OOOOOO",
+    "OWDDWO",
+    "OWDDWO",
+    "OWMMWO",
+    "OWMMWO",
+    "OWWWWS",
+    "OWMMWO",
+    "OOOOOO"
    ]
   },
   {
    "dir": "up",
-   "x": 11,
-   "y": 11,
+   "x": 14,
+   "y": 14,
    "rows": [
-    "OOOOO",
-    "OMMMO",
-    "OMMMO",
-    "SMMMO",
-    "OMMMO",
-    "OOOOO"
+    "OOOOOO",
+    "OMMMMO",
+    "OMMMMO",
+    "OMMMMO",
+    "OMMMMO",
+    "SMMMMO",
+    "OMMMMO",
+    "OOOOOO"
    ]
   },
   {
    "dir": "right",
    "x": 2,
-   "y": 12,
+   "y": 15,
    "rows": [
-    "OOOO",
-    "OWMO",
-    "OWWO",
-    "OWMO",
-    "OOOO"
+    "OOOOOO",
+    "OOOOOO",
+    "OOWMOO",
+    "OOWMOO",
+    "OOWWOO",
+    "OOWMOO",
+    "OOOOOO"
    ]
   },
   {
    "dir": "down",
-   "x": 6,
-   "y": 13,
+   "x": 8,
+   "y": 17,
    "rows": [
+    "ONNO",
     "ONNO",
     "OWMO"
    ]
   },
   {
    "dir": "right",
-   "x": 9,
-   "y": 12,
+   "x": 11,
+   "y": 15,
    "rows": [
-    ".N",
-    "ON",
-    "OM"
+    ".NN",
+    ".NN",
+    "ONN",
+    "ONN",
+    "OMM"
+   ]
+  },
+  {
+   "dir": "right",
+   "x": 0,
+   "y": 5,
+   "over": [
+    "H"
+   ],
+   "slot": "hair_detail",
+   "rows": [
+    "......D.............",
+    ".....D..............",
+    ".....D..D...........",
+    "....D..D............",
+    "....D..D............",
+    "......D............."
+   ]
+  },
+  {
+   "dir": "up",
+   "x": 0,
+   "y": 6,
+   "over": [
+    "H"
+   ],
+   "slot": "hair_detail",
+   "rows": [
+    ".........D..........",
+    "......D...DD..D.....",
+    ".....D.........D....",
+    ".....D.........D...."
    ]
   }
+ ],
+ "post": [
+  "thin"
  ]
 }

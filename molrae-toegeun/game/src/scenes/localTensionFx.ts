@@ -75,7 +75,7 @@ export class LocalTensionFx {
 
   constructor(private readonly scene: Phaser.Scene, private readonly sim: DaySim, private readonly offsetX: () => number,
     private readonly cameraLeft: () => number, private readonly cameraTop: () => number, private readonly toast: (text: string, sec?: number) => void,
-    private readonly playerPos: () => { x: number; y: number }) {
+    private readonly playerPos: () => { x: number; y: number; lift?: number }) {
     for (let i = 0; i < ARROW_POOL; i++) this.arrows.push(scene.add.image(0, 0, ATLAS_KEY, 'edge_boss/down_2').setScrollFactor(0).setDepth(9000).setVisible(false));
     const hd = sim.content.localTension?.hide;
     if (hd) {
@@ -228,7 +228,7 @@ export class LocalTensionFx {
       this.captionLeft -= dt;
       const p = this.playerPos();
       this.caption.setVisible(this.captionLeft > 0 && !overlayOn);
-      if (this.captionLeft > 0) placeText(this.caption, p.x, p.y - 38, 0.5, 1); // 기존 머리 위 표식·반응 문구(약 −24px) 위
+      if (this.captionLeft > 0) placeText(this.caption, p.x, p.y - 38 - (p.lift ?? 0), 0.5, 1); // 기존 머리 위 표식·반응 문구(약 −24px) 위
       if (this.captionBg) { this.captionBg.setVisible(this.caption.visible); if (this.caption.visible) fitPanel(this.captionBg, this.caption, 3, 2); }
     }
     const sim = this.sim, rt = sim.localTension, def = sim.content.localTension;
@@ -243,8 +243,8 @@ export class LocalTensionFx {
         const k = Math.min(1, hv.sec / Math.max(0.1, hv.maxSec));
         const warn = hv.sec >= def.hide.stuffyWarnSec;
         const a0 = -Math.PI / 2;
-        this.ring.lineStyle(2, color('light'), 0.7).beginPath().arc(Math.round(p.x), Math.round(p.y) - 10, 9, a0, a0 + Math.PI * 2 * (1 - k), false).strokePath();
-        this.ring.lineStyle(2, color(warn ? 'point' : 'cool'), 0.9).beginPath().arc(Math.round(p.x), Math.round(p.y) - 10, 9, a0 + Math.PI * 2 * (1 - k), a0 + Math.PI * 2, false).strokePath();
+        this.ring.lineStyle(2, color('light'), 0.7).beginPath().arc(Math.round(p.x), Math.round(p.y) - 10 - Math.round((p.lift ?? 0) / 2), 9, a0, a0 + Math.PI * 2 * (1 - k), false).strokePath();
+        this.ring.lineStyle(2, color(warn ? 'point' : 'cool'), 0.9).beginPath().arc(Math.round(p.x), Math.round(p.y) - 10 - Math.round((p.lift ?? 0) / 2), 9, a0 + Math.PI * 2 * (1 - k), a0 + Math.PI * 2, false).strokePath();
       }
       const showQ = !!cv && (cv.stage === 'tell' || cv.stage === 'wait') && !overlayOn && sim.floor.isOnScreen(cv.npc);
       if (this.qMark) {

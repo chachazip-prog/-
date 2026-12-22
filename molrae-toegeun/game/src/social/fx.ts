@@ -18,6 +18,7 @@ import { social, type GhostRun } from './index';
 import { floorKeyForContent, noteFloorOf } from './floor';
 import { GhostRecorder, decodeTrack, fromBase64, trackAt, type GhostTrack } from './ghostPath';
 import { pickNotes, type NoteFloor, type ServerNote } from './notes';
+import { headLift, spriteLift } from '../render/charMetrics';
 
 const FOOT_PX = 6;
 /** 고스트 옅은 파랑(위험색 빨강·주황과 겹치지 않음). 렌더 전용 값 */
@@ -174,7 +175,7 @@ export class SocialFx {
     this.updateGhost(dt, playing);
     if (this.snitchTag) {
       const n = s.floor.findNpc((q) => q.def.actorId === 'snitch');
-      if (n) { const w = this.h.toWorld(n.x, n.y); placeText(this.snitchTag, Math.round(w.x), Math.round(w.y) + FOOT_PX - 24, 0.5, 1); }
+      if (n) { const w = this.h.toWorld(n.x, n.y), tex = this.h.scene.textures; placeText(this.snitchTag, Math.round(w.x), Math.round(w.y) + FOOT_PX - 24 - (tex.exists(ATLAS_KEY) ? headLift(tex.get(ATLAS_KEY), 'snitch') : 0), 0.5, 1); }
       this.snitchTag.setVisible(!!n && s.phase !== 'ended');
     }
     this.updateNotes(dt);
@@ -208,7 +209,7 @@ export class SocialFx {
       else if (!moving || !this.h.scene.anims.exists(walk)) { g.anims.stop(); if (this.has(`${gv.base}/idle_${f}`)) g.setFrame(`${gv.base}/idle_${f}`); }
     }
     g.setPosition(x, y).setVisible(!this.ghostHidden);
-    if (gv.tag) { placeText(gv.tag, x, y - 22, 0.5, 1); gv.tag.setVisible(!this.ghostHidden); }
+    if (gv.tag) { placeText(gv.tag, x, y - 22 - spriteLift(g), 0.5, 1); gv.tag.setVisible(!this.ghostHidden); }
   }
 
   private updateNotes(dt: number): void {

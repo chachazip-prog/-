@@ -41,6 +41,7 @@ import type { PrepSceneData } from './PrepScene';
 import type { StageSelectData } from './StageSelectScene';
 import { scenarioDisplay } from './scenarioUi';
 import { debugParam } from '../config/debugQuery';
+import { spriteLift } from '../render/charMetrics';
 
 export interface CrackdownSceneData { day: number; playerVariant?: PlayerVariant | null }
 
@@ -329,7 +330,7 @@ export class CrackdownScene extends Phaser.Scene {
     const f4 = facing4(sim.facing);
     this.player.setPosition(pw.x, pw.y).setDepth(pw.y);
     this.anim(this.player, p.mode === 'moving' ? `${this.playerKey}/walk_${f4}` : `${this.playerKey}/idle_${f4}`, `${this.playerKey}/idle_${f4}`);
-    if (this.pSay > 0) { this.pSay -= dt; placeText(this.pBubble, pw.x, pw.y - 30, 0.5, 1); fitPanel(this.pBubbleBg, this.pBubble, 3, 2); if (this.pSay <= 0) { this.pBubble.setVisible(false); this.pBubbleBg.setVisible(false); } }
+    if (this.pSay > 0) { this.pSay -= dt; placeText(this.pBubble, pw.x, pw.y - 30 - spriteLift(this.player), 0.5, 1); fitPanel(this.pBubbleBg, this.pBubble, 3, 2); if (this.pSay <= 0) { this.pBubble.setVisible(false); this.pBubbleBg.setVisible(false); } }
     // 플레이어 콘(그리기 = 판정: conePolygon·canSee 같은 함수). 행동 중인 팀원이 보이면 경고색
     this.cones.clear();
     if (sim.phase !== 'ended') {
@@ -352,13 +353,13 @@ export class CrackdownScene extends Phaser.Scene {
       this.memberPose(m, v, mf, w);
       // 들킴 게이지(머리 위 막대, 코드 드로잉)
       if (m.gauge > 0 && !gone) {
-        const gx = w.x - 7, gy = w.y - 27;
+        const gx = w.x - 7, gy = w.y - 27 - spriteLift(v.sp);
         this.gfx.fillStyle(0xffffff, 1).fillRect(gx - 1, gy - 1, 16, 4);
         this.gfx.fillStyle(color(m.gauge > 0.66 ? 'point' : 'point2'), 1).fillRect(gx, gy, Math.round(14 * m.gauge), 2);
       }
       if (v.sayLeft > 0) {
         v.sayLeft -= dt;
-        placeText(v.bubble, w.x, w.y - 30, 0.5, 1); fitPanel(v.bubbleBg, v.bubble, 3, 2);
+        placeText(v.bubble, w.x, w.y - 30 - spriteLift(v.sp), 0.5, 1); fitPanel(v.bubbleBg, v.bubble, 3, 2);
         if (v.sayLeft <= 0) { v.bubble.setVisible(false); v.bubbleBg.setVisible(false); }
       }
       // 화면 밖 전조 화살표(전조 내내 = ≥ 0.4초 선행)

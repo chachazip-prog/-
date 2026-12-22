@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""몰래퇴근 픽셀 생성기 (pixelgen) v2.7 (T-290: bob 3번째 값 = 기울이기 dx. T-154: 색 256개 이하 PNG 는 무손실 팔레트 PNG. T-149: variantOf 변형 상속 + headKit 머리 키트 교체, 같은 그림 프레임은 시트 영역 공유).
+"""몰래퇴근 픽셀 생성기 (pixelgen) v2.8 (T-375: 캐릭터 20x26, post:["thin"] 이중 외곽선 정리, 스탬프 over 덮기 제한, 시트 폭 512. T-290: bob 3번째 값 = 기울이기 dx. T-154: 색 256개 이하 PNG 는 무손실 팔레트 PNG. T-149: variantOf 변형 상속 + headKit 머리 키트 교체, 같은 그림 프레임은 시트 영역 공유).
 (v2.4 T-146: prefix 키 접두어, kits 공용 키트, 스탬프 match 패턴)
 (v2.3 T-143: 장면 labels 이름표)
 (v2.2 T-130: from 프레임 복사, flat 키, 배경 동료 그룹)
@@ -205,12 +205,15 @@ def apply_stamp(rows, st):
     clear: true 이면 '.'도 투명으로 덮어쓴다(머리 전체 교체 등 영역 통째 바꾸기)."""
     out = [list(r) for r in rows]
     clear = st.get("clear", False)
+    over = st.get("over")
     for dy, line in enumerate(st["rows"]):
         for dx, ch in enumerate(line):
             x, y = st.get("x", 0) + dx, st.get("y", 0) + dy
             if not (0 <= y < len(out) and 0 <= x < len(out[y])):
                 continue
             if ch == "." and not clear:
+                continue
+            if over is not None and out[y][x] not in over:  # v2.8(T-375) over: 이 문자 위에만 찍음
                 continue
             out[y][x] = "." if ch in "._" else ch
     return ["".join(r) for r in out]
@@ -236,6 +239,34 @@ def apply_bob(rows, bob):
             elif dx < 0:
                 out[y] = r[-dx:] + "." * -dx
     return out
+
+
+def thin_outline(rows):
+    """v2.8(T-375): 행·열 복제로 생긴 2px 외곽선을 1px 로. 바깥(투명) 쪽 외곽선 바로 안쪽의 외곽선 픽셀을
+    안쪽 색으로 바꾸되, 바꾼 픽셀이 투명과 맞닿으면(계단 모서리) 그대로 둔다. 같은 입력이면 같은 결과."""
+    g = [list(r) for r in rows]
+    h, w = len(g), len(g[0])
+
+    def at(x, y):
+        return g[y][x] if 0 <= x < w and 0 <= y < h else "."
+    for _ in range(2):
+        changes = []
+        for y in range(h):
+            for x in range(w):
+                if g[y][x] != "O":
+                    continue
+                if "." in (at(x - 1, y), at(x + 1, y), at(x, y - 1), at(x, y + 1)):
+                    continue
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    a1, a2, b1 = at(x - dx, y - dy), at(x - 2 * dx, y - 2 * dy), at(x + dx, y + dy)
+                    if a1 == "O" and a2 == "." and b1 not in ("O", "."):
+                        changes.append((x, y, b1))
+                        break
+        for x, y, c in changes:
+            g[y][x] = c
+        if not changes:
+            break
+    return ["".join(r) for r in g]
 
 
 def stamp_targets(st, names):
@@ -349,6 +380,9 @@ def load_sprites(src, legend):
         for n, rows, fl, bob, _ in raws:
             if bob and n in grid:
                 grid[n] = apply_bob(grid[n], bob)
+        if "thin" in d.get("post", []):  # v2.8(T-375) 이중 외곽선 정리(반전 전에 적용, 좌우 대칭 유지)
+            for n in list(grid):
+                grid[n] = thin_outline(grid[n])
         for n, rows, fl, bob, src_name in raws:
             if rows is None and src_name is None:
                 if fl not in grid:
@@ -533,7 +567,7 @@ def check_scene(name, sc, by_key, colors):
 # ---------------------------------------------------------------- 시트·애니메이션
 
 
-def pack(frames, max_w=256, pad=1, same=None):
+def pack(frames, max_w=512, pad=1, same=None):
     """선반(shelf) 패킹. 입력 순서를 그대로 지켜 결정적이다.
     same: {프레임 인덱스: 앞선 같은 그림 인덱스} → 그 프레임은 앞선 영역을 공유(v2.5)."""
     x = y = shelf_h = 0
@@ -739,7 +773,7 @@ def build_char_preview(frames, legend, colors, pal):
                             key=lambda f: f["frame"])
         order += [f for f in fs if f not in order]
         rows.append((ch, order))
-    cw, chh, gap, lab = 16, 20, 4, 8
+    cw, chh, gap, lab = 20, 26, 4, 8  # T-375: 캐릭터 20x26
     ncol = max(len(o) for _, o in rows)
     W = gap + ncol * (cw + gap) + gap * 2
     H = lab + gap + len(rows) * (chh + lab + gap * 2)
@@ -751,7 +785,7 @@ def build_char_preview(frames, legend, colors, pal):
     heads = []
     for d in DIR_ORDER:
         heads.append((d.upper(), x))
-        x += 3 * (cw + gap)
+        x += 5 * (cw + gap)
     heads.append(("ETC", x))
     for t, hx in heads:
         draw_text(c, t, hx, 2, colors["dark"])
@@ -761,7 +795,7 @@ def build_char_preview(frames, legend, colors, pal):
         y += lab
         x = gap
         for i, f in enumerate(order):
-            if i == 12:
+            if i == 20:
                 x += gap * 2
             draw_shadow(c, x + cw / 2.0, y + chh + 1, 11, 4, sh)
             c.blit(render(f, legend, colors), x, y)

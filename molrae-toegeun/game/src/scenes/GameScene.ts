@@ -19,6 +19,9 @@ import { color, overlay, pulseAlpha } from '../render/palette';
 import { ATLAS_KEY, coneOverlayKeys, edgeArrowKey, facing4, spriteKeyFor, type Facing4 } from '../render/sprites';
 import { TILE, buildTileLayout, missingArt } from '../render/tilemap';
 import { iconFallback } from '../render/sprites';
+import { clampHeadMarkY, halfWiden, headLift, REF_CHAR_H, charSizeOf } from '../render/charMetrics';
+import { PlayerExpression, watcherExpression, type PlayerExpr, type WatcherExpr } from '../render/expression';
+import { FaceOverlay } from '../render/faceOverlay';
 import { Hud, missionChipLabel, type BorderStage } from '../ui/hud';
 import type { PlayerVariant } from '../content/gender';
 import { addPixelText, fitPanel, placeText, setPixelText, setWrap, textBox, type UIText } from '../ui/pixelText';
@@ -76,6 +79,8 @@ function lbKey(key: string): string | null {
 const CONE_RAYS = 14;
 /** 캐릭터 발밑이 타일 중심보다 아래로 내려오는 px (스타일 가이드 §4: depth = 발밑 y) */
 const FOOT_PX = 6;
+/** T-374: 앞 가구가 뒤 줄 사람의 발을 이만큼(px) 넘게 덮으면 반투명 대상(표시 전용) */
+const OCCLUDE_MIN_PX = 4;
 /** 말걸기 전조 시 NPC가 플레이어 쪽으로 다가서는 표시 거리(px) — 판정 위치는 그대로 */
 const TALK_LEAN_PX = 2;
 const ARROW_MARGIN = 9;
@@ -106,6 +111,9 @@ export interface GameSceneData {
 
 type Overlay = 'none' | 'cutin' | 'offer' | 'result' | 'busy' | 'excuse' | 'cine' | 'moment';
 
+const PLAYER_EXPRS: readonly PlayerExpr[] = ['tense', 'relief', 'caught'];
+const WATCHER_EXPRS: readonly WatcherExpr[] = ['look', 'suspect', 'found'];
+
 interface ActorView {
   sprite: Phaser.GameObjects.Sprite;
   mark: Phaser.GameObjects.Sprite;
@@ -113,6 +121,11 @@ interface ActorView {
   bubbleBg: Phaser.GameObjects.Rectangle;
   base: string;
   lanyard: string;
+  /** T-374: 기준(16×20)보다 큰 키(px)·넓이 절반(px) */
+  lift: number;
+  widen: number;
+  /** T-374: 정면 표정 오버레이(표정 그림이 있는 인물만) */
+  face: FaceOverlay | null;
   bgIdle?: { anims: readonly string[]; next: number; range: readonly [number, number] };
 }
 
@@ -166,6 +179,10 @@ export class GameScene extends Phaser.Scene {
   private gateFlash: { key: string; left: number; flashes: number; on: number; off: number; icon: string } | null = null;
   private gateIcon!: Phaser.GameObjects.Image;
   private hasAtlas = false;
+  /** T-374 표정(표시 전용): 플레이어 표정 상태기·얼굴 오버레이, 직전 의심도 */
+  private playerExpr = new PlayerExpression();
+  private playerFace: FaceOverlay | null = null;
+  private prevSusp = 0;
   // ── T-133 ──
   private skipCeo = false;
   private seenHints = new Set<string>();
@@ -371,6 +388,9 @@ export class GameScene extends Phaser.Scene {
     const sk = content.skins;
     this.playerKey = sk && this.atlasHas(`${sk.player}/idle_down`) ? sk.player : (sk?.playerFallback ?? content.playerSpriteKey ?? 'player');
     this.player = this.add.sprite(0, 0, ATLAS_KEY, `${this.playerKey}/idle_up`).setOrigin(0.5, 1);
+    this.playerExpr = new PlayerExpression();
+    this.playerFace = this.hasAtlas && FaceOverlay.hasAny(this, this.playerKey, PLAYER_EXPRS) ? new FaceOverlay(this, this.playerKey) : null;
+    this.prevSusp = 0;
     this.events.once('v4-ready', () => this.v4x.attachPlayer(this.player));
     this.growthFx?.destroy();
     this.growthFx = new GrowthFx(this, this.sim, this.playerKey, this.offsetX);
@@ -380,7 +400,7 @@ export class GameScene extends Phaser.Scene {
     this.tensionFx?.destroy();
     this.tensionFx = new TensionFx(this, this.sim, () => this.offsetX, () => this.cameraLeft(), (t, sec) => this.showToast(t, sec), () => this.hud.hintBottomPx());
     this.ltFx?.destroy();
-    this.ltFx = content.localTension ? new LocalTensionFx(this, this.sim, () => this.offsetX, () => this.cameraLeft(), () => this.cameraTop(), (t, sec) => this.showToast(t, sec), () => ({ x: this.player.x, y: this.player.y })) : null;
+    this.ltFx = content.localTension ? new LocalTensionFx(this, this.sim, () => this.offsetX, () => this.cameraLeft(), () => this.cameraTop(), (t, sec) => this.showToast(t, sec), () => ({ x: this.player.x, y: this.player.y, lift: this.pLift })) : null;
     this.ownedTitles = null;
     if (content.fun?.titles) void loadTitles(getPlatform().storage).then((v) => { this.ownedTitles = v; });
     for (let i = 0; i < 96; i++) this.routeDots.push({ img: this.img(0, 0, 'dot/hint').setDepth(D.path).setVisible(false) });
@@ -558,7 +578,12 @@ export class GameScene extends Phaser.Scene {
       const im = this.img(this.offsetX + o.x, o.y, o.frame).setOrigin(0.5, 1).setFlipX(o.flipX === true);
       im.setDepth(o.y + (o.depthBias ?? 0));
       if ((o.frame === 'tall/stall' || o.frame === 'tile2/shower_stall') && o.tile) this.stalls.push({ img: im, x: o.tile.x, y: o.tile.y, base: o.frame, hiding: o.frame === 'tall/stall' ? 'tall/stall_hiding' : 'tile2/shower_stall_hiding' });
-      if (o.occlude) this.occluders.push({ img: im, rect: o.occlude });
+      if (o.occlude) {
+        // T-374: 그림이 더 높아지면(전높이 칸막이 36 → 42 등) 그 위 줄에 선 사람의 발도 4px 넘게 덮음 → 가림 칸을 위로 늘림(16×20 시트·기존 그림이면 변화 없음)
+        let [rx, ry, rw, rh] = o.occlude;
+        while (ry > 0 && (ry - 1) * TILE + TILE / 2 + FOOT_PX - OCCLUDE_MIN_PX > o.y - im.height && (ry - 1) * TILE + TILE / 2 + FOOT_PX < o.y) { ry--; rh++; }
+        this.occluders.push({ img: im, rect: [rx, ry, rw, rh] as const });
+      }
       if (o.memo) { im.setVisible(false); this.memoProps.push(im); }
       if (o.meetingDoor && tex?.has('tall2/glass_door_busy')) {
         this.busyDoors.push(this.img(this.offsetX + o.x, o.y, 'tall2/glass_door_busy').setOrigin(0.5, 1).setDepth(o.y + 0.5).setVisible(false));
@@ -779,8 +804,9 @@ export class GameScene extends Phaser.Scene {
         break;
       case 'toast': this.showToast(str.t(e.key)); break;
       // T-199 F2: 세이프 연출이 켜진 날은 도장이 토스트를 대신함
-      case 'closeCall': if (!this.sim.content.fun?.safe) this.showToast(str.t('hud.close_call')); break;
-      case 'safe': this.fun.onSafe(e, { x: this.player.x, y: this.player.y - 6 }); this.momentFx?.onSafe(); break;
+      case 'closeCall': this.playerExpr.onRelief(); if (!this.sim.content.fun?.safe) this.showToast(str.t('hud.close_call')); break;
+      case 'graze': this.playerExpr.onRelief(); break;
+      case 'safe': this.playerExpr.onRelief(); this.fun.onSafe(e, { x: this.player.x, y: this.player.y - 6 }); this.momentFx?.onSafe(); break;
       case 'sneak': if (e.stage === 'start' && audio.knows('sfx_chair_push')) audio.sfx('sfx_chair_push'); break;
       case 'shrug': this.fun.onShrug(e, (npc, text, sec) => this.npcSay(npc, text, sec)); break;
       // T-205 재미 2차
@@ -984,7 +1010,9 @@ export class GameScene extends Phaser.Scene {
     const bubbleBg = this.add.rectangle(0, 0, 1, 1, 0xffffff, 0.92).setDepth(D.overhead + 1).setStrokeStyle(1, color('dark')).setVisible(false);
     const bubble = addPixelText(this, 0, 0, '', { role: 'label', color: color('outline') }).setDepth(D.overhead + 2).setVisible(false);
     setWrap(bubble, 110);
-    v = { sprite, mark, bubble, bubbleBg, base, lanyard };
+    const tex = this.textures.get(ATLAS_KEY);
+    const face = this.hasAtlas && FaceOverlay.hasAny(this, base, WATCHER_EXPRS) ? new FaceOverlay(this, base) : null;
+    v = { sprite, mark, bubble, bubbleBg, base, lanyard, lift: this.hasAtlas ? headLift(tex, base) : 0, widen: this.hasAtlas ? halfWiden(tex, base) : 0, face };
     if (bg && bg.behavior !== 'walk' && bg.idleAnims.length > 0) v.bgIdle = { anims: bg.idleAnims, next: 0, range: bg.idleAnimEverySecRange };
     this.views.set(npc, v);
     return v;
@@ -1072,8 +1100,19 @@ export class GameScene extends Phaser.Scene {
       this.playAnim(this.player, `${pk}/pose_${pose}_${d2}`, `${pk}/disguise`);
       if (p.mode === 'disguised') label = str.t('player.mode.disguised');
     } else this.playAnim(this.player, `${pk}/idle_${pdir}`);
+    // T-374 플레이어 표정: 들킴 > 의심 상승(긴장) > 위기 통과(안도) > 시선 근접(긴장)
+    {
+      const susp = sim.suspicion;
+      const pe: PlayerExpr | null = this.playerExpr.update(dt, {
+        caught: sim.phase === 'ended' && sim.result?.outcome === 'caught',
+        suspicionRising: susp > this.prevSusp + 1e-9,
+        gazeNear: this.lastTurnSee || [...threats.entries()].some(([n, th]) => th === 'approaching' && n.gazeMultiplier > 0),
+      });
+      this.prevSusp = susp;
+      this.playerFace?.sync(this.player, pe);
+    }
     setPixelText(this.playerLabel, label).setVisible(label !== '' && !hidden);
-    placeText(this.playerLabel, pw.x, Math.round(pw.y) + FOOT_PX - 22, 0.5, 1);
+    placeText(this.playerLabel, pw.x, Math.round(pw.y) + FOOT_PX - 22 - this.pLift, 0.5, 1);
     fitPanel(this.playerLabelBg, this.playerLabel, 2, 1);
     // 칸 안 플레이어는 그리지 않고 닫힌 문 + '사용 중'(하늘색 표시창)으로(S-02·artRules.occupantInStall)
     for (const s of this.stalls) { const on = hidden && p.tile.x === s.x && p.tile.y === s.y; s.img.setFrame(on && this.atlasHas(s.hiding) ? s.hiding : s.base); }
@@ -1082,7 +1121,7 @@ export class GameScene extends Phaser.Scene {
     if (this.toastLeft > 0) this.toastLeft -= dt;
     this.toast.setVisible(this.toastLeft > 0 && sim.phase !== 'ended');
     // T-351: 머리 위가 상단 안전선(HUD·세이프 에어리어)·상단 줄에 걸리면 발아래로(예: 맨 위 엘리베이터 앞 '엘리베이터를 놓쳤다…'가 HUD 뒤로 숨던 문제)
-    if (this.toast.visible) placeHeadComment(this.toast, this.cameras.main, pw.x, Math.round(pw.y) - 26 - (label ? 12 : 0), Math.round(pw.y) + FOOT_PX + 4, this.topReservedBottom());
+    if (this.toast.visible) placeHeadComment(this.toast, this.cameras.main, pw.x, Math.round(pw.y) - 26 - this.pLift - (label ? 12 : 0), Math.round(pw.y) + FOOT_PX + 4, this.topReservedBottom());
     fitPanel(this.toastBg, this.toast, 3, 2);
 
     // ── 경로 점선·목적지 ──
@@ -1101,11 +1140,13 @@ export class GameScene extends Phaser.Scene {
     this.fx.clear();
     const sh = overlay('shadow');
     this.shadows.fillStyle(sh.color, sh.alpha);
-    if (!hidden) this.shadows.fillEllipse(Math.round(pw.x), Math.round(pw.y) + FOOT_PX - 1, 11, 4);
+    if (!hidden) this.shadows.fillEllipse(Math.round(pw.x), Math.round(pw.y) + FOOT_PX - 1, 11 + 2 * this.pWiden, 4);
     const seen = new Set<PatrolNpc>();
     const blink = Math.floor(t / 0.25) % 2 === 0;
     let arrowIdx = 0;
     const camTop = this.cameraTop();
+    const rsv = this.topReservedBottom();
+    const markMinTop = this.cameras.main.scrollY + Math.max(topSafePx(), rsv !== null ? Math.ceil(rsv) + 2 : 0);
     for (let i = 0; i < floor.npcs.length; i++) {
       const npc = floor.npcs[i]!;
       seen.add(npc);
@@ -1174,11 +1215,16 @@ export class GameScene extends Phaser.Scene {
         } else if (pose) this.playAnim(v.sprite, pose);
         else this.playAnim(v.sprite, `${v.base}/idle_${dir}`);
       }
+      // T-374 상사·시선 인물 표정(두리번·의심·발견). 얼음·붙잡힘 중에는 없음
+      if (v.face) {
+        const we: WatcherExpr | null = isFrozen ? null : watcherExpression({ seeing: floor.seeing[i] === true && npc.gazeMultiplier > 0, mode: npc.mode, checking });
+        v.face.sync(v.sprite, we);
+      }
       // 페이크(헛기침) 효과음: tell → fake 전환
       const pm = this.prevMode.get(npc);
       if (pm === 'tell' && npc.mode === 'fake' && npc.def.actorId) audio.sfx(this.cues.fake[npc.def.actorId] ?? 'sfx_cough');
       this.prevMode.set(npc, npc.mode);
-      if (npc.mode !== 'spawn') this.shadows.fillEllipse(sx, sy - 1, 11, 4);
+      if (npc.mode !== 'spawn') this.shadows.fillEllipse(sx, sy - 1, 11 + 2 * v.widen, 4);
 
       const seeing = floor.seeing[i] === true && npc.gazeMultiplier > 0;
       const keys = coneOverlayKeys(v.lanyard);
@@ -1201,7 +1247,8 @@ export class GameScene extends Phaser.Scene {
         this.dashedPoly(poly, o.color, o.edgeAlpha, o.dash ?? [2, 2], Math.floor(t / 0.1));
       }
       // 머리 위 표시: 말걸기 전조 = 말풍선(hud/talk) + 문구, 돌아보기 전조 = '!'(hud.tell_mark 대신 아트 ui/suspect), 보는 중 = ui/alert
-      const headY = sy - 21;
+      // T-374: 키 큰 그림(20×26)이면 그만큼 위로, 몸이 화면에 보이면 상단 HUD·예약 줄 아래로 제한(공정성 tell이 HUD 뒤로 숨지 않게)
+      const headY = clampHeadMarkY(sy - 21 - v.lift, v.mark.height, sy, markMinTop);
       const qteHere = sim.qteActive && npc === sim.ceoOnFloor;
       if (qteHere) {
         // 인사 QTE: '?'(예고) → '!'(지금 톡)
@@ -1288,7 +1335,7 @@ export class GameScene extends Phaser.Scene {
     // 사라진 NPC 정리
     for (const [npc, v] of this.views) {
       if (seen.has(npc)) continue;
-      v.sprite.destroy(); v.mark.destroy(); v.bubble.destroy(); v.bubbleBg.destroy();
+      v.sprite.destroy(); v.mark.destroy(); v.bubble.destroy(); v.bubbleBg.destroy(); v.face?.destroy();
       this.views.delete(npc);
       this.sayLeft.delete(npc);
     }
@@ -1428,7 +1475,7 @@ export class GameScene extends Phaser.Scene {
     const hf = `fx/head_icon/${iconKey}`;
     const showHead = playing && this.headIconLeft > 0 && !!iconKey && this.atlasHas(hf) && this.player.visible;
     this.headIcon.setVisible(showHead);
-    if (showHead) this.headIcon.setFrame(hf).setPosition(Math.round(pw.x), Math.round(pw.y) - 18);
+    if (showHead) this.headIcon.setFrame(hf).setPosition(Math.round(pw.x), Math.round(pw.y) - 18 - this.pLift);
     // 개발 빌드 전용: 이동 구간 η·범프·코너 보정(control-dpad §9-3 #12)
     if (this.debugText) {
       const eta = sim.padEta;
@@ -1438,6 +1485,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   private atlasHas(frame: string): boolean { return this.hasAtlas && this.textures.get(ATLAS_KEY).has(frame); }
+
+  // ── T-374 캐릭터 크기(시트 메타 기준, 표시 전용) ──
+  private get pHeight(): number { return this.hasAtlas ? charSizeOf(this.textures.get(ATLAS_KEY), this.playerKey).h : REF_CHAR_H; }
+  private get pLift(): number { return this.hasAtlas ? headLift(this.textures.get(ATLAS_KEY), this.playerKey) : 0; }
+  private get pWiden(): number { return this.hasAtlas ? halfWiden(this.textures.get(ATLAS_KEY), this.playerKey) : 0; }
 
   /**
    * 순회 목적지 대기 포즈(데이터 pose 'teamlead/wait_up', 'teamlead/wait_side' 등) → 이 인물 외형의 애니 키(T-164).
@@ -1496,7 +1548,7 @@ export class GameScene extends Phaser.Scene {
       else {
         // BUG-023: 대사 말풍선이 떠 있으면 아이콘을 말풍선 위(가운데)에 둬 문구를 가리지 않음. 말풍선이 없으면 머리 위
         const bub = v.bubbleBg.visible ? v.bubbleBg.getBounds() : null;
-        const iy = bub ? Math.round(bub.top) - Math.ceil(this.tourIcon.displayHeight / 2) - 1 : v.sprite.y - 30;
+        const iy = bub ? Math.round(bub.top) - Math.ceil(this.tourIcon.displayHeight / 2) - 1 : v.sprite.y - 30 - v.lift;
         const ix = bub ? Math.round(bub.centerX) : v.sprite.x;
         this.tourIcon.setFrame(this.tourIconFor.frame).setPosition(ix, iy).setVisible(true);
       }
@@ -1516,7 +1568,7 @@ export class GameScene extends Phaser.Scene {
     const carryM = prop ? sim.missions.find((m) => m.state === 'carry') : undefined;
     const icon = carryM && this.atlasHas(carryM.def.iconSprite) ? carryM.def.iconSprite : carryM ? iconFallback(carryM.def.iconSprite) : null;
     this.carryIcon.setVisible(!!icon && this.atlasHas(icon));
-    if (icon && this.atlasHas(icon)) this.carryIcon.setFrame(icon).setPosition(Math.round(pw.x), Math.round(pw.y) - 14);
+    if (icon && this.atlasHas(icon)) this.carryIcon.setFrame(icon).setPosition(Math.round(pw.x), Math.round(pw.y) - Math.round(14 * this.pHeight / REF_CHAR_H));
     // 출력 진행 루프(sfx_printer_run: 시작 loop true, 완료·일시정지 false)
     audio.loop('sfx_printer_run', sim.printing && this.overlay === 'none');
     // 공범 동료(따라오기)
@@ -1535,10 +1587,10 @@ export class GameScene extends Phaser.Scene {
       const d = facing4(f.facing);
       const fb = this.followerBase;
       this.playAnim(this.follower, f.moving ? `${fb}/walk_${d}` : `${fb}/idle_${d}`, `${fb}/idle_${d}`);
-      this.shadows.fillEllipse(Math.round(w.x), sy - 1, 11, 4);
+      this.shadows.fillEllipse(Math.round(w.x), sy - 1, 11 + 2 * this.pWiden, 4);
       if (this.followerSay > 0) {
         this.followerSay -= dt;
-        placeText(this.followerBubble, Math.min(LOGICAL_WIDTH - 50, Math.max(50, w.x)), sy - 34, 0.5, 1);
+        placeText(this.followerBubble, Math.min(LOGICAL_WIDTH - 50, Math.max(50, w.x)), sy - 34 - this.pLift, 0.5, 1);
         this.followerBubble.setVisible(this.followerSay > 0);
         fitPanel(this.followerBubbleBg, this.followerBubble, 3, 2);
       }

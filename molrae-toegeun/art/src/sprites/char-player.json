@@ -2,7 +2,7 @@
  "name": "player",
  "group": "character",
  "base": "body-a",
- "note": "플레이어. 바디 A + 파랑 셔츠 + 하늘색(cool) 사원증 줄(T-125: 공범 동료 초록과 겹쳐 변경) + 정수리 삐침머리(오른쪽 위로 튀는 갈고리 + 왼쪽 옆머리 1px 삐침 + 가운데 앞머리 한 가닥). 눈은 세로 2px 동그란 눈(팀장은 눈썹 있음, 플레이어는 없음). disguise = 서류 보는 척 위장, caught = 들킴(놀람) 1프레임: 머리카락 곤두섬·흰자 눈·벌린 입·두 손 번쩍. T-130: 위장 포즈 5종(rules.disguise.poseByZone id와 같은 이름) pose_<id>_<down|right|left>[_0|_1]. read_document 정면은 disguise 프레임 재사용. 정면·옆 2방향(왼쪽은 반전), 뒷모습 위장은 없음(뒷모습이면 정면 포즈로 돌려 세움) T-169: 흠칫 반걸음 disguise_step_back_<down|up|right|left>_<0|1>(M3 뒤로 붙기, 2장 14fps 한 번 = 0.14초 ≤ 붙기 0.15초). _0 = 1px 웅크림 + 땀방울 + 손 번쩍(옆은 뒷발 반걸음), _1 = 서류가 올라오는 중(정면·옆) / 어깨 움츠림(뒷모습). 이어서 기존 disguise(정면)·pose_read_document_<dir>(옆)로 바꿉니다. 왼쪽은 오른쪽 반전",
+ "note": "플레이어. 바디 A + 파랑 셔츠 + 하늘색(cool) 사원증 줄(T-125: 공범 동료 초록과 겹쳐 변경) + 정수리 삐침머리(오른쪽 위로 튀는 갈고리 + 왼쪽 옆머리 1px 삐침 + 가운데 앞머리 한 가닥). 눈은 세로 2px 동그란 눈(팀장은 눈썹 있음, 플레이어는 없음). disguise = 서류 보는 척 위장, caught = 들킴(놀람) 1프레임: 머리카락 곤두섬·흰자 눈·벌린 입·두 손 번쩍. T-130: 위장 포즈 5종(rules.disguise.poseByZone id와 같은 이름) pose_<id>_<down|right|left>[_0|_1]. read_document 정면은 disguise 프레임 재사용. 정면·옆 2방향(왼쪽은 반전), 뒷모습 위장은 없음(뒷모습이면 정면 포즈로 돌려 세움) T-169: 흠칫 반걸음 disguise_step_back_<down|up|right|left>_<0|1>(M3 뒤로 붙기, 2장 14fps 한 번 = 0.14초 ≤ 붙기 0.15초). _0 = 1px 웅크림 + 땀방울 + 손 번쩍(옆은 뒷발 반걸음), _1 = 서류가 올라오는 중(정면·옆) / 어깨 움츠림(뒷모습). 이어서 기존 disguise(정면)·pose_read_document_<dir>(옆)로 바꿉니다. 왼쪽은 오른쪽 반전 | T-375: 20x26 이전(행 0·5·6·12·13·17, 열 2·5·10·13 복제) 후 손보정",
  "swap": {
   "$lanyard": "cool"
  },
@@ -14,51 +14,63 @@
   {
    "name": "disguise",
    "rows": [
-    "......O..OOO....",
-    ".....OOOOHHO....",
-    "...OOHHHHHHOO...",
-    "..OHHHDDHHHHHO..",
-    "OHHHHDHHHHHHHHO.",
-    ".OHHHHHHHHHHHHO.",
-    ".OHHSSSHSSSSHHO.",
-    ".OHSSOSSSSOSSHO.",
-    ".OSSSOSSSSOSSSO.",
-    ".OOOOOOOOOOOOOO.",
-    "OSOWWWWWWWWWWOSO",
-    "OSOWGGGGWWWWWOSO",
-    ".OOWWWWWWWWWWOO.",
-    "..OWMMMMWMMMWO..",
-    "..OWMMMWWMMWWO..",
-    "..OOOOOOOOOOOO..",
-    "....ODDDDDDO....",
-    "....ODDOODDO....",
-    "....ODDOODDO....",
-    "....OOOOOOOO...."
+    "........O..OOOO.....",
+    "........O..OOOO.....",
+    "......OOOOOHHHO.....",
+    "....OOHHHHHHHHOO....",
+    "..OOHHHHDDHHHHHHOO..",
+    "OHHHHHDDHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHSSSSHSSSSSHHHO.",
+    ".OHHHSSSSHSSSSSHHHO.",
+    ".OHHSSOOSSSSOOSSHHO.",
+    ".OSSSSOOSSSSOOSSSSO.",
+    ".OOOOOOOOOOOOOOOOOO.",
+    "OSOOWWWWWWWWWWWWOOSO",
+    "OSOOWGGGGGWWWWWWOOSO",
+    ".OOOWWWWWWWWWWWWOOO.",
+    ".OOOWWWWWWWWWWWWOOO.",
+    "..OOWMMMMMWMMMMWOO..",
+    "..OOWMMMMMWMMMMWOO..",
+    "..OOWMMMMWWMMMWWOO..",
+    "..OOOOOOOOOOOOOOOO..",
+    ".....ODDDDDDDDO.....",
+    ".....ODDDOODDDO.....",
+    ".....ODDDOODDDO.....",
+    ".....ODDDOODDDO.....",
+    ".....OOOOOOOOOO....."
    ]
   },
   {
    "name": "caught",
    "rows": [
-    "...O..O..OOO.O..",
-    "....OOOOOHHOO...",
-    "...OOHHHHHHOO...",
-    "..OHHHDDHHHHHO..",
-    "OHHHHDHHHHHHHHO.",
-    ".OHHHHHHHHHHHHO.",
-    ".OHHSSSHSSSSHHO.",
-    ".OHSWWSSSSWWSHO.",
-    ".OSSWOSSSSOWSSO.",
-    "..OSSSSOOSSSSO..",
-    ".O.OOOssssOOO.O.",
-    "OSO.OPNPPNPO.OSO",
-    "OSOOPPPNNPPPOOSO",
-    ".OpOPPPWWPPPOpO.",
-    "..OOpPPWWPPpOO..",
-    "....OppppppO....",
-    "....ODDDDDDO....",
-    "....ODDOODDO....",
-    "....ODDOODDO....",
-    "....OOOOOOOO...."
+    "....O...O..OOOO.OO..",
+    "....O...O..OOOO.OO..",
+    ".....OOOOOOHHHOO....",
+    "....OOHHHHHHHHOO....",
+    "..OOHHHHDDHHHHHHOO..",
+    "OHHHHHDDHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHSSSSHSSSSSHHHO.",
+    ".OHHHSSSSHSSSSSHHHO.",
+    ".OHHSWWWSSSSWWWSHHO.",
+    ".OSSSWOOSSSSOOWSSSO.",
+    "..OOSSSSSOOSSSSSOO..",
+    ".O..OOOOssssOOOO..O.",
+    "OSOO.OPPNPPNPPO.OOSO",
+    "OSOOOPPPPNNPPPPOOOSO",
+    "OSOOOPPPPNNPPPPOOOSO",
+    ".OppOPPPPWWPPPPOppO.",
+    ".OppOPPPPWWPPPPOppO.",
+    "..OOOpPPPWWPPPpOOO..",
+    ".....OppppppppO.....",
+    ".....ODDDDDDDDO.....",
+    ".....ODDDOODDDO.....",
+    ".....ODDDOODDDO.....",
+    ".....ODDDOODDDO.....",
+    ".....OOOOOOOOOO....."
    ]
   },
   {
@@ -170,7 +182,7 @@
    "from": "idle_down",
    "bob": [
     1,
-    16
+    21
    ]
   },
   {
@@ -182,7 +194,7 @@
    "from": "idle_up",
    "bob": [
     1,
-    16
+    21
    ]
   },
   {
@@ -194,7 +206,7 @@
    "from": "idle_right",
    "bob": [
     1,
-    16
+    21
    ]
   },
   {
@@ -212,26 +224,32 @@
   {
    "name": "hide",
    "rows": [
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................"
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "...................."
    ]
   }
  ],
@@ -242,17 +260,20 @@
    "x": 0,
    "y": 0,
    "rows": [
-    "......O..OOO....",
-    ".....OOOOHHO....",
-    "...OOHHHHHHOO...",
-    "..OHHHDDHHHHHO..",
-    "OHHHHDHHHHHHHHO.",
-    ".OHHHHHHHHHHHHO.",
-    ".OHHSSSHSSSSHHO.",
-    ".OHSSOSSSSOSSHO.",
-    ".OSSSOSSSSOSSSO.",
-    "..OSSSSssSSSSO..",
-    "...OOOssssOOO..."
+    "........O..OOOO.....",
+    "........O..OOOO.....",
+    "......OOOOOHHHO.....",
+    "....OOHHHHHHHHOO....",
+    "..OOHHHHDDHHHHHHOO..",
+    "OHHHHHDDHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHSSSSHSSSSSHHHO.",
+    ".OHHHSSSSHSSSSSHHHO.",
+    ".OHHSSOOSSSSOOSSHHO.",
+    ".OSSSSOOSSSSOOSSSSO.",
+    "..OOSSSSSssSSSSSOO..",
+    "....OOOOssssOOOO...."
    ],
    "slot": "head"
   },
@@ -262,17 +283,20 @@
    "x": 0,
    "y": 0,
    "rows": [
-    "....OOO..O......",
-    "....OHHOOOO.....",
-    "...OOHHHHHHOO...",
-    "..OHHHHHHDDHHO..",
-    ".OHHHHHHHHHDHHHO",
-    ".OHHHHHHHHHHHHO.",
-    ".OHHHHHHHHHHHHO.",
-    ".OHHHHHHHHHHHHO.",
-    ".OSHHHHHHHHHHSO.",
-    "..OHHOHHHHOHHO..",
-    "...OOOssssOOO..."
+    ".....OOOO..O........",
+    ".....OOOO..O........",
+    ".....OHHHOOOOO......",
+    "....OOHHHHHHHHOO....",
+    "..OOHHHHHHHDDDHHOO..",
+    ".OHHHHHHHHHHHHDHHHHO",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OSSHHHHHHHHHHHHSSO.",
+    "..OOHHOOHHHHOOHHOO..",
+    "....OOOOssssOOOO...."
    ],
    "slot": "head"
   },
@@ -282,17 +306,20 @@
    "x": 0,
    "y": 0,
    "rows": [
-    "......OOO.......",
-    "....OOHHOO......",
-    "...OHHHHHHOO....",
-    "..OHHHHHDDHHO...",
-    "OHHHHHHHHHHDHO..",
-    ".OHHHHHHHHHHHO..",
-    ".OHHHHHHHSHSSO..",
-    ".OHHHHHSSSSOSO..",
-    ".OHHHHHsSSSOSO..",
-    "..OHHHHSSSSSSO..",
-    "...OOOOsssOOO..."
+    "........OOO.........",
+    "........OOO.........",
+    ".....OOOHHOO........",
+    "....OHHHHHHHOOO.....",
+    "..OOHHHHHHDDHHHO....",
+    "OHHHHHHHHHHHHHDHOO..",
+    ".OHHHHHHHHHHHHHHOO..",
+    ".OHHHHHHHHHHHHHHOO..",
+    ".OHHHHHHHHHSHHSSOO..",
+    ".OHHHHHHHHHSHHSSOO..",
+    ".OHHHHHHHSSSSSOSOO..",
+    ".OHHHHHHHsSSSSOSOO..",
+    "..OOHHHHHSSSSSSSOO..",
+    "....OOOOOsssOOOO...."
    ],
    "slot": "head"
   },
@@ -301,19 +328,22 @@
     "hide"
    ],
    "x": 0,
-   "y": 11,
+   "y": 14,
    "slot": "head",
    "clear": true,
    "rows": [
-    "......O..OOO....",
-    ".....OOOOHHO....",
-    "...OOHHHHHHOO...",
-    "..OHHHDDHHHHHO..",
-    "OHHHHDHHHHHHHHO.",
-    ".OHHHHHHHHHHHHO.",
-    ".OHHSSSHSSSSHHO.",
-    ".OHSSOSSSSOSSHO.",
-    ".OOOOOOOOOOOOO."
+    "........O..OOOO.....",
+    "......OOOOOHHHO.....",
+    "......OOOOOHHHO.....",
+    "....OOHHHHHHHHOO....",
+    "....OOHHHHHHHHOO....",
+    "..OOHHHHDDHHHHHHOO..",
+    "OHHHHHDDHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHSSSSHSSSSSHHHO.",
+    ".OHHHSSSSHSSSSSHHHO.",
+    ".OHHSSOOSSSSOOSSHHO.",
+    ".OOOOOOOOOOOOOOOOO.."
    ],
    "_note": "T-290 숨음(REQ-041 ④): 가구 뒤에서 머리끝만 빼꼼(머리 0~7행 + 닫는 외곽선). 가구가 아래를 가리는 위치에 깔기"
   },
@@ -321,8 +351,8 @@
    "frames": [
     "pose_read_document_right"
    ],
-   "x": 7,
-   "y": 14,
+   "x": 9,
+   "y": 19,
    "rows": [
     "P"
    ]
@@ -331,18 +361,21 @@
    "frames": [
     "pose_read_document_right"
    ],
-   "x": 11,
-   "y": 4,
+   "x": 14,
+   "y": 5,
    "rows": [
-    ".OOOO",
-    ".OWWO",
-    ".OWWO",
-    ".OWMO",
-    ".OWWO",
-    ".OWMO",
-    ".OWWO",
-    "PSWWO",
-    ".OOOO"
+    ".OOOOO",
+    ".OWWWO",
+    ".OWWWO",
+    ".OWWWO",
+    ".OWWWO",
+    ".OWWMO",
+    ".OWWWO",
+    ".OWWMO",
+    ".OWWWO",
+    "PSWWWO",
+    ".OOOOO",
+    ".OOOOO"
    ]
   },
   {
@@ -350,8 +383,8 @@
     "pose_drink_water_down_0",
     "pose_drink_water_down_1"
    ],
-   "x": 11,
-   "y": 14,
+   "x": 14,
+   "y": 19,
    "rows": [
     "p"
    ]
@@ -361,8 +394,8 @@
     "pose_drink_water_right_0",
     "pose_drink_water_right_1"
    ],
-   "x": 7,
-   "y": 14,
+   "x": 9,
+   "y": 19,
    "rows": [
     "P"
    ]
@@ -371,76 +404,82 @@
    "frames": [
     "pose_drink_water_down_0"
    ],
-   "x": 8,
-   "y": 9,
+   "x": 10,
+   "y": 12,
    "rows": [
-    "OCCO",
-    "OWWO",
-    "OWWO",
-    "OSSO",
-    ".OpO"
+    "OCCCO",
+    "OWWWO",
+    "OWWWO",
+    "OSSSO",
+    "OSSSO",
+    ".OppO",
+    ".OppO"
    ]
   },
   {
    "frames": [
     "pose_drink_water_down_1"
    ],
-   "x": 8,
-   "y": 8,
+   "x": 10,
+   "y": 11,
    "rows": [
-    "OCCO",
-    "OWWO",
-    "OWWO",
-    "OWWO",
-    "OSSO",
-    ".OpO"
+    "OCCCO",
+    "OWWWO",
+    "OWWWO",
+    "OWWWO",
+    "OSSSO",
+    "OSSSO",
+    ".OppO",
+    ".OppO"
    ]
   },
   {
    "frames": [
     "pose_drink_water_down_1"
    ],
-   "x": 5,
-   "y": 7,
+   "x": 6,
+   "y": 10,
    "rows": [
-    "S....S"
+    "SS....SS"
    ]
   },
   {
    "frames": [
     "pose_drink_water_right_0"
    ],
-   "x": 10,
-   "y": 8,
+   "x": 12,
+   "y": 11,
    "rows": [
-    "..OOOO",
-    "..OCCO",
-    "..OWWO",
-    "..OWWO",
-    ".PSOOO"
+    "...OOOOO",
+    "...OCCCO",
+    "...OWWWO",
+    "...OWWWO",
+    "..PSOOOO",
+    "..PSOOOO"
    ]
   },
   {
    "frames": [
     "pose_drink_water_right_1"
    ],
-   "x": 10,
-   "y": 7,
+   "x": 12,
+   "y": 10,
    "rows": [
-    "...OOO",
-    "..OOCO",
-    "..OCWO",
-    "..OWWO",
-    "..OWWO",
-    ".PSOOO"
+    "....OOOO",
+    "...OOOCO",
+    "...OCCWO",
+    "...OWWWO",
+    "...OWWWO",
+    "..PSOOOO",
+    "..PSOOOO"
    ]
   },
   {
    "frames": [
     "pose_drink_water_right_1"
    ],
-   "x": 11,
-   "y": 7,
+   "x": 14,
+   "y": 10,
    "rows": [
     "S"
    ]
@@ -450,36 +489,40 @@
     "pose_copying_down_0",
     "pose_copying_down_1"
    ],
-   "x": 5,
-   "y": 7,
+   "x": 6,
+   "y": 10,
    "rows": [
-    "S....S"
+    "SS....SS"
    ]
   },
   {
    "frames": [
     "pose_copying_down_0"
    ],
-   "x": 3,
-   "y": 12,
+   "x": 4,
+   "y": 15,
    "rows": [
-    ".OOOOOOOO.",
-    "OSWWWWWWSO",
-    "OOLLLLLLOO",
-    "..OOOOOO.."
+    ".OOOOOOOOOO.",
+    ".OOOOOOOOOO.",
+    "OSWWWWWWWWSO",
+    "OSWWWWWWWWSO",
+    "OOLLLLLLLLOO",
+    "..OOOOOOOO.."
    ]
   },
   {
    "frames": [
     "pose_copying_down_1"
    ],
-   "x": 3,
-   "y": 11,
+   "x": 4,
+   "y": 14,
    "rows": [
-    ".OOOOOOOO.",
-    "OSWWWWWWSO",
-    "OOLLLLLLOO",
-    ".pOOOOOOp."
+    ".OOOOOOOOOO.",
+    "OSWWWWWWWWSO",
+    "OSWWWWWWWWSO",
+    "OOLLLLLLLLOO",
+    "OOLLLLLLLLOO",
+    ".pOOOOOOOOp."
    ]
   },
   {
@@ -487,8 +530,8 @@
     "pose_copying_right_0",
     "pose_copying_right_1"
    ],
-   "x": 7,
-   "y": 14,
+   "x": 9,
+   "y": 19,
    "rows": [
     "P"
    ]
@@ -498,10 +541,10 @@
     "pose_copying_right_0",
     "pose_copying_right_1"
    ],
-   "x": 9,
-   "y": 10,
+   "x": 11,
+   "y": 13,
    "rows": [
-    "..WWW"
+    "...WWWW"
    ]
   },
   {
@@ -509,75 +552,84 @@
     "pose_copying_right_0",
     "pose_copying_right_1"
    ],
-   "x": 7,
-   "y": 11,
+   "x": 9,
+   "y": 14,
    "rows": [
-    "OOWWWO",
-    "OWWWWO",
-    "OLLLLO",
-    "OOOOOO"
+    "OOWWWWO",
+    "OWWWWWO",
+    "OWWWWWO",
+    "OLLLLLO",
+    "OLLLLLO",
+    "OOOOOOO"
    ]
   },
   {
    "frames": [
     "pose_copying_right_0"
    ],
-   "x": 11,
-   "y": 12,
+   "x": 14,
+   "y": 15,
    "rows": [
-    "OOO.",
-    "PPSO",
-    "OOO."
+    "OOOO.",
+    "OOOO.",
+    "PPSSO",
+    "PPSSO",
+    "OOOO."
    ]
   },
   {
    "frames": [
     "pose_copying_right_1"
    ],
+   "x": 14,
+   "y": 15,
+   "rows": [
+    "OOOOO",
+    "OOOOO",
+    "PPPPS",
+    "PPPPS",
+    "OOOOO"
+   ]
+  },
+  {
+   "frames": [
+    "pose_water_plant_down_0",
+    "pose_water_plant_down_1"
+   ],
+   "x": 12,
+   "y": 10,
+   "rows": [
+    "OO"
+   ]
+  },
+  {
+   "frames": [
+    "pose_water_plant_down_0",
+    "pose_water_plant_down_1"
+   ],
    "x": 11,
-   "y": 12,
+   "y": 14,
    "rows": [
-    "OOOO",
-    "PPPS",
-    "OOOO"
-   ]
-  },
-  {
-   "frames": [
-    "pose_water_plant_down_0",
-    "pose_water_plant_down_1"
-   ],
-   "x": 10,
-   "y": 7,
-   "rows": [
-    "O"
-   ]
-  },
-  {
-   "frames": [
-    "pose_water_plant_down_0",
-    "pose_water_plant_down_1"
-   ],
-   "x": 9,
-   "y": 11,
-   "rows": [
-    "..OOO.O",
-    ".OSOOOC",
-    "OCCCOCO",
-    "OCCcOO.",
-    "OcccO..",
-    "OOOOO.."
+    "...OOOO.O",
+    ".OOSOOOOC",
+    ".OOSOOOOC",
+    "OCCCCOOCO",
+    "OCCCCOOCO",
+    "OCCCcOOO.",
+    "OccccOO..",
+    "OOOOOOO.."
    ]
   },
   {
    "frames": [
     "pose_water_plant_down_0"
    ],
-   "x": 15,
-   "y": 15,
+   "x": 19,
+   "y": 20,
    "rows": [
     "C",
     ".",
+    "C",
     "C"
    ]
   },
@@ -585,10 +637,11 @@
    "frames": [
     "pose_water_plant_down_1"
    ],
-   "x": 15,
-   "y": 16,
+   "x": 19,
+   "y": 21,
    "rows": [
     "C",
+    ".",
     ".",
     "C"
    ]
@@ -598,8 +651,8 @@
     "pose_water_plant_right_0",
     "pose_water_plant_right_1"
    ],
-   "x": 7,
-   "y": 14,
+   "x": 9,
+   "y": 19,
    "rows": [
     "P"
    ]
@@ -609,26 +662,29 @@
     "pose_water_plant_right_0",
     "pose_water_plant_right_1"
    ],
-   "x": 9,
-   "y": 10,
+   "x": 11,
+   "y": 13,
    "rows": [
-    "...OOO.",
-    "..OS.O.",
-    ".OCCCOO",
-    "PSCCcOC",
-    ".OcccOO",
-    ".OOOOO."
+    "....OOOO.",
+    "...OS..O.",
+    ".OOCCCCOO",
+    ".OOCCCCOO",
+    "PSSCCccOC",
+    "PSSCCccOC",
+    ".OOccccOO",
+    ".OOOOOOO."
    ]
   },
   {
    "frames": [
     "pose_water_plant_right_0"
    ],
-   "x": 15,
-   "y": 15,
+   "x": 19,
+   "y": 20,
    "rows": [
     "C",
     ".",
+    " ",
     " "
    ]
   },
@@ -636,9 +692,10 @@
    "frames": [
     "pose_water_plant_right_0"
    ],
-   "x": 15,
-   "y": 17,
+   "x": 19,
+   "y": 22,
    "rows": [
+    "C",
     "C"
    ]
   },
@@ -646,10 +703,11 @@
    "frames": [
     "pose_water_plant_right_1"
    ],
-   "x": 15,
-   "y": 16,
+   "x": 19,
+   "y": 21,
    "rows": [
     "C",
+    ".",
     ".",
     "C"
    ]
@@ -659,10 +717,10 @@
     "pose_check_phone_down_0",
     "pose_check_phone_down_1"
    ],
-   "x": 5,
-   "y": 7,
+   "x": 6,
+   "y": 10,
    "rows": [
-    "S....S"
+    "SS....SS"
    ]
   },
   {
@@ -670,36 +728,40 @@
     "pose_check_phone_down_0",
     "pose_check_phone_down_1"
    ],
-   "x": 4,
-   "y": 14,
+   "x": 5,
+   "y": 19,
    "rows": [
-    "p......p"
+    "p........p"
    ]
   },
   {
    "frames": [
     "pose_check_phone_down_0"
    ],
-   "x": 5,
-   "y": 11,
+   "x": 6,
+   "y": 14,
    "rows": [
-    ".OOOO.",
-    "SODCOS",
-    "SOCWOS",
-    ".OOOO."
+    "..OOOO..",
+    "SSODCOSS",
+    "SSODCOSS",
+    "SSOCWOSS",
+    "SSOCWOSS",
+    "..OOOO.."
    ]
   },
   {
    "frames": [
     "pose_check_phone_down_1"
    ],
-   "x": 5,
-   "y": 11,
+   "x": 6,
+   "y": 14,
    "rows": [
-    ".OOOO.",
-    "SOWCOS",
-    "SOCCOS",
-    ".OOOO."
+    "..OOOO..",
+    "SSOWCOSS",
+    "SSOWCOSS",
+    "SSOCCOSS",
+    "SSOCCOSS",
+    "..OOOO.."
    ]
   },
   {
@@ -707,8 +769,8 @@
     "pose_check_phone_right_0",
     "pose_check_phone_right_1"
    ],
-   "x": 7,
-   "y": 14,
+   "x": 9,
+   "y": 19,
    "rows": [
     "P"
    ]
@@ -718,8 +780,8 @@
     "pose_check_phone_right_0",
     "pose_check_phone_right_1"
    ],
-   "x": 11,
-   "y": 7,
+   "x": 14,
+   "y": 10,
    "rows": [
     "S"
    ]
@@ -728,28 +790,30 @@
    "frames": [
     "pose_check_phone_right_0"
    ],
-   "x": 12,
-   "y": 8,
+   "x": 15,
+   "y": 11,
    "rows": [
-    ".OO",
-    "OCO",
-    "OWO",
-    "SDO",
-    "POO"
+    ".OOO",
+    "OCCO",
+    "OWWO",
+    "SDDO",
+    "POOO",
+    "POOO"
    ]
   },
   {
    "frames": [
     "pose_check_phone_right_1"
    ],
-   "x": 12,
-   "y": 8,
+   "x": 15,
+   "y": 11,
    "rows": [
-    ".OO",
-    "OWO",
-    "OCO",
-    "SDO",
-    "POO"
+    ".OOO",
+    "OWWO",
+    "OCCO",
+    "SDDO",
+    "POOO",
+    "POOO"
    ]
   },
   {
@@ -758,13 +822,14 @@
     "disguise_step_back_up_0",
     "disguise_step_back_right_0"
    ],
-   "x": 13,
+   "x": 16,
    "y": 0,
    "rows": [
-    ".O.",
-    "OCO",
-    "OWO",
-    ".O."
+    "..O.",
+    "..O.",
+    "OOCO",
+    "OOWO",
+    "..O."
    ],
    "_note": "T-169 흠칫: 머리 오른쪽 위 땀방울(하늘색 + 흰 반사)"
   },
@@ -774,13 +839,13 @@
     "disguise_step_back_up_1",
     "disguise_step_back_right_1"
    ],
-   "x": 13,
-   "y": 1,
+   "x": 16,
+   "y": 2,
    "rows": [
-    ".O.",
-    "OCO",
-    "OWO",
-    ".O."
+    "..O.",
+    "OOCO",
+    "OOWO",
+    "..O."
    ],
    "_note": "T-169 땀방울이 1px 흘러내림"
   },
@@ -789,10 +854,12 @@
     "disguise_step_back_down_0"
    ],
    "x": 1,
-   "y": 12,
+   "y": 15,
    "rows": [
-    "OS..........SO",
-    ".O..........O."
+    "OSS............SSO",
+    "OSS............SSO",
+    ".OO............OO.",
+    ".OO............OO."
    ],
    "_note": "T-169 흠칫(정면): 두 손이 어깨 옆으로 번쩍(1px 웅크림은 bob)"
   },
@@ -800,8 +867,8 @@
    "frames": [
     "disguise_step_back_down_0"
    ],
-   "x": 3,
-   "y": 14,
+   "x": 4,
+   "y": 19,
    "rows": [
     "Op"
    ],
@@ -811,8 +878,8 @@
    "frames": [
     "disguise_step_back_down_0"
    ],
-   "x": 11,
-   "y": 14,
+   "x": 14,
+   "y": 19,
    "rows": [
     "pO"
    ],
@@ -823,12 +890,14 @@
     "disguise_step_back_down_1"
    ],
    "x": 0,
-   "y": 12,
+   "y": 15,
    "rows": [
-    ".OOOOOOOOOOOOOO.",
-    "OSOWWWWWWWWWWOSO",
-    "OSOWGGGGWWWWWOSO",
-    ".OOWWWWWWWWWWOO."
+    ".OOOOOOOOOOOOOOOOOO.",
+    ".OOOOOOOOOOOOOOOOOO.",
+    "OSOOWWWWWWWWWWWWOOSO",
+    "OSOOWWWWWWWWWWWWOOSO",
+    "OSOOWGGGGGWWWWWWOOSO",
+    ".OOOWWWWWWWWWWWWOOO."
    ],
    "_note": "T-169 정면 2장: 서류가 허리에서 올라오는 중(다음은 기존 disguise = 얼굴 아래까지)"
   },
@@ -837,10 +906,12 @@
     "disguise_step_back_up_0"
    ],
    "x": 1,
-   "y": 12,
+   "y": 15,
    "rows": [
-    "OS..........SO",
-    ".O..........O."
+    "OSS............SSO",
+    "OSS............SSO",
+    ".OO............OO.",
+    ".OO............OO."
    ],
    "_note": "T-169 흠칫(뒷모습): 두 손 번쩍 + 1px 웅크림"
   },
@@ -848,8 +919,8 @@
    "frames": [
     "disguise_step_back_up_0"
    ],
-   "x": 3,
-   "y": 14,
+   "x": 4,
+   "y": 19,
    "rows": [
     "Op"
    ]
@@ -858,8 +929,8 @@
    "frames": [
     "disguise_step_back_up_0"
    ],
-   "x": 11,
-   "y": 14,
+   "x": 14,
+   "y": 19,
    "rows": [
     "pO"
    ]
@@ -868,11 +939,12 @@
    "frames": [
     "disguise_step_back_up_1"
    ],
-   "x": 3,
-   "y": 13,
+   "x": 4,
+   "y": 17,
    "rows": [
-    "OSp",
-    "Op."
+    "OSpp",
+    "OSpp",
+    "Op.."
    ],
    "_note": "T-169 뒷모습 2장: 어깨 움츠림(손이 1px 위)"
   },
@@ -880,11 +952,12 @@
    "frames": [
     "disguise_step_back_up_1"
    ],
-   "x": 10,
-   "y": 13,
+   "x": 12,
+   "y": 17,
    "rows": [
-    "pSO",
-    ".pO"
+    "ppSO",
+    "ppSO",
+    "..pO"
    ]
   },
   {
@@ -892,12 +965,13 @@
     "disguise_step_back_right_0"
    ],
    "x": 2,
-   "y": 16,
+   "y": 21,
    "rows": [
-    "..ODDDDDDO",
-    ".ODDOODDDO",
-    "ODDO.ODDDO",
-    "OOOO.OOOOOO"
+    "...ODDDDDDDDO.",
+    "..ODDDOODDDDO.",
+    "..ODDDOODDDDO.",
+    "OODDOO.ODDDDO.",
+    "OOOOOO.OOOOOOO"
    ],
    "_note": "T-169 흠칫(옆): 뒷발이 뒤(왼쪽)로 반걸음 + 1px 웅크림"
   },
@@ -905,11 +979,13 @@
    "frames": [
     "disguise_step_back_right_0"
    ],
-   "x": 10,
-   "y": 12,
+   "x": 12,
+   "y": 15,
    "rows": [
-    "OS",
-    "O."
+    "OOS",
+    "OOS",
+    "OO.",
+    "OO."
    ],
    "_note": "앞손이 가슴 앞으로 번쩍"
   },
@@ -917,15 +993,16 @@
    "frames": [
     "disguise_step_back_right_1"
    ],
-   "x": 11,
-   "y": 7,
+   "x": 14,
+   "y": 10,
    "rows": [
-    ".OOOO",
-    ".OWWO",
-    ".OWMO",
-    ".OWWO",
-    "PSWWO",
-    ".OOOO"
+    ".OOOOO",
+    ".OWWWO",
+    ".OWWMO",
+    ".OWWWO",
+    "PSWWWO",
+    ".OOOOO",
+    ".OOOOO"
    ],
    "_note": "T-169 옆 2장: 서류가 가슴 높이로 올라오는 중(다음은 기존 pose_read_document_<dir>)"
   },
@@ -933,10 +1010,43 @@
    "frames": [
     "disguise_step_back_right_1"
    ],
-   "x": 7,
-   "y": 14,
+   "x": 9,
+   "y": 19,
    "rows": [
     "P"
+   ]
+  },
+  {
+   "dir": "right",
+   "x": 0,
+   "y": 3,
+   "over": [
+    "H"
+   ],
+   "slot": "hair_detail",
+   "rows": [
+    "........D...........",
+    ".......D............",
+    ".......D..D.........",
+    "......D..D..........",
+    "......D..D..........",
+    "........D..........."
+   ]
+  },
+  {
+   "dir": "up",
+   "x": 0,
+   "y": 3,
+   "over": [
+    "H"
+   ],
+   "slot": "hair_detail",
+   "rows": [
+    "..........D.........",
+    ".........D..........",
+    "......D...DD........",
+    ".....D.........D....",
+    ".....D.........D...."
    ]
   }
  ],
@@ -1133,5 +1243,8 @@
    "frameRate": 1,
    "repeat": -1
   }
+ ],
+ "post": [
+  "thin"
  ]
 }

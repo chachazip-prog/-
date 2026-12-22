@@ -1,7 +1,7 @@
 {
  "name": "kit-head-bg-b-f",
  "kit": true,
- "note": "T-154 머리 키트(바디 B, 머리 길이 T): 배경 B 여: 정수리 한 가닥(원본) + 낮게 묶은 포니테일, 정면 귀 옆 옆머리. D-101: 남녀가 머리 모양으로 한눈에 갈리게. D-093: 체형·피부·옷·소품·줄 색은 역할 원본과 같음",
+ "note": "T-154 머리 키트(바디 B, 머리 길이 T): 배경 B 여: 정수리 한 가닥(원본) + 낮게 묶은 포니테일, 정면 귀 옆 옆머리. D-101: 남녀가 머리 모양으로 한눈에 갈리게. D-093: 체형·피부·옷·소품·줄 색은 역할 원본과 같음 | T-375: 20x26 이전(행 0·5·6·12·13·17, 열 2·5·10·13 복제) 후 손보정",
  "stamps": [
   {
    "dir": "down",
@@ -9,31 +9,37 @@
    "x": 0,
    "y": 0,
    "rows": [
-    ".......O........",
-    "..OOOOOOHOOOOO..",
-    "..OHHHHHHHHHHO..",
-    ".OHHHHDDHHHHHHO.",
-    ".OHHHHHHHHHHHHO.",
-    ".OHHSSSSSSSSHHO.",
-    ".OHHSSSSSSSSHHO.",
-    ".OHSSOSSSSOSSHO.",
-    ".OHSSOSSSSOSSHO.",
-    ".OHSSSSssSSSSHO.",
-    "..OOOOssssOOOHO."
+    ".........O..........",
+    ".........O..........",
+    "..OOOOOOOOHOOOOOOO..",
+    "..OOHHHHHHHHHHHHOO..",
+    ".OHHHHHHDDHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHSSSSSSSSSSHHHO.",
+    ".OHHHSSSSSSSSSSHHHO.",
+    ".OHHHSSSSSSSSSSHHHO.",
+    ".OHHHSSSSSSSSSSHHHO.",
+    ".OHHSSOOSSSSOOSSHHO.",
+    ".OHHSSOOSSSSOOSSHHO.",
+    ".OHHSSSSSssSSSSSHHO.",
+    "..OOOOOOssssOOOOHHO."
    ]
   },
   {
    "frames": [
     "idle_down",
     "walk_down_0",
-    "walk_down_1"
+    "walk_down_1",
+    "walk_down_2",
+    "walk_down_3"
    ],
    "x": 0,
-   "y": 11,
+   "y": 14,
    "_note": "머리 아래(11행~) 옆머리·묶음 끝. '.'은 몸·소품 그대로",
    "rows": [
-    "............ODO.",
-    ".............O.."
+    "...............ODDO.",
+    "................OO..",
+    "................OO.."
    ]
   },
   {
@@ -42,17 +48,20 @@
    "x": 0,
    "y": 0,
    "rows": [
-    ".......O........",
-    "..OOOOOOHOOOOO..",
-    "..OHHHHHHHHHHO..",
-    ".OHHHHHHHHDDHHO.",
-    ".OHHHHHHHHHHHHO.",
-    ".OHHHHHHHHHHHHO.",
-    ".OHHHHHHHHHHHHO.",
-    ".OHHHHHMMHHHHHO.",
-    ".OSHHHODDOHHHSO.",
-    ".OHHHHODDOHHHHO.",
-    "..OOOOODDOOOOO.."
+    ".........O..........",
+    ".........O..........",
+    "..OOOOOOOOHOOOOOOO..",
+    "..OOHHHHHHHHHHHHOO..",
+    ".OHHHHHHHHHHDDDHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHMMHHHHHHHO.",
+    ".OSSHHHHODDOHHHHSSO.",
+    ".OHHHHHHODDOHHHHHHO.",
+    "..OOOOOOODDOOOOOOO.."
    ],
    "match": [
     "sit_type_*"
@@ -63,15 +72,18 @@
     "idle_up",
     "walk_up_0",
     "walk_up_1",
+    "walk_up_2",
+    "walk_up_3",
     "sit_type_0",
     "sit_type_1"
    ],
    "x": 0,
-   "y": 11,
+   "y": 14,
    "_note": "머리 아래(11행~) 옆머리·묶음 끝. '.'은 몸·소품 그대로",
    "rows": [
-    ".......DD.......",
-    ".......OO......."
+    ".........DD.........",
+    ".........OO.........",
+    ".........OO........."
    ]
   },
   {
@@ -80,17 +92,20 @@
    "x": 0,
    "y": 0,
    "rows": [
-    ".......O........",
-    "..OOOOOOHOOO....",
-    "..OHHHHHHHHO....",
-    ".OHHHHHHDDHHO...",
-    ".OHHHHHHHHHHHO..",
-    ".OHHHHHHHHHHHO..",
-    "OOMHHHHHHSSSSO..",
-    "ODOHHHHSSSSOSO..",
-    "ODOHHHHsSSSOSO..",
-    "ODOHHHHSSSSSSO..",
-    "ODOOOOOsssOOO..."
+    ".........O..........",
+    ".........O..........",
+    "..OOOOOOOOHOOOO.....",
+    "..OOHHHHHHHHHHO.....",
+    ".OHHHHHHHHDDHHHO....",
+    ".OHHHHHHHHHHHHHHOO..",
+    ".OHHHHHHHHHHHHHHOO..",
+    ".OHHHHHHHHHHHHHHOO..",
+    "OOMMHHHHHHHSSSSSOO..",
+    "OOMMHHHHHHHSSSSSOO..",
+    "ODOOHHHHHSSSSSOSOO..",
+    "ODOOHHHHHsSSSSOSOO..",
+    "ODOOHHHHHSSSSSSSOO..",
+    "ODOOOOOOOsssOOOO...."
    ]
   },
   {
@@ -98,15 +113,18 @@
     "idle_right",
     "walk_right_0",
     "walk_right_1",
+    "walk_right_2",
+    "walk_right_3",
     "stand_phone_right_0",
     "stand_phone_right_1"
    ],
    "x": 0,
-   "y": 11,
+   "y": 14,
    "_note": "머리 아래(11행~) 옆머리·묶음 끝. '.'은 몸·소품 그대로",
    "rows": [
-    "ODO.............",
-    ".O.............."
+    "ODOO................",
+    ".O..................",
+    ".O.................."
    ]
   }
  ]

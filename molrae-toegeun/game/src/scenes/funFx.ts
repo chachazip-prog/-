@@ -6,6 +6,7 @@ import { vibrate } from '../state/fxSettings';
 import { color } from '../render/palette';
 import { ATLAS_KEY } from '../render/sprites';
 import { addPixelText, fitPanel, placeText, type UIText } from '../ui/pixelText';
+import { spriteLift, spriteWiden } from '../render/charMetrics';
 
 /**
  * T-199 재미 1차 연출(F1 갸웃·F2 세이프·F3 슬쩍 퇴근 소리·F5 칭호 리본). 판정은 DaySim 이벤트를 받아 그리기만 한다.
@@ -204,7 +205,7 @@ export class FunFx {
       h.left -= dt;
       const sp = npcSprite(npc);
       if (h.left <= 0 || !sp || !this.sim.floor.npcs.includes(npc)) { h.sprite.destroy(); this.huh.delete(npc); continue; }
-      h.sprite.setPosition(sp.x, Math.round(sp.y - HEAD_DY));
+      h.sprite.setPosition(sp.x, Math.round(sp.y - HEAD_DY - spriteLift(sp)));
       if (!this.scene.anims.exists(this.sim.content.fun?.shrug?.iconFrame ?? '')) h.sprite.setY(h.sprite.y - (Math.floor(h.left / 0.25) % 2));
     }
     if (this.sweatLeft > 0) {
@@ -216,7 +217,7 @@ export class FunFx {
       if (this.sweatGfx) {
         this.sweatGfx.clear();
         if (on) {
-          const x = player.x + (left ? -7 : 6), y = player.y - 17 + Math.min(2, Math.floor((1 - this.sweatLeft) * 3));
+          const wd = spriteWiden(player), x = player.x + (left ? -7 - wd : 6 + wd), y = player.y - 17 - spriteLift(player) + Math.min(2, Math.floor((1 - this.sweatLeft) * 3));
           this.sweatGfx.setDepth(player.depth + 0.5).fillStyle(color('cool'), 1).fillRect(x, y, 2, 3).fillRect(x - 1, y + 1, 4, 2);
         }
       }

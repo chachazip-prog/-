@@ -1626,3 +1626,35 @@ powerSave: { enabled; fromDay; startClock: 'HH:MM'; fadeSec; dimAlpha; zonesByRa
   - 동작: 후보가 다 빠지면 코드가 원래 목록을 씁니다. 데뷔 고정 미션은 대상이 아닙니다.
   - 구현과 검사: 개발 T-363(bb1db07)에서 구현했고, 검사기 allow_에 추가했습니다.
   - 지금 쓰는 날: 63일 `["coffee","restroom"]`.
+
+## 34. craft.json 사무실 줍기·조합 '주섬주섬' (T-372, REQ-049·D-243, schemaVersion 2, 2026-12-22)
+
+> 새 테이블, **enabled: false**. 기존 테이블 키·값 변경 없음(strings에 `craft.*` 37키 추가만). 규칙 정본 `design/item-craft-spec.md`. 컴플라이언스 T-373 조건 반영.
+
+```ts
+interface CraftTable {
+  schemaVersion: 2; enabled: false; featureFlag: 'craft';
+  fromDay: 7; offDays: [6]; offModes: ['crackdown'];        // 검사기: crackdown 필수
+  bag: 4;                                                     // 검사기: 모든 키트 MIS < bag
+  seed: 'day-{day}-craft#a{k}'; cycle: 12;                   // k = 그 일차 도전 횟수 mod cycle, 검사기 {day}·{k}, 1~20
+  tut: { day: 5; kit: [matId, matId]; pathIdx: [3, 6] };      // 자리→첫 미션 최단 경로 칸 번호
+  pick: { auto: true; radius: 0; fullToastGapSec: 4 };
+  place: { cls: { A: [0,1]; B: [2,4] };                       // 우회 칸수 범위, 검사기 0~6
+           minFromSeat: 3; minGap: 3; pairGap: 4; deskGap: 2;
+           noCone: ('seated_look'|'stop_look')[]; noTiles: string[]; tries: 64; fallback: 'other_cls' };
+  slots: { '4': Cls[]; '5': Cls[] };                          // 키트 재료 순서별 등급
+  size: { [rankId]: 0|4|5; ceoDayMinus: 1 };
+  kits4: MatId[][6]; kits5: MatId[][6];                       // 그날 키트 = kitsN[(day-1) mod 6]
+  mats: MatId[];                                              // 6~8종
+  recipes: { id; in: [MatId, MatId];
+             fx: { t: 'work_add'; v } | { t: 'unlock_next'; alt } | { t: 'susp_sub'; v }
+               | { t: 'tell_add'; v; sec; ex: ['ceo']; stack: 'max' } | { t: 'grace'; v; sec; ex: ['ceo'] }
+               | { t: 'score'; perReq; cap; once: true } }[];  // 5~7종
+  use: { blocked: string[]; blockedFx: { susp_sub: ['ceo_visit'] }; endWarnSec: 2 };
+  pause: false;
+  str: { mat: 'craft.m.{id}'; name|desc|line: 'craft.i.{id}.…'; ph: { [recipeId]: { [placeholder]: dataExpr } } };
+  fxSprite: 'fx_mat_glint'; sfx: { pick; make; use; full; end };   // 기존 소리 재사용
+}
+```
+- 검사기(T-372 블록): 확률·결제·광고·보상 이름 필드 금지(camelCase 토큰), 유료 3종 효과 종류 금지, 효과 범위(work_add ≤ 0.10, susp_sub ≤ 0.20, tell_add 0.1~0.3·stack max, grace 기본 초과~0.45, 지속 ≤ 20초·대표님 제외), 점수 판당 1회·필수 미션당 ≤ 최소 미션 보상 10%·상한 ≤ 20%, 점수 물건 1종·키트당 ≤ 1, 레시피 쌍 중복 금지, 키트 앞 두 쌍 = 레시피·5번째 = 공유 재료·MIS < 가방, 튜토리얼 키트, 직급 크기, 금지 칸 필수 항목, 사용 차단 상태, 문구 존재·자리표시자·숫자 하드코딩·글꼴·24자·금지 단어, items·ads·gifts·social·live·server에서 craft 참조 금지, 효과음 목록 존재(꺼짐 WARN·켜짐 오류).
+- 빌드 포함 크기 추정: craft.json 약 2.2KB + 문구 약 1.8KB.

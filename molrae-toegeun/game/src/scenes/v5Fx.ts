@@ -12,6 +12,7 @@ import { perkValue } from '../core/day/growth';
 import { ATLAS_KEY } from '../render/sprites';
 import { TILE } from '../render/tilemap';
 import { addPixelText, placeText } from '../ui/pixelText';
+import { spriteLift, spriteWiden } from '../render/charMetrics';
 
 /**
  * T-212 v5 1단계 연출(D-180, v5-spec §1-1·§1-2·§1-4). 새 그림 없이 도형·글자·기존 소리만.
@@ -274,11 +275,11 @@ export class V5Fx {
           if ((ph * 7) % 5 < 3) w.fillStyle(color('cool'), 1).fillRect(Math.round(mx) - 1, Math.round(my) - 4, 2, 2);
         }
         if (npc.mode === 'tell' && npc.tellKind === 'look') {
-          const hx = Math.round(sp.x), hy = Math.round(sp.y) - 20;
+          const hl = spriteLift(sp), hw = spriteWiden(sp), hx = Math.round(sp.x), hy = Math.round(sp.y) - 20 - hl;
           if (npc.longLookOn) {
             // 기지개: 양팔 위로(살구색 막대) — [임시] 전용 프레임 대신 도형
             const up = Math.min(4, Math.floor(npc.modeTime / 0.1));
-            w.fillStyle(color('skin'), 1).fillRect(hx - 7, hy - up, 2, 5 + up).fillRect(hx + 5, hy - up, 2, 5 + up);
+            w.fillStyle(color('skin'), 1).fillRect(hx - 7 - hw, hy - up, 2, 5 + up).fillRect(hx + 5 + hw, hy - up, 2, 5 + up);
           } else if (sim.clockRushOn && v5.clockRush) {
             // 손목시계 보기: 머리 옆 작은 시계(흰 원 + 바늘)
             w.fillStyle(color('white'), 1).fillCircle(hx + 9, hy + 2, 3).lineStyle(1, color('outline'), 1).strokeCircle(hx + 9, hy + 2, 3);
@@ -296,7 +297,7 @@ export class V5Fx {
         const sp = npc ? npcSprite(npc) : undefined;
         if (!sp || !sp.visible) continue;
         live.add(g.id);
-        const bx = Math.round(sp.x), byy = Math.round(sp.y) - 34;
+        const bx = Math.round(sp.x), byy = Math.round(sp.y) - 34 - spriteLift(sp);
         const col = g.kind === 'good' ? color('green') : color('wood');
         const on = g.stage !== 'hand' || Math.floor(this.t / 0.1) % 2 === 0;
         w.fillStyle(color('white'), 1).fillRect(bx - 8, byy - 8, 16, 16);

@@ -2,7 +2,7 @@
  "name": "senior",
  "group": "boss",
  "base": "body-a",
- "note": "선배(상사, 튜토리얼). 바디 A + 황갈색 가디건(안에 흰 셔츠) + 빨간 사원증 줄(D-037) + 스티커 붙은 머그(하늘색 스티커). 부드러운 인상: 구름처럼 둥글게 부푼 머리(옆으로 1px 넓음), 웃는 눈(^ ^), 볼터치(skin_sh). '…' 전조 말풍선은 UI",
+ "note": "선배(상사, 튜토리얼). 바디 A + 황갈색 가디건(안에 흰 셔츠) + 빨간 사원증 줄(D-037) + 스티커 붙은 머그(하늘색 스티커). 부드러운 인상: 구름처럼 둥글게 부푼 머리(옆으로 1px 넓음), 웃는 눈(^ ^), 볼터치(skin_sh). '…' 전조 말풍선은 UI | T-375: 20x26 이전(행 0·5·6·12·13·17, 열 2·5·10·13 복제) 후 손보정",
  "swap": {
   "shirt": "wood",
   "shirt_sh": "wood_sh",
@@ -16,17 +16,20 @@
    "y": 0,
    "slot": "head",
    "rows": [
-    ".....OO..OO.....",
-    "...OOHHOOHHOO...",
-    "..OHHHHHHHHHHO..",
-    ".OHHDHHHHDHHHHO.",
-    "OHHHHHHHHHHHHHHO",
-    "OHHHHHHHHHHHHHHO",
-    ".OHHSSSSSSSSHHO.",
-    ".OHSSOSSSSOSSHO.",
-    ".OSSOSOSSOSOSSO.",
-    "..OsSSSssSSSsO..",
-    "...OOOssssOOO..."
+    "......OOO..OOO......",
+    "......OOO..OOO......",
+    "....OOHHHOOHHHOO....",
+    "..OOHHHHHHHHHHHHOO..",
+    ".OHHHDHHHHHDHHHHHHO.",
+    "OHHHHHHHHHHHHHHHHHHO",
+    "OHHHHHHHHHHHHHHHHHHO",
+    "OHHHHHHHHHHHHHHHHHHO",
+    ".OHHHSSSSSSSSSSHHHO.",
+    ".OHHHSSSSSSSSSSHHHO.",
+    ".OHHSSOOSSSSOOSSHHO.",
+    ".OSSSOSSOSSOSSOSSSO.",
+    "..OOsSSSSssSSSSsOO..",
+    "....OOOOssssOOOO...."
    ]
   },
   {
@@ -36,17 +39,20 @@
    "y": 0,
    "slot": "head",
    "rows": [
-    ".....OO..OO.....",
-    "...OOHHOOHHOO...",
-    "..OHHHHHHHHHHO..",
-    ".OHHHHHDHHHHDHO.",
-    "OHHHHHHHHHHHHHHO",
-    "OHHHHHHHHHHHHHHO",
-    ".OHHHHHHHHHHHHO.",
-    ".OHHHHHHHHHHHHO.",
-    ".OSHHHHHHHHHHSO.",
-    "..OHHHHHHHHHHO..",
-    "...OOOssssOOO..."
+    "......OOO..OOO......",
+    "......OOO..OOO......",
+    "....OOHHHOOHHHOO....",
+    "..OOHHHHHHHHHHHHOO..",
+    ".OHHHHHHHDHHHHHDHHO.",
+    "OHHHHHHHHHHHHHHHHHHO",
+    "OHHHHHHHHHHHHHHHHHHO",
+    "OHHHHHHHHHHHHHHHHHHO",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OSSHHHHHHHHHHHHSSO.",
+    "..OOHHHHHHHHHHHHOO..",
+    "....OOOOssssOOOO...."
    ]
   },
   {
@@ -56,23 +62,26 @@
    "y": 0,
    "slot": "head",
    "rows": [
-    "....OO..OO......",
-    "..OOHHOOHHOO....",
-    ".OHHHHHHHHHHO...",
-    "OHHDHHHHHDHHHO..",
-    "OHHHHHHHHHHHHO..",
-    "OHHHHHHHHHHHHO..",
-    ".OHHHHHHHSSSSO..",
-    ".OHHHHHSSSSOSO..",
-    ".OHHHHHsSOSOSO..",
-    "..OHHHHSSsSSSO..",
-    "...OOOOsssOOO..."
+    ".....OOO..OO........",
+    ".....OOO..OO........",
+    "..OOOHHHOOHHOOO.....",
+    ".OHHHHHHHHHHHHHO....",
+    "OHHHDHHHHHHDHHHHOO..",
+    "OHHHHHHHHHHHHHHHOO..",
+    "OHHHHHHHHHHHHHHHOO..",
+    "OHHHHHHHHHHHHHHHOO..",
+    ".OHHHHHHHHHSSSSSOO..",
+    ".OHHHHHHHHHSSSSSOO..",
+    ".OHHHHHHHSSSSSOSOO..",
+    ".OHHHHHHHsSOSSOSOO..",
+    "..OOHHHHHSSsSSSSOO..",
+    "....OOOOOsssOOOO...."
    ]
   },
   {
    "dir": "down",
-   "x": 7,
-   "y": 11,
+   "x": 9,
+   "y": 14,
    "rows": [
     "WW"
    ]
@@ -80,34 +89,72 @@
   {
    "dir": "down",
    "x": 0,
-   "y": 12,
+   "y": 15,
    "rows": [
-    "OOOO",
-    "OCWO",
-    "OWWS",
-    "OOOO"
+    "OOOOO",
+    "OOOOO",
+    "OCWWO",
+    "OCWWO",
+    "OWWWS",
+    "OOOOO"
    ]
   },
   {
    "dir": "up",
-   "x": 12,
-   "y": 12,
+   "x": 15,
+   "y": 15,
    "rows": [
-    "OOOO",
-    "OWWO",
-    "SWWO",
-    "OOOO"
+    "OOOOO",
+    "OOOOO",
+    "OWWWO",
+    "OWWWO",
+    "SWWWO",
+    "OOOOO"
    ]
   },
   {
    "dir": "right",
-   "x": 7,
-   "y": 13,
+   "x": 9,
+   "y": 17,
    "rows": [
-    "OOOO",
-    "OCWO",
-    "SWWO",
-    "OOOO"
+    "OOOOO",
+    "OOOOO",
+    "OCWOO",
+    "SWWOO",
+    "OOOOO"
+   ]
+  },
+  {
+   "dir": "right",
+   "x": 0,
+   "y": 3,
+   "over": [
+    "H"
+   ],
+   "slot": "hair_detail",
+   "rows": [
+    ".....D..............",
+    "....................",
+    "....D..D............",
+    "...D..D.............",
+    "...D..D.............",
+    ".....D.............."
+   ]
+  },
+  {
+   "dir": "up",
+   "x": 0,
+   "y": 3,
+   "over": [
+    "H"
+   ],
+   "slot": "hair_detail",
+   "rows": [
+    "..........D.........",
+    "....................",
+    "......D...DD..D.....",
+    ".....D.........D....",
+    ".....D.........D...."
    ]
   }
  ],
@@ -117,7 +164,7 @@
    "from": "idle_right",
    "bob": [
     2,
-    16,
+    21,
     4
    ]
   }
@@ -131,5 +178,8 @@
    "frameRate": 1,
    "repeat": -1
   }
+ ],
+ "post": [
+  "thin"
  ]
 }

@@ -1,14 +1,14 @@
 {
  "name": "kit-pose-v3",
  "kit": true,
- "note": "T-146 v3 미션 포즈(바디 A): 소파 낮잠 pose_nap_on_sofa(layout lounge_nap.pose), 창가 숨 돌리기 pose_breath_<right|left>, 맞장구 pose_nod_up(동기 뒤에 서서)",
+ "note": "T-146 v3 미션 포즈(바디 A): 소파 낮잠 pose_nap_on_sofa(layout lounge_nap.pose), 창가 숨 돌리기 pose_breath_<right|left>, 맞장구 pose_nod_up(동기 뒤에 서서) | T-375: 20x26 이전(행 0·5·6·12·13·17, 열 2·5·10·13 복제) 후 손보정",
  "frames": [
   {
    "name": "pose_nap_on_sofa_down_0",
    "from": "idle_down",
    "bob": [
     2,
-    16
+    21
    ]
   },
   {
@@ -16,7 +16,7 @@
    "from": "idle_down",
    "bob": [
     2,
-    16
+    21
    ]
   },
   {
@@ -28,7 +28,7 @@
    "from": "idle_right",
    "bob": [
     1,
-    16
+    21
    ]
   },
   {
@@ -48,73 +48,75 @@
    "from": "idle_up",
    "bob": [
     1,
-    10
+    13
    ]
   }
  ],
  "stamps": [
   {
    "match": "pose_nap_on_sofa_*",
-   "x": 5,
-   "y": 7,
+   "x": 6,
+   "y": 10,
    "rows": [
-    "S....S"
+    "SS....SS"
    ],
    "_note": "감은 눈"
   },
   {
    "match": "pose_nap_on_sofa_*",
-   "x": 4,
-   "y": 8,
+   "x": 5,
+   "y": 11,
    "rows": [
-    "OO....OO"
+    "OOO....OOO"
    ]
   },
   {
    "match": "pose_nap_on_sofa_*",
-   "x": 4,
-   "y": 13,
+   "x": 5,
+   "y": 17,
    "rows": [
-    "p......p",
-    "S......S"
+    "p........p",
+    "p........p",
+    "S........S"
    ],
    "_note": "손 무릎에"
   },
   {
    "match": "pose_nap_on_sofa_down_0",
-   "x": 13,
-   "y": 2,
+   "x": 16,
+   "y": 3,
    "rows": [
-    "CCC",
-    ".C.",
-    "CCC"
+    "CCCC",
+    "..C.",
+    "CCCC"
    ],
    "_note": "z (하늘색)"
   },
   {
    "match": "pose_nap_on_sofa_down_1",
-   "x": 13,
+   "x": 16,
    "y": 0,
    "rows": [
-    "CCC",
-    ".C.",
-    "CCC"
+    "CCCC",
+    "CCCC",
+    "..C.",
+    "CCCC"
    ]
   },
   {
    "match": "pose_breath_right_*",
-   "x": 11,
-   "y": 7,
+   "x": 14,
+   "y": 10,
    "rows": [
-    "S",
+    "S.",
     "OO"
    ],
    "_note": "눈 감고 숨 들이쉬기"
   },
   {
    "match": "pose_breath_right_1",
-   "x": 14,
-   "y": 8,
+   "x": 18,
+   "y": 11,
    "rows": [
     ".L",
     "WL"
@@ -123,10 +125,11 @@
   },
   {
    "match": "pose_nod_up_*",
-   "x": 4,
-   "y": 13,
+   "x": 5,
+   "y": 17,
    "rows": [
-    "p......p"
+    "p........p",
+    "p........p"
    ],
    "_note": "뒷짐 없이 손 모음"
   }

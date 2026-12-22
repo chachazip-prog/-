@@ -2,12 +2,13 @@ import Phaser from 'phaser';
 import { audio } from '../audio/audio';
 import { getStrings } from '../content';
 import type { DaySim, PatrolNpc } from '../core';
-import { HUD_TOP_PX, LOGICAL_HEIGHT, LOGICAL_WIDTH, deckBottomPx } from '../config/display';
+import { HUD_TOP_PX, LOGICAL_HEIGHT, LOGICAL_WIDTH, deckBottomPx, topSafePx } from '../config/display';
 import { MomentTracker, pickByDay, priorityOf, type Edge, type MomentId, type MomentsDef } from '../content/momentsRules';
 import { color } from '../render/palette';
 import { reduceFxNow, vibrate } from '../state/fxSettings';
 import { addPixelText, placeText, setWrap, textBox, type UIText } from '../ui/pixelText';
 import { HEAD_COMMENT_WRAP_PX, placeHeadComment } from '../ui/headCaption';
+import { clampHeadMarkY, spriteLift } from '../render/charMetrics';
 
 /**
  * T-339(REQ-045, D-231) 긴장 순간 연출 ①~⑤(design/tension-moments-spec.md). 그리기·소리·진동만, 판정·입력은 건드리지 않는다.
@@ -511,7 +512,9 @@ export class MomentFx {
       this.markLeft -= dt;
       const str = getStrings();
       this.mark ??= addPixelText(this.host.scene, 0, 0, str.has(sp.mark.textKey) ? str.t(sp.mark.textKey) : '!', { role: 'body', color: color(sp.mark.color), scale: 2 }).setDepth(DEPTH_HEAD + 1);
-      placeText(this.mark.setVisible(this.markLeft > 0), this.host.player.x, this.host.player.y - HEAD_DY - 2, 0.5, 1);
+      // T-374: 키 큰 그림만큼 위로, 몸이 보이면 상단 안전선 아래로
+      const pl = this.host.player, my = pl.y - HEAD_DY - spriteLift(pl) - 2;
+      placeText(this.mark.setVisible(this.markLeft > 0), pl.x, clampHeadMarkY(my, textBox(this.mark).h, pl.y, this.host.scene.cameras.main.scrollY + topSafePx()), 0.5, 1);
     } else this.mark?.setVisible(false);
     const bk = this.def.brink;
     if (bk) {
@@ -571,7 +574,7 @@ export class MomentFx {
       cp.left -= dt;
       const on = cp.left > 0, cam = this.host.scene.cameras.main;
       // T-351: 상단 안전선·상단 줄에 걸리면 발아래로, 가로는 글자 폭만큼 화면 안으로(긴 캡션은 2줄)
-      placeHeadComment(cp.text.setVisible(on), cam, this.host.player.x, this.host.player.y - HEAD_DY - 14, this.host.player.y + 10, this.host.topReservedBottom?.() ?? null);
+      placeHeadComment(cp.text.setVisible(on), cam, this.host.player.x, this.host.player.y - HEAD_DY - spriteLift(this.host.player) - 14, this.host.player.y + 10, this.host.topReservedBottom?.() ?? null);
       const b = textBox(cp.text);
       cp.bg.setPosition(Math.round(b.x) - 3, Math.round(b.y) - 2).setSize(Math.ceil(b.w) + 6, Math.ceil(b.h) + 4).setVisible(on);
     }

@@ -2,52 +2,180 @@
  "name": "accomplice",
  "group": "npc",
  "base": "body-a",
- "note": "공범 동료(NPC, 조력). 바디 A + 노랑 후드티(point2/wood) + 초록 사원증 줄(D-037) + 초록 헤드폰 + 양손에 종이컵 2개(초록 슬리브) + 정면 윙크",
- "swap": {"shirt": "point2", "shirt_sh": "wood", "$lanyard": "green"},
+ "note": "공범 동료(NPC, 조력). 바디 A + 노랑 후드티(point2/wood) + 초록 사원증 줄(D-037) + 초록 헤드폰 + 양손에 종이컵 2개(초록 슬리브) + 정면 윙크 | T-375: 20x26 이전(행 0·5·6·12·13·17, 열 2·5·10·13 복제) 후 손보정",
+ "swap": {
+  "shirt": "point2",
+  "shirt_sh": "wood",
+  "$lanyard": "green"
+ },
  "stamps": [
-  {"dir": "down", "clear": true, "x": 0, "y": 0, "slot": "head", "rows": [
-   "................",
-   ".....OOOOOO.....",
-   "...OOGGGGGGOO...",
-   "..OGHHHDDHHHGO..",
-   ".OGHHHHHHHHHHGO.",
-   "OGGOHHHHHHHHOGGO",
-   "OGgOSSSSSSSSOgGO",
-   "OGgSSOSSSSSSSgGO",
-   ".OOSSOSSSOOSSOO.",
-   "..OSSSSssSSSSO..",
-   "...OOOssssOOO..."
-  ]},
-  {"dir": "up", "clear": true, "x": 0, "y": 0, "slot": "head", "rows": [
-   "................",
-   ".....OOOOOO.....",
-   "...OOGGGGGGOO...",
-   "..OGHHHHHHDDGO..",
-   ".OGHHHHHHHHHDGO.",
-   "OGGOHHHHHHHHOGGO",
-   "OGgOHHHHHHHHOgGO",
-   "OGgOHHHHHHHHOgGO",
-   ".OOSHHHHHHHHSOO.",
-   "..OHHHHHHHHHHO..",
-   "...OOOssssOOO..."
-  ]},
-  {"dir": "right", "clear": true, "x": 0, "y": 0, "slot": "head", "rows": [
-   "................",
-   "....OOOOOO......",
-   "...OHHGGHHOO....",
-   "..OHHHGGHDDHO...",
-   ".OHHHHGGHHHDHO..",
-   ".OHHOOOOOHHHHO..",
-   ".OHHOGGgOHSSSO..",
-   ".OHHOGGgOSSOSO..",
-   ".OHHHOOOsSSOSO..",
-   "..OHHHHSSSSSSO..",
-   "...OOOOsssOOO..."
-  ]},
-  {"dir": "down", "x": 1, "y": 12, "rows": ["OOOO", "OWWO", "OGGS", "OOOO"]},
-  {"dir": "down", "x": 11, "y": 12, "rows": ["OOOO", "OWWO", "SGGO", "OOOO"]},
-  {"dir": "up", "x": 1, "y": 12, "rows": ["OOOO", "OWWO", "OGGS", "OOOO"]},
-  {"dir": "up", "x": 11, "y": 12, "rows": ["OOOO", "OWWO", "SGGO", "OOOO"]},
-  {"dir": "right", "x": 6, "y": 13, "rows": ["OOOO", "OWWO", "SGGO", "OOOO"]}
+  {
+   "dir": "down",
+   "clear": true,
+   "x": 0,
+   "y": 0,
+   "slot": "head",
+   "rows": [
+    "....................",
+    "....................",
+    "......OOOOOOOO......",
+    "....OOGGGGGGGGOO....",
+    "..OOGHHHHDDHHHHGOO..",
+    ".OGGHHHHHHHHHHHHGGO.",
+    "OGGGOHHHHHHHHHHOGGGO",
+    "OGGGOHHHHHHHHHHOGGGO",
+    "OGggOSSSSSSSSSSOggGO",
+    "OGggOSSSSSSSSSSOggGO",
+    "OGggSSOOSSSSSSSSggGO",
+    ".OOOSSOOSSSOOOSSOOO.",
+    "..OOSSSSSssSSSSSOO..",
+    "....OOOOssssOOOO...."
+   ]
+  },
+  {
+   "dir": "up",
+   "clear": true,
+   "x": 0,
+   "y": 0,
+   "slot": "head",
+   "rows": [
+    "....................",
+    "....................",
+    "......OOOOOOOO......",
+    "....OOGGGGGGGGOO....",
+    "..OOGHHHHHHHDDDGOO..",
+    ".OGGHHHHHHHHHHHDGGO.",
+    "OGGGOHHHHHHHHHHOGGGO",
+    "OGGGOHHHHHHHHHHOGGGO",
+    "OGggOHHHHHHHHHHOggGO",
+    "OGggOHHHHHHHHHHOggGO",
+    "OGggOHHHHHHHHHHOggGO",
+    ".OOOSHHHHHHHHHHSOOO.",
+    "..OOHHHHHHHHHHHHOO..",
+    "....OOOOssssOOOO...."
+   ]
+  },
+  {
+   "dir": "right",
+   "clear": true,
+   "x": 0,
+   "y": 0,
+   "slot": "head",
+   "rows": [
+    "....................",
+    "....................",
+    ".....OOOOOOO........",
+    "....OHHHGGHHOOO.....",
+    "..OOHHHHGGHDDDHO....",
+    ".OHHHHHHGGHHHHDHOO..",
+    ".OHHHOOOOOOHHHHHOO..",
+    ".OHHHOOOOOOHHHHHOO..",
+    ".OHHHOGGGgOHSSSSOO..",
+    ".OHHHOGGGgOHSSSSOO..",
+    ".OHHHOGGGgOSSSOSOO..",
+    ".OHHHHOOOOsSSSOSOO..",
+    "..OOHHHHHSSSSSSSOO..",
+    "....OOOOOsssOOOO...."
+   ]
+  },
+  {
+   "dir": "down",
+   "x": 1,
+   "y": 15,
+   "rows": [
+    "OOOOO",
+    "OOOOO",
+    "OWWWO",
+    "OWWWO",
+    "OGGGS",
+    "OOOOO"
+   ]
+  },
+  {
+   "dir": "down",
+   "x": 14,
+   "y": 15,
+   "rows": [
+    "OOOOO",
+    "OOOOO",
+    "OWWWO",
+    "OWWWO",
+    "SGGGO",
+    "OOOOO"
+   ]
+  },
+  {
+   "dir": "up",
+   "x": 1,
+   "y": 15,
+   "rows": [
+    "OOOOO",
+    "OOOOO",
+    "OWWWO",
+    "OWWWO",
+    "OGGGS",
+    "OOOOO"
+   ]
+  },
+  {
+   "dir": "up",
+   "x": 14,
+   "y": 15,
+   "rows": [
+    "OOOOO",
+    "OOOOO",
+    "OWWWO",
+    "OWWWO",
+    "SGGGO",
+    "OOOOO"
+   ]
+  },
+  {
+   "dir": "right",
+   "x": 8,
+   "y": 17,
+   "rows": [
+    "OOOO",
+    "OOOO",
+    "OWWO",
+    "SGGO",
+    "OOOO"
+   ]
+  },
+  {
+   "dir": "right",
+   "x": 0,
+   "y": 5,
+   "over": [
+    "H"
+   ],
+   "slot": "hair_detail",
+   "rows": [
+    "......D.............",
+    "....................",
+    "....................",
+    "....D...............",
+    "....D..............."
+   ]
+  },
+  {
+   "dir": "up",
+   "x": 0,
+   "y": 6,
+   "over": [
+    "H"
+   ],
+   "slot": "hair_detail",
+   "rows": [
+    "..........D.........",
+    ".........D..........",
+    "......D...DD..D.....",
+    ".....D..............",
+    ".....D.............."
+   ]
+  }
+ ],
+ "post": [
+  "thin"
  ]
 }
