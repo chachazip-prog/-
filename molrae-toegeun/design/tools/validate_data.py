@@ -3843,6 +3843,21 @@ if SCN_ is not None and any(k_ in SCN_.get("crackdown", {}) for k_ in ("finale",
         # T-410: 밀린 행동 전부를 간격 두고 풀도록 최대 4건(간격 ≥ 막판 전조 간격, 4건 × 간격 ≤ 8초 = 막판 전 소화)
         if ru_.get("gapSec", 0) < max(0.8, fi_.get("tellStartGapSec", 0.8) if fi_ else 0.8) or not (1 <= ru_.get("maxActs", 0) <= 4) or ru_.get("maxActs", 0) * ru_.get("gapSec", 0) > 8.0 + 1e-9:
             err("scenario.crackdown.inspection.rush: 간격 ≥ 0.8초(막판 전조 간격 이상)·최대 4건·건수 × 간격 ≤ 8초")
+        # T-411(D-266 ①) 점검 중 몰래 행동: 1건 이하·자리 딴짓만(이동 없는 행동)·전조 ≥ 0.4초·#insp 계열 별도 시드·층 위 시간 안
+        sn_ = ins_.get("sneak")
+        if sn_ is not None:
+            _acts_ = {a_["id"]: a_ for a_ in cr_.get("acts", [])}
+            ae_ = sn_.get("afterEnterSec") or [0, 99]
+            if sn_.get("count") not in (0, 1):
+                err("scenario.crackdown.inspection.sneak.count: 0|1(점검당 1건)")
+            if sn_.get("act") not in _acts_ or _acts_[sn_["act"]].get("speedTilesPerSec") is not None:
+                err("scenario.crackdown.inspection.sneak.act: 이동 없는 행동(자리 딴짓)만, 로비·커피 금지")
+            if sn_.get("tellSec", 0) < 0.4 or not (1.0 <= sn_.get("staySec", 0) <= 8.0):
+                err("scenario.crackdown.inspection.sneak: tellSec ≥ 0.4초(전조 가드)·staySec 1~8초")
+            if not (len(ae_) == 2 and 0.5 <= ae_[0] <= ae_[1] < min(ins_.get("maxOnFloorSecByLooks", {"1": 8}).values())):
+                err("scenario.crackdown.inspection.sneak.afterEnterSec: 0.5 ≤ lo ≤ hi < 최소 층 위 시간")
+            if "{day}" not in sn_.get("seed", "") or "#insp" not in sn_.get("seed", "") or sn_.get("seed") == ins_.get("seed"):
+                err("scenario.crackdown.inspection.sneak.seed: {day}·#insp 포함, 점검 시드와 별개(결정론)")
         if ins_.get("actor", {}).get("bossId") not in {b_["id"] for b_ in T["bosses"]["bosses"]}:
             err("scenario.crackdown.inspection.actor.bossId: bosses에 없음")
         if "{day}" not in ins_.get("seed", ""):

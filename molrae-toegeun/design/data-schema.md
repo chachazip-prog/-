@@ -1724,6 +1724,7 @@ crackdown.inspection?: {                   // B 본부장 마감 점검
             talkLineKeys; afterLineKey; nodBtnKey; hintKey; hintFirstN };
   team: { blockNewTells: true; tellInProgress: 'sitBack'; seatedWorkContinues: true; awayMembers: 'unchanged'; busyLineKey };
   rush: { delaySec; maxActs: 1~2; gapSec: ≥0.8; pullAheadSec; reliefLineKey; sfx };
+  sneak?: { count: 0|1; seed: 'day-{day}-crackdown#insp-sneak'; afterEnterSec: [lo, hi]; act: 이동 없는 행동 id('phone'); tellSec: ≥0.4; staySec: 1~8 };  // T-411
   cutoff: { lineKey; coneOff: true }; bgmDuck: { mainVol; inSec; outSec };
 };
 crackdown.mood?: {                         // C 오늘의 팀 분위기·업무 스타일
@@ -1753,6 +1754,9 @@ crackdown.mood?: {                         // C 오늘의 팀 분위기·업무 
 ### 36-1. T-410 변경 내역 (schemaVersion 2 유지, 2026-12-22, D-264)
 - 값 변경(키 의미 그대로): `inspection.window` [11:00, 14:00] → [11:00, 13:00], `inspection.rush.maxActs` 2 → 4·`gapSec` 0.8 → 1.6, `mood.list.buddy.deferMaxSec` 3 → 5, `mood.list.snack_arrival.pull.offsetsSec` [0, 0.8] → [0, 2.4].
 - **새 키** `mood.traits.nameMinSec`(number, 0.5~1.0, 값 0.6): 업무 스타일 이름 말풍선 1명당 최소 표시 초. 코드는 T-409에서 이미 읽음(없으면 0.6) → 개발 작업 없음.
-- **새 블록** `crackdown.funStars` { byRank?: {rankId: {stars: {s2NeedWork?, s3NeedWork?}}}, byDay?: {"일차": {stars: {…}}} }: finale·inspection·mood 중 하나라도 enabled일 때만 byRank → byDay 다음에 같은 얕은 병합으로 덮어씀. 셋 다 꺼지면 무시(끔 불변). 🔧 개발 미구현(지금은 아무도 안 읽음) — A·B·C를 켜기 전에 연결 필요.
+- **새 블록** `crackdown.funStars` { byRank?: {rankId: {stars: {s2NeedWork?, s3NeedWork?}}}, byDay?: {"일차": {stars: {…}}} }: finale·inspection·mood 중 하나라도 enabled일 때만 byRank → byDay 다음에 같은 얕은 병합으로 덮어씀. 셋 다 꺼지면 무시(끔 불변). ✅ T-411 연결(`crackdownRawFor`, byRank → byDay → funStars.byRank → funStars.byDay).
 - 검사기: rush 범위 변경, `buddy.deferMaxSec` 3~6초, `traits.nameMinSec` 0.5~1.0초, `funStars` 키 제한(마감 날·직급 id, stars의 s2·s3만)·켬 상태 모든 날 s2 ≥ 1.0·s2 ≤ s3 ≤ 1.2. 실행 시 켬 상태 기준표 한 줄 출력.
 
+### 36-2. T-411 변경 내역 (schemaVersion 2 유지, 2026-12-22, D-266 ①)
+- **새 블록** `crackdown.inspection.sneak` { count: 0|1, seed: 'day-{day}-crackdown#insp-sneak', afterEnterSec: [1.0, 3.0], act: 'phone', tellSec: 0.6, staySec: 5 }: 점검 중 본부장이 층 위에 있는 동안(등장 + afterEnterSec 이후, cutoff 아님) 본부장 콘 밖·플레이어 시선 밖 자리 팀원 1명(시드)이 전조 뒤 자리 딴짓 1건. 그 팀원의 다음 대기 행동을 바꿔 씀(없으면 1건 추가). 동시 행동 상한·17:20 − 전조 − 1초 이전만. 블록 없음·count 0 = 기존 그대로. inspection이 꺼지면 읽지 않음(끔 불변).
+- 검사기: count 0|1, act = 이동 없는 행동, tellSec ≥ 0.4, staySec 1~8, 0.5 ≤ afterEnterSec lo ≤ hi < 최소 층 위 시간, seed에 {day}·#insp 포함·점검 시드와 다름.

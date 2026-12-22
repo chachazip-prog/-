@@ -148,6 +148,8 @@ export const BYRANK_GUARDED: Readonly<Record<string, readonly string[]>> = {
   fake: ['capChance', 'noConsecutiveSameMember'],
 };
 
+const on = (v: unknown): O | null => (isObj(v) && v['enabled'] === true ? v : null);
+
 /** byRank·byDay 덮어쓰기 한 단계: 같은 이름 블록을 객체면 얕은 병합, 아니면 교체. '_' 키·byRank·byDay 자신·가드 값은 무시(warn) */
 function overlayCrackdown(out: O, ov: O, where: string, warn: { push(m: string): void }): void {
   for (const [k, v] of Object.entries(ov)) {
@@ -176,6 +178,12 @@ export function crackdownRawFor(tables: Tables, rankId: string | null, warn: { p
   const out: O = { ...base };
   if (rankId) overlayCrackdown(out, obj(obj(base['byRank'])[rankId]), `byRank.${rankId}`, warn);
   if (day !== null) overlayCrackdown(out, obj(obj(base['byDay'])[String(day)]), `byDay.${day}`, warn);
+  // T-411(D-266): A·B·C 중 하나라도 켜면 funStars.byRank → funStars.byDay(같은 얕은 병합). 셋 다 끄면 읽지 않음 = 끔 불변
+  if (['finale', 'inspection', 'mood'].some((k) => on(base[k]))) {
+    const fs = obj(base['funStars']);
+    if (rankId) overlayCrackdown(out, obj(obj(fs['byRank'])[rankId]), `funStars.byRank.${rankId}`, warn);
+    if (day !== null) overlayCrackdown(out, obj(obj(fs['byDay'])[String(day)]), `funStars.byDay.${day}`, warn);
+  }
   return out;
 }
 
@@ -268,6 +276,8 @@ export interface CrackFin { readonly F: number; readonly startMin: number; reado
 export interface CrackInsp {
   readonly startSec: number; readonly leaveBySec: number; readonly looks: number; readonly maxOnFloor: number; readonly tellSec: number; readonly stopTellSec: number; readonly lookSec: number;
   readonly speed: number; readonly cone: ConeDef; readonly anchor: Tile; readonly center: { x: number; y: number }; readonly talkKey: string | null; readonly raw: any;
+  /** T-411(D-266 ①) 점검 중 '몰래 행동' 1건: 본부장 등장 후 delaySec에 콘 밖 팀원 1명(roll로 고름)이 자리 딴짓. 별도 시드(#insp 계열). 없으면 null */
+  readonly sneak: { readonly delaySec: number; readonly roll: number; readonly act: CrackActDef } | null;
 }
 /** C: 분위기 id·사건 시각(초, 없으면 null)·팀원 순번별 업무 스타일 id */
 export interface CrackMood { readonly id: string; readonly label: string; readonly atSec: number | null; readonly traits: readonly string[]; readonly raw: any; readonly traitRaw: any }
@@ -281,7 +291,6 @@ export function crackClock(D: number, w: { readonly startMin: number; readonly e
   };
 }
 
-const on = (v: unknown): O | null => (isObj(v) && v['enabled'] === true ? v : null);
 
 /** T-406 세 기능 조립(꺼진 블록은 읽지 않음). 새 난수는 별도 시드(#insp·#trait)만 */
 function crackFun(tables: Tables, raw: O, c: DayContent, D: number, def: CrackdownDef, members: readonly CrackMember[], grid: GridMap, lobby: Tile): { fin: CrackFin | null; insp: CrackInsp | null; mood: CrackMood | null; cough: CrackdownDef['cough'] } {
@@ -332,8 +341,21 @@ function crackFun(tables: Tables, raw: O, c: DayContent, D: number, def: Crackdo
     insp = {
       startSec, leaveBySec: leaveBy, looks, maxOnFloor: maxOn, tellSec: tell, stopTellSec: Math.max(MIN_TELL_SEC, num(sl['tellSec'], 0.5)), lookSec: num(sl['lookSec'], 1.5),
       speed: num(obj(rs['end'])['sim.speedTilesPerSec'], 2), cone: coneFrom(tables, str(act['cone'], 'bosses.director.sim.cone')), anchor, center: { x: cx + 0.5, y: cy + 0.5 },
-      talkKey: keys.length ? keys[Math.floor(rng.next() * keys.length)]! : null, raw: ib,
+      talkKey: keys.length ? keys[Math.floor(rng.next() * keys.length)]! : null, raw: ib, sneak: null,
     };
+    // T-411(D-266 ①): 몰래 행동(자리 딴짓만 = 이동 속도 없는 행동). 시드 = inspection.sneak.seed(#insp 계열, 점검 시드와 별개)
+    const sn = obj(ib['sneak']), base = def.acts.find((a) => a.id === str(sn['act'], 'phone'));
+    if (num(sn['count'], 0) >= 1 && base && base.speedTilesPerSec === null) {
+      const r2 = createRng(seed(sn['seed'] ?? `${str(ib['seed'], 'day-{day}-crackdown#insp')}-sneak`));
+      const [a0, a1] = pair(sn['afterEnterSec'], [1, 3]);
+      insp = {
+        ...insp,
+        sneak: {
+          delaySec: Math.round((a0 + r2.next() * Math.max(0, a1 - a0)) * 100) / 100, roll: r2.next(),
+          act: { ...base, tellSec: Math.max(MIN_TELL_SEC, num(sn['tellSec'], base.tellSec)), staySec: num(sn['staySec'], base.staySec) },
+        },
+      };
+    }
   }
   return { fin, insp, mood, cough };
 }

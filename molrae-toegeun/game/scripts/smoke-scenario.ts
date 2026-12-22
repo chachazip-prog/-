@@ -307,6 +307,7 @@ if (def) {
     let games = 0, bad = 0, det = 0, s2 = 0, finA = 0, acts = 0, talks = 0, gap = 0, moodBad = 0, planBad = 0, endBad = 0, sym = 0;
     const why: string[] = [];
     const f0 = { tell: 1e9, stop: 0, off: 0, judge: 0, floor: 0, talkLate: 0, noTell: 0, cut: 0, cnt: 0, act: 0 };
+    const sk = { n: 0, bad: 0, tell: 1e9, lobby: 0, offFloor: 0 };
     for (const d of [...SPEC, 65, 67]) for (let k = 0; k < SEEDS; k++) for (const policy of ['active', 'idle'] as const) {
       const seed = k === 0 ? undefined : `day-${d}-crackdown#${k}`;
       const r = runCrackdown(TT, d, { policy, ...(seed ? { seed } : {}) });
@@ -318,6 +319,18 @@ if (def) {
       if (u.inspTellMinSec !== null) f0.tell = Math.min(f0.tell, u.inspTellMinSec);
       f0.stop += u.inspGainWhileStoppedTicks; f0.off += u.inspGainOffscreenTicks; f0.judge += u.inspJudgeAfterLeaveByTicks; f0.floor += u.inspOnFloorAfterLeaveByTicks;
       f0.talkLate += u.inspTalkAfterLeaveBy; f0.noTell += u.inspTalkNoTell; f0.cut += u.inspCutoffs; if (B && u.inspCount !== 1) f0.cnt++;
+      if (B) {
+        // T-411 몰래 행동: 판당 ≤ 1·가드 위반 0·전조 ≥ 0.4초·자리 딴짓만·본부장 층 위(등장 ~ 퇴장)에서 시작
+        sk.n += u.sneakStarts ?? 0; sk.bad += u.sneakBad ?? 0; if ((u.sneakStarts ?? 0) > 1) sk.bad++;
+        if (u.sneakTellMinSec != null) sk.tell = Math.min(sk.tell, u.sneakTellMinSec);
+        const sp = sim.plan.filter((p) => p.tag === 'sneak');
+        if (sp.some((p) => p.act.speedTilesPerSec !== null)) sk.lobby++;
+        const ent = r.events.find((e) => e.type === 'insp' && e.stage === 'enter')?.t, ext = r.events.find((e) => e.type === 'insp' && e.stage === 'exit')?.t ?? Infinity;
+        for (const p of sp) {
+          const te = r.events.find((e) => e.type === 'tell' && e.member === sim.members[p.member]!.id && e.act === p.act.id && ent !== undefined && e.t >= ent && e.t <= ext);
+          if (!te) sk.offFloor++;
+        }
+      }
       gap += u.tellStartGapViolations; finA += u.finaleActs; acts += r.events.filter((e) => e.type === 'tell').length; talks += res.stats?.inspTalks ?? 0;
       if (res.stars >= 2) s2++;
       // 17:48 이후 장면 0: 모든 이벤트가 판 끝(인트로 + 근무) 이전, 끝 시각 = 17:48
@@ -344,8 +357,26 @@ if (def) {
     if (B) check(`⑥ ${name} 본부장 점검 공정성(전조 ≥ 1.0·멈춤/화면 밖 상승 0·17:20 이후 등장·판정·말걸기 0·전조 없는 말걸기 0·cutoff 0·판당 1회)`,
       f0.tell >= 1 - 1e-6 && f0.stop === 0 && f0.off === 0 && f0.judge === 0 && f0.floor === 0 && f0.talkLate === 0 && f0.noTell === 0 && f0.cut === 0 && f0.cnt === 0,
       `전조 최소 ${f0.tell.toFixed(2)} 멈춤 ${f0.stop} 화면밖 ${f0.off} 17:20후 판정 ${f0.judge}·층위 ${f0.floor}·말걸기 ${f0.talkLate} 전조없음 ${f0.noTell} cutoff ${f0.cut} 횟수위반 ${f0.cnt} 말걸기 ${talks}/${games}판`);
+    if (B) check(`⑥ ${name} 점검 중 몰래 행동(발생·판당 ≤ 1·본부장 층 위·콘 밖·시선 밖·동시 상한·17:20 전·전조 ≥ 0.4·자리 딴짓만)`,
+      sk.n > 0 && sk.bad === 0 && sk.lobby === 0 && sk.offFloor === 0 && sk.tell >= 0.4 - 1e-6,
+      `발생 ${sk.n}/${games}판 위반 ${sk.bad} 로비 ${sk.lobby} 층밖 ${sk.offFloor} 전조 최소 ${sk.tell.toFixed(2)}`);
     if (C) check(`⑥ ${name} 분위기·업무 스타일(팀 안 중복 0)`, moodBad === 0, `위반 ${moodBad}`);
     console.log(`   ${name} ${games}판 ★2+ ${(100 * s2 / games).toFixed(1)}% [밸런스 판단은 QA]`);
+  }
+  // T-411 funStars: A·B·C 중 하나라도 켜면 byRank → byDay → funStars.byRank → funStars.byDay, 모두 끄면 기존 그대로
+  {
+    const raw = (T['scenario'] as any).crackdown, fs = raw.funStars ?? {};
+    let bad = 0, n = 0;
+    for (const d of [...SPEC, 65, 67]) {
+      const dc = buildDayContent(T, d, []), rk = dc.rankId;
+      const exp = (fun: boolean) => ({ ...raw.stars, ...raw.byRank?.[rk]?.stars, ...raw.byDay?.[String(d)]?.stars, ...(fun ? { ...fs.byRank?.[rk]?.stars, ...fs.byDay?.[String(d)]?.stars } : {}) });
+      const strip = (o: any) => JSON.stringify(Object.fromEntries(Object.entries(o).filter(([k, v]) => !k.startsWith('_') && (typeof v === 'number' || typeof v === 'boolean'))));
+      for (const keys of [[], ['finale'], ['inspection'], ['mood']] as string[][]) {
+        n++;
+        if (strip(buildCrackdown(withOn(keys), dc)!.def.stars) !== strip(exp(keys.length > 0))) bad++;
+      }
+    }
+    check('⑥ funStars: 하나라도 켜면 덮어씀·모두 끄면 그대로', bad === 0, `${n}건 불일치 ${bad}`);
   }
   // A: 모두 끝까지 자리면 최종 업무 = 끔과 같음(±0.001), 막판 시작 = 17:30
   const still = (cd: any) => { cd.acts = []; };

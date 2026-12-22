@@ -27,7 +27,7 @@ export interface PlannedAct {
   status: 'pending' | 'started' | 'dropped';
   /** T-406: 막판 구간 행동 / 분위기로 옮긴 행동(mood)·해방 러시(rush) = 전조 시작 간격 적용 */
   fin?: boolean;
-  tag?: 'mood' | 'rush';
+  tag?: 'mood' | 'rush' | 'sneak';
   /** 짝꿍: 앞 팀원 행동(pair = 뒤 팀원 행동), 뒤 팀원 행동(buddyOf) */
   pair?: PlannedAct | undefined;
   buddyOf?: PlannedAct | undefined;
@@ -48,6 +48,8 @@ export interface CrackFunFairness {
   inspTellMinSec: number | null; inspGainWhileStoppedTicks: number; inspGainOffscreenTicks: number; inspJudgeAfterLeaveByTicks: number;
   inspOnFloorAfterLeaveByTicks: number; inspTalkAfterLeaveBy: number; inspTalkNoTell: number; inspCutoffs: number; tellStartGapViolations: number;
   maxActive: number; finaleActs: number; inspCount: number;
+  /** T-411 몰래 행동: 시작 수 / 가드 위반(본부장 층 밖·본부장 콘 안·플레이어 시선·17:20 − 전조 이후·동시 상한 초과에서 시작) / 가장 짧은 전조(초) */
+  sneakStarts?: number; sneakBad?: number; sneakTellMinSec?: number | null;
 }
 
 export interface CrackMemberRt {
@@ -143,7 +145,7 @@ export interface CrackdownResult {
   readonly timeSec: number;
   readonly clockMin: number;
   /** T-406 QA 통계(점수·별 무관, 화면 노출 없음). 기능이 모두 꺼지면 없음 */
-  readonly stats?: { finaleActs: number; actsTotal: number; inspTalks: number; inspStartSec: number | null; inspExitSec: number | null; moodId: string | null; traits: string[] };
+  readonly stats?: { finaleActs: number; actsTotal: number; inspTalks: number; inspSneaks: number; inspStartSec: number | null; inspExitSec: number | null; moodId: string | null; traits: string[] };
 }
 
 export interface CrackdownOptions {
@@ -182,6 +184,7 @@ export class CrackdownSim {
   private lastTell = -1e9;
   private lastTellEv = -1e9;
   private moodFired = false;
+  private sneakDone = false;
   private readonly tr: any[];
 
   constructor(readonly content: CrackdownContent, opts: CrackdownOptions, seed: string = content.seed) {
@@ -226,6 +229,7 @@ export class CrackdownSim {
       ...(c.fin || I || c.mood ? { fun: {
         inspTellMinSec: null, inspGainWhileStoppedTicks: 0, inspGainOffscreenTicks: 0, inspJudgeAfterLeaveByTicks: 0, inspOnFloorAfterLeaveByTicks: 0,
         inspTalkAfterLeaveBy: 0, inspTalkNoTell: 0, inspCutoffs: 0, tellStartGapViolations: 0, maxActive: 0, finaleActs: 0, inspCount: 0,
+        ...(I?.sneak ? { sneakStarts: 0, sneakBad: 0, sneakTellMinSec: null } : {}),
       } } : {}),
     };
   }
@@ -614,6 +618,7 @@ export class CrackdownSim {
       default: break;
     }
     s.on = (s.st === 'in' || s.st === 'lookTell' || s.st === 'look' || s.st === 'out') && this.camera.isOnScreen(s.y, s.x);
+    if (I.sneak && !this.sneakDone && s.enterT > 0) this.sneakStep(I, s);
     // 플레이어 게이지: 콘 안 + 본부장 화면 안 + 방향 입력 중일 때만 상승. 멈춤 = 위장
     if (!s.cone || s.talk > 0) return;
     const seen = s.on && canSee(this.map, s, s.facing, I.cone, this.eye);
@@ -630,6 +635,32 @@ export class CrackdownSim {
     if (P.coneOffAfterTalk !== false) s.cone = false;
     this.player.setHeldDir(null);
     this.events.push({ t: this.t, type: 'inspTalk', stage: 'start', lineKey: I.talkKey });
+  }
+
+  /**
+   * T-411(D-266 ①) 점검 중 '몰래 행동' 1건: 본부장이 층 위(콘 켜짐·cutoff 아님)에 있는 동안 등장 + delaySec 이후,
+   * 본부장 콘 밖·플레이어 시선 밖의 자리 팀원 1명(시드 roll로 고름)이 전조(≥ 0.4초, 기존 전조 그대로) 뒤 자리 딴짓.
+   * 동시 행동 상한·17:20 − 전조 이전만. 그 팀원의 다음 대기 행동을 바꿔 씀(없으면 1건 추가). 본부장이 층을 나가면 포기
+   */
+  private sneakStep(I: NonNullable<CrackdownContent['insp']>, s: CrackInspRt): void {
+    const sn = I.sneak!, fu = this.fairness.fun!;
+    const onFloor = s.st === 'in' || s.st === 'lookTell' || s.st === 'look' || s.st === 'out';
+    if (!onFloor || s.cut) { if (s.st === 'gone' || s.st === 'done') this.sneakDone = true; return; }
+    if (this.dayTime < s.enterT + sn.delaySec - 1e-9) return;
+    if (this.dayTime > I.leaveBySec - sn.act.tellSec - 1 - 1e-9) { this.sneakDone = true; return; }
+    if (this.activeCount() >= this.content.def.maxConcurrent) return;
+    const cands = this.members.filter((m) => m.state === 'work' && this.dayTime >= m.cooldownUntil && !m.seen
+      && !canSee(this.map, this.eye, this.facing, this.cone, { x: m.x, y: m.y }) && !canSee(this.map, s, s.facing, I.cone, { x: m.x, y: m.y }));
+    if (cands.length === 0) return;
+    const m = cands[Math.min(cands.length - 1, Math.floor(sn.roll * cands.length))]!;
+    this.sneakDone = true;
+    let p = this.plan.find((q) => q.member === m.index && q.status === 'pending' && !q.pair && !q.buddyOf && !q.tag);
+    if (!p) { p = { member: m.index, atSec: this.dayTime, act: sn.act, fake: false, status: 'pending' }; this.plan.push(p); }
+    p.atSec = Math.round(this.dayTime * 100) / 100; p.act = sn.act; p.fake = false; p.tag = 'sneak';
+    if (s.st === 'wait' || s.st === 'tell' || this.activeCount() >= this.content.def.maxConcurrent || this.dayTime >= I.leaveBySec - 1e-9) fu.sneakBad = (fu.sneakBad ?? 0) + 1;
+    fu.sneakStarts = (fu.sneakStarts ?? 0) + 1;
+    this.lastTell = this.t;
+    this.startTell(m, p);
   }
 
   /**
@@ -711,6 +742,7 @@ export class CrackdownSim {
         fs.tellMinSec = fs.tellMinSec === null ? m.tellElapsed : Math.min(fs.tellMinSec, m.tellElapsed);
         if (m.tellElapsed < MIN_TELL_SEC - 1e-6) fs.tellViolations++;
         const p = m.act!;
+        if (p.tag === 'sneak' && fs.fun) fs.fun.sneakTellMinSec = Math.min(fs.fun.sneakTellMinSec ?? 1e9, m.tellElapsed);
         if (p.fake) {
           const ignored = !m.coughedInTell;
           if (ignored) this.cnt.ignoredFake++;
@@ -893,7 +925,7 @@ export class CrackdownSim {
       caught: this.cnt.caught, blockReturns: this.cnt.blockReturn, ignoredFakes: this.cnt.ignoredFake, deterred: this.cnt.deterred, aways: this.cnt.aways,
       timeSec: this.content.introSec + this.dayTime, clockMin: this.clockMin,
       ...(this.fairness.fun ? { stats: {
-        finaleActs: this.fairness.fun.finaleActs, actsTotal: this.plan.length, inspTalks: this.ins?.talks ?? 0, inspStartSec: this.ins && this.ins.tellT >= 0 ? this.ins.tellT : null,
+        finaleActs: this.fairness.fun.finaleActs, actsTotal: this.plan.length, inspTalks: this.ins?.talks ?? 0, inspSneaks: this.fairness.fun.sneakStarts ?? 0, inspStartSec: this.ins && this.ins.tellT >= 0 ? this.ins.tellT : null,
         inspExitSec: this.ins && this.ins.exitT >= 0 ? this.ins.exitT : null, moodId: this.content.mood?.id ?? null, traits: [...(this.content.mood?.traits ?? [])],
       } } : {}),
     };
