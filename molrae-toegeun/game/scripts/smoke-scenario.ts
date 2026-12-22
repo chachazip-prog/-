@@ -19,7 +19,7 @@ import { crackShareKey } from '../src/meta/resultShare';
 import { DaySim } from '../src/core';
 import { PadBot } from '../src/dev/padBot';
 import { CAMERA_VIEW } from '../src/config/display';
-import { buildCrackdown, crackdownDefOf, crackdownRawFor, crackTitlesEarned } from '../src/content/scenarioRules';
+import { buildCrackdown, crackClock, crackdownDefOf, crackdownRawFor, crackTitlesEarned } from '../src/content/scenarioRules';
 import { buildFun } from '../src/content/funRules';
 import { canSee, conePolygon } from '../src/core/vision';
 
@@ -287,6 +287,76 @@ if (def) {
   const at = (s3: number, together: number) => crackTitlesEarned(fl, rules, { s3, together }).sort().join(',');
   const lines = [at(0, 0), at(2, 4), at(3, 0), at(0, 5), at(3, 5)];
   check('⑤ 칭호 기준: 0/0·2/4 없음, ★3 3회·함께 5회에 해금', lines[0] === '' && lines[1] === '' && lines[2] !== '' && lines[3] !== '' && (lines[4] ?? '').split(',').length === 2, lines.join(' | '));
+}
+
+// ⑥ T-406(REQ-050) 마감 날 A 막판·B 본부장 점검·C 팀 분위기: 각각/전부 켠 판(데이터는 끈 채, 여기서만 켬). 판정 완화 없음
+{
+  const withOn = (keys: readonly string[], patch?: (cd: any) => void): Tables => {
+    const sc = JSON.parse(JSON.stringify(T['scenario']));
+    for (const k of keys) sc.crackdown[k].enabled = true;
+    patch?.(sc.crackdown);
+    return { ...T, scenario: sc } as Tables;
+  };
+  const sig = (sim: import('../src/core/scenario/crackdown').CrackdownSim) => sim.plan.filter((p) => !p.tag).map((p) => `${p.member}@${p.atSec}:${p.act.id}`).join(',');
+  const offPlan = new Map<string, string>();
+  for (const d of [...SPEC, 65, 67]) offPlan.set(`${d}`, sig(runCrackdown(T, d, { policy: 'idle' }).sim));
+  const CFG: [string, string[]][] = [['A', ['finale']], ['B', ['inspection']], ['C', ['mood']], ['ABC', ['finale', 'inspection', 'mood']]];
+  for (const [name, keys] of CFG) {
+    const TT = withOn(keys);
+    const A = keys.includes('finale'), B = keys.includes('inspection'), C = keys.includes('mood');
+    let games = 0, bad = 0, det = 0, s2 = 0, finA = 0, acts = 0, talks = 0, gap = 0, moodBad = 0, planBad = 0, endBad = 0, sym = 0;
+    const why: string[] = [];
+    const f0 = { tell: 1e9, stop: 0, off: 0, judge: 0, floor: 0, talkLate: 0, noTell: 0, cut: 0, cnt: 0, act: 0 };
+    for (const d of [...SPEC, 65, 67]) for (let k = 0; k < SEEDS; k++) for (const policy of ['active', 'idle'] as const) {
+      const seed = k === 0 ? undefined : `day-${d}-crackdown#${k}`;
+      const r = runCrackdown(TT, d, { policy, ...(seed ? { seed } : {}) });
+      const sim = r.sim, res = sim.result!, f = sim.fairness, u = f.fun!;
+      games++;
+      const ok = (f.tellMinSec === null || f.tellMinSec >= 0.4 - 1e-6) && f.tellViolations === 0 && f.offscreenGainTicks === 0 && f.stoppedGainTicks === 0 && f.startedWhileSeen === 0
+        && f.fakeConsecutiveSameMember === 0 && f.fakesPlanned <= Math.floor(0.3 * f.actsPlanned + 1e-9) && u.maxActive <= (A ? 3 : 2);
+      if (!ok) { bad++; if (why.length < 3) why.push(`${d}/${k}/${policy} ${JSON.stringify(f)}`); }
+      if (u.inspTellMinSec !== null) f0.tell = Math.min(f0.tell, u.inspTellMinSec);
+      f0.stop += u.inspGainWhileStoppedTicks; f0.off += u.inspGainOffscreenTicks; f0.judge += u.inspJudgeAfterLeaveByTicks; f0.floor += u.inspOnFloorAfterLeaveByTicks;
+      f0.talkLate += u.inspTalkAfterLeaveBy; f0.noTell += u.inspTalkNoTell; f0.cut += u.inspCutoffs; if (B && u.inspCount !== 1) f0.cnt++;
+      gap += u.tellStartGapViolations; finA += u.finaleActs; acts += r.events.filter((e) => e.type === 'tell').length; talks += res.stats?.inspTalks ?? 0;
+      if (res.stars >= 2) s2++;
+      // 17:48 이후 장면 0: 모든 이벤트가 판 끝(인트로 + 근무) 이전, 끝 시각 = 17:48
+      const endT = sim.content.introSec + sim.content.dayPhaseSec + 1e-6;
+      if (r.events.some((e) => e.t > endT) || Math.round(res.clockMin) !== 17 * 60 + 48) endBad++;
+      if (k === 0) {
+        if (r.sim.fingerprint() !== runCrackdown(TT, d, { policy }).sim.fingerprint()) det++;
+        // 주 시드 소비 불변: 분위기로 옮기지 않은 행동은 끔과 같은 계획(A는 시각 재배치라 제외)
+        if (!A && sig(sim).split(',').some((x) => x && !offPlan.get(`${d}`)!.split(',').includes(x))) planBad++;
+        if (C) {
+          const tr = res.stats!.traits;
+          if (new Set(tr).size !== tr.length || tr.some((x) => !x) || !res.stats!.moodId) moodBad++;
+        }
+        if (policy === 'active' && d % 4 === 1) {
+          const fv = runCrackdown(TT, d, { policy, playerVariant: 'f' }), mv = runCrackdown(TT, d, { policy, playerVariant: 'm' });
+          if (fv.sim.fingerprint() !== mv.sim.fingerprint()) sym++;
+        }
+      }
+    }
+    check(`⑥ ${name} 공정성 불변식(전조·화면 밖·멈춤·페이크·동시 ≤ ${A ? 3 : 2})`, bad === 0, `${games}판 위반 ${bad} ${why.join(' / ')}`);
+    check(`⑥ ${name} 결정론·남녀 동일·주 시드 계획 불변`, det === 0 && sym === 0 && planBad === 0, `결정론 ${det} 남녀 ${sym} 계획 ${planBad}`);
+    check(`⑥ ${name} 17:48 이후 장면 0·전조 간격 위반 0`, endBad === 0 && gap === 0, `장면 ${endBad} 간격 ${gap}`);
+    if (A) check(`⑥ ${name} 막판 행동 시작 비율(참고 25~35%)`, acts > 0 && finA > 0, `${finA}/${acts} = ${(100 * finA / Math.max(1, acts)).toFixed(1)}%`);
+    if (B) check(`⑥ ${name} 본부장 점검 공정성(전조 ≥ 1.0·멈춤/화면 밖 상승 0·17:20 이후 등장·판정·말걸기 0·전조 없는 말걸기 0·cutoff 0·판당 1회)`,
+      f0.tell >= 1 - 1e-6 && f0.stop === 0 && f0.off === 0 && f0.judge === 0 && f0.floor === 0 && f0.talkLate === 0 && f0.noTell === 0 && f0.cut === 0 && f0.cnt === 0,
+      `전조 최소 ${f0.tell.toFixed(2)} 멈춤 ${f0.stop} 화면밖 ${f0.off} 17:20후 판정 ${f0.judge}·층위 ${f0.floor}·말걸기 ${f0.talkLate} 전조없음 ${f0.noTell} cutoff ${f0.cut} 횟수위반 ${f0.cnt} 말걸기 ${talks}/${games}판`);
+    if (C) check(`⑥ ${name} 분위기·업무 스타일(팀 안 중복 0)`, moodBad === 0, `위반 ${moodBad}`);
+    console.log(`   ${name} ${games}판 ★2+ ${(100 * s2 / games).toFixed(1)}% [밸런스 판단은 QA]`);
+  }
+  // A: 모두 끝까지 자리면 최종 업무 = 끔과 같음(±0.001), 막판 시작 = 17:30
+  const still = (cd: any) => { cd.acts = []; };
+  const w0 = runCrackdown(withOn([], still), 45, { policy: 'idle' }).sim.result!.work, w1 = runCrackdown(withOn(['finale'], still), 45, { policy: 'idle' }).sim;
+  const F = w1.content.fin!.F, D = w1.content.dayPhaseSec;
+  const cl = crackClock(D, w1.content.def.window, w1.content.fin);
+  check('⑥ A 모두 자리 업무 = 끔과 같음·막판 시계 17:30→17:48', Math.abs(w1.result!.work - w0) <= 1e-3 && Math.round(cl.min(D - F)) === 1050 && Math.round(cl.min(D)) === 1068 && F >= 6 && F <= 8,
+    `업무 ${w0.toFixed(4)} / ${w1.result!.work.toFixed(4)} F ${F}`);
+  // C: 같은 일차 = 같은 분위기·업무 스타일(시드 바꿔도 같음)
+  const ca = runCrackdown(withOn(['mood']), 57, { policy: 'idle' }).sim, cb = runCrackdown(withOn(['mood']), 57, { policy: 'idle', seed: 'x' }).sim;
+  check('⑥ C 같은 일차 = 같은 분위기·업무 스타일', ca.content.mood!.id === 'buddy' && ca.content.mood!.traits.join() === cb.content.mood!.traits.join(), `${ca.content.mood!.id} ${ca.content.mood!.traits.join(',')}`);
 }
 
 console.log(failures === 0 ? '\nsmoke:scenario 모두 통과' : `\nsmoke:scenario 실패 ${failures}건`);

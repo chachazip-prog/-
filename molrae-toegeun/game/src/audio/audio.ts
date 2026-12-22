@@ -58,6 +58,9 @@ class AudioController {
   private cap = { cur: 1, from: 1, to: 1, t: 0, dur: 0 };
 
   attach(game: Phaser.Game): void { this.game = game; }
+  /** T-406 BGM 재생 속도 배율(마감 날 막판 1.08). startBgm에서 1로 */
+  private rateMul = 1;
+  setRateMul(r: number): void { this.rateMul = r; this.main?.setRate(this.cur.rate * r); this.tension?.setRate(this.cur.rate * r); }
 
   /** 첫 터치 뒤 호출(AudioScene). 로더는 그 씬 것을 쓴다 */
   load(scene: Phaser.Scene): void {
@@ -161,7 +164,7 @@ class AudioController {
     if (!this.main!.isPlaying) { this.main!.play(); this.tension!.play(); }
     this.paused = false;
     this.stage = 'off';
-    this.ducks.clear(); this.cap = { cur: 1, from: 1, to: 1, t: 0, dur: 0 };
+    this.ducks.clear(); this.cap = { cur: 1, from: 1, to: 1, t: 0, dur: 0 }; this.setRateMul(1);
     this.setStage('calm');
   }
 
@@ -227,7 +230,7 @@ class AudioController {
         tension: this.from.tension + (this.to.tension - this.from.tension) * k,
       };
       this.applyVol();
-      this.main.setRate(this.cur.rate); this.tension.setRate(this.cur.rate);
+      this.main.setRate(this.cur.rate * this.rateMul); this.tension.setRate(this.cur.rate * this.rateMul);
       if (k >= 1 && (this.stage === 'freeze' || this.stage === 'stopped')) {
         if (this.stage === 'freeze') { this.main.pause(); this.tension.pause(); this.paused = true; }
         else { this.main.stop(); this.tension.stop(); }

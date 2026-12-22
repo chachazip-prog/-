@@ -7,7 +7,8 @@
  */
 import type { CameraRules } from '../core/camera';
 import type { DayContent, RenderSkins } from '../core/day/types';
-import { buildGridMap, isWalkable, type GridMap, type Tile } from '../core/grid';
+import { buildGridMap, isGateOnly, isWalkable, type GridMap, type Tile } from '../core/grid';
+import { createRng } from '../core/rng';
 import { distanceField, findPath } from '../core/pathfinding';
 import type { ManualMoveRules } from '../core/player';
 import type { ConeDef, Dir } from '../core/vision';
@@ -255,6 +256,86 @@ export interface CrackdownContent {
   readonly camera: CameraRules;
   readonly manual: ManualMoveRules;
   readonly def: CrackdownDef;
+  /** T-406(REQ-050) A 막판 스퍼트 / B 본부장 점검 / C 팀 분위기·업무 스타일. enabled false = null(기존 판 그대로, 주 시드 소비 불변) */
+  readonly fin: CrackFin | null;
+  readonly insp: CrackInsp | null;
+  readonly mood: CrackMood | null;
+}
+
+/** A: F = 막판 길이(초), raw = 데이터 블록(그림·소리 키는 씬이 읽음) */
+export interface CrackFin { readonly F: number; readonly startMin: number; readonly windowFrac: readonly [number, number]; readonly share: number; readonly acts: readonly string[]; readonly maxConcurrent: number; readonly gapSec: number; readonly workMul: number; readonly normalize: boolean; readonly raw: any }
+/** B: 시작 시각·대사는 별도 시드(#insp)로 미리 정함 */
+export interface CrackInsp {
+  readonly startSec: number; readonly leaveBySec: number; readonly looks: number; readonly maxOnFloor: number; readonly tellSec: number; readonly stopTellSec: number; readonly lookSec: number;
+  readonly speed: number; readonly cone: ConeDef; readonly anchor: Tile; readonly center: { x: number; y: number }; readonly talkKey: string | null; readonly raw: any;
+}
+/** C: 분위기 id·사건 시각(초, 없으면 null)·팀원 순번별 업무 스타일 id */
+export interface CrackMood { readonly id: string; readonly label: string; readonly atSec: number | null; readonly traits: readonly string[]; readonly raw: any; readonly traitRaw: any }
+
+/** 시각(분) ↔ 근무 초. 막판(A)이 켜지면 0~D−F = 시작~17:30, D−F~D = 17:30~끝(구간별 선형) */
+export function crackClock(D: number, w: { readonly startMin: number; readonly endMin: number }, fin: CrackFin | null): { min(s: number): number; sec(m: number): number } {
+  const F = fin?.F ?? 0, pd = D - F, pm = fin ? fin.startMin : w.endMin;
+  return {
+    min: (s) => (s < pd ? w.startMin + (pm - w.startMin) * s / pd : pm + (w.endMin - pm) * Math.min(1, (s - pd) / F)),
+    sec: (m) => (m <= pm ? (m - w.startMin) / (pm - w.startMin) * pd : pd + (m - pm) / (w.endMin - pm) * F),
+  };
+}
+
+const on = (v: unknown): O | null => (isObj(v) && v['enabled'] === true ? v : null);
+
+/** T-406 세 기능 조립(꺼진 블록은 읽지 않음). 새 난수는 별도 시드(#insp·#trait)만 */
+function crackFun(tables: Tables, raw: O, c: DayContent, D: number, def: CrackdownDef, members: readonly CrackMember[], grid: GridMap, lobby: Tile): { fin: CrackFin | null; insp: CrackInsp | null; mood: CrackMood | null; cough: CrackdownDef['cough'] } {
+  const f = on(raw['finale']), ib = on(raw['inspection']), mb = on(raw['mood']);
+  const ds = obj(f?.['durSec']), ro = num(ds['roundTo'], 0.5);
+  const fin: CrackFin | null = f ? {
+    F: Math.max(num(ds['min'], 6), Math.min(num(ds['max'], 8), Math.round(D * num(ds['fracOfDay'], 0.2) / ro) * ro)),
+    startMin: hhmmToMin(f['startClock'], 1050), windowFrac: pair(f['windowFrac'], [0.12, 0.97]), share: num(f['planShare'], 0.3), acts: strList(f['acts']),
+    maxConcurrent: num(f['maxConcurrent'], 3), gapSec: num(f['tellStartGapSec'], 0.8), workMul: num(f['workMul'], 1.5), normalize: f['workNormalize'] !== false, raw: f,
+  } : null;
+  const ck = crackClock(D, def.window, fin);
+  const seed = (k: unknown) => str(k, '').replace('{day}', String(c.day));
+  let mood: CrackMood | null = null, cough = def.cough;
+  if (mb) {
+    const cyc = strList(mb['endlessCycle']);
+    const id = str(obj(mb['byDay'])[String(c.day)], c.day >= 65 && cyc.length ? cyc[Math.floor((c.day - 65) / 2) % cyc.length]! : '');
+    const md = obj(obj(mb['list'])[id]), ev = obj(md['event']), tr = obj(mb['traits']);
+    const win = arr(md['window']);
+    const atSec = isObj(md['event']) ? ck.sec(hhmmToMin(ev['atClock'], 960)) - Math.max(MIN_TELL_SEC, num(ev['tellSec'], 0.6)) : win.length ? ck.sec(hhmmToMin(win[0], 930)) : null;
+    const ids = Object.keys(obj(tr['list'])).filter((k) => !k.startsWith('_'));
+    const sh = createRng(seed(tr['seed'])).shuffle(ids);
+    cough = { ...cough, ...Object.fromEntries(Object.entries(obj(md['cough'])).filter(([, v]) => typeof v === 'number')) };
+    mood = { id, label: str(mb['labelKey'], 'crack.mood.label'), atSec, traits: members.map((_m, i) => sh[i % Math.max(1, sh.length)] ?? ''), raw: md, traitRaw: tr };
+  }
+  let insp: CrackInsp | null = null;
+  if (ib) {
+    const tl = obj(ib['tell']), sl = obj(ib['stopLook']), act = obj(ib['actor']);
+    const looks = Math.max(1, Math.floor(num(obj(ib['looksByRank'])[c.rankId], 1)));
+    const maxOn = num(obj(ib['maxOnFloorSecByLooks'])[String(looks)], 8), tell = Math.max(1, num(tl['sec'], 1.5));
+    const w = arr(ib['window']);
+    const lo = ck.sec(hhmmToMin(w[0], 660)), leaveBy = ck.sec(hhmmToMin(ib['mustLeaveBy'], 1040));
+    let hi = Math.min(ck.sec(hhmmToMin(w[1], 840)), leaveBy - tell - maxOn);
+    if (mood?.atSec != null) hi = Math.min(hi, mood.atSec - num(ib['gapBeforeMoodSec'], 1) - tell - maxOn);
+    const rng = createRng(seed(ib['seed']));
+    const keys = strList(obj(ib['player'])['talkLineKeys']);
+    const startSec = Math.round((lo + rng.next() * Math.max(0, hi - lo)) * 10) / 10;
+    // 팀 통로 기준 칸: 팀원 자리 중심에 가장 가까운 걷기 칸(자리 칸 아님), 동률이면 로비 쪽
+    const cx = members.reduce((a, m) => a + m.seat.x, 0) / members.length, cy = members.reduce((a, m) => a + m.seat.y, 0) / members.length;
+    const fl = distanceField(grid, lobby);
+    let anchor = lobby, best = Infinity;
+    for (let y = 0; y < grid.height; y++) for (let x = 0; x < grid.width; x++) {
+      const dl = fl[y * grid.width + x]!;
+      if (dl < 0 || grid.kinds[y * grid.width + x] === 'seat' || isGateOnly(grid, x, y)) continue;
+      const k = Math.hypot(x - cx, y - cy) * 1000 + dl;
+      if (k < best) { best = k; anchor = { x, y }; }
+    }
+    const rs = obj(obj(obj(arr(obj(tables['bosses'])['bosses']).map(obj).find((b) => b['id'] === str(act['bossId'], 'director')))['rankScaling'])[c.rankId]);
+    insp = {
+      startSec, leaveBySec: leaveBy, looks, maxOnFloor: maxOn, tellSec: tell, stopTellSec: Math.max(MIN_TELL_SEC, num(sl['tellSec'], 0.5)), lookSec: num(sl['lookSec'], 1.5),
+      speed: num(obj(rs['end'])['sim.speedTilesPerSec'], 2), cone: coneFrom(tables, str(act['cone'], 'bosses.director.sim.cone')), anchor, center: { x: cx + 0.5, y: cy + 0.5 },
+      talkKey: keys.length ? keys[Math.floor(rng.next() * keys.length)]! : null, raw: ib,
+    };
+  }
+  return { fin, insp, mood, cough };
 }
 
 const DIRS: readonly Dir[] = ['up', 'down', 'left', 'right'];
@@ -333,6 +414,7 @@ export function buildCrackdown(tables: Tables, c: DayContent, warn: { push(m: st
   }
   const r = c.floor.rules;
   const d = r.input?.dpad ?? {};
+  const fun = crackFun(tables, raw, c, c.dayPhaseSec, def, members, grid, lobby);
   return {
     day: c.day, rankId: c.rankId,
     seed: seedOverride ?? def.seed.replace('{day}', String(c.day)),
@@ -345,7 +427,8 @@ export function buildCrackdown(tables: Tables, c: DayContent, warn: { push(m: st
       releaseSnapMaxSec: d.releaseSnapMaxSec ?? r.suspicion.disguiseSettleSec ?? 0.15,
       turnAssistAheadTiles: d.turnAssistAheadTiles ?? 1, heldResumeAfterTalkSec: d.heldResumeAfterTalkSec ?? r.movement?.postTalkHoldSec ?? 0.5,
     },
-    def,
+    def: fun.cough === def.cough ? def : { ...def, cough: fun.cough },
+    fin: fun.fin, insp: fun.insp, mood: fun.mood,
   };
 }
 
