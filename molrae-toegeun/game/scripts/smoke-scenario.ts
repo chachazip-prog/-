@@ -35,6 +35,16 @@ const tables: Record<string, unknown> = {};
 for (const f of readdirSync(join(ROOT, 'data'))) if (f.endsWith('.json')) tables[f.replace(/\.json$/, '')] = JSON.parse(readFileSync(join(ROOT, 'data', f), 'utf8'));
 const T = tables as Tables;
 const SEEDS = Math.max(1, Number(process.argv[2] ?? 4));
+/** 마감 날 A·B·C 구성 명시: onKeys만 켜고 나머지는 끔(데이터 enabled 기본값에 기대지 않음) */
+const FUN_KEYS = ['finale', 'inspection', 'mood'] as const;
+function withFlags(onKeys: readonly string[], patch?: (cd: any) => void): Tables {
+  const sc = JSON.parse(JSON.stringify(T['scenario']));
+  for (const k of FUN_KEYS) sc.crackdown[k].enabled = onKeys.includes(k);
+  patch?.(sc.crackdown);
+  return { ...T, scenario: sc } as Tables;
+}
+/** ②와 ⑥ 비교 기준: 세 기능 모두 끔 */
+const OFF = withFlags([]);
 
 let failures = 0;
 function check(name: string, ok: boolean, detail = ''): void {
@@ -67,7 +77,7 @@ for (const d of [...SPEC, 65, 67]) {
   for (let k = 0; k < SEEDS; k++) {
     const seed = k === 0 ? undefined : `day-${d}-crackdown#${k}`;
     for (const policy of ['active', 'idle'] as const) {
-      const r = runCrackdown(T, d, {
+      const r = runCrackdown(OFF, d, {
         policy, ...(seed ? { seed } : {}),
         ...(policy === 'active' && k === 0 ? { onStep: (sim: import('../src/core/scenario/crackdown').CrackdownSim) => {
           // 그린 콘(conePolygon) ⊇ 판정(canSee): 판정으로 보이는 팀원 위치가 그림 밖이면 불일치
@@ -87,12 +97,12 @@ for (const d of [...SPEC, 65, 67]) {
         const ok = (f.tellMinSec === null || f.tellMinSec >= 0.4 - 1e-6) && f.tellViolations === 0 && f.offscreenGainTicks === 0 && f.stoppedGainTicks === 0 && f.startedWhileSeen === 0
           && f.fakeConsecutiveSameMember === 0 && f.fakesPlanned <= Math.floor(0.3 * f.actsPlanned + 1e-9);
         check(`② ${d}일차 ${policy} 공정성 불변식`, ok, `전조최소 ${f.tellMinSec?.toFixed(2) ?? '-'} 화면밖 ${f.offscreenGainTicks} 멈춤 ${f.stoppedGainTicks} 페이크 ${f.fakesPlanned}/${f.actsPlanned} 연속 ${f.fakeConsecutiveSameMember} 화면밖전조 ${f.offscreenTells}`);
-        const again = runCrackdown(T, d, { policy });
+        const again = runCrackdown(OFF, d, { policy });
         check(`② ${d}일차 ${policy} 결정론`, again.sim.fingerprint() === r.sim.fingerprint());
         if (policy === 'active') {
-          const fv = runCrackdown(T, d, { policy, playerVariant: 'f' }), mv = runCrackdown(T, d, { policy, playerVariant: 'm' });
+          const fv = runCrackdown(OFF, d, { policy, playerVariant: 'f' }), mv = runCrackdown(OFF, d, { policy, playerVariant: 'm' });
           check(`② ${d}일차 남/여 같은 시드 결과 동일`, fv.sim.fingerprint() === mv.sim.fingerprint());
-          const w = (T['scenario'] as { crackdown?: { window?: { endClock?: string } } }).crackdown?.window?.endClock ?? '17:48';
+          const w = (OFF['scenario'] as { crackdown?: { window?: { endClock?: string } } }).crackdown?.window?.endClock ?? '17:48';
           const [hh, mm] = w.split(':').map(Number);
           check(`② ${d}일차 17:48 팀 마감(정시 전 종료)`, Math.round(res.clockMin) === hh! * 60 + mm! && res.clockMin < 18 * 60);
         }
@@ -104,9 +114,9 @@ for (const d of [...SPEC, 65, 67]) {
 check('② 그린 콘 = 판정(판정 보임·그림 밖 0)', mismatch === 0, `${mismatch}/${samples}`);
 {
   // D-222: 플레이어 콘 = crackdown.playerCone.copyFrom 경로의 콘(그리기·판정 같은 값)
-  const path = String(((T['scenario'] as Record<string, any>)['crackdown']?.['playerCone']?.['copyFrom']) ?? '');
-  let src: any = T; for (const k of path.split('.')) src = src?.[k];
-  const c = runCrackdown(T, 29, { policy: 'idle' }).sim.cone;
+  const path = String(((OFF['scenario'] as Record<string, any>)['crackdown']?.['playerCone']?.['copyFrom']) ?? '');
+  let src: any = OFF; for (const k of path.split('.')) src = src?.[k];
+  const c = runCrackdown(OFF, 29, { policy: 'idle' }).sim.cone;
   check('② 플레이어 콘 = playerCone.copyFrom', !!src && c.range === src.range && Math.abs(c.halfAngleDeg - src.halfAngleDeg) < 1e-9, `${path} → ${c.range}칸·${c.halfAngleDeg}°`);
 }
 for (const p of ['active', 'idle'] as const) {
@@ -159,20 +169,20 @@ check('③ 데이터 그대로(끔) 28일 콘텐츠에 scenario 없음', (T['sce
 
 // ②-2 T-323(D-225) byRank·startRule
 {
-  const raw = (T['scenario'] as Record<string, any>)['crackdown'] ?? {};
+  const raw = (OFF['scenario'] as Record<string, any>)['crackdown'] ?? {};
   const br = raw['byRank'] ?? {};
   const rankIds = Object.keys(br).filter((k) => !k.startsWith('_'));
   const okRank = rankIds.every((r) => {
     const want = br[r]?.['stars'] ?? {};
-    const def = crackdownDefOf(T, r)!;
+    const def = crackdownDefOf(OFF, r)!;
     return Object.entries(want).filter(([k]) => !k.startsWith('_')).every(([k, v]) => def.stars[k] === v);
   });
-  const baseDef = crackdownDefOf(T)!;
-  check('② byRank: 직급별 블록 얕은 병합', okRank && rankIds.length > 0, rankIds.map((r) => `${r} s2 ${crackdownDefOf(T, r)!.stars['s2NeedWork']}`).join(' · ') + ` (기본 ${baseDef.stars['s2NeedWork']})`);
+  const baseDef = crackdownDefOf(OFF)!;
+  check('② byRank: 직급별 블록 얕은 병합', okRank && rankIds.length > 0, rankIds.map((r) => `${r} s2 ${crackdownDefOf(OFF, r)!.stars['s2NeedWork']}`).join(' · ') + ` (기본 ${baseDef.stars['s2NeedWork']})`);
   // 가드: 가짜 byRank로 화면 밖 무판정·멈춤=위장·페이크 상한을 덮어쓰려 해도 그대로
-  const evil = JSON.parse(JSON.stringify(T['scenario']));
+  const evil = JSON.parse(JSON.stringify(OFF['scenario']));
   evil.crackdown.byRank = { manager: { catch: { offscreenNoGain: false, stoppedIsDisguised: false, gainPerSecInCone: 9 }, fake: { capChance: 0.9, noConsecutiveSameMember: false } } };
-  const T2 = { ...T, scenario: evil } as Tables;
+  const T2 = { ...OFF, scenario: evil } as Tables;
   const w: string[] = [];
   const g = crackdownDefOf(T2, 'manager', { push: (m) => w.push(m) })!;
   check('② byRank: 공정성 가드 값 덮어쓰기 막음', g.catch.offscreenNoGain && g.catch.stoppedIsDisguised && g.fake.capChance <= 0.3 + 1e-9 && g.fake.noConsecutiveSameMember && g.catch.gainPerSecInCone === 9 && w.length === 4, `경고 ${w.length}`);
@@ -183,28 +193,28 @@ check('③ 데이터 그대로(끔) 28일 콘텐츠에 scenario 없음', (T['sce
   const dLines: string[] = [];
   const okDay = dayKeys.every((k) => {
     const d = Number(k);
-    const dc = buildDayContent(T, d, []);
-    const def = buildCrackdown(T, dc)!.def;
-    const rankDef = crackdownDefOf(T, dc.rankId)!;
+    const dc = buildDayContent(OFF, d, []);
+    const def = buildCrackdown(OFF, dc)!.def;
+    const rankDef = crackdownDefOf(OFF, dc.rankId)!;
     const want = bd[k]?.['stars'] ?? {};
     dLines.push(`${d}:${dc.rankId} s2 ${def.stars['s2NeedWork']}`);
     // byDay 키는 byDay 값, 나머지 별 키는 byRank 반영값 그대로
     return Object.entries(rankDef.stars).every(([sk, v]) => def.stars[sk] === (sk in want ? want[sk] : v));
   });
-  const nonDay = [...SPEC, 65, 67].filter((d) => !dayKeys.includes(String(d))).every((d) => { const dc = buildDayContent(T, d, []); return JSON.stringify(buildCrackdown(T, dc)!.def.stars) === JSON.stringify(crackdownDefOf(T, dc.rankId)!.stars); });
+  const nonDay = [...SPEC, 65, 67].filter((d) => !dayKeys.includes(String(d))).every((d) => { const dc = buildDayContent(OFF, d, []); return JSON.stringify(buildCrackdown(OFF, dc)!.def.stars) === JSON.stringify(crackdownDefOf(OFF, dc.rankId)!.stars); });
   check('② byDay: byRank 다음 얕은 병합(없는 날 그대로)', dayKeys.length > 0 && okDay && nonDay, dLines.join(' · '));
-  const evilD = JSON.parse(JSON.stringify(T['scenario']));
+  const evilD = JSON.parse(JSON.stringify(OFF['scenario']));
   evilD.crackdown.byDay = { '29': { catch: { offscreenNoGain: false, gainPerSecInCone: 7 }, fake: { capChance: 0.9 }, stars: { s2NeedWork: 1.2 } } };
   const wd: string[] = [];
-  const gd = crackdownDefOf({ ...T, scenario: evilD } as Tables, 'manager', { push: (m) => wd.push(m) }, 29)!;
+  const gd = crackdownDefOf({ ...OFF, scenario: evilD } as Tables, 'manager', { push: (m) => wd.push(m) }, 29)!;
   check('② byDay: 공정성 가드 값 덮어쓰기 막음', gd.catch.offscreenNoGain && gd.fake.capChance <= 0.3 + 1e-9 && gd.catch.gainPerSecInCone === 7 && gd.stars['s2NeedWork'] === 1.2 && wd.length === 2, `경고 ${wd.length}`);
   // startRule teamExit: 시작 칸이 모든 팀원 자리와 exitGapTiles 이상(체비셰프), 아니면 tl_seat
   const gap = Number(raw['exitGapTiles'] ?? 3);
   let bad = 0, fallback = 0;
   const lines: string[] = [];
   for (const d of [...SPEC, 65, 67]) {
-    const c = buildCrackdown(T, buildDayContent(T, d, []))!;
-    const tl = buildDayContent(T, d, []).spots['tl_seat']?.tile;
+    const c = buildCrackdown(OFF, buildDayContent(OFF, d, []))!;
+    const tl = buildDayContent(OFF, d, []).spots['tl_seat']?.tile;
     const isTl = !!tl && tl.x === c.playerStart.x && tl.y === c.playerStart.y;
     const far = c.members.every((m) => Math.max(Math.abs(m.seat.x - c.playerStart.x), Math.abs(m.seat.y - c.playerStart.y)) >= gap);
     if (raw['startRule'] === 'teamExit' && !far && !isTl) bad++;
@@ -289,20 +299,14 @@ if (def) {
   check('⑤ 칭호 기준: 0/0·2/4 없음, ★3 3회·함께 5회에 해금', lines[0] === '' && lines[1] === '' && lines[2] !== '' && lines[3] !== '' && (lines[4] ?? '').split(',').length === 2, lines.join(' | '));
 }
 
-// ⑥ T-406(REQ-050) 마감 날 A 막판·B 본부장 점검·C 팀 분위기: 각각/전부 켠 판(데이터는 끈 채, 여기서만 켬). 판정 완화 없음
+// ⑥ T-406(REQ-050) 마감 날 A 막판·B 본부장 점검·C 팀 분위기: 각각/전부 켠 판(구성 플래그는 여기서 명시). 판정 완화 없음
 {
-  const withOn = (keys: readonly string[], patch?: (cd: any) => void): Tables => {
-    const sc = JSON.parse(JSON.stringify(T['scenario']));
-    for (const k of keys) sc.crackdown[k].enabled = true;
-    patch?.(sc.crackdown);
-    return { ...T, scenario: sc } as Tables;
-  };
   const sig = (sim: import('../src/core/scenario/crackdown').CrackdownSim) => sim.plan.filter((p) => !p.tag).map((p) => `${p.member}@${p.atSec}:${p.act.id}`).join(',');
   const offPlan = new Map<string, string>();
-  for (const d of [...SPEC, 65, 67]) offPlan.set(`${d}`, sig(runCrackdown(T, d, { policy: 'idle' }).sim));
+  for (const d of [...SPEC, 65, 67]) offPlan.set(`${d}`, sig(runCrackdown(OFF, d, { policy: 'idle' }).sim));
   const CFG: [string, string[]][] = [['A', ['finale']], ['B', ['inspection']], ['C', ['mood']], ['ABC', ['finale', 'inspection', 'mood']]];
   for (const [name, keys] of CFG) {
-    const TT = withOn(keys);
+    const TT = withFlags(keys);
     const A = keys.includes('finale'), B = keys.includes('inspection'), C = keys.includes('mood');
     let games = 0, bad = 0, det = 0, s2 = 0, finA = 0, acts = 0, talks = 0, gap = 0, moodBad = 0, planBad = 0, endBad = 0, sym = 0;
     const why: string[] = [];
@@ -373,20 +377,20 @@ if (def) {
       const strip = (o: any) => JSON.stringify(Object.fromEntries(Object.entries(o).filter(([k, v]) => !k.startsWith('_') && (typeof v === 'number' || typeof v === 'boolean'))));
       for (const keys of [[], ['finale'], ['inspection'], ['mood']] as string[][]) {
         n++;
-        if (strip(buildCrackdown(withOn(keys), dc)!.def.stars) !== strip(exp(keys.length > 0))) bad++;
+        if (strip(buildCrackdown(withFlags(keys), dc)!.def.stars) !== strip(exp(keys.length > 0))) bad++;
       }
     }
     check('⑥ funStars: 하나라도 켜면 덮어씀·모두 끄면 그대로', bad === 0, `${n}건 불일치 ${bad}`);
   }
   // A: 모두 끝까지 자리면 최종 업무 = 끔과 같음(±0.001), 막판 시작 = 17:30
   const still = (cd: any) => { cd.acts = []; };
-  const w0 = runCrackdown(withOn([], still), 45, { policy: 'idle' }).sim.result!.work, w1 = runCrackdown(withOn(['finale'], still), 45, { policy: 'idle' }).sim;
+  const w0 = runCrackdown(withFlags([], still), 45, { policy: 'idle' }).sim.result!.work, w1 = runCrackdown(withFlags(['finale'], still), 45, { policy: 'idle' }).sim;
   const F = w1.content.fin!.F, D = w1.content.dayPhaseSec;
   const cl = crackClock(D, w1.content.def.window, w1.content.fin);
   check('⑥ A 모두 자리 업무 = 끔과 같음·막판 시계 17:30→17:48', Math.abs(w1.result!.work - w0) <= 1e-3 && Math.round(cl.min(D - F)) === 1050 && Math.round(cl.min(D)) === 1068 && F >= 6 && F <= 8,
     `업무 ${w0.toFixed(4)} / ${w1.result!.work.toFixed(4)} F ${F}`);
   // C: 같은 일차 = 같은 분위기·업무 스타일(시드 바꿔도 같음)
-  const ca = runCrackdown(withOn(['mood']), 57, { policy: 'idle' }).sim, cb = runCrackdown(withOn(['mood']), 57, { policy: 'idle', seed: 'x' }).sim;
+  const ca = runCrackdown(withFlags(['mood']), 57, { policy: 'idle' }).sim, cb = runCrackdown(withFlags(['mood']), 57, { policy: 'idle', seed: 'x' }).sim;
   check('⑥ C 같은 일차 = 같은 분위기·업무 스타일', ca.content.mood!.id === 'buddy' && ca.content.mood!.traits.join() === cb.content.mood!.traits.join(), `${ca.content.mood!.id} ${ca.content.mood!.traits.join(',')}`);
 }
 
