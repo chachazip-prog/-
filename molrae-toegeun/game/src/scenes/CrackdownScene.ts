@@ -43,6 +43,7 @@ import type { StageSelectData } from './StageSelectScene';
 import { scenarioDisplay } from './scenarioUi';
 import { debugParam } from '../config/debugQuery';
 import { spriteLift } from '../render/charMetrics';
+import { vibrate } from '../state/fxSettings';
 
 export interface CrackdownSceneData { day: number; playerVariant?: PlayerVariant | null }
 
@@ -56,7 +57,9 @@ function urlParam(name: string): string | null {
   return debugParam(name);
 }
 
-interface MView { sp: Phaser.GameObjects.Sprite; fx: Phaser.GameObjects.Sprite; base: string; body: 'a' | 'b'; bubble: UIText; bubbleBg: Phaser.GameObjects.Rectangle; sayLeft: number }
+interface MView { sp: Phaser.GameObjects.Sprite; fx: Phaser.GameObjects.Sprite; base: string; body: 'a' | 'b'; bubble: UIText; bubbleBg: Phaser.GameObjects.Rectangle; sayLeft: number; ic?: Phaser.GameObjects.Image | null; ret?: Phaser.GameObjects.Image | null; tv?: string; hop?: number; brinked?: boolean }
+type Bub = { bubble: UIText; bubbleBg: Phaser.GameObjects.Rectangle };
+const tint = (t: UIText, c: number) => { if (t instanceof Phaser.GameObjects.BitmapText) t.setTint(c); else (t as Phaser.GameObjects.Text).setColor(`#${c.toString(16).padStart(6, '0')}`); };
 
 export class CrackdownScene extends Phaser.Scene {
   private day = 1;
@@ -98,6 +101,17 @@ export class CrackdownScene extends Phaser.Scene {
   private qaBot: { beforeStep: () => void } | null = null;
   private qaPending = false;
   private domCleanup: (() => void) | null = null;
+  /** T-406 A·B·C 그리기 상태(판정은 CrackdownSim) */
+  private dirSp: Phaser.GameObjects.Sprite | null = null;
+  private dirKey = 'exec_m';
+  private dBub: Bub & { left: number } | null = null;
+  private strip: { bg: Phaser.GameObjects.Rectangle; t: UIText; left: number } | null = null;
+  private rateT = -1;
+  private freeze = 0;
+  private pHop = 0;
+  private cut: (() => void) | null = null;
+  private snack: Phaser.GameObjects.Image | null = null;
+  private snackArrow = 0;
 
   constructor() { super(SceneKey.Crackdown); }
 
@@ -141,8 +155,24 @@ export class CrackdownScene extends Phaser.Scene {
       const bubbleBg = this.add.rectangle(0, 0, 1, 1, 0xffffff, 0.92).setDepth(5001).setStrokeStyle(1, color('dark')).setVisible(false);
       const bubble = addPixelText(this, 0, 0, '', { role: 'label', color: color('outline') }).setDepth(5002).setVisible(false);
       setWrap(bubble, 110);
-      this.views.push({ sp, fx, base, body, bubble, bubbleBg, sayLeft: 0 });
+      // T-406 업무 스타일 아이콘(머리 오른쪽)·돌아오는 중 아이콘(머리 왼쪽). 그림이 없으면 숨김/대체
+      const tk = this.sim.content.mood?.traitRaw?.list?.[this.sim.members[i]!.trait ?? '']?.icon;
+      const rr = this.sim.content.fin?.raw.ui?.returning ?? {};
+      const rk = this.has(rr.icon) ? rr.icon : rr.iconFallback;
+      this.views.push({ sp, fx, base, body, bubble, bubbleBg, sayLeft: 0, ic: tk && this.has(tk) ? this.add.image(0, 0, ATLAS_KEY, tk).setDepth(5000) : null, ret: this.sim.content.fin && this.has(rk) ? this.add.image(0, 0, ATLAS_KEY, rk).setDepth(5000).setVisible(false) : null });
     });
+    const ins = this.sim.content.insp;
+    if (ins) {
+      const k = this.content.skins?.byActor['director'];
+      this.dirKey = k && this.has(`${k}/idle_down`) ? k : 'exec_m';
+      this.dirSp = this.add.sprite(0, 0, ATLAS_KEY, `${this.dirKey}/idle_down`).setOrigin(0.5, 1).setVisible(false);
+      const bubbleBg = this.add.rectangle(0, 0, 1, 1, 0xffffff, 0.92).setDepth(5001).setStrokeStyle(1, color('dark')).setVisible(false);
+      const bubble = addPixelText(this, 0, 0, '', { role: 'label', color: color('outline') }).setDepth(5002).setVisible(false);
+      setWrap(bubble, 120);
+      this.dBub = { bubble, bubbleBg, left: 0 };
+    }
+    const sb = this.sim.content.mood?.raw.event?.prop, cf = this.sim.content.coffee;
+    if (sb && cf && this.has(sb)) { const w = this.worldOf(cf.x + 0.5, cf.y + 0.5); this.snack = this.add.image(w.x, w.y - 8, ATLAS_KEY, sb).setOrigin(0.5, 1).setDepth(w.y - 1).setVisible(false); }
     this.pBubbleBg = this.add.rectangle(0, 0, 1, 1, 0xffffff, 0.92).setDepth(5001).setStrokeStyle(1, color('dark')).setVisible(false);
     this.pBubble = addPixelText(this, 0, 0, '', { role: 'label', color: color('outline') }).setDepth(5002).setVisible(false);
     for (let i = 0; i < 4; i++) this.arrows.push(this.img(0, 0, 'ui/edge_down').setScrollFactor(0).setDepth(9000).setVisible(false));
@@ -156,7 +186,9 @@ export class CrackdownScene extends Phaser.Scene {
     this.bannerBg = this.add.rectangle(0, 0, 1, 1, 0xffffff, 0.94).setScrollFactor(0).setDepth(11000).setStrokeStyle(1, color('dark'));
     this.banner = addPixelText(this, 0, 0, '', { role: 'body', color: color('outline'), align: 'center', lineSpacing: 3 }).setScrollFactor(0).setDepth(11001);
     setWrap(this.banner, LOGICAL_WIDTH - 30);
-    const lines = [str.t('day.intro', { n: this.day, weekday: str.t(`day.weekday.${this.content.weekday}`) }), scenarioDisplay.modeLine(str, this.day), scenarioDisplay.modeSub(str, this.day)].filter((x): x is string => !!x);
+    // T-406 C: 인트로 카드 아래 '오늘의 팀 분위기 · 이름' + 설명 1줄(판 중에는 표시 없음)
+    const mo = this.sim.content.mood, mk = (k: unknown) => (typeof k === 'string' && str.has(k) ? str.t(k, { mood: str.has(mo?.raw.nameKey) ? str.t(mo!.raw.nameKey) : '' }) : '');
+    const lines = [str.t('day.intro', { n: this.day, weekday: str.t(`day.weekday.${this.content.weekday}`) }), scenarioDisplay.modeLine(str, this.day), scenarioDisplay.modeSub(str, this.day), mo?.raw.nameKey ? mk(mo.label) : '', mk(mo?.raw.descKey)].filter((x): x is string => !!x);
     setPixelText(this.banner, lines.join('\n'));
     placeText(this.banner, LOGICAL_WIDTH / 2, LOGICAL_HEIGHT * 0.42, 0.5, 0.5);
     fitPanel(this.bannerBg, this.banner, 10, 7);
@@ -186,7 +218,7 @@ export class CrackdownScene extends Phaser.Scene {
       void import('../dev/crackdownBot').then(({ CrackdownBot }) => { if (this.sim === sim) { this.qaBot = new CrackdownBot(sim, qb === 'crack' ? 'active' : 'idle'); this.qaPending = false; } }).catch(() => { this.qaPending = false; });
     }
     if (import.meta.env.DEV) (window as unknown as { __mtCrack?: CrackdownSim }).__mtCrack = this.sim;
-    this.cine = null;
+    this.cine = null; this.cut = null; this.strip = null; this.rateT = -1; this.freeze = 0; this.pHop = 0; this.snackArrow = 0;
     if (cineOn()) {
       this.cine = 'wait';
       void startCine('intro', this.day, this.cineHost('intro'), () => { this.cine = null; this.player.setVisible(true); }, undefined, this.content)
@@ -234,6 +266,7 @@ export class CrackdownScene extends Phaser.Scene {
 
   private onDown(p: Phaser.Input.Pointer): void {
     if (this.cine) { if (this.cine !== 'wait') this.cine.tap(); return; }
+    if (this.cut) { this.cut(); return; }
     if (this.ended) {
       if (this.busy || this.resultAge < this.content.resultInputGuardSec) return;
       const hit = this.buttons.find((x) => x.b.enabled && x.b.contains(p.x, p.y));
@@ -249,7 +282,7 @@ export class CrackdownScene extends Phaser.Scene {
     if (this.deck.hitAction(p.x, p.y)) {
       this.actPressed = 0.15;
       const r = this.sim.pressAction();
-      if (r === 'cough') audio.sfx('sfx_tap', 0.8);
+      if (r === 'cough' || r === 'nod') audio.sfx('sfx_tap', 0.8);
     }
   }
 
@@ -271,7 +304,8 @@ export class CrackdownScene extends Phaser.Scene {
     if (!this.sim) return;
     const dt = Math.min(delta / 1000, 0.1);
     this.t += dt;
-    if (this.cine === null && !this.ended) {
+    this.freeze = Math.max(0, this.freeze - dt);
+    if (this.cine === null && !this.ended && this.freeze <= 0) {
       if (this.qaBot) { this.qaBot.beforeStep(); this.sim.step(); }
       else if (!this.qaPending) this.sim.advance(dt);
     }
@@ -285,10 +319,10 @@ export class CrackdownScene extends Phaser.Scene {
     if (this.sim.phase === 'intro') { const bv = this.cine === null; this.banner.setVisible(bv); this.bannerBg.setVisible(bv); this.showBannerRow(bv); }
   }
 
-  private say(v: { bubble: UIText; bubbleBg: Phaser.GameObjects.Rectangle }, key: string | null, sec: number, setLeft: (s: number) => void): void {
+  private say(v: Bub, key: string | null, sec: number, setLeft: (s: number) => void, variant = 0): void {
     const str = getStrings();
     if (!key || !str.has(key)) return;
-    setPixelText(v.bubble, str.t(key, { name: str.t('ui.player_default_name') }));
+    setPixelText(v.bubble, str.t(key, { name: str.t('ui.player_default_name') }, variant));
     v.bubble.setVisible(true); v.bubbleBg.setVisible(true);
     setLeft(sec);
   }
@@ -297,19 +331,102 @@ export class CrackdownScene extends Phaser.Scene {
     const vOf = (id: string) => this.views[this.sim.members.findIndex((m) => m.id === id)];
     const sfx = (k: string, vol = 1) => { if (audio.knows(k)) audio.sfx(k, vol); };
     switch (e.type) {
-      case 'phase': if (e.phase === 'day') { this.banner.setVisible(false); this.bannerBg.setVisible(false); this.showBannerRow(false); } break;
+      case 'phase': if (e.phase === 'day') { this.banner.setVisible(false); this.bannerBg.setVisible(false); this.showBannerRow(false); this.onFun(e); } break;
       case 'tell': {
+        this.onFun(e);
         const v = vOf(e.member); const act = this.sim.content.def.acts.find((a) => a.id === e.act);
         if (v && act) this.say(v, act.tellKey, Math.max(0.6, act.tellSec + 0.3), (s) => { v.sayLeft = s; });
         break;
       }
-      case 'caught': { const v = vOf(e.member); if (v) this.say(v, e.lineKey, 1.8, (s) => { v.sayLeft = s; }); sfx('sfx_gasp', 0.6); break; }
+      case 'caught': { this.onFun(e); const v = vOf(e.member); if (v) this.say(v, e.lineKey, 1.8, (s) => { v.sayLeft = s; }); sfx('sfx_gasp', 0.6); break; }
       case 'blockReturn': { const v = vOf(e.member); if (v) this.say(v, e.lineKey, 1.6, (s) => { v.sayLeft = s; }); sfx('sfx_chair_push', 0.5); break; }
       case 'arrive': if (e.where === 'lobby') { const v = vOf(e.member); const k = this.sim.content.def.ui['escapedKey']; if (v && typeof k === 'string') this.say(v, k, 1.6, (s) => { v.sayLeft = s; }); } break;
       case 'cough':
         if (e.stage === 'tell') { this.say({ bubble: this.pBubble, bubbleBg: this.pBubbleBg }, this.sim.content.def.cough.lineKey, 1.0, (s) => { this.pSay = s; }); sfx(this.sim.content.def.cough.sfx, 0.6); }
         break;
       case 'end': void this.onEnd(); break;
+      default: this.onFun(e); break;
+    }
+  }
+
+  /** 처음 N회 안내(기기 저장 횟수). 반환 = 이번이 N회 안인가 */
+  private async firstN(k: string, n: number): Promise<boolean> {
+    const st = getPlatform().storage;
+    let c = 0;
+    try { c = Number(await st.getItem(k)) || 0; if (c < n) await st.setItem(k, String(c + 1)); } catch { /* 무시 */ }
+    return c < n;
+  }
+
+  /** 위 띠(HUD 바로 아래 12px). 막판 배너·판 끝 컷인 문구 */
+  private showStrip(key: string, sec: number): void {
+    const str = getStrings();
+    if (!str.has(key)) return;
+    this.strip?.bg.destroy(); this.strip?.t.destroy();
+    const y = Math.max(HUD_TOP_PX, topLinePx());
+    const bg = this.add.rectangle(0, y, LOGICAL_WIDTH, 12, 0xffffff, 0.94).setOrigin(0, 0).setScrollFactor(0).setDepth(9050).setStrokeStyle(1, color('outline'));
+    const t = addPixelText(this, 0, 0, str.t(key), { role: 'label', color: color('outline'), align: 'center' }).setScrollFactor(0).setDepth(9051);
+    placeText(t, LOGICAL_WIDTH / 2, y + 6, 0.5, 0.5);
+    this.strip = { bg, t, left: sec };
+  }
+
+  /** T-406 A·B·C 이벤트 그리기·소리(판정 없음) */
+  private onFun(e: CrackEvent): void {
+    const sim = this.sim, c = sim.content;
+    const vOf = (id: string) => this.views[sim.members.findIndex((m) => m.id === id)];
+    const sayM = (id: string, key: string | null | undefined, sec: number, variant = 0) => { const v = vOf(id); if (v) this.say(v, key ?? null, sec, (x) => { v.sayLeft = x; }, variant); };
+    const sayD = (key: string | null | undefined, sec: number) => { const d = this.dBub; if (d) this.say(d, key ?? null, sec, (x) => { d.left = x; }); };
+    const sfx = (k: string | undefined, vol = 1) => { if (k && audio.knows(k)) audio.sfx(k, vol); };
+    const fb = c.fin?.raw.feedback, I = c.insp?.raw, near = (t: { x: number; y: number }, seated: boolean) => sim.members.filter((m) => !seated || m.state === 'work').sort((a, b) => Math.hypot(a.x - t.x, a.y - t.y) - Math.hypot(b.x - t.x, b.y - t.y))[0];
+    switch (e.type) {
+      case 'tell': { const v = vOf(e.member); if (v) { v.tv = c.def.acts.find((a) => a.id === e.act)?.tellVisual ?? ''; v.brinked = false; } break; }
+      case 'deterred': if (fb) { const i = sim.members.findIndex((m) => m.id === e.member); sayM(e.member, fb.deterred?.lineKey, fb.deterred?.sec ?? 0.9, i); } break;
+      // 컴플라이언스(T-404): '(그냥 기지개구나)'는 기지개 전조(stretch) 페이크에만
+      case 'fakeEnd': if (fb && e.ignored && vOf(e.member)?.tv === 'stretch') this.say({ bubble: this.pBubble, bubbleBg: this.pBubbleBg }, fb.fakeIgnored?.lineKey, fb.fakeIgnored?.sec ?? 0.8, (x) => { this.pSay = x; }); break;
+      case 'disguise': if (fb) sayM(e.member, fb.disguise?.lineKey, fb.disguise?.sec ?? 0.6); break;
+      case 'caught': if (fb) this.freeze = fb.caughtFreezeSec ?? 0.1; break;
+      case 'finale': {
+        const u = c.fin!.raw.ui ?? {};
+        this.showStrip(u.bannerKey, u.bannerSec ?? 1.5);
+        this.rateT = 0;
+        break;
+      }
+      case 'insp':
+        if (e.stage === 'tell') {
+          sfx(I.tell?.sfx); vibrate('tickWeak');
+          audio.duckMain('insp', I.bgmDuck?.mainVol ?? 0.6, I.bgmDuck?.inSec ?? 0.3);
+          const m = near(this.sim.ins!.door, true); if (m) sayM(m.id, I.tell?.lineKey, c.insp!.tellSec);
+          const P = I.player ?? {};
+          void this.firstN('mt.crack.inspHint', P.hintFirstN ?? 2).then((ok) => { if (ok && this.scene.isActive()) this.showStrip(P.hintKey, 1.5); });
+        } else if (e.stage === 'enter') { const m = near(this.sim.ins!.door, true); if (m) sayM(m.id, I.team?.busyLineKey, 1.5); }
+        else if (e.stage === 'lookTell') { if (this.sim.ins!.on) sfx(I.stopLook?.sfx, 0.7); }
+        else if (e.stage === 'cutoff') sayD(I.cutoff?.lineKey, 1.5);
+        else if (e.stage === 'exit') audio.unduckMain('insp', I.bgmDuck?.outSec ?? 0.4);
+        break;
+      case 'inspGauge': this.pHop = 0.25; vibrate('tickWeak'); break;
+      case 'inspTalk':
+        if (e.stage === 'start') { sfx('sfx_hey', 0.8); sayD(e.lineKey, I.player?.talkSec ?? 2); }
+        else if (e.stage === 'end') sayD(e.lineKey, 1.4);
+        break;
+      case 'rush': for (const id of e.members) sayM(id, I?.rush?.reliefLineKey, 1.0); sfx(I?.rush?.sfx, 0.6); break;
+      case 'mood': {
+        const ev = c.mood!.raw.event;
+        if (!ev?.lineKey) break;
+        // 간식 도착: 새 소리(sfxNew)가 있으면 그것, 없으면 대체음(음높이 변화 없음 [임시])
+        sfx(audio.pick(ev.sfxNew, ev.sfx) ?? undefined, 0.7);
+        this.snack?.setVisible(true);
+        this.snackArrow = ev.tellSec ?? 1;
+        const m = c.coffee ? near(c.coffee, true) : null; if (m) sayM(m.id, ev.lineKey, ev.tellSec ?? 1);
+        break;
+      }
+      case 'buddy': if (e.stage === 'tell') { const ev = c.mood!.raw.event; sayM(e.members[0], ev.leadLineKey, 0.9); sayM(e.members[1], ev.followLineKey, 0.9); } break;
+      case 'phase':
+        // 근무 시작: 업무 스타일 이름 말풍선을 한 명씩 차례로(이웃 자리 말풍선 겹침 0, showSec을 인원수로 나눔) + 처음 2회 안내는 위 띠
+        if (e.phase === 'day' && c.mood?.traitRaw) {
+          const T = c.mood.traitRaw, gap = Math.max(0.2, (T.showSec ?? 1.5) / sim.members.length);
+          sim.members.forEach((m, i) => this.time.delayedCall(i * gap * 1000, () => sayM(m.id, T.list?.[m.trait ?? '']?.nameKey, gap)));
+          void this.firstN('mt.crack.traitHint', T.hintFirstN ?? 2).then((ok) => { if (ok && this.scene.isActive()) this.showStrip(T.hintKey, 1.5); });
+        }
+        break;
       default: break;
     }
   }
@@ -329,7 +446,8 @@ export class CrackdownScene extends Phaser.Scene {
     // 플레이어
     const p = sim.player, pw = this.worldOf(p.x, p.y);
     const f4 = facing4(sim.facing);
-    this.player.setPosition(pw.x, pw.y).setDepth(pw.y);
+    this.pHop = Math.max(0, this.pHop - dt);
+    this.player.setPosition(pw.x, pw.y - (this.pHop > 0.12 ? 2 : this.pHop > 0 ? 1 : 0)).setDepth(pw.y);
     this.anim(this.player, p.mode === 'moving' ? `${this.playerKey}/walk_${f4}` : `${this.playerKey}/idle_${f4}`, `${this.playerKey}/idle_${f4}`);
     if (this.pSay > 0) { this.pSay -= dt; this.placeBubble(this.pBubble, pw, pw.y - 30 - spriteLift(this.player)); fitPanel(this.pBubbleBg, this.pBubble, 3, 2); if (this.pSay <= 0) { this.pBubble.setVisible(false); this.pBubbleBg.setVisible(false); } }
     // 플레이어 콘(그리기 = 판정: conePolygon·canSee 같은 함수). 행동 중인 팀원이 보이면 경고색
@@ -344,6 +462,32 @@ export class CrackdownScene extends Phaser.Scene {
     // 팀원
     this.gfx.clear();
     let ai = 0;
+    // 화면 끝 화살표(우선순위: 본부장 전조 > 팀원 전조 > 돌아오는 중). 막판 띠가 보이면 위쪽 화살표 +12px
+    const vc = this.cameras.main;
+    const arrow = (wx: number, wy: number, tnt: number | null) => {
+      if (ai >= this.arrows.length) return;
+      const a = this.arrows[ai++]!, top = wy - vc.scrollY < LOGICAL_HEIGHT / 2;
+      a.setVisible(true).setAngle(top ? 180 : 0).setPosition(Math.max(10, Math.min(LOGICAL_WIDTH - 10, wx - vc.scrollX)), top ? HUD_TOP_PX + 9 + (this.strip ? 12 : 0) : this.deck.layout.top - 9);
+      if (tnt === null) a.clearTint(); else a.setTint(tnt);
+    };
+    const ins = sim.ins, I = sim.content.insp;
+    if (ins && I && this.dirSp) {
+      const onF = ins.st === 'in' || ins.st === 'lookTell' || ins.st === 'look' || ins.st === 'out';
+      const dw = this.worldOf(ins.x, ins.y), df = facing4(ins.facing);
+      this.dirSp.setVisible(onF).setPosition(dw.x, dw.y).setDepth(dw.y);
+      if (onF) this.anim(this.dirSp, ins.st === 'in' || ins.st === 'out' ? `${this.dirKey}/walk_${df}` : `${this.dirKey}/idle_${df}`, `${this.dirKey}/idle_${df}`);
+      if (ins.st === 'tell') { const d = this.worldOf(ins.door.x + 0.5, ins.door.y + 0.5); arrow(d.x, d.y, color('point')); }
+      if (ins.cone && ins.on) {
+        const o = overlay(ins.gauge > 0 ? 'cone_alert' : 'cone_boss');
+        const poly = conePolygon(sim.map, ins, ins.facing, I.cone, CONE_RAYS).map((q) => new Phaser.Math.Vector2(this.offsetX + q.x * TILE, q.y * TILE));
+        this.cones.fillStyle(o.color, o.alpha).fillPoints(poly, true).lineStyle(1, o.color, o.edgeAlpha).strokePoints(poly, true);
+      }
+      const d = this.dBub!;
+      if (d.left > 0) { d.left -= dt; this.placeBubble(d.bubble, dw, dw.y - 30 - spriteLift(this.dirSp)); fitPanel(d.bubbleBg, d.bubble, 3, 2); if (d.left <= 0 || !onF) { d.left = 0; d.bubble.setVisible(false); d.bubbleBg.setVisible(false); } }
+      // 플레이어 '눈에 띔' 막대(점검 중만)
+      if (ins.gauge > 0) { const gx = pw.x - 7, gy = pw.y - 27 - spriteLift(this.player); this.gfx.fillStyle(0xffffff, 1).fillRect(gx - 1, gy - 1, 16, 4).fillStyle(color('point'), 1).fillRect(gx, gy, Math.round(14 * ins.gauge), 2); }
+    }
+    if (this.snackArrow > 0 && sim.content.coffee) { this.snackArrow -= dt; const cw = this.worldOf(sim.content.coffee.x + 0.5, sim.content.coffee.y + 0.5); if (!sim.camera.isOnScreen(sim.content.coffee.y + 0.5, sim.content.coffee.x + 0.5)) arrow(cw.x, cw.y, null); }
     sim.members.forEach((m, i) => {
       const v = this.views[i]!;
       const w = this.worldOf(m.x, m.y);
@@ -364,13 +508,17 @@ export class CrackdownScene extends Phaser.Scene {
         if (v.sayLeft <= 0) { v.bubble.setVisible(false); v.bubbleBg.setVisible(false); }
       }
       // 화면 밖 전조 화살표(전조 내내 = ≥ 0.4초 선행)
-      if (m.state === 'tell' && !m.onScreen && ai < this.arrows.length) {
-        const a = this.arrows[ai++]!;
-        const sy = w.y - this.cameras.main.scrollY;
-        const top = sy < LOGICAL_HEIGHT / 2;
-        a.setVisible(true).setAngle(top ? 180 : 0).setPosition(Math.max(10, Math.min(LOGICAL_WIDTH - 10, w.x - this.cameras.main.scrollX)), top ? HUD_TOP_PX + 9 : this.deck.layout.top - 9);
-      }
+      if (m.state === 'tell' && !m.onScreen) arrow(w.x, w.y, null);
+      // T-406 머리 아이콘·흠칫(표시 전용)
+      const lift = spriteLift(v.sp), hy = w.y - 18 - lift;
+      v.ic?.setVisible(!gone && sim.phase !== 'ended').setPosition(w.x + 10, hy);
+      const ret = m.state === 'back' && m.backReason === 'act';
+      v.ret?.setVisible(ret && m.onScreen && Math.floor(this.t * 4) % 2 === 0).setPosition(w.x - 10, hy);
+      const fb = sim.content.fin?.raw.feedback?.brink;
+      if (fb && !v.brinked && m.gauge >= (fb.memberGaugeAt ?? 0.6)) { v.brinked = true; v.hop = 0.25; }
+      if (v.hop && v.hop > 0) { v.hop -= dt; v.sp.y -= v.hop > 0.12 ? 2 : 1; }
     });
+    sim.members.forEach((m, i) => { if (this.views[i]!.ret && m.state === 'back' && m.backReason === 'act' && !m.onScreen) { const w = this.worldOf(m.x, m.y); arrow(w.x, w.y, color('cool')); } });
     for (let k = ai; k < this.arrows.length; k++) this.arrows[k]!.setVisible(false);
     // HUD
     const str = getStrings();
@@ -379,6 +527,15 @@ export class CrackdownScene extends Phaser.Scene {
     const cm = Math.round(sim.clockMin);
     setPixelText(this.clockT, `${String(Math.floor(cm / 60)).padStart(2, '0')}:${String(cm % 60).padStart(2, '0')}`);
     placeText(this.clockT, 6, HUD_TOP_PX / 2, 0, 0.5);
+    // T-406 A 막판: 시계 색·함께 마감 점(★3 함께 마감과 같은 함수 sim.atSeat)·위 띠·BGM 속도
+    const fu = sim.content.fin?.raw;
+    tint(this.clockT, color(sim.finale && sim.phase === 'day' ? fu.ui?.clockColor ?? 'point2' : 'outline'));
+    if (sim.finale && fu.ui?.dots) {
+      const dd = fu.ui.dots, sz = dd.sizePx ?? 3, gp = dd.gapPx ?? 2, n = sim.members.length;
+      sim.members.forEach((m, i) => g.fillStyle(color(sim.atSeat(m) ? dd.on ?? 'green' : dd.off ?? 'light'), 1).fillRect(172 - n * (sz + gp) + gp + i * (sz + gp), 18, sz, sz));
+    }
+    if (this.strip) { this.strip.left -= dt; if (this.strip.left <= 0) { this.strip.bg.destroy(); this.strip.t.destroy(); this.strip = null; } }
+    if (this.rateT >= 0 && fu) { this.rateT += dt; const b = fu.bgm ?? {}, k = Math.min(1, this.rateT / (b.rampSec ?? 0.5)); audio.setRateMul(1 + ((b.rate ?? 1.08) - 1) * k); if (k >= 1) this.rateT = -1; }
     const wl = this.sim.content.def.work.labelKey;
     setPixelText(this.workT, str.has(wl) ? str.t(wl) : '');
     placeText(this.workT, 52, HUD_TOP_PX / 2, 0, 0.5);
@@ -394,12 +551,13 @@ export class CrackdownScene extends Phaser.Scene {
     g.lineStyle(1, color('outline'), 1).strokeRect(bx + 0.5, 9.5, bw - 1, 5);
     // 조작대(행동 버튼 = 헛기침)
     const cg = this.sim.content.def.cough;
-    const ready = sim.phase === 'day' && sim.coughCooldown <= 0 && sim.coughTell <= 0;
+    const talk = !!sim.ins?.talk, nk = sim.content.insp?.raw.player?.nodBtnKey;
+    const ready = sim.phase === 'day' && (talk ? !sim.ins!.nodded : sim.coughCooldown <= 0 && sim.coughTell <= 0);
     this.deck.update(this.t, {
       padInput: null, locked: sim.phase !== 'day', freeze: null,
       action: { kind: 'none', rank: 9, icon: 'cough', labelKey: cg.buttonKey, focus: false, enabled: ready },
       actionPressed: this.actPressed > 0, pulseAction: false, pulsePad: false, handRelease: false,
-      padText: '', actionLabel: str.has(cg.buttonKey) ? str.t(cg.buttonKey) : '',
+      padText: '', actionLabel: talk && str.has(nk) ? str.t(nk) : str.has(cg.buttonKey) ? str.t(cg.buttonKey) : '',
     });
   }
 
@@ -415,8 +573,10 @@ export class CrackdownScene extends Phaser.Scene {
   private memberPose(m: CrackMemberRt, v: MView, mf: string, w: { x: number; y: number }): void {
     const b = v.base;
     const sitFrame = `${b}/sit_type`;
+    const cut = !!this.cut;
+    if (cut && m.state !== 'work') { this.anim(v.sp, `${b}/walk_${mf}`, `${b}/idle_${mf}`); return; }
     switch (m.state) {
-      case 'work': this.anim(v.sp, sitFrame, `${b}/idle_${m.seatFacing}`); break;
+      case 'work': this.anim(v.sp, cut ? `${b}/sit_stretch` : sitFrame, `${b}/idle_${m.seatFacing}`); break;
       case 'tell': {
         const tv = m.act?.act.tellVisual ?? '';
         if (tv === 'stretch') this.anim(v.sp, `${b}/sit_stretch`, `${b}/idle_${m.seatFacing}`);
@@ -447,6 +607,15 @@ export class CrackdownScene extends Phaser.Scene {
     this.ended = true;
     this.release();
     const r = this.sim.result!;
+    audio.setRateMul(1); audio.unduckMain('insp', 0.2);
+    // T-406 A 판 끝 컷인(결과 확정 뒤 연출, 탭으로 건너뜀): 모두 자리 = 기지개, 아니면 자리 팀원만 기지개 + 비운 팀원 자리로(이름 지목 없음)
+    const ec = this.sim.content.fin?.raw.endCut;
+    if (ec) {
+      this.showStrip(r.allAtSeat ? ec.allKey : ec.partKey, ec.sec ?? 0.8);
+      if (audio.knows(ec.sfx)) audio.sfx(ec.sfx, 0.7);
+      await new Promise<void>((res) => { const ev = this.time.delayedCall((ec.sec ?? 0.8) * 1000, () => { this.cut = null; res(); }); this.cut = () => { ev.remove(false); this.cut = null; res(); }; });
+      this.strip?.bg.destroy(); this.strip?.t.destroy(); this.strip = null;
+    }
     if (cineOn()) {
       this.cine = 'wait';
       await new Promise<void>((res) => {

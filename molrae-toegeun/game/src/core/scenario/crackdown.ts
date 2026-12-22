@@ -12,7 +12,7 @@ import { findPath } from '../pathfinding';
 import { PlayerMover } from '../player';
 import { createRng } from '../rng';
 import { DIR_ANGLE, canSee, type ConeDef, type Dir } from '../vision';
-import { MIN_TELL_SEC, type CrackActDef, type CrackdownContent } from '../../content/scenarioRules';
+import { MIN_TELL_SEC, crackClock, type CrackActDef, type CrackdownContent } from '../../content/scenarioRules';
 
 export type CrackPhase = 'intro' | 'day' | 'ended';
 /** work 자리 근무 / tell 전조 / out 목적지로 / stay 머묾(커피·로비·자리 딴짓) / back 자리로 / disguise 위장 정지 / frozen 헛기침 정지 / gone 마감까지 안 옴 */
@@ -21,10 +21,31 @@ type BackReason = 'act' | 'caught' | 'block';
 
 export interface PlannedAct {
   readonly member: number;
-  readonly atSec: number;
-  readonly act: CrackActDef;
-  readonly fake: boolean;
+  atSec: number;
+  act: CrackActDef;
+  fake: boolean;
   status: 'pending' | 'started' | 'dropped';
+  /** T-406: 막판 구간 행동 / 분위기로 옮긴 행동(mood)·해방 러시(rush) = 전조 시작 간격 적용 */
+  fin?: boolean;
+  tag?: 'mood' | 'rush';
+  /** 짝꿍: 앞 팀원 행동(pair = 뒤 팀원 행동), 뒤 팀원 행동(buddyOf) */
+  pair?: PlannedAct | undefined;
+  buddyOf?: PlannedAct | undefined;
+}
+
+/** T-406 B 본부장 점검 상태(그리기·QA). wait → tell → in → lookTell → look → (out 중간 lookTell → look) → out → gone → done */
+export interface CrackInspRt {
+  st: 'wait' | 'tell' | 'in' | 'lookTell' | 'look' | 'out' | 'gone' | 'done';
+  x: number; y: number; facing: number; door: Tile; path: Tile[]; pathI: number; left: number; looks: number; back: boolean;
+  tellT: number; enterT: number; exitT: number; rushAt: number; cone: boolean; cut: boolean; on: boolean;
+  gauge: number; brink: boolean; talk: number; talks: number; nodded: boolean;
+}
+
+/** T-406 공정성 카운터(QA, 기능이 하나라도 켜졌을 때만 fairness.fun에 붙음) */
+export interface CrackFunFairness {
+  inspTellMinSec: number | null; inspGainWhileStoppedTicks: number; inspGainOffscreenTicks: number; inspJudgeAfterLeaveByTicks: number;
+  inspOnFloorAfterLeaveByTicks: number; inspTalkAfterLeaveBy: number; inspTalkNoTell: number; inspCutoffs: number; tellStartGapViolations: number;
+  maxActive: number; finaleActs: number; inspCount: number;
 }
 
 export interface CrackMemberRt {
@@ -55,6 +76,9 @@ export interface CrackMemberRt {
   blocked: boolean;
   cooldownUntil: number;
   coughedInTell: boolean;
+  /** T-406 업무 스타일 id(C), 짝꿍 상대 순번 */
+  trait?: string;
+  mate?: number | undefined;
   /** 이번 스텝 판정(그리기·QA): 화면 안 / 플레이어 콘에 보임 */
   onScreen: boolean;
   seen: boolean;
@@ -72,7 +96,15 @@ export type CrackEvent =
   | { t: number; type: 'blockReturn'; member: string; lineKey: string }
   | { t: number; type: 'arrive'; member: string; where: 'lobby' | 'coffee' | 'seat' }
   | { t: number; type: 'cough'; stage: 'tell' | 'hit'; members: readonly string[] }
-  | { t: number; type: 'end' };
+  | { t: number; type: 'end' }
+  | { t: number; type: 'finale' }
+  | { t: number; type: 'tellCancel'; member: string }
+  | { t: number; type: 'insp'; stage: 'tell' | 'enter' | 'lookTell' | 'look' | 'exit' | 'cutoff' }
+  | { t: number; type: 'inspGauge'; level: 'brink' }
+  | { t: number; type: 'inspTalk'; stage: 'start' | 'nod' | 'end'; lineKey: string | null }
+  | { t: number; type: 'rush'; members: string[] }
+  | { t: number; type: 'mood'; id: string }
+  | { t: number; type: 'buddy'; stage: 'tell' | 'caught' | 'revert'; members: [string, string] };
 
 export interface CrackFairness {
   /** 관측한 가장 짧은 전조(초). 행동이 없으면 null */
@@ -88,6 +120,7 @@ export interface CrackFairness {
   fakeConsecutiveSameMember: number;
   /** 시선이 있는데 전조를 시작한 경우(0이어야 함) */
   startedWhileSeen: number;
+  fun?: CrackFunFairness;
 }
 
 export interface CrackdownResult {
@@ -107,6 +140,8 @@ export interface CrackdownResult {
   readonly aways: number;
   readonly timeSec: number;
   readonly clockMin: number;
+  /** T-406 QA 통계(점수·별 무관, 화면 노출 없음). 기능이 모두 꺼지면 없음 */
+  readonly stats?: { finaleActs: number; actsTotal: number; inspTalks: number; inspStartSec: number | null; inspExitSec: number | null; moodId: string | null; traits: string[] };
 }
 
 export interface CrackdownOptions {
@@ -139,6 +174,12 @@ export class CrackdownSim {
   private heldDir: Dir | null = null;
   private cnt = { caught: 0, blockReturn: 0, ignoredFake: 0, deterred: 0, aways: 0 };
   private catchLine = 0;
+  /** T-406 */
+  finale = false;
+  readonly ins: CrackInspRt | null;
+  private lastTell = -1e9;
+  private moodFired = false;
+  private readonly tr: any[];
 
   constructor(readonly content: CrackdownContent, opts: CrackdownOptions, seed: string = content.seed) {
     const c = content;
@@ -153,16 +194,25 @@ export class CrackdownSim {
     this.introLeft = c.introSec;
     const rng = createRng(seed);
     const [r0, r1] = c.def.reactSecRange;
+    const tl = c.mood?.traitRaw?.list ?? {};
+    this.tr = c.members.map((_m, i) => tl[c.mood?.traits[i] ?? ''] ?? {});
     this.members = c.members.map((m, i) => {
       const ctr = tileCenter(m.seat);
+      let react = Math.round(rng.range(r0, r1) * 100) / 100;
+      const q = this.tr[i].reactSecRange;
+      // 칼답형: 기본 뽑기 값을 좁은 범위로 선형 변환(추가 난수 없음)
+      if (Array.isArray(q)) react = Math.round((q[0] + (react - r0) / (r1 - r0) * (q[1] - q[0])) * 100) / 100;
       return {
-        id: m.id, index: i, seat: m.seat, seatFacing: m.seatFacing, reactSec: Math.round(rng.range(r0, r1) * 100) / 100,
+        ...(c.mood ? { trait: c.mood.traits[i] } : {}),
+        id: m.id, index: i, seat: m.seat, seatFacing: m.seatFacing, reactSec: react,
         x: ctr.x, y: ctr.y, facing: DIR_ANGLE[m.seatFacing], state: 'work', prev: 'work', act: null,
         tellLeft: 0, tellElapsed: 0, stayLeft: 0, path: [], pathI: 0, backReason: 'act', gauge: 0, reactLeft: null, resumeLeft: 0,
         freezeLeft: 0, blockWait: 0, blocked: false, cooldownUntil: 0, coughedInTell: false, onScreen: true, seen: false,
       };
     });
-    this.plan = this.buildPlan(rng);
+    this.plan = this.arrange(this.buildPlan(rng));
+    const I = c.insp;
+    this.ins = I ? { st: 'wait', x: 0, y: 0, facing: 0, door: c.lobby, path: [], pathI: 0, left: 0, looks: 0, back: false, tellT: -1, enterT: 0, exitT: -1, rushAt: 0, cone: false, cut: false, on: false, gauge: 0, brink: false, talk: 0, talks: 0, nodded: false } : null;
     const fakes = this.plan.filter((p) => p.fake);
     let consec = 0;
     const lastFake = new Map<number, boolean>();
@@ -170,6 +220,10 @@ export class CrackdownSim {
     this.fairness = {
       tellMinSec: null, tellViolations: 0, offscreenGainTicks: 0, stoppedGainTicks: 0, offscreenTells: 0,
       actsPlanned: this.plan.length, fakesPlanned: fakes.length, fakeConsecutiveSameMember: consec, startedWhileSeen: 0,
+      ...(c.fin || I || c.mood ? { fun: {
+        inspTellMinSec: null, inspGainWhileStoppedTicks: 0, inspGainOffscreenTicks: 0, inspJudgeAfterLeaveByTicks: 0, inspOnFloorAfterLeaveByTicks: 0,
+        inspTalkAfterLeaveBy: 0, inspTalkNoTell: 0, inspCutoffs: 0, tellStartGapViolations: 0, maxActive: 0, finaleActs: 0, inspCount: 0,
+      } } : {}),
     };
   }
 
@@ -178,7 +232,8 @@ export class CrackdownSim {
     const d = this.content.def, D = this.content.dayPhaseSec;
     const acts = d.acts;
     if (acts.length === 0) return [];
-    const lo = D * d.windowFrac[0], hi = D * d.windowFrac[1];
+    const wf = this.content.fin?.windowFrac ?? d.windowFrac;
+    const lo = D * wf[0], hi = D * wf[1];
     const raw: { member: number; atSec: number; act: CrackActDef }[] = [];
     const times: number[] = [];
     for (let m = 0; m < this.members.length; m++) {
@@ -201,11 +256,72 @@ export class CrackdownSim {
     const lastFake = new Map<number, boolean>();
     return raw.map((r) => {
       const roll = rng.next();
-      const fake = roll < d.fake.chance && fakes < cap && !(d.fake.noConsecutiveSameMember && lastFake.get(r.member) === true);
+      const fp = this.tr[r.member].fakeChance;
+      const fake = roll < (typeof fp === 'number' ? fp : d.fake.chance) && fakes < cap && !(d.fake.noConsecutiveSameMember && lastFake.get(r.member) === true);
       if (fake) fakes++;
       lastFake.set(r.member, fake);
       return { ...r, fake, status: 'pending' as const };
     });
+  }
+
+  /** T-406 계획 재배치(추가 난수 없음): A 막판 몫 → C 분위기 옮기기 → 시각순 정렬·같은 팀원 연속 페이크 해제 */
+  private arrange(plan: PlannedAct[]): PlannedAct[] {
+    const { fin, mood, dayPhaseSec: D, def } = this.content;
+    const actOf = (id: unknown) => def.acts.find((a) => a.id === id);
+    if (fin) {
+      const nF = Math.round(plan.length * fin.share), late = plan.slice(plan.length - nF);
+      const seg = (a: PlannedAct[], lo: number, hi: number) => {
+        const t0 = a[0]?.atSec ?? 0, t1 = a[a.length - 1]?.atSec ?? 0;
+        for (const p of a) p.atSec = Math.round((t1 > t0 ? lo + (p.atSec - t0) / (t1 - t0) * (hi - lo) : lo) * 100) / 100;
+      };
+      seg(plan.slice(0, plan.length - nF), D * fin.windowFrac[0], D - fin.F - 0.5);
+      seg(late, D - fin.F, D * fin.windowFrac[1]);
+      // 막판 로비 행동 = 정시 직전 '퇴근'으로 읽힘 → 막판 허용 행동 마지막(커피)으로
+      const alt = actOf(fin.acts[fin.acts.length - 1]);
+      for (const p of late) { p.fin = true; if (!fin.acts.includes(p.act.id) && alt) p.act = alt; }
+    }
+    const md = mood?.raw, T = mood?.atSec;
+    if (md && T != null) {
+      // 목표 시각과 가장 가까운 행동부터(동률 = 팀원 번호 작은 것), 서로 다른 팀원
+      const pick = (at: number, n: number, only?: number) => {
+        const out: PlannedAct[] = [];
+        for (const p of plan.filter((q) => !q.fin && !q.tag && (only === undefined || q.member === only)).sort((a, b) => Math.abs(a.atSec - at) - Math.abs(b.atSec - at) || a.member - b.member)) {
+          if (out.length < n && !out.some((q) => q.member === p.member)) out.push(p);
+        }
+        return out;
+      };
+      const put = (p: PlannedAct, at: number, act: unknown) => { p.atSec = Math.round(at * 100) / 100; p.act = actOf(act) ?? p.act; p.fake = false; p.tag = 'mood'; };
+      const ev = md.event, pl = md.pull ?? {};
+      if (md.window) {
+        // 나른한 오후: 창 안 행동은 모두 자리 딴짓, 모자라면 가까운 행동을 창으로
+        const we = T + this.clockSpan(md.window);
+        const inW = plan.filter((p) => !p.fin && p.atSec >= T && p.atSec <= we);
+        for (const p of inW) { p.act = actOf(md.forceAct) ?? p.act; p.tag = 'mood'; }
+        pick(T, Math.max(0, (pl.n ?? 2) - inW.length)).forEach((p, i) => put(p, T + (pl.offsetsSec?.[i] ?? 0), md.forceAct));
+      } else if (ev?.pair) {
+        // 짝꿍: 자리가 가장 가까운 두 팀원(동률 = 낮은 번호)
+        let a = -1, b = -1, best = Infinity;
+        const ms = this.members;
+        for (let i = 0; i < ms.length; i++) for (let j = i + 1; j < ms.length; j++) {
+          const k = Math.hypot(ms[i]!.seat.x - ms[j]!.seat.x, ms[i]!.seat.y - ms[j]!.seat.y);
+          if (k < best - 1e-9) { best = k; a = i; b = j; }
+        }
+        const pa = a >= 0 ? pick(T, 1, a)[0] : undefined, pb = b >= 0 ? pick(T, 1, b)[0] : undefined;
+        if (pa && pb) { put(pa, T, ev.act); put(pb, T, ev.act); pa.pair = pb; pb.buddyOf = pa; }
+      } else if (ev) pick(T + Math.max(MIN_TELL_SEC, ev.tellSec ?? 1), pl.n ?? 2).forEach((p, i) => put(p, T + (ev.tellSec ?? 1) + (pl.offsetsSec?.[i] ?? 0), pl.act));
+    }
+    if (!fin && !md) return plan;
+    plan.sort((a, b) => a.atSec - b.atSec || a.member - b.member);
+    const last = new Map<number, boolean>();
+    for (const p of plan) { if (p.fake && last.get(p.member)) p.fake = false; last.set(p.member, p.fake); }
+    return plan;
+  }
+
+  /** 분위기 창 길이(초): [시작, 끝] 시각 */
+  private clockSpan(w: readonly string[]): number {
+    const m = (v: string | undefined) => { const [h, mm] = (v ?? '0:0').split(':').map(Number); return h! * 60 + mm!; };
+    const c = crackClock(this.content.dayPhaseSec, this.content.def.window, this.content.fin);
+    return c.sec(m(w[1])) - c.sec(m(w[0]));
   }
 
   // ── 입력 ──
@@ -213,12 +329,18 @@ export class CrackdownSim {
   /** 패드(null = 손 뗌). 누른 방향을 바로 바라봄(벽 쪽이어도) — '보기 = 마지막 이동 방향' */
   setPad(dir: Dir | null): void {
     this.heldDir = dir;
-    if (this.phase === 'day') this.player.setHeldDir(dir);
+    if (this.phase === 'day' && !this.ins?.talk) this.player.setHeldDir(dir);
   }
 
   /** 행동 버튼 = 헛기침. 반환: 'cough' 시작 / 'cooldown' 쿨다운 중 / 'none' 판 밖 */
-  pressAction(): 'cough' | 'cooldown' | 'none' {
+  pressAction(): 'cough' | 'cooldown' | 'none' | 'nod' {
     if (this.phase !== 'day') return 'none';
+    const s = this.ins;
+    if (s && s.talk > 0) {
+      // 본부장 말걸기 중 = '네네'(점검당 1회 −nodShortenSec)
+      if (!s.nodded) { s.nodded = true; s.talk = Math.max(1e-6, s.talk - (this.content.insp!.raw.player?.nodShortenSec ?? 0.5)); this.events.push({ t: this.t, type: 'inspTalk', stage: 'nod', lineKey: null }); }
+      return 'nod';
+    }
     if (this.coughCooldown > 0 || this.coughTell > 0) return 'cooldown';
     const cg = this.content.def.cough;
     this.coughs++;
@@ -254,14 +376,21 @@ export class CrackdownSim {
       return;
     }
     this.dayTime += dt;
-    // 플레이어
-    this.player.step(dt, this.content.manual.speedTilesPerSec);
-    this.player.drainManualEvents();
-    this.facing = this.heldDir ? DIR_ANGLE[this.heldDir] : this.player.facing;
+    const fin = this.content.fin;
+    if (fin && !this.finale && this.dayTime >= this.content.dayPhaseSec - fin.F - 1e-9) { this.finale = true; this.events.push({ t: this.t, type: 'finale' }); }
+    const mo = this.content.mood;
+    if (mo && mo.atSec !== null && !this.moodFired && this.dayTime >= mo.atSec - 1e-9) { this.moodFired = true; this.events.push({ t: this.t, type: 'mood', id: mo.id }); }
+    // 플레이어(본부장 말걸기 중에는 묶임)
+    if (!this.ins?.talk) {
+      this.player.step(dt, this.content.manual.speedTilesPerSec);
+      this.player.drainManualEvents();
+      this.facing = this.heldDir ? DIR_ANGLE[this.heldDir] : this.player.facing;
+    }
     this.camera.step(this.player.y, dt * 60, this.player.moveDy, this.player.x);
     if (this.coughCooldown > 0) this.coughCooldown = Math.max(0, this.coughCooldown - dt);
     if (this.coughTell > 0) { this.coughTell -= dt; if (this.coughTell <= 1e-9) { this.coughTell = 0; this.coughHit(); } }
     this.updateSight();
+    if (this.ins) this.inspStep(dt);
     this.schedule();
     for (const m of this.members) this.stepMember(m, dt);
     this.updateSight();
@@ -269,13 +398,19 @@ export class CrackdownSim {
     // 팀 업무 게이지: 자리에서 일하는 팀원 1명당 1/(인원 × 근무초 × sitShareForFull)
     const n = this.members.length;
     const working = this.members.filter((m) => m.state === 'work').length;
-    this.work += working * dt / (n * this.content.dayPhaseSec * this.content.def.work.sitShareForFull);
+    if (!fin) this.work += working * dt / (n * this.content.dayPhaseSec * this.content.def.work.sitShareForFull);
+    // A: 막판 자리 기여 ×workMul, 분모 정규화(모두 끝까지 자리면 최종값 같음)
+    else this.work += working * (this.finale ? fin.workMul : 1) * dt / (n * (fin.normalize ? this.content.dayPhaseSec - fin.F + fin.F * fin.workMul : this.content.dayPhaseSec) * this.content.def.work.sitShareForFull);
+    const fu = this.fairness.fun;
+    // QA: 동시 행동 수(헛기침 얼음·위장은 직전 상태로, 들킴 복귀는 제외)
+    if (fu) fu.maxActive = Math.max(fu.maxActive, this.members.filter((m) => { const st = m.state === 'frozen' || m.state === 'disguise' ? m.prev : m.state; return st !== 'work' && st !== 'gone' && !(st === 'back' && m.backReason !== 'act'); }).length);
     if (this.dayTime >= this.content.dayPhaseSec - 1e-9) this.finish();
   }
 
   /** 시계(분): window.startMin → endMin(17:48 팀 마감, 정시 전) */
   get clockMin(): number {
     const w = this.content.def.window;
+    if (this.content.fin) return crackClock(this.content.dayPhaseSec, w, this.content.fin).min(this.dayTime);
     return w.startMin + (w.endMin - w.startMin) * Math.min(1, this.dayTime / this.content.dayPhaseSec);
   }
 
@@ -305,25 +440,165 @@ export class CrackdownSim {
 
   private schedule(): void {
     const D = this.content.dayPhaseSec;
+    // B: 점검 전조 ~ 해방 러시 시작까지 새 전조 없음(시각이 지난 행동은 대기)
+    const s = this.ins;
+    if (s && s.st !== 'wait' && s.st !== 'done') return;
+    const fin = this.content.fin, fu = this.fairness?.fun;
+    const maxC = this.finale ? fin!.maxConcurrent : this.content.def.maxConcurrent;
+    const gap = fin?.gapSec ?? (this.content.insp?.raw.rush?.gapSec ?? 0.8);
     for (const p of this.plan) {
-      if (p.status !== 'pending' || p.atSec > this.dayTime) continue;
+      if (p.buddyOf || p.status !== 'pending' || p.atSec > this.dayTime) continue;
       if (this.dayTime > D - p.act.tellSec - 1) { p.status = 'dropped'; continue; }
       const m = this.members[p.member]!;
       if (m.state !== 'work' || this.dayTime < m.cooldownUntil) continue;
-      if (this.activeCount() >= this.content.def.maxConcurrent) continue;
+      const mt = p.pair ? this.members[p.pair.member]! : null;
+      if (this.activeCount() + (mt ? 1 : 0) >= maxC) { this.revert(p); continue; }
+      // 막판·러시·분위기 행동은 전조 시작 간격 ≥ gap
+      const gapOn = !!fu && (this.finale || !!p.tag);
+      if (gapOn && this.t - this.lastTell < gap - 1e-9) continue;
       // 플레이어 시선이 자기에게 없을 때만(플레이어 쪽 '상사 idle'과 대칭)
       if (canSee(this.map, this.eye, this.facing, this.cone, { x: m.x, y: m.y })) continue;
-      if (m.seen) this.fairness.startedWhileSeen++;
-      p.status = 'started';
-      m.act = p;
-      m.state = 'tell';
-      m.tellLeft = Math.max(MIN_TELL_SEC, p.act.tellSec);
-      m.tellElapsed = 0;
-      m.gauge = 0;
-      m.coughedInTell = false;
-      if (!m.onScreen) this.fairness.offscreenTells++;
-      this.events.push({ t: this.t, type: 'tell', member: m.id, act: p.act.id, fake: p.fake, offscreen: !m.onScreen });
+      if (mt && (mt.state !== 'work' || this.dayTime < mt.cooldownUntil || canSee(this.map, this.eye, this.facing, this.cone, { x: mt.x, y: mt.y }))) { this.revert(p); continue; }
+      if (gapOn && this.t - this.lastTell < gap - 1e-9) fu!.tellStartGapViolations++;
+      if (fu && this.finale) fu.finaleActs++;
+      this.lastTell = this.t;
+      // 막판에 늦게 시작하는 로비 행동도 커피로(정시 직전 로비 = 퇴근 오독 방지)
+      if (this.finale && !fin!.acts.includes(p.act.id)) p.act = this.content.def.acts.find((a) => a.id === fin!.acts[fin!.acts.length - 1]) ?? p.act;
+      this.startTell(m, p);
+      if (mt) {
+        this.startTell(mt, p.pair!);
+        m.mate = mt.index; mt.mate = m.index;
+        m.tellLeft = mt.tellLeft = Math.max(MIN_TELL_SEC, this.content.mood!.raw.event.tellSec ?? 0.6);
+        this.events.push({ t: this.t, type: 'buddy', stage: 'tell', members: [m.id, mt.id] });
+      }
     }
+  }
+
+  private startTell(m: CrackMemberRt, p: PlannedAct): void {
+    if (m.seen) this.fairness.startedWhileSeen++;
+    p.status = 'started';
+    m.act = p;
+    m.state = 'tell';
+    m.tellLeft = Math.max(MIN_TELL_SEC, p.act.tellSec);
+    m.tellElapsed = 0;
+    m.gauge = 0;
+    m.coughedInTell = false;
+    if (!m.onScreen) this.fairness.offscreenTells++;
+    this.events.push({ t: this.t, type: 'tell', member: m.id, act: p.act.id, fake: p.fake, offscreen: !m.onScreen });
+  }
+
+  /** 짝꿍: 빈 동시 칸 2개가 deferMaxSec 안에 안 나면 개별 행동 2건으로 되돌림 */
+  private revert(p: PlannedAct): void {
+    const q = p.pair;
+    if (!q || this.dayTime < p.atSec + (this.content.mood!.raw.deferMaxSec ?? 3) - 1e-9) return;
+    p.pair = q.buddyOf = undefined;
+    this.events.push({ t: this.t, type: 'buddy', stage: 'revert', members: [this.members[p.member]!.id, this.members[q.member]!.id] });
+  }
+
+  // ── B 본부장 점검(기존 본부장 콘·속도, 경로만 로비 ↔ 팀 통로) ──
+
+  private inspStep(dt: number): void {
+    const I = this.content.insp!, s = this.ins!, R = I.raw, P = R.player ?? {}, fu = this.fairness.fun!;
+    const ev = (stage: 'tell' | 'enter' | 'lookTell' | 'look' | 'exit' | 'cutoff') => this.events.push({ t: this.t, type: 'insp', stage });
+    const onFloor = s.st === 'in' || s.st === 'lookTell' || s.st === 'look' || s.st === 'out';
+    if (s.talk > 0) {
+      s.talk -= dt;
+      if (s.talk <= 1e-9) {
+        s.talk = 0;
+        this.events.push({ t: this.t, type: 'inspTalk', stage: 'end', lineKey: P.afterLineKey ?? null });
+        if (this.heldDir) this.player.setHeldDir(this.heldDir);
+      }
+    }
+    if (onFloor && this.dayTime >= I.leaveBySec - 1e-9) fu.inspOnFloorAfterLeaveByTicks++;
+    if (onFloor && !s.cut && (this.dayTime - s.enterT > I.maxOnFloor + 1e-9 || this.dayTime >= I.leaveBySec - 1e-9)) {
+      // 안전장치: 콘 끄고 가장 짧은 길로 퇴장
+      s.cut = true; s.cone = false; s.looks = I.looks; fu.inspCutoffs++; ev('cutoff');
+      s.path = findPath(this.map, tileOf(s), s.door) ?? []; s.pathI = 0; s.st = 'out'; s.back = true;
+    }
+    // 팀 통로 중심 쪽을 봄. 이미 중심 가까이(1.5칸 안)면 걸어온 통로 쪽으로 돌아봄
+    const toCenter = () => { s.facing = Math.hypot(I.center.y - s.y, I.center.x - s.x) < 1.5 ? s.facing + Math.PI : Math.atan2(I.center.y - s.y, I.center.x - s.x); };
+    switch (s.st) {
+      case 'wait':
+        if (this.dayTime < I.startSec - 1e-9) break;
+        s.st = 'tell'; s.left = I.tellSec; s.tellT = this.dayTime; fu.inspCount++;
+        {
+          // [사양 차이] 로비 → 팀 통로가 12~18칸이라 maxOnFloor(8~10초) 안에 왕복 불가 → 같은 경로의 팀 통로 쪽 k칸만 걸음
+          // (층 위 = 왕복 + 둘러보기 + 여유 0.5초 ≤ maxOnFloor). 들어오고 나가는 칸 = 그 경로 위(로비 쪽 화면 끝 화살표 방향 그대로)
+          const k = Math.max(1, Math.floor((I.maxOnFloor - I.looks * (I.stopTellSec + I.lookSec) - 0.5) * I.speed / 2));
+          const full = findPath(this.map, this.content.lobby, I.anchor) ?? [];
+          s.door = full[full.length - 1 - k] ?? this.content.lobby;
+          s.path = full.slice(Math.max(0, full.length - k));
+        }
+        ev('tell');
+        // 전조 중이던 팀원은 앉고 그 행동은 대기열로(페이크·기세 꺾기로 세지 않음)
+        for (const m of this.members) {
+          if (m.state !== 'tell' && !(m.state === 'frozen' && m.prev === 'tell')) continue;
+          m.act!.status = 'pending';
+          this.events.push({ t: this.t, type: 'tellCancel', member: m.id });
+          this.sit(m);
+        }
+        break;
+      case 'tell': {
+        s.left -= dt;
+        if (s.left > 1e-9) break;
+        fu.inspTellMinSec = Math.min(fu.inspTellMinSec ?? 1e9, this.dayTime - s.tellT);
+        const c = tileCenter(s.door);
+        s.x = c.x; s.y = c.y; s.pathI = 0;
+        s.st = 'in'; s.enterT = this.dayTime; s.cone = true; ev('enter');
+        break;
+      }
+      case 'lookTell': s.left -= dt; if (s.left <= 1e-9) { s.st = 'look'; s.left = I.lookSec; toCenter(); ev('look'); } break;
+      case 'look':
+        s.left -= dt;
+        if (s.left > 1e-9) break;
+        if (!s.back) { s.back = true; s.path = findPath(this.map, tileOf(s), s.door) ?? []; s.pathI = 0; }
+        s.st = 'out';
+        break;
+      case 'in': case 'out': {
+        // 부장·임원: 나가는 길 중간에서 한 번 더 멈춰 둘러보기 [추측: 사양에 두 번째 위치 없음]
+        if (s.st === 'out' && s.looks < I.looks && s.pathI >= s.path.length >> 1) { s.looks++; s.st = 'lookTell'; s.left = I.stopTellSec; ev('lookTell'); break; }
+        let budget = I.speed * dt;
+        while (budget > 1e-12 && s.pathI < s.path.length) {
+          const c = tileCenter(s.path[s.pathI]!), dx = c.x - s.x, dy = c.y - s.y, d = Math.hypot(dx, dy);
+          if (d > 1e-9) s.facing = Math.atan2(dy, dx);
+          if (d <= budget) { s.x = c.x; s.y = c.y; budget -= d; s.pathI++; } else { s.x += dx / d * budget; s.y += dy / d * budget; budget = 0; }
+        }
+        if (s.pathI < s.path.length) break;
+        if (s.st === 'in') { s.looks++; s.st = 'lookTell'; s.left = I.stopTellSec; ev('lookTell'); break; }
+        s.st = 'gone'; s.cone = false; s.exitT = this.dayTime; s.rushAt = this.dayTime + (R.rush?.delaySec ?? 0.3); ev('exit');
+        break;
+      }
+      case 'gone': {
+        if (this.dayTime < s.rushAt - 1e-9) break;
+        s.st = 'done';
+        // 해방 러시: 밀린 행동(오래된 순) 최대 maxActs건, 모자라면 pullAheadSec 안의 다음 행동을 당김. 새 행동 없음
+        const rs = R.rush ?? {}, mx = rs.maxActs ?? 2;
+        const ok = (p: PlannedAct) => p.status === 'pending' && !p.pair && !p.buddyOf && p.tag !== 'mood';
+        const due = this.plan.filter((p) => ok(p) && p.atSec <= this.dayTime).slice(0, mx);
+        due.push(...this.plan.filter((p) => ok(p) && p.atSec > this.dayTime && p.atSec <= this.dayTime + (rs.pullAheadSec ?? 6)).slice(0, mx - due.length));
+        due.forEach((p, i) => { p.atSec = this.dayTime + i * (rs.gapSec ?? 0.8); p.tag = 'rush'; });
+        this.events.push({ t: this.t, type: 'rush', members: this.members.filter((m) => m.state === 'work').map((m) => m.id) });
+        break;
+      }
+      default: break;
+    }
+    s.on = (s.st === 'in' || s.st === 'lookTell' || s.st === 'look' || s.st === 'out') && this.camera.isOnScreen(s.y, s.x);
+    // 플레이어 게이지: 콘 안 + 본부장 화면 안 + 방향 입력 중일 때만 상승. 멈춤 = 위장
+    if (!s.cone || s.talk > 0) return;
+    const seen = s.on && canSee(this.map, s, s.facing, I.cone, this.eye);
+    if (seen && this.heldDir) {
+      if (!s.on) fu.inspGainOffscreenTicks++;
+      if (this.dayTime >= I.leaveBySec - 1e-9) fu.inspJudgeAfterLeaveByTicks++;
+      s.gauge = Math.min(1, s.gauge + (P.gainPerSecMovingInCone ?? 1) * dt);
+    } else if (!seen) s.gauge = Math.max(0, s.gauge - (P.decayPerSec ?? 0.6) * dt);
+    if (!s.brink && s.gauge >= (P.brinkAt ?? 0.6) - 1e-9) { s.brink = true; this.events.push({ t: this.t, type: 'inspGauge', level: 'brink' }); }
+    if (s.gauge < (P.fullAt ?? 1) - 1e-9 || s.talks >= (P.maxTalksPerInspection ?? 1)) return;
+    if (s.tellT < 0 || s.enterT - s.tellT < 1 - 1e-6) fu.inspTalkNoTell++;
+    if (this.dayTime >= I.leaveBySec - 1e-9) fu.inspTalkAfterLeaveBy++;
+    s.talks++; s.talk = P.talkSec ?? 2; s.gauge = 0;
+    if (P.coneOffAfterTalk !== false) s.cone = false;
+    this.player.setHeldDir(null);
+    this.events.push({ t: this.t, type: 'inspTalk', stage: 'start', lineKey: I.talkKey });
   }
 
   private setPath(m: CrackMemberRt, goal: Tile): boolean {
@@ -346,6 +621,7 @@ export class CrackdownSim {
     const c = tileCenter(m.seat);
     m.x = c.x; m.y = c.y; m.facing = DIR_ANGLE[m.seatFacing];
     m.state = 'work'; m.act = null; m.path = []; m.pathI = 0; m.gauge = 0; m.reactLeft = null; m.blocked = false; m.blockWait = 0;
+    if (m.mate !== undefined) { const o = this.members[m.mate]!; if (o.mate === m.index) o.mate = undefined; m.mate = undefined; }
   }
 
   private stepMember(m: CrackMemberRt, dt: number): void {
@@ -377,6 +653,8 @@ export class CrackdownSim {
         this.events.push({ t: this.t, type: 'actStart', member: m.id, act: p.act.id });
         const goal = p.act.id === 'away' ? this.content.lobby : p.act.id === 'coffee' ? this.content.coffee : null;
         if (goal && p.act.speedTilesPerSec && this.setPath(m, goal) && m.path.length > 0) {
+          // 짝꿍 뒤 팀원: 앞 팀원 1칸 뒤(같은 목적지 앞 칸)에 멈춤
+          if (p.buddyOf && m.mate !== undefined && m.path.length > 1) m.path.pop();
           if (p.act.id === 'away') this.cnt.aways++;
           m.state = 'out';
         } else { m.state = 'stay'; m.stayLeft = p.act.staySec; }
@@ -394,7 +672,8 @@ export class CrackdownSim {
       case 'out': case 'back': {
         if (m.state === 'out' || m.backReason === 'act') this.react(m, dt);
         if (m.state !== 'out' && m.state !== 'back') return;
-        const speed = m.act?.act.speedTilesPerSec ?? this.content.def.acts.find((a) => a.speedTilesPerSec)?.speedTilesPerSec ?? 2.2;
+        let speed = m.act?.act.speedTilesPerSec ?? this.content.def.acts.find((a) => a.speedTilesPerSec)?.speedTilesPerSec ?? 2.2;
+        if (this.content.mood) speed = Math.min(this.tr[m.index].speedTilesPerSec ?? speed, m.mate !== undefined ? this.tr[m.mate].speedTilesPerSec ?? speed : speed);
         this.move(m, dt, speed);
         return;
       }
@@ -456,17 +735,27 @@ export class CrackdownSim {
 
   /** 들킴 게이지: 행동 중(목적지로 걷기·머묾·막혀 기다림)이고 플레이어 콘에 보일 때만. 화면 밖·멈춤 = 0 */
   private gaugeStep(dt: number): void {
-    const ct = this.content.def.catch;
+    const ct = this.content.def.catch, md = this.content.mood?.raw;
+    const acting = (m: CrackMemberRt) => m.state === 'out' || (m.state === 'stay' && !!m.act);
     for (const m of this.members) {
-      const acting = m.state === 'out' || (m.state === 'stay' && !!m.act);
-      if (!m.seen || !acting) continue;
-      if (!m.onScreen) this.fairness.offscreenGainTicks++;
-      m.gauge = Math.min(1, m.gauge + ct.gainPerSecInCone * dt);
+      // 짝꿍: 둘 중 하나라도 보이면 상승(1배, 게이지 공유)
+      const mt = m.mate !== undefined ? this.members[m.mate]! : null;
+      const by = m.seen ? m : mt && mt.seen && acting(mt) ? mt : null;
+      if (!by || !acting(m)) continue;
+      if (!by.onScreen) this.fairness.offscreenGainTicks++;
+      // 나른한 오후 창 안 자리 딴짓 ×catchGainMul
+      const mul = md?.catchGainMul && m.act?.tag === 'mood' && m.act.act.id === md.forceAct ? md.catchGainMul : 1;
+      m.gauge = Math.min(1, m.gauge + ct.gainPerSecInCone * mul * dt);
       if (m.gauge < 1 - 1e-9) continue;
       this.cnt.caught++;
       const keys = ct.lineKeys;
-      const lineKey = keys.length > 0 ? keys[this.catchLine++ % keys.length]! : null;
+      const lineKey = mt ? md.event?.caughtLineKey ?? null : keys.length > 0 ? keys[this.catchLine++ % keys.length]! : null;
       this.events.push({ t: this.t, type: 'caught', member: m.id, lineKey });
+      if (mt) {
+        this.events.push({ t: this.t, type: 'buddy', stage: 'caught', members: [m.id, mt.id] });
+        mt.cooldownUntil = this.dayTime + ct.cooldownAfterCatchSec;
+        this.goBack(mt, 'caught');
+      }
       m.cooldownUntil = this.dayTime + ct.cooldownAfterCatchSec;
       this.goBack(m, 'caught');
     }
@@ -493,13 +782,16 @@ export class CrackdownSim {
     this.events.push({ t: this.t, type: 'cough', stage: 'hit', members: hit });
   }
 
+  /** ★3 '함께 마감'의 팀원 판정(막판 HUD 자리 점과 같은 함수: 표시 = 판정) */
+  atSeat(m: CrackMemberRt): boolean { return Math.floor(m.x) === m.seat.x && Math.floor(m.y) === m.seat.y && m.state !== 'gone'; }
+
   /** 17:48 팀 마감: 별·점수(데이터 키 그대로) */
   private finish(): void {
     if (this.phase === 'ended') return;
     this.phase = 'ended';
     const d = this.content.def;
     const work = this.work;
-    const allAtSeat = this.members.every((m) => Math.floor(m.x) === m.seat.x && Math.floor(m.y) === m.seat.y && m.state !== 'gone');
+    const allAtSeat = this.members.every((m) => this.atSeat(m));
     const tNeed = typeof d.stars['s3NeedWork'] === 'number' ? d.stars['s3NeedWork'] as number : 1;
     const allTogether = allAtSeat && work >= tNeed - 1e-9;
     const escaped = this.members.filter((m) => m.state === 'gone').length;
@@ -531,6 +823,10 @@ export class CrackdownSim {
       stars, score: Math.max(0, Math.round(score)), titleKey, work, allTogether, allAtSeat, coughs: this.coughs, counts,
       caught: this.cnt.caught, blockReturns: this.cnt.blockReturn, ignoredFakes: this.cnt.ignoredFake, deterred: this.cnt.deterred, aways: this.cnt.aways,
       timeSec: this.content.introSec + this.dayTime, clockMin: this.clockMin,
+      ...(this.fairness.fun ? { stats: {
+        finaleActs: this.fairness.fun.finaleActs, actsTotal: this.plan.length, inspTalks: this.ins?.talks ?? 0, inspStartSec: this.ins && this.ins.tellT >= 0 ? this.ins.tellT : null,
+        inspExitSec: this.ins && this.ins.exitT >= 0 ? this.ins.exitT : null, moodId: this.content.mood?.id ?? null, traits: [...(this.content.mood?.traits ?? [])],
+      } } : {}),
     };
     this.events.push({ t: this.t, type: 'end' });
   }
