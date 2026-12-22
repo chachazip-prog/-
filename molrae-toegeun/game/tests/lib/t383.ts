@@ -253,10 +253,21 @@ export class Bot {
     return { x: best.x, y: best.y };
   }
   cloakOnAt = -1;
+  /** T-390: 출발 전 전조 확인(모든 봇·정책 공통). 서 있다가 걷기 시작할 때 보이는 시선 전조가 있으면 기다림(놓친 전조 제외, 최대 4초) */
+  departHold = false;
+  private missedGaze = new Set<PatrolNpc>();
+  private holdFrom = -1;
+  private holdDepart(): boolean {
+    const sim = this.sim, f = sim.floor;
+    const starting = this.departHold && this.p.disguise && this.drv.held === null && !!this.drv.goal && !this.drv.paused && !this.drv.arrived && f.player.mode !== 'moving' && sim.hrCountdown === null && !sim.activity;
+    if (!starting || !f.npcs.some((n) => !this.missedGaze.has(n) && this.dangerOf(n, f.threatOfNpc(n)) === 'gaze')) { this.holdFrom = -1; return false; }
+    if (this.holdFrom < 0) this.holdFrom = f.time;
+    return f.time - this.holdFrom <= 4;
+  }
   act(): void {
     if (this.cloakAtLeave && this.cloakOnAt < 0 && this.sim.phase === 'leave' && this.sim.activateCloak()) this.cloakOnAt = this.sim.floor.time;
     this.decide();
-    this.drv.drive();
+    if (!this.holdDepart()) this.drv.drive();
   }
 
   private decide(): void {
@@ -269,11 +280,15 @@ export class Bot {
       this.wasDanger.set(n, d !== null);
       if (d === 'gaze') dangerGaze = true;
       if (d === 'talk') dangerTalk = true;
+      if (!d) this.missedGaze.delete(n);
       if (d && !was) {
         if (d === 'talk' && P.talkReact !== 'none') {
           const dl = P.talkReactSec ?? this.delay(`react-talk-${this.npcKey(n)}`);
           if (P.talkReactSec !== undefined || !this.rs(`miss-talk-${this.npcKey(n)}`).chance(P.missRate)) this.reactTalkAt = Math.min(this.reactTalkAt, now + dl);
-        } else if (d === 'gaze' && P.disguise && !this.rs(`miss-gaze-${this.npcKey(n)}`).chance(P.missRate)) this.reactAt = Math.min(this.reactAt, now + this.delay(`react-gaze-${this.npcKey(n)}`));
+        } else if (d === 'gaze' && P.disguise) {
+          if (!this.rs(`miss-gaze-${this.npcKey(n)}`).chance(P.missRate)) this.reactAt = Math.min(this.reactAt, now + this.delay(`react-gaze-${this.npcKey(n)}`));
+          else this.missedGaze.add(n);
+        }
       }
     }
     // T-298 ② 잠깐만!: 화면 말풍선(또는 가장자리 화살표)·힌트가 뜨면 반응 지연 뒤 멈춤
@@ -702,6 +717,8 @@ export interface RunOpts {
   /** T-383 주섬주섬: 도전 횟수 k, 봇 정책(ignore = 가방 안 건드림, grab = 다 줍고 바로 조합·사용, route = 우회 4칸 이내만, smart = grab + 믹스커피는 의심 0.2 이상) */
   craftK?: number;
   craftPolicy?: 'ignore' | 'grab' | 'route' | 'late';
+  /** T-390 출발 전 전조 확인 */
+  departHold?: boolean;
   onEnd?: (sim: DaySim) => void;
 }
 
@@ -716,6 +733,7 @@ export function runDay(content0: DayContent, botP: BotParams, seed: string, opts
   const f = sim.floor;
   const bot = new Bot(botP, sim, seed);
   bot.craftPolicy = opts.craftPolicy ?? 'ignore';
+  bot.departHold = opts.departHold ?? false;
   if (opts.items?.cloak && opts.items.cloakAutoAtSec === undefined) bot.cloakAtLeave = true;
   const H = content.floor.rules.fixedStepSec;
   const qcam = new QaCamera(content, f.map.height, f.player.y);

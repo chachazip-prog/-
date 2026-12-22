@@ -1,5 +1,5 @@
 /// <reference types="node" />
-/** T-386(t383 사본 + 후보 층 refs 기록): 주섬주섬 줍기 정책 vs 무시. node t383.mjs [시드=30] [워커=4]; QA_DAYS, QA_OUT, QA_BOTS, QA_POL */
+/** T-390: 출발 전 전조 확인 규칙이 기본(QA_HOLD=0이면 보정 전 봇). T-386(t383 사본 + 후보 층 refs 기록): 주섬주섬 줍기 정책 vs 무시. node t383.mjs [시드=30] [워커=4]; QA_DAYS, QA_OUT, QA_BOTS, QA_POL */
 import { fork } from 'node:child_process';
 import { appendFileSync, mkdirSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -35,7 +35,7 @@ if (wi >= 0) {
         let row: object;
         try {
           const picks: Record<string, number> = {}; let placed = 0, fb = 0; let refs: string[] = [];
-          const r = runDay(c, ALL_BOTS[bn] as never, seed, { maxSec: 260, hideBot: 'disguise', coWalkBot: bn !== 'novice', ...(pol !== 'off' ? { craftK: i % 12, craftPolicy: pol } : {}),
+          const r = runDay(c, ALL_BOTS[bn] as never, seed, { maxSec: 260, hideBot: 'disguise', coWalkBot: bn !== 'novice', departHold: process.env['QA_HOLD'] !== '0', ...(pol !== 'off' ? { craftK: i % 12, craftPolicy: pol } : {}),
             onEnd: (sim) => { refs = [...(sim.craft?.placement.debug?.refs ?? [])]; for (const e of sim.craft?.log ?? []) { if (e.type === 'craftPlace') placed = e.mats.length; if (e.type === 'craftFallback') fb++; if (e.type === 'craftPick') picks['pick'] = (picks['pick'] ?? 0) + 1; if (e.type === 'craftMake') picks['make'] = (picks['make'] ?? 0) + 1; if (e.type === 'craftUse') picks['u_' + e.recipe] = (picks['u_' + e.recipe] ?? 0) + 1; if (e.type === 'craftBlocked') picks['b_' + e.reason] = (picks['b_' + e.reason] ?? 0) + 1; } } });
           const f = r.fair;
           row = { day, i, pol, bot: bn, ceo: isCeoDay(c), mode: scenarioModeOf(TD, day), craftDay: !!c.craft, outcome: r.outcome, stars: r.stars, timeSec: r.timeSec, slack: r.slack, peak: r.peak, work: r.work, cause: r.caughtCause, missions: r.missionsDone,
