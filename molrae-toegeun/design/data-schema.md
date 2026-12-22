@@ -1675,6 +1675,7 @@ interface CraftTable {
   - `placeByDay`에 4항목 추가: `{days:[22,23], cls:{B:[0,1]}}`, `{days:[25,25], cls:{B:[0,1]}}`, `{days:[46,46], cls:{A:[6,6], B:[6,6]}}`, `{days:[52,52], cls:{B:[0,1]}}`. 구간 겹침 없음. 우회는 격자 특성상 짝수라 [0,1] = 0칸.
   - `offDays` [6] → [6, 40].
   - 근거·측정: `design/item-craft-spec.md` §4-3c. 개발 코드 변경 없음(T-388 `placeOf`·`craftDayOf`가 그대로 읽음).
+- T-399(D-259) **값만 변경**(키·형식·검사기 변경 없음, schemaVersion 2 유지): `placeByDay` 기존 항목 구간만 넓힘 `{days:[22,23]}` → `[21,23]`, `{days:[25,25]}` → `[25,26]`(둘 다 `cls.B` [0,1]). 구간 겹침 없음. 근거·측정: `design/item-craft-spec.md` §4-3d.
 
 ## 35. fun.json `expr` 표정 표시 시간 (T-379, REQ-048·D-244, schemaVersion 2 유지, 2026-12-22)
 
