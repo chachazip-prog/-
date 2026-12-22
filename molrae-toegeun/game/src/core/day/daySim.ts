@@ -34,7 +34,7 @@ import {
   shrugLine, shrugSfxCandidates, sneakBonus, type DayStats, type ExcuseOption, type ResultFacts,
 } from './fun';
 import type {
-  BossTourDef, DayContent, DayInterruptDef, DayOutcome, DayPhase, DayResult, LeaveStage, MissionDef, MissionState, TalkZoneDef,
+  BossTourDef, DayContent, DayInterruptDef, DayOutcome, DayPhase, DayResult, GreetingDef, LeaveStage, MissionDef, MissionState, TalkZoneDef,
 } from './types';
 
 export type CeoVisitState = 'none' | 'skipped' | 'pending' | 'tell' | 'freeze' | 'qte' | 'talk' | 'exit' | 'resume' | 'done' | 'cancelled';
@@ -368,6 +368,12 @@ export class DaySim {
   /** D-124: 상한으로 인사를 끝냄 → 본부장이 구역을 떠날 때까지 다시 인사하지 않음 */
   private greetSkipUntilLeave = false;
   private greetTimer = 0;
+  /**
+   * BUG-089(T-408): 퇴근 직전이라 인사 지점 왕복이 불가능할 때의 '자리에서 인사'. 팀장은 자리에 앉은 채(착석 유지) 본부장 쪽으로 인사하느라
+   * 콘이 꺼진다(suppressed + hold). 길이는 걸어서 하던 인사와 같게: 가는 걸음 + 대기(구역 안, holdMaxSec 상한) + resumeDelaySec + 돌아오는 걸음.
+   * 걸어서 하던 인사를 퇴근 must 때문에 끊고 돌아온 경우에도, 앉은 뒤 남은 인사를 자리에서 이어 한다(out 0, 대기 누적 이어받음)
+   */
+  private greetSeat: { npc: PatrolNpc | null; t: number; out: number; back: number; held: number; resume: number; done: number } | null = null;
   // ── 스크립트·연출 ──
   private slowMoLeft = 0;
   private slowMoScale = 1;
@@ -4016,6 +4022,7 @@ export class DaySim {
     const boss = this.floor.findNpc((n) => n.def.actorId === g.bossActorId && n.mode !== 'spawn');
     const z = this.content.zones.find((zz) => zz.id === g.zoneId);
     const inZ = !!boss && !!z && (() => { const t = tileOf(boss); const [x, y, w, h] = z.rect; return t.x >= x && t.y >= y && t.x < x + w && t.y < y + h; })();
+    if (this.greetSeat) this.greetSeatStep(dt, inZ, g);
     if (this.greetState === 'idle') {
       if (!inZ) { this.greetSkipUntilLeave = false; return; }
       if (this.greetSkipUntilLeave) return;
@@ -4025,7 +4032,18 @@ export class DaySim {
       // BUG-088(T-400): 퇴근 must 전에 인사 지점까지 갔다 자리로 돌아올 수 없으면 인사 생략(본부장이 구역을 나갈 때까지 다시 안 봄)
       const must = this.greetMustSec(g.greeterActorId);
       const late = must !== null && this.content.dayPhaseSec - this.dayTime <= must + 25;
-      if (late && this.content.dayPhaseSec - this.dayTime <= must! + this.walkSecTo(tl, seat, g.greetSpot) + this.walkSecTo(tl, g.greetSpot, seat)) { this.greetSkipUntilLeave = true; return; }
+      if (late) {
+        const out = this.walkSecTo(tl, seat, g.greetSpot), back = this.walkSecTo(tl, g.greetSpot, seat);
+        if (this.content.dayPhaseSec - this.dayTime <= must! + out + back) {
+          // BUG-089(T-408): 생략 대신 자리에서 인사(착석 유지, 콘 꺼짐). 본부장이 구역을 나갈 때까지 다시 안 봄
+          this.greetSkipUntilLeave = true;
+          if (this.greetSeat) return;
+          this.greetSeat = { npc: null, t: 0, out, back, held: 0, resume: 0, done: -1 };
+          this.greetSeatStep(0, inZ, g);
+          if (g.lineKey) this.push({ t: this.time, type: 'say', npc: tl.def.id, key: g.lineKey, sec: 1.8 });
+          return;
+        }
+      }
       const def: NpcDef = {
         ...tl.def, id: `${tl.def.id}_greet`, patrolId: `${tl.def.patrolId ?? 'tl'}_greet`, seated: false, loop: false, coneOff: true,
         thenPatrol: tl.def.patrolId ?? 'p_tl_seat',
@@ -4055,15 +4073,51 @@ export class DaySim {
       }
       // BUG-088(T-400): 퇴근 must 전 착석에 필요한 복귀 시간만 남으면 인사 대기를 끊고 자리로
       const must = this.greetMustSec(g.greeterActorId);
+      const backSec = must === null ? 0 : this.walkSecTo(greeter, tileOf(greeter), greeter.def.waypoints[greeter.def.waypoints.length - 1]!);
       if (must !== null && greeter.mode === 'hold' && this.content.dayPhaseSec - this.dayTime <= must + 25
-        && this.content.dayPhaseSec - this.dayTime <= must + this.walkSecTo(greeter, tileOf(greeter), greeter.def.waypoints[greeter.def.waypoints.length - 1]!) + this.content.floor.rules.fixedStepSec) {
+        && this.content.dayPhaseSec - this.dayTime <= must + backSec + this.content.floor.rules.fixedStepSec) {
         greeter.noGlance = true; greeter.release(); this.greetState = 'returning'; this.greetSkipUntilLeave = inZ;
+        // BUG-089(T-408): 남은 인사(본부장이 구역에 있는 동안, 상한까지)는 자리에 앉은 뒤 이어서(콘 꺼짐). 앉기 전에 끝나면 그대로 해제
+        if (!this.greetSeat) this.greetSeat = { npc: null, t: 0, out: 0, back: backSec, held: this.greetHeld, resume: inZ ? 0 : this.greetTimer, done: -1 };
         return;
       }
       if (inZ) { this.greetTimer = 0; return; }
       this.greetTimer += dt;
       if (this.greetTimer >= g.resumeDelaySec && greeter.mode === 'hold') { greeter.release(); this.greetState = 'returning'; }
     }
+  }
+
+  /** BUG-089(T-408): 자리에서 인사 진행 — 가는 걸음 → 대기(구역 안이면 계속, holdMaxSec 상한) → resumeDelaySec → 돌아오는 걸음 → 콘 복귀 */
+  private greetSeatStep(dt: number, inZ: boolean, g: GreetingDef): void {
+    const s = this.greetSeat!;
+    s.t += dt;
+    let fin = false;
+    if (s.t >= s.out) {
+      if (s.done < 0) {
+        const capped = g.holdMaxSec !== undefined && s.held >= g.holdMaxSec;
+        if (inZ && !capped) { s.held += dt; s.resume = 0; }
+        else if (!capped && (s.resume += dt) < g.resumeDelaySec) { /* 본부장 떠난 뒤 잠깐 더 */ }
+        else s.done = s.t;
+      }
+      fin = s.done >= 0 && s.t - s.done >= s.back;
+    }
+    if (s.npc && !this.floor.npcs.includes(s.npc)) s.npc = null; // 다른 교체(퇴근 단계 인사 등)로 사라짐
+    if (!s.npc) {
+      if (fin) { this.greetSeat = null; return; }
+      // 끊고 돌아온 인사: 자리에 앉으면 그때부터 자리에서 인사
+      const tl = this.floor.findNpc((n) => n.def.actorId === g.greeterActorId && !!n.def.seated && n.def.patrolId === this.content.patrols['p_tl_seat']?.patrolId);
+      if (!tl || tl.mode === 'talk' || tl.suppressed) return;
+      s.npc = tl;
+      tl.suppressed = true;
+      tl.mode = 'hold'; // 인사하는 동안 자리 돌아보기·전조 없음(걸어서 인사할 때와 같음). 끝나면 새 자리 순찰로 교체
+      return;
+    }
+    // 길게 보기(v5 ⑥)는 걸어서 인사하고 돌아왔을 때처럼 '자리 비움 직후'로 셈(복귀하자마자 길게 보기 방지)
+    if (this.phase === 'day') this.llLeadAwayAt = this.dayTime;
+    if (!fin) return;
+    this.greetSeat = null;
+    // 걸어서 인사 → 자리 복귀(thenPatrol = patrols[patrolId])와 같게 새 자리 순찰로 교체(같은 id·자리라 착석 위치는 그대로)
+    this.floor.replaceNpc(s.npc, this.content.patrols[s.npc.def.patrolId ?? 'p_tl_seat'] ?? s.npc.def);
   }
 
   // ── T-151 성별 시설 ─────────────────────────────────────
