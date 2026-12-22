@@ -39,6 +39,8 @@ export interface CrackInspRt {
   x: number; y: number; facing: number; door: Tile; path: Tile[]; pathI: number; left: number; looks: number; back: boolean;
   tellT: number; enterT: number; exitT: number; rushAt: number; cone: boolean; cut: boolean; on: boolean;
   gauge: number; brink: boolean; talk: number; talks: number; nodded: boolean;
+  /** T-409(BUG-091) 그리기: 층 밖(화면 밖 칸 또는 출입구)에서 걸어 들어오고 걸어 나감. 판정 무관(콘 꺼짐, 층 위 시간 제외) */
+  vis: boolean; moving: boolean; route: Tile[]; trail: Tile[]; trailI: number;
 }
 
 /** T-406 공정성 카운터(QA, 기능이 하나라도 켜졌을 때만 fairness.fun에 붙음) */
@@ -178,6 +180,7 @@ export class CrackdownSim {
   finale = false;
   readonly ins: CrackInspRt | null;
   private lastTell = -1e9;
+  private lastTellEv = -1e9;
   private moodFired = false;
   private readonly tr: any[];
 
@@ -212,7 +215,7 @@ export class CrackdownSim {
     });
     this.plan = this.arrange(this.buildPlan(rng));
     const I = c.insp;
-    this.ins = I ? { st: 'wait', x: 0, y: 0, facing: 0, door: c.lobby, path: [], pathI: 0, left: 0, looks: 0, back: false, tellT: -1, enterT: 0, exitT: -1, rushAt: 0, cone: false, cut: false, on: false, gauge: 0, brink: false, talk: 0, talks: 0, nodded: false } : null;
+    this.ins = I ? { st: 'wait', x: 0, y: 0, facing: 0, door: c.lobby, path: [], pathI: 0, left: 0, looks: 0, back: false, tellT: -1, enterT: 0, exitT: -1, rushAt: 0, cone: false, cut: false, on: false, gauge: 0, brink: false, talk: 0, talks: 0, nodded: false, vis: false, moving: false, route: [], trail: [], trailI: 0 } : null;
     const fakes = this.plan.filter((p) => p.fake);
     let consec = 0;
     const lastFake = new Map<number, boolean>();
@@ -275,10 +278,12 @@ export class CrackdownSim {
         for (const p of a) p.atSec = Math.round((t1 > t0 ? lo + (p.atSec - t0) / (t1 - t0) * (hi - lo) : lo) * 100) / 100;
       };
       seg(plan.slice(0, plan.length - nF), D * fin.windowFrac[0], D - fin.F - 0.5);
-      seg(late, D - fin.F, D * fin.windowFrac[1]);
       // 막판 로비 행동 = 정시 직전 '퇴근'으로 읽힘 → 막판 허용 행동 마지막(커피)으로
       const alt = actOf(fin.acts[fin.acts.length - 1]);
       for (const p of late) { p.fin = true; if (!fin.acts.includes(p.act.id) && alt) p.act = alt; }
+      // BUG-090: 끝 = min(D × windowFrac[1], 시작 한계 D − 전조 − 1초 − 1스텝). 한계 밖에 놓여 버려지는 행동 0(행동 수 불변)
+      const lim = Math.min(...late.map((p) => D - p.act.tellSec - 1 - this.content.fixedStepSec));
+      seg(late, D - fin.F, Math.max(D - fin.F, Math.floor(Math.min(D * fin.windowFrac[1], lim) * 100) / 100));
     }
     const md = mood?.raw, T = mood?.atSec;
     if (md && T != null) {
@@ -459,7 +464,6 @@ export class CrackdownSim {
       // 플레이어 시선이 자기에게 없을 때만(플레이어 쪽 '상사 idle'과 대칭)
       if (canSee(this.map, this.eye, this.facing, this.cone, { x: m.x, y: m.y })) continue;
       if (mt && (mt.state !== 'work' || this.dayTime < mt.cooldownUntil || canSee(this.map, this.eye, this.facing, this.cone, { x: mt.x, y: mt.y }))) { this.revert(p); continue; }
-      if (gapOn && this.t - this.lastTell < gap - 1e-9) fu!.tellStartGapViolations++;
       if (fu && this.finale) fu.finaleActs++;
       this.lastTell = this.t;
       // 막판에 늦게 시작하는 로비 행동도 커피로(정시 직전 로비 = 퇴근 오독 방지)
@@ -476,6 +480,13 @@ export class CrackdownSim {
 
   private startTell(m: CrackMemberRt, p: PlannedAct): void {
     if (m.seen) this.fairness.startedWhileSeen++;
+    // QA(독립 측정): 실제 전조 시작 시각끼리 비교. 막판·러시·분위기 행동이 직전 전조와 gap 미만이면 위반(짝꿍 뒤 팀원 동시 시작 제외)
+    const fu = this.fairness?.fun;
+    if (fu) {
+      const gap = this.content.fin?.gapSec ?? (this.content.insp?.raw.rush?.gapSec ?? 0.8);
+      if ((this.finale || !!p.tag) && !p.buddyOf && this.t - this.lastTellEv < gap - 1e-6) fu.tellStartGapViolations++;
+      this.lastTellEv = this.t;
+    }
     p.status = 'started';
     m.act = p;
     m.state = 'tell';
@@ -515,20 +526,37 @@ export class CrackdownSim {
       s.cut = true; s.cone = false; s.looks = I.looks; fu.inspCutoffs++; ev('cutoff');
       s.path = findPath(this.map, tileOf(s), s.door) ?? []; s.pathI = 0; s.st = 'out'; s.back = true;
     }
+    if ((s.st === 'gone' || s.st === 'done') && s.vis) { this.inspWalk(s, 'trail', dt, null); if (s.trailI >= s.trail.length) { s.vis = false; s.moving = false; } }
+    if (!s.route.length) {
+      // [사양 차이] 로비 → 팀 통로가 12~18칸이라 maxOnFloor(8~10초) 안에 왕복 불가 → 같은 경로의 팀 통로 쪽 k칸만 걸음
+      // (층 위 = 왕복 + 둘러보기 + 여유 0.5초 ≤ maxOnFloor). 들어오고 나가는 칸 = 그 경로 위(로비 쪽 화면 끝 화살표 방향 그대로)
+      const k = Math.max(1, Math.floor((I.maxOnFloor - I.looks * (I.stopTellSec + I.lookSec) - 0.5) * I.speed / 2));
+      // T-409(BUG-091): 플레이어 시작 칸을 피하는 길이 +2칸 안에 있으면 그 길(시작 칸에 서 있는 팀장과 등장 칸이 겹치지 않게)
+      const ps = this.content.playerStart, base = findPath(this.map, this.content.lobby, I.anchor) ?? [];
+      const alt = findPath(this.map, this.content.lobby, I.anchor, (x, y) => x === ps.x && y === ps.y);
+      const full = alt && alt.length <= base.length + 2 ? alt : base;
+      s.door = full[full.length - 1 - k] ?? this.content.lobby;
+      s.path = full.slice(Math.max(0, full.length - k));
+      // T-409(BUG-091): 문 칸 앞 구간(로비 → 문 칸) = 층 밖 접근로. 판정·시각(전조 시작·등장·퇴장)은 그대로 두고 그림만 걸어 들어옴
+      s.route = [this.content.lobby, ...full.slice(0, Math.max(0, full.length - k))];
+    }
+    if (!s.vis && (s.st === 'wait' || s.st === 'tell')) {
+      // 로비 쪽으로 거슬러 첫 '화면 밖' 칸(없으면 로비 = 출입구)에서, 등장 시각(전조 끝)에 문 칸에 닿도록 미리 걷기 시작.
+      // 걷는 동안 콘 없음·판정 없음·층 위 시간 제외. 화면에 보이기 시작하는 때가 전조보다 앞설 수 있음 = 예고가 더 길어질 뿐
+      const i0 = this.offIndex(s.route, s.route.length - 1), n = s.route.length - 1 - i0;
+      if (this.dayTime >= I.startSec + I.tellSec - n / I.speed - 1e-9) {
+        const sp = tileCenter(s.route[i0]!);
+        s.x = sp.x; s.y = sp.y; s.trail = s.route.slice(i0 + 1); s.trailI = 0; s.vis = true;
+        if (s.trail[0]) s.facing = Math.atan2(s.trail[0].y + 0.5 - sp.y, s.trail[0].x + 0.5 - sp.x);
+      }
+    }
     // 팀 통로 중심 쪽을 봄. 이미 중심 가까이(1.5칸 안)면 걸어온 통로 쪽으로 돌아봄
     const toCenter = () => { s.facing = Math.hypot(I.center.y - s.y, I.center.x - s.x) < 1.5 ? s.facing + Math.PI : Math.atan2(I.center.y - s.y, I.center.x - s.x); };
     switch (s.st) {
       case 'wait':
+        if (s.vis) this.inspWalk(s, 'trail', dt, I.startSec + I.tellSec - this.dayTime);
         if (this.dayTime < I.startSec - 1e-9) break;
         s.st = 'tell'; s.left = I.tellSec; s.tellT = this.dayTime; fu.inspCount++;
-        {
-          // [사양 차이] 로비 → 팀 통로가 12~18칸이라 maxOnFloor(8~10초) 안에 왕복 불가 → 같은 경로의 팀 통로 쪽 k칸만 걸음
-          // (층 위 = 왕복 + 둘러보기 + 여유 0.5초 ≤ maxOnFloor). 들어오고 나가는 칸 = 그 경로 위(로비 쪽 화면 끝 화살표 방향 그대로)
-          const k = Math.max(1, Math.floor((I.maxOnFloor - I.looks * (I.stopTellSec + I.lookSec) - 0.5) * I.speed / 2));
-          const full = findPath(this.map, this.content.lobby, I.anchor) ?? [];
-          s.door = full[full.length - 1 - k] ?? this.content.lobby;
-          s.path = full.slice(Math.max(0, full.length - k));
-        }
         ev('tell');
         // 전조 중이던 팀원은 앉고 그 행동은 대기열로(페이크·기세 꺾기로 세지 않음)
         for (const m of this.members) {
@@ -540,10 +568,11 @@ export class CrackdownSim {
         break;
       case 'tell': {
         s.left -= dt;
+        if (s.vis) this.inspWalk(s, 'trail', dt, s.left);
         if (s.left > 1e-9) break;
         fu.inspTellMinSec = Math.min(fu.inspTellMinSec ?? 1e9, this.dayTime - s.tellT);
         const c = tileCenter(s.door);
-        s.x = c.x; s.y = c.y; s.pathI = 0;
+        s.x = c.x; s.y = c.y; s.pathI = 0; s.moving = false;
         s.st = 'in'; s.enterT = this.dayTime; s.cone = true; ev('enter');
         break;
       }
@@ -557,15 +586,17 @@ export class CrackdownSim {
       case 'in': case 'out': {
         // 부장·임원: 나가는 길 중간에서 한 번 더 멈춰 둘러보기 [추측: 사양에 두 번째 위치 없음]
         if (s.st === 'out' && s.looks < I.looks && s.pathI >= s.path.length >> 1) { s.looks++; s.st = 'lookTell'; s.left = I.stopTellSec; ev('lookTell'); break; }
-        let budget = I.speed * dt;
-        while (budget > 1e-12 && s.pathI < s.path.length) {
-          const c = tileCenter(s.path[s.pathI]!), dx = c.x - s.x, dy = c.y - s.y, d = Math.hypot(dx, dy);
-          if (d > 1e-9) s.facing = Math.atan2(dy, dx);
-          if (d <= budget) { s.x = c.x; s.y = c.y; budget -= d; s.pathI++; } else { s.x += dx / d * budget; s.y += dy / d * budget; budget = 0; }
-        }
+        this.inspWalk(s, 'path', dt, null);
         if (s.pathI < s.path.length) break;
+        s.moving = false;
         if (s.st === 'in') { s.looks++; s.st = 'lookTell'; s.left = I.stopTellSec; ev('lookTell'); break; }
         s.st = 'gone'; s.cone = false; s.exitT = this.dayTime; s.rushAt = this.dayTime + (R.rush?.delaySec ?? 0.3); ev('exit');
+        {
+          // T-409(BUG-091): 문 칸에서 로비 쪽으로 첫 '화면 밖' 칸(없으면 로비 = 출입구)까지 걸어 나간 뒤 사라짐(그리기 전용, 판정·러시 시각 불변)
+          const r = s.route, j = this.offIndex(r, r.length - 1);
+          s.trail = r.slice(j, r.length - 1).reverse(); s.trailI = 0;
+          if (s.trail.length === 0) s.vis = false;
+        }
         break;
       }
       case 'gone': {
@@ -599,6 +630,44 @@ export class CrackdownSim {
     if (P.coneOffAfterTalk !== false) s.cone = false;
     this.player.setHeldDir(null);
     this.events.push({ t: this.t, type: 'inspTalk', stage: 'start', lineKey: I.talkKey });
+  }
+
+  /**
+   * T-409 본부장 걷기(층 위 path / 층 밖 trail). 층 밖 접근로에서 다음 칸에 플레이어가 서 있으면 +2칸 안에서 돌아감(없으면 그대로 지나감). 층 위 경로는 그대로(판정 시각 불변).
+   * due(초) = 접근로에서 이 시간 안에 문 칸에 닿아야 함 → 남은 칸이 많으면 그만큼만 빨라짐(보통은 기본 속도 그대로)
+   */
+  private inspWalk(s: CrackInspRt, which: 'path' | 'trail', dt: number, due: number | null): void {
+    const left = which === 'path' ? s.path.length - s.pathI : s.trail.length - s.trailI;
+    let budget = Math.max(this.content.insp!.speed, due !== null && left > 0 ? left / Math.max(dt, due) : 0) * dt;
+    s.moving = false;
+    for (let guard = 0; budget > 1e-12 && guard < 64; guard++) {
+      const path = which === 'path' ? s.path : s.trail, i = which === 'path' ? s.pathI : s.trailI;
+      if (i >= path.length) break;
+      const nt = path[i]!, here = tileOf(s), pt = this.player.tile;
+      if (which === 'trail' && (here.x !== nt.x || here.y !== nt.y) && pt.x === nt.x && pt.y === nt.y) {
+        const goal = path[path.length - 1]!;
+        const alt = goal.x === pt.x && goal.y === pt.y ? null : findPath(this.map, here, goal, (x, y) => x === pt.x && y === pt.y);
+        if (alt && alt.length > 0 && alt.length <= path.length - i + 2) {
+          s.trail = alt; s.trailI = 0;
+          continue;
+        }
+      }
+      const c = tileCenter(nt), dx = c.x - s.x, dy = c.y - s.y, d = Math.hypot(dx, dy);
+      if (d > 1e-9) s.facing = Math.atan2(dy, dx);
+      s.moving = true;
+      if (d <= budget) { s.x = c.x; s.y = c.y; budget -= d; if (which === 'path') s.pathI++; else s.trailI++; } else { s.x += dx / d * budget; s.y += dy / d * budget; budget = 0; }
+    }
+  }
+
+  /** route[from]에서 로비 쪽(앞 순번)으로 거슬러 본부장 그림이 화면에 안 걸리는 첫 칸 순번. 없으면 0(로비 = 출입구) */
+  private offIndex(route: readonly Tile[], from: number): number {
+    const cam = this.camera;
+    for (let i = Math.min(from, route.length - 1); i > 0; i--) {
+      const c = tileCenter(route[i]!);
+      // 발(+0.5)·머리(−2, 스프라이트 키) 모두 화면 밖
+      if (!cam.isOnScreen(c.y + 0.5, c.x) && !cam.isOnScreen(c.y - 2, c.x) && !cam.isOnScreen(c.y - 0.75, c.x)) return i;
+    }
+    return 0;
   }
 
   private setPath(m: CrackMemberRt, goal: Tile): boolean {
