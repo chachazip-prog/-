@@ -32,8 +32,9 @@ import { UiButton } from '../ui/button';
 import { Deck } from '../ui/dpad';
 import { addPixelText, fitPanel, placeText, setPixelText, setWrap, type UIText } from '../ui/pixelText';
 import type { CinePlayer, CineHost } from './cinePlayer';
-import { cineOn, goalMarks, goalsToday, logGoals, startCine } from './cineFlow';
+import { cineOn, goalMarks, goalsToday, logGoals, startCine, resultStage } from './cineFlow';
 import { drawGoalRow, GOAL_ROW, goalRowInPanel } from './goalRow';
+import { STAGE_ROW, stageRowInPanel } from '../ui/stageBar';
 import { goalBoardOf, type GoalResult } from '../content/goals';
 import { SceneKey } from './keys';
 import type { PrepSceneData } from './PrepScene';
@@ -524,11 +525,13 @@ export class CrackdownScene extends Phaser.Scene {
     const g = (goalBoardOf(getDataTables())?.resultRow ?? false) !== false ? goalsToday(this.content) : null;
     const gm = g && g.lines.length ? goalMarks(g, this.goalRes()) : null;
     if (g) logGoals('result', g, this.goalRes());
+    const stage = resultStage(this.day, r.stars);
     const lines = [
       // GameScene과 같은 fresh 경로: 리본 자리 한 줄 + '새 칭호!' 줄(이름은 리본에)
       titleName ? ' ' : '', titleName ? str.t('result.new_title') : '',
       str.has(r.titleKey) ? str.t(r.titleKey) : '',
       gm ? GOAL_ROW : '',
+      stage ? STAGE_ROW : '',
       str.t('result.stars', { n: r.stars }),
       str.has(sk) ? str.t(sk, { n: r.score }) : '',
       str.has(wl) && !gm ? `${str.t(wl)} ${Math.round(r.work * 100)}%` : '',
@@ -536,9 +539,11 @@ export class CrackdownScene extends Phaser.Scene {
       res.promotedTo ? str.t('result.promotion_ready') : res.promoWaitStars ? str.t('result.promotion_short', { n: res.promoWaitStars }) : '',
     ].filter((x) => x !== '');
     const { bg: panelBg, bottom } = this.panel(lines.join('\n'), LOGICAL_HEIGHT * 0.3);
+    const body = this.ovObjects[this.ovObjects.length - 1] as UIText;
+    if (stage) this.ovObjects.push(...stageRowInPanel(this, body, lines, stage.model, stage.done, OV + 1));
     if (g && gm) {
       // T-343 목표 줄(팀 업무·함께 마감)
-      this.ovObjects.push(...goalRowInPanel(this, this.ovObjects[this.ovObjects.length - 1] as UIText, lines, g, OV + 1, { done: gm.done, mark: gm.mark ? str.t(`goal.mark.${gm.mark}`) : null, caught: gm.mark === 'caught' }));
+      this.ovObjects.push(...goalRowInPanel(this, body, lines, g, OV + 1, { done: gm.done, mark: gm.mark ? str.t(`goal.mark.${gm.mark}`) : null, caught: gm.mark === 'caught' }));
     }
     if (titleName) this.titleRibbon(titleName, panelBg);
     const sal = addPixelText(this, 0, 0, str.t('result.salary', { n: this.salary }), { role: 'body', color: color('outline') }).setScrollFactor(0).setDepth(OV + 1);

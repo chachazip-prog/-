@@ -50,9 +50,8 @@ import { buildResultShare } from '../meta/resultShare';
 import type { SocialFx } from '../social/fx';
 import { tk } from '../ui/v4ui';
 import type { CinePlayer, CineHost } from './cinePlayer';
-import { cineOn, goalMarks, goalsToday, logGoals, startCine } from './cineFlow';
+import { cineOn, goalMarks, goalsToday, logGoals, resultStage, startCine } from './cineFlow';
 import { drawGoalRow, GOAL_ROW, goalRowInPanel } from './goalRow';
-import { progressUiOf, stageBarModel, type StageBarModel } from '../meta/stageBar';
 import { STAGE_ROW, stageRowInPanel } from '../ui/stageBar';
 import { goalBoardOf, type DayGoals } from '../content/goals';
 import { scenarioDisplay } from './scenarioUi';
@@ -1952,14 +1951,26 @@ export class GameScene extends Phaser.Scene {
   /** 야식 광고·아이템 고르기 창(모달) */
   private modal: { hit: (x: number, y: number) => boolean; destroy: () => void } | null = null;
 
-  /** T-367 결과 화면에 남기는 진행 막대(n/64). 통과 = 오늘 칸까지, 실패 = 칸 그대로. 진행 표시 꺼짐·엔드리스 = null */
-  private resultStage(stars: number): { model: StageBarModel; done: number } | null {
-    const V = v4();
-    const pu = V.flags.stages ? progressUiOf(getDataTables()) : null;
-    if (!pu) return null;
-    const model = stageBarModel(V.stages, this.day);
-    if (model.endless) return null;
-    return { model, done: stars >= 1 || !pu.result.onlyIfUnlockNext ? model.day : model.day - 1 };
+  /**
+   * BUG-076(D-241) 결과 글자 세로 맞춤. maxH 안에 들어갈 때까지 ① 줄 간격 3 → 1(panel이 적용) ② 승진 안내를 머리 문장 하나로
+   * ③ 그래도 넘으면 부가 줄을 덜 중요한 것부터 뺌. 진행바·목표 줄·제목·별·승진 머리 문장은 남김. 목표 줄은 이미 한 줄
+   * full의 빈 문자열은 없는 줄. 반환 = 남은 줄
+   */
+  private fitResultLines(full: readonly string[], maxH: number, optional: readonly string[], promo: { from: number; n: number; short: string } | null): string[] {
+    const probe = addPixelText(this, 0, 0, '가', { role: 'label', align: 'center', lineSpacing: 1 });
+    setWrap(probe, LOGICAL_WIDTH - 36);
+    const out = [...full];
+    const kept = () => out.filter((l) => l !== '');
+    const fits = () => { setPixelText(probe, kept().join('\n')); return textBox(probe).h <= maxH; };
+    // 승진 안내: 다시 하기 통과 문장·외형·능력을 접고 머리 문장 하나만
+    if (promo && !fits()) out.splice(promo.from, promo.n, promo.short, ...Array<string>(promo.n - 1).fill(''));
+    for (const line of optional) {
+      if (fits()) break;
+      const i = line === '' ? -1 : out.indexOf(line);
+      if (i >= 0) out[i] = '';
+    }
+    probe.destroy();
+    return kept();
   }
 
   /**
@@ -1982,6 +1993,8 @@ export class GameScene extends Phaser.Scene {
       const reaction = r.outcome !== 'caught' && r.reactionKey ? str.t(r.reactionKey, { name: str.t('ui.player_default_name') }, Math.floor(r.timeSec)) : '';
       const skipped = r.continued ? lbKey('result.leaderboard_skipped_continue') : null;
       const extra: string[] = [];
+      // BUG-076: extra 안 승진 안내 묶음(머리 문장 + 외형·능력). 화면이 모자라면 머리 문장 하나로 접음
+      let promo: { at: number; n: number; short: string } | null = null;
       if (V.flags.leaderboard) {
         const best = res.progress.bestRankedSlack[String(this.day)] ?? 0;
         extra.push(res.careerDelta > 0
@@ -1990,9 +2003,11 @@ export class GameScene extends Phaser.Scene {
       }
       if (res.promotedTo) {
         const prev = V.stages.ranks.find((x) => x.order < res.promotedTo!.order && x.to !== null && x.to + 1 === res.promotedTo!.from);
+        const at = extra.length;
         const head = res.promotedOnReplay ? `${str.t('result.promotion_passed_replay')}
 ` : '';
-        extra.push(head + (V.flags.company ? str.t('promo.title_company', { company: companyNameNow(), rank: str.t(res.promotedTo.nameKey) }) : str.t(prev ? `rank.${prev.id}.promotion` : 'result.promotion_ready')));
+        const headline = V.flags.company ? str.t('promo.title_company', { company: companyNameNow(), rank: str.t(res.promotedTo.nameKey) }) : str.t(prev ? `rank.${prev.id}.promotion` : 'result.promotion_ready');
+        extra.push(head + headline);
         // T-225: 새 직급 외형·능력 안내(ranks look.promoKey·perk). [임시] 문구 키가 없으면 대체 문구
         const gw = growthOf(getDataTables(), res.promotedTo.id);
         if (gw?.look?.promoKey) extra.push(str.has(gw.look.promoKey) ? str.t(gw.look.promoKey) : '새 옷 지급!');
@@ -2001,32 +2016,43 @@ export class GameScene extends Phaser.Scene {
           extra.push(str.has('perk.new') ? str.t('perk.new', { name: nm }) : `새 능력: ${nm}`);
           if (str.has(pk.descKey)) extra.push(str.t(pk.descKey));
         }
+        promo = { at, n: extra.length - at, short: headline };
       } else if (res.promoWaitStars !== undefined && res.promoWaitStars > 0) extra.push(str.t('result.promotion_short', { n: res.promoWaitStars }));
       if (r.cloakUnused) extra.push(str.t('item.cloak.unused_return'));
       const titleName = this.todayTitleName();
       const gm = this.resultGoals();
-      const st = this.resultStage(r.stars);
-      const lines = [
+      const st = resultStage(this.day, r.stars);
+      const highlight = this.highlightLine(), sneak = this.sneakBonusLine(), hint = this.handSettingLine();
+      const eye = r.eyeContact ? str.t('boss.ceo.eye_contact') : '';
+      const challenge = challengeLine(str, this.ghostRun, r), skippedLine = skipped ? str.t(skipped) : '';
+      const subtitle = V.flags.company ? str.t('result.subtitle_company', { company: companyNameNow(), n: this.day }) : '';
+      const full = [
         titleName ? ' ' : '', titleName ? str.t('result.new_title') : '',
-        V.flags.company ? str.t('result.subtitle_company', { company: companyNameNow(), n: this.day }) : '',
+        subtitle,
         str.t(r.titleKey),
         gm ? GOAL_ROW : '',
         st ? STAGE_ROW : '',
-        this.highlightLine(),
-        this.sneakBonusLine(),
+        highlight,
+        sneak,
         str.t('result.stars', { n: r.stars }),
         reaction,
-        r.eyeContact ? str.t('boss.ceo.eye_contact') : '',
+        eye,
         gm ? '' : str.t('result.missions', { n: r.missionsDone, total: r.missionsTotal }),
         gm ? str.t('result.peak_suspicion', { n: Math.round(r.peakSuspicion * 100) }) : `${str.t('hud.work')} ${Math.round(r.work * 100)}% / ${Math.round(r.quota * 100)}% · ${str.t('result.peak_suspicion', { n: Math.round(r.peakSuspicion * 100) })}`,
         str.t('result.slack_points', { n: r.slackPoints }),
-        challengeLine(str, this.ghostRun, r),
-        skipped ? str.t(skipped) : '',
+        challenge,
+        skippedLine,
         ...extra,
-        this.handSettingLine(),
-      ].filter((l) => l !== '');
+        hint,
+      ];
       // BUG-069: 칭호 띠(패널 위 끝에 걸침)가 화면 위로 잘리지 않게, 아래 월급·광고·버튼 2줄(RESULT_BELOW_PX, 두 줄 버튼 포함)도 화면 안에
-      const bottom = this.panel(lines.join('\n'), LOGICAL_HEIGHT * 0.32, 96, { minTop: titleName ? this.ribbonOverhang() + 1 : 2, below: RESULT_BELOW_PX });
+      // BUG-076(D-241): 버튼 영역(+ 하단 세이프 에어리어로 올린 높이)을 먼저 확보하고 글자를 남은 높이에 맞춤
+      const minTop = titleName ? this.ribbonOverhang() + 1 : 2;
+      const below = RESULT_BELOW_PX + deckLiftPx();
+      // 덜 중요한 순(넘칠 때 앞에서부터 뺌): 조작 설정 안내, 하이라이트, 몰래 보너스, 반응 대사, 도전 비교, 눈맞춤, 회사 부제
+      const optional = [hint, highlight, sneak, reaction, challenge, eye, subtitle];
+      const lines = this.fitResultLines(full, LOGICAL_HEIGHT - 2 - below - minTop - 8, optional, promo ? { from: full.length - 1 - extra.length + promo.at, n: promo.n, short: promo.short } : null);
+      const bottom = this.panel(lines.join('\n'), LOGICAL_HEIGHT * 0.32, 96, { minTop, below });
       const body = this.ovObjects[this.ovObjects.length - 1] as UIText;
       if (gm) this.placeGoalRow(lines, gm);
       if (st) this.ovObjects.push(...stageRowInPanel(this, body, lines, st.model, st.done, OV + 1));

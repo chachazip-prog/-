@@ -13,7 +13,7 @@ import { getDataTables } from '../data/loader';
 import { getPlatform } from '../platform';
 import { cineSettingNow, loadSeen, markSeen, swapLastIntroDay } from '../state/cine';
 import { CinePlayer, type BoardProgress, type BoardView, type CineHost } from './cinePlayer';
-import { progressUiOf, stageBarModel } from '../meta/stageBar';
+import { progressUiOf, stageBarModel, type StageBarModel } from '../meta/stageBar';
 import { loadProgress } from '../state/progress';
 import { v4 } from '../state/v4';
 
@@ -114,4 +114,14 @@ async function boardProgress(slot: CineSlot, day: number, outro: OutroFacts | un
   if (!pass) return { ...base, advance: false, already: false, text: str.t('stage.advance_hold') };
   const already = prev >= 1;
   return { ...base, advance: pu.result.advanceAnim && !already, already: already || !pu.result.advanceAnim, text: already ? chip : str.t('stage.advance', { n: m.day, total: m.total }) };
+}
+
+/** T-367 결과 화면에 남기는 진행 막대(n/64). 통과 = 오늘 칸까지, 실패 = 칸 그대로. 진행 표시 꺼짐·엔드리스 = null */
+export function resultStage(day: number, stars: number): { model: StageBarModel; done: number } | null {
+  const V = v4();
+  const pu = V.flags.stages ? progressUiOf(getDataTables()) : null;
+  if (!pu) return null;
+  const model = stageBarModel(V.stages, day);
+  if (model.endless) return null;
+  return { model, done: stars >= 1 || !pu.result.onlyIfUnlockNext ? model.day : model.day - 1 };
 }
