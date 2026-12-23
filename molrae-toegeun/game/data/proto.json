@@ -29,7 +29,7 @@
       "speedTilesPerSec": 1.8,
       "arriveHoldSec": 1.2,
       "_arriveNote": "내 자리 옆 칸에 도착하면 그 순간 판정: 내가 자리 칸에 있으면 세이프, 없으면 의심 + emptySeatSuspicion. 그 뒤 arriveHoldSec 서 있다가 자리로 돌아감(걷는 동안 콘 꺼짐, 길막 없음)",
-      "emptySeatSuspicion": 0.35,
+      "emptySeatSuspicion": 0.45,
       "_suspicionNote": "두 번 들키면 위험, 세 번이면 적발(기존 v1 원칙 2~3번과 같은 크기)",
       "cooldownSec": 3.0,
       "_cooldownNote": "팀장이 자리에 다시 앉은 뒤 이 시간 동안 다음 자리 확인 없음",
