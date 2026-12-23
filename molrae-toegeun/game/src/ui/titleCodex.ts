@@ -16,7 +16,7 @@ const CARD_W = 80, CARD_H = 24, GAP_Y = 1, COLS = 2;
  * T-204 도감 '칭호' 칸(간단판): 데이터 fun.titles 20종을 2열 카드로. 받은 것 = ui/title_card + 이름, 못 받은 것 = _locked + ???(codex.locked).
  * 카드를 톡하면 아래 줄에 설명(받은 것만). 아트가 없으면 사각형. 반환: { hit, destroy } (openPicker와 같은 모달 규약)
  */
-export function openTitleCodex(scene: Phaser.Scene, def: TitlesDef, owned: readonly string[], str: Str, opts: { depth?: number; onClose?: () => void } = {}): { hit: (x: number, y: number) => boolean; destroy: () => void } {
+export function openTitleCodex(scene: Phaser.Scene, def: TitlesDef, owned: readonly string[], str: Str, opts: { depth?: number; onClose?: () => void; titleKey?: string } = {}): { hit: (x: number, y: number) => boolean; destroy: () => void } {
   const depth = opts.depth ?? 30000;
   // T-335: 22종(11줄)부터 이미 320을 넘었다(22+11×25+48=345). 화면에 들어가는 줄 수로 쪽을 나누고 ◀ n/m ▶ 톡으로 넘긴다(키보드 없음)
   const head = 22, descH = 26, pagerH = 22, closeH = 24;
@@ -31,7 +31,7 @@ export function openTitleCodex(scene: Phaser.Scene, def: TitlesDef, owned: reado
   const objs: Phaser.GameObjects.GameObject[] = modalPanel(scene, top, height, depth);
   const has = (f: string) => scene.textures.exists(ATLAS_KEY) && scene.textures.get(ATLAS_KEY).has(f);
   const have = def.list.filter((t) => owned.includes(t.id)).length;
-  const title = addPixelText(scene, 0, 0, `${str.has('codex.titles') ? str.t('codex.titles') : '칭호'} ${have}/${def.list.length}`, { role: 'body', color: color('outline') }).setDepth(depth + 2).setScrollFactor(0);
+  const title = addPixelText(scene, 0, 0, `${str.t(opts.titleKey ?? 'codex.titles')} ${have}/${def.list.length}`, { role: 'body', color: color('outline') }).setDepth(depth + 2).setScrollFactor(0);
   placeText(title, LOGICAL_WIDTH / 2, top + 11, 0.5, 0.5);
   objs.push(title);
   const x0 = Math.round((LOGICAL_WIDTH - COLS * CARD_W - 4) / 2);
@@ -56,7 +56,7 @@ export function openTitleCodex(scene: Phaser.Scene, def: TitlesDef, owned: reado
       const frame = got ? 'ui/title_card' : 'ui/title_card_locked';
       if (has(frame)) cardObjs.push(scene.add.image(x, y, ATLAS_KEY, frame).setOrigin(0, 0).setDepth(depth + 2).setScrollFactor(0));
       else cardObjs.push(scene.add.rectangle(x, y, CARD_W, CARD_H, got ? 0xffffff : color('light'), 1).setOrigin(0, 0).setStrokeStyle(1, color('mid')).setDepth(depth + 2).setScrollFactor(0));
-      const name = got && str.has(t.nameKey) ? str.t(t.nameKey) : (str.has('codex.locked') ? str.t('codex.locked') : '???');
+      const name = got && str.has(t.nameKey) ? str.t(t.nameKey, t.nv) : (str.has('codex.locked') ? str.t('codex.locked') : '???');
       const tx = addPixelText(scene, 0, 0, name, { role: 'label', color: got ? color('outline') : color('mid') }).setDepth(depth + 3).setScrollFactor(0);
       placeText(tx, x + (has(frame) ? 48 : CARD_W / 2), y + 13, 0.5, 0.5);
       cardObjs.push(tx);

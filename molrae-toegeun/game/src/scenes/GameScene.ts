@@ -6,6 +6,7 @@ import { DangerStageTracker, stageThresholdsFromCues, type DangerStage } from '.
 import { HUD_TOP_PX, LOGICAL_HEIGHT, LOGICAL_WIDTH, cameraViewNow, deckBottomPx, deckLiftPx, topLinePx, topSafePx } from '../config/display';
 import { HEAD_COMMENT_WRAP_PX, placeHeadComment } from '../ui/headCaption';
 import { CraftFx, craftNoticeLine } from './craftFx';
+import { FunXFx, stampFx, stampToday } from './funXFx';
 import { takeCraftAttempt } from '../state/craftAttempts';
 import { getStrings, lastAuthoredDay, loadDayContent, loadRaceContent } from '../content';
 import { DaySim, conePolygon, isGateOnly, withSnitchRoute, zoneAt, type DayEvent, type PatrolNpc, type SimEvent, type Threat } from '../core';
@@ -269,6 +270,8 @@ export class GameScene extends Phaser.Scene {
   private get practice(): boolean { return this.ghostRun?.practice === true || this.raceRun !== null; }
   /** T-376 주섬주섬 표시(켜진 판만) */
   private craftFx: CraftFx | null = null;
+  private fxx: FunXFx | null = null;
+  private me: [string, number] = ['', 0];
   /** T-271 이 판에 고정된 오늘의 변형(없으면 null) */
   private dailyVariant: DailyVariant | null = null;
 
@@ -455,6 +458,7 @@ export class GameScene extends Phaser.Scene {
     this.v4x = new GameV4(this, this.sim, this.day, this.v4data);
     this.hud = new Hud(this, this.sim, str, this.deck.layout, this.v4x.hudOptions());
     this.craftFx?.destroy();
+    this.fxx = this.sim.jr || this.sim.fri ? new FunXFx(this, this.sim, { practice: this.practice, wx: (x) => this.offsetX + x * TILE, sprite: (n) => this.views.get(n)?.sprite, say: (n, t, sec) => this.npcSay(n, t, sec), me: (t, sec) => { this.me = [t, sec]; }, hint: (k) => this.hud.hint(k) }) : null;
     this.craftFx = this.sim.craft ? new CraftFx(this, this.sim, this.deck.layout, () => this.offsetX, (t, sec) => this.showToast(t, sec), () => this.hud.bottomPanelsTop()) : null;
     this.bannerBg = this.add.rectangle(0, 0, 1, 1, 0xffffff, 0.94).setScrollFactor(0).setDepth(11000).setStrokeStyle(1, color('dark'));
     this.banner = addPixelText(this, 0, 0, '', { role: 'body', color: color('outline'), align: 'center', lineSpacing: 3 }).setScrollFactor(0).setDepth(11001);
@@ -759,6 +763,7 @@ export class GameScene extends Phaser.Scene {
     for (const e of this.sim.drainFloorEvents()) this.onFloorEvent(e);
     this.socialFx?.update(dt);
     this.craftFx?.update(dt);
+    this.fxx?.update(dt);
     if (this.result) this.resultAge += dt;
     this.overlayAge += dt;
     if (this.overlay === 'cutin') { this.cutinLeft -= dt; if (this.cutinLeft <= 0) void this.afterCutin(); }
@@ -822,6 +827,7 @@ export class GameScene extends Phaser.Scene {
     this.tensionFx?.onDayEvent(e);
     this.ltFx?.onDayEvent(e);
     if (this.craftFx && e.type.startsWith('craft')) this.craftFx.onEvent(e);
+    this.fxx?.onEvent(e);
     if (this.qaBot && (e.type === 'shrug' || e.type === 'safe' || e.type === 'sneak' || e.type === 'result' || e.type === 'combo' || e.type === 'backPass' || e.type === 'excuse')) console.info(`[qa] ${e.type} ${e.type === 'result' ? e.result.outcome : ''}`);
     switch (e.type) {
       case 'hint':
@@ -1154,6 +1160,8 @@ export class GameScene extends Phaser.Scene {
       this.coExpr.update(dt);
       this.syncHelperFace();
     }
+    // T-418 혼잣말(관찰 일지·불금 마주침): 기존 플레이어 줄을 잠깐 씀
+    if ((this.me[1] -= dt) > 0) label = this.me[0];
     setPixelText(this.playerLabel, label).setVisible(label !== '' && !hidden);
     placeText(this.playerLabel, pw.x, Math.round(pw.y) + FOOT_PX - 22 - this.pLift, 0.5, 1);
     fitPanel(this.playerLabelBg, this.playerLabel, 2, 1);
@@ -2097,8 +2105,11 @@ export class GameScene extends Phaser.Scene {
     this.overlayAge = 0;
     this.result = this.result ?? addPixelText(this, -100, -100, '', { role: 'label' }).setVisible(false);
     this.resultAge = 0;
+    // T-418 P4: 결과 저장 전 진행으로 판정(기록 제외 판은 null)
+    const stampP = stampToday(this.day, 'sneak', this.sim.content, r.stats, { ...r, eyeContact: !!r.eyeContact, day: this.day }, { trial: this.ghostRun?.practice, race: !!this.raceRun, practice: this.practice, continued: r.continued });
     void this.v4x.commitResult(r).then(async (res) => {
       if (!this.scene.isActive()) return;
+      const stamp = await stampP;
       this.overlay = 'result';
       this.overlayAge = 0;
       const reaction = r.outcome !== 'caught' && r.reactionKey ? str.t(r.reactionKey, { name: str.t('ui.player_default_name') }, Math.floor(r.timeSec)) : '';
@@ -2136,6 +2147,7 @@ export class GameScene extends Phaser.Scene {
       const highlight = this.highlightLine(), sneak = this.sneakBonusLine(), hint = this.handSettingLine(), craftSc = this.craftScoreLine();
       const eye = r.eyeContact ? str.t('boss.ceo.eye_contact') : '';
       const challenge = challengeLine(str, this.ghostRun, r), skippedLine = skipped ? str.t(skipped) : '';
+      const chal = stamp ? str.t('chal.done', { text: str.t(stamp) }) : '';
       const subtitle = V.flags.company ? str.t('result.subtitle_company', { company: companyNameNow(), n: this.day }) : '';
       const full = [
         titleName ? ' ' : '', titleName ? str.t('result.new_title') : '',
@@ -2153,6 +2165,7 @@ export class GameScene extends Phaser.Scene {
         gm ? str.t('result.peak_suspicion', { n: Math.round(r.peakSuspicion * 100) }) : `${str.t('hud.work')} ${Math.round(r.work * 100)}% / ${Math.round(r.quota * 100)}% · ${str.t('result.peak_suspicion', { n: Math.round(r.peakSuspicion * 100) })}`,
         str.t('result.slack_points', { n: r.slackPoints }),
         challenge,
+        chal,
         skippedLine,
         ...extra,
         hint,
@@ -2162,13 +2175,14 @@ export class GameScene extends Phaser.Scene {
       const minTop = titleName ? this.ribbonOverhang() + 1 : 2;
       const below = RESULT_BELOW_PX + deckLiftPx();
       // 덜 중요한 순(넘칠 때 앞에서부터 뺌): 조작 설정 안내, 하이라이트, 몰래 보너스, 반응 대사, 도전 비교, 눈맞춤, 회사 부제
-      const optional = [hint, highlight, craftSc, sneak, reaction, challenge, eye, subtitle];
+      const optional = [hint, highlight, craftSc, sneak, reaction, challenge, eye, subtitle, chal];
       const lines = this.fitResultLines(full, LOGICAL_HEIGHT - 2 - below - minTop - 8, optional, promo ? { from: full.length - 1 - extra.length + promo.at, n: promo.n, short: promo.short } : null);
       const bottom = this.panel(lines.join('\n'), LOGICAL_HEIGHT * 0.32, 96, { minTop, below });
       const body = this.ovObjects[this.ovObjects.length - 1] as UIText;
       if (gm) this.placeGoalRow(lines, gm);
       if (st) this.ovObjects.push(...stageRowInPanel(this, body, lines, st.model, st.done, OV + 1));
       this.placeTitleRibbon(titleName);
+      if (stamp && this.lastPanel) stampFx(this, this.lastPanel, OV + 4, (o) => this.ovObjects.push(o));
       const sal = addPixelText(this, 0, 0, str.t('result.salary', { n: this.salaryNow() }), { role: 'body', color: color('outline') }).setScrollFactor(0).setDepth(OV + 1);
       placeText(sal, LOGICAL_WIDTH / 2, bottom + 10, 0.5, 0.5);
       this.ovObjects.push(sal);

@@ -47,6 +47,25 @@ function placeOf(c: O, day: number): O {
   return { ...base, ...hit, cls: { ...obj(base['cls']), ...obj(hit['cls']) } };
 }
 
+function placeRules(c: O, day: number, B?: unknown): CraftDayDef['place'] {
+  const p = placeOf(c, day), cls = obj((B ? obj(c['place']) : p)['cls']);
+  const rng2 = (v: unknown, d: [number, number]): [number, number] => { const a = arr(v); return [num(a[0], d[0]), num(a[1], d[1])]; };
+  return {
+    clsA: rng2(cls['A'], [0, 1]), clsB: rng2(B ?? cls['B'], [2, 4]),
+    minFromSeat: num(p['minFromSeat'], 3), minGap: num(p['minGap'], 3), pairGap: num(p['pairGap'], 4), deskGap: num(p['deskGap'], 2),
+    tries: Math.max(1, num(p['tries'], 64)), noCone: strs(p['noCone']), noTiles: strs(p['noTiles']), fallback: typeof p['fallback'] === 'string' ? p['fallback'] : 'other_cls',
+  };
+}
+
+/**
+ * T-418 P1 관찰 일지 배치용 정의: craft.place(placeByDay 병합)의 금지 규칙 그대로, 등급은 B(journal.place.detour) 1칸 고정(cls 덮어쓰기 무시),
+ * 없으면 A. 주섬주섬이 꺼진 날도 씀. 시드 'craft:day-{day}-journal'(별도 스트림)
+ */
+export function journalDef(tables: Tables, day: number, detour: unknown): CraftDayDef {
+  const c = obj(tables['craft']), p = placeRules(c, day, detour);
+  return { day, mode: 'seed', kit: ['jr'], slots: ['B'], bag: 1, cycle: 1, seedFormat: '', tutPathIdx: [], recipes: [], place: { ...p, fallback: 'other_cls' }, fullToastGapSec: 0, endWarnSec: 0, blocked: [], blockedFx: {}, noticeDay: 0 };
+}
+
 /** 그날 정의. 꺼진 날이면 null */
 export function craftDayOf(tables: Tables, ctx: CraftDayCtx, force?: boolean | null): CraftDayDef | null {
   if (!craftOn(tables, force === undefined ? forced : force)) return null;
@@ -82,9 +101,6 @@ export function craftDayOf(tables: Tables, ctx: CraftDayCtx, force?: boolean | n
       fx: { t, v: num(fx['v'], 0), alt: num(fx['alt'], 0), sec: num(fx['sec'], 0), ex: strs(fx['ex']), perReq: num(fx['perReq'], 0), cap: num(fx['cap'], Infinity), once: fx['once'] === true },
     }];
   });
-  const p = placeOf(c, ctx.day);
-  const cls = obj(p['cls']);
-  const rng2 = (v: unknown, d: [number, number]): [number, number] => { const a = arr(v); return [num(a[0], d[0]), num(a[1], d[1])]; };
   const use = obj(c['use']);
   const bfx = obj(use['blockedFx']);
   const blockedFx: Partial<Record<CraftFxType, string[]>> = {};
@@ -95,11 +111,7 @@ export function craftDayOf(tables: Tables, ctx: CraftDayCtx, force?: boolean | n
     seedFormat: typeof c['seed'] === 'string' ? c['seed'] : 'day-{day}-craft#a{k}',
     tutPathIdx: arr(tut['pathIdx']).map((x) => num(x, 3)),
     recipes,
-    place: {
-      clsA: rng2(cls['A'], [0, 1]), clsB: rng2(cls['B'], [2, 4]),
-      minFromSeat: num(p['minFromSeat'], 3), minGap: num(p['minGap'], 3), pairGap: num(p['pairGap'], 4), deskGap: num(p['deskGap'], 2),
-      tries: Math.max(1, num(p['tries'], 64)), noCone: strs(p['noCone']), noTiles: strs(p['noTiles']), fallback: typeof p['fallback'] === 'string' ? p['fallback'] : 'other_cls',
-    },
+    place: placeRules(c, ctx.day),
     fullToastGapSec: num(obj(c['pick'])['fullToastGapSec'], 4),
     endWarnSec: num(use['endWarnSec'], 2),
     blocked: strs(use['blocked']), blockedFx,
