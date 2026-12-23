@@ -32224,6 +32224,42 @@
     "y": 1338
    }
   },
+  "ui/jacket_icon": {
+   "anchor": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "frame": {
+    "h": 8,
+    "w": 8,
+    "x": 59,
+    "y": 1997
+   }
+  },
+  "ui/jacket_on_chair_0": {
+   "anchor": {
+    "x": 0.5,
+    "y": 1
+   },
+   "frame": {
+    "h": 16,
+    "w": 16,
+    "x": 68,
+    "y": 1997
+   }
+  },
+  "ui/jacket_on_chair_1": {
+   "anchor": {
+    "x": 0.5,
+    "y": 1
+   },
+   "frame": {
+    "h": 16,
+    "w": 16,
+    "x": 85,
+    "y": 1997
+   }
+  },
   "ui/journal_mark": {
    "anchor": {
     "x": 0.5,
@@ -32244,6 +32280,18 @@
     "y": 1338
    }
   },
+  "ui/monitor_sheet": {
+   "anchor": {
+    "x": 0,
+    "y": 0
+   },
+   "frame": {
+    "h": 4,
+    "w": 8,
+    "x": 102,
+    "y": 1997
+   }
+  },
   "ui/safe_check": {
    "frame": {
     "h": 24,
@@ -32258,6 +32306,18 @@
     "w": 72,
     "x": 364,
     "y": 1395
+   }
+  },
+  "ui/seat_bar_frame": {
+   "anchor": {
+    "x": 0,
+    "y": 0
+   },
+   "frame": {
+    "h": 4,
+    "w": 20,
+    "x": 38,
+    "y": 1997
    }
   },
   "ui/shop_card_cloak": {

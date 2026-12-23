@@ -13099,6 +13099,20 @@
    ],
    "key": "player_m/high5",
    "repeat": 0
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 3,
+   "frames": [
+    {
+     "frame": "ui/jacket_on_chair_0"
+    },
+    {
+     "frame": "ui/jacket_on_chair_1"
+    }
+   ],
+   "key": "ui/jacket_on_chair_low",
+   "repeat": -1
   }
  ]
 }

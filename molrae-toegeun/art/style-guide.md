@@ -808,3 +808,17 @@ python3 art/tools/pixelgen.py --preview-tag t130   # 미리보기 파일 접두�
 | `prop/tote_bag` | 6×6 (0.5, 0.5) | 손잡이 달린 서류 가방(`mid`·`dark`), 좌우 대칭. 로고 없음 | `game/data/fun.json` `bag.frame` |
 
 - 가방 배치(사양 §4-5)의 x 값은 가방 **왼쪽 끝**, y 값은 가방 **세로 중심**으로 읽습니다(팀장 발 기준). 코드에서는 `setOrigin(0, 0.5)`.
+
+## 28. T-424 빈자리 들키기 시제품 아트 (REQ-052, design/core-loop-rework.md §6 안 A)
+- 원본 생성 `python3 art/tools/t424_src.py` → `art/src/sprites/zz-t424-*.json`(시트 맨 뒤에 패킹, 기존 좌표 불변), 미리보기 `python3 art/tools/t424_preview.py` → `art/preview/req052/`.
+
+| 키 | 크기·원점 | 그림·사용법 |
+|---|---|---|
+| `ui/jacket_on_chair_0` | 16×16 (0.5, 1) | 파랑(플레이어 셔츠색) 재킷 + 하늘색 사원증 줄. `furn/chair`와 같은 자리에 **바꿔 끼움**(의자 다리 포함) |
+| `ui/jacket_on_chair_1` + anim `ui/jacket_on_chair_low`(3fps 반복) | 16×16 (0.5, 1) | 한쪽이 벗겨져 흘러내린 모습. 막대 30% 이하에서 anim 재생(0↔1) |
+| `ui/seat_bar_frame` | 20×4 (0, 0) | 막대 틀. 채움은 코드가 (x+1, y+1)에 너비 `round(18×비율)`, 높이 2로 그림. 보통 `cool`, 30% 이하 `point2`(빨강 쓰지 않음) |
+| `ui/jacket_icon` | 8×8 (0.5, 0.5) | 재킷 아이콘 |
+| `ui/monitor_sheet` | 8×4 (0, 0) | 표 계산 화면 겹침. `furn/desk_monitor`·`furn2/desk_row_*` 왼쪽 위에서 (+4, +2), 깊이 = 책상 + 0.01 |
+
+- 팀장 '?' 말풍선(`boss_question`)은 새로 만들지 않고 기존 `fx/huh_*`(anim `fx/huh`, 12×12, 원점 (0.5, 1))를 재사용한다.
+- 팀장 빈 의자(`furn/chair_high_jacket`, 보라)와 색으로 구분한다.
