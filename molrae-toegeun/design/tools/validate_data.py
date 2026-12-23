@@ -3958,6 +3958,202 @@ if SCN_ is not None and any(k_ in SCN_.get("crackdown", {}) for k_ in ("finale",
     on_ = [n_ for n_, b_ in (("A", fi_), ("B", ins_), ("C", md_)) if b_.get("enabled")]
     T402_REPORT = f"T-402 마감 개선 A·B·C {'켬 ' + ','.join(on_) if on_ else '모두 끔'} · 막판 F {F_(32.5) if fi_ else '-'}~{F_(36) if fi_ else '-'}초 · 점검 시작 창(초) " + " ".join(ins_rows_)
 
+# ── T-415(REQ-051·D-269) 재미 4종: P1 관찰 일지·P2 탕비실 소문·P3 불금·P4 출근부 도전 도장 ──
+FUN_ = T.get("fun", {})
+T415_REPORT = None
+_T415_BLOCKS = ("journal", "rumor", "fridayLead", "challenge")
+if any(k_ in FUN_ for k_ in _T415_BLOCKS):
+    _T415_FORBID = ("point", "score", "reward", "prob", "chance", "random", "gacha", "loot", "gender", "generation", "salary", "coin", "rank_up", "leaderboard")
+    # 성별·나이·외모 지칭, 낙인·압박, 감시 미화, 고자질 인물 금지(fun 금칙어 + T-402·T-311 금칙어 합집합 + 추가)
+    _T415_BANNED = sorted(set(_FUN_BANNED + _T402_BANNED + _T311_BANNED + ["그녀", "형님", "누나", "아가씨", "총각", "처녀", "미모", "뚱뚱", "날씬", "키 작", "대머리", "고자질", "정의로운", "일러", "찍혔", "몰래 찍", "훔쳐보"]))
+    def _t415_txt(key_, lim_):
+        v_ = S.get(key_)
+        if v_ is None:
+            err(f"strings.{key_}: 키 없음(T-415)")
+            return
+        for t_ in (v_ if isinstance(v_, list) else [v_]):
+            if not isinstance(t_, str) or not t_:
+                err(f"strings.{key_}: 빈 문구(T-415)"); continue
+            for w_ in _T415_BANNED:
+                if w_ in t_:
+                    err(f"strings.{key_}: T-415 금칙어 '{w_}'(낙인·압박·고정관념·감시 미화)")
+            if _FUN_SUL.search(t_):
+                err(f"strings.{key_}: 금칙어 '술'(T-203)")
+            if not font_ok(t_):
+                err(f"strings.{key_}: 비트맵 글꼴(EUC-KR) 밖 글자")
+            if len(re.sub(r"\{[a-z]+\}", "", t_)) > lim_:
+                err(f"strings.{key_}: {lim_}자 초과({len(t_)}자, T-415)")
+    def _t415_tokens(o_, path_):
+        if isinstance(o_, dict):
+            for k_, v_ in o_.items():
+                if not k_.startswith("_") and any(tk_ in k_.lower() for tk_ in _T415_FORBID):
+                    err(f"fun.{path_}.{k_}: 보상·점수·확률·성별 필드 이름 금지(T-415)")
+                _t415_tokens(v_, f"{path_}.{k_}")
+        elif isinstance(o_, list):
+            for x_ in o_:
+                _t415_tokens(x_, path_)
+    for k_ in _T415_BLOCKS:
+        b_ = FUN_.get(k_)
+        if b_ is None:
+            err(f"fun.{k_}: 블록 없음(T-415, 4종 함께)"); continue
+        if not isinstance(b_.get("enabled"), bool):
+            err(f"fun.{k_}.enabled: bool 필수(T-415)")
+        _t415_tokens(b_, k_)
+    _all_days = range(1, 65)
+    _mode415 = lambda d_: _t311_mode(d_)
+    rep_ = []
+    # P1 관찰 일지
+    jr_ = FUN_.get("journal", {})
+    if jr_:
+        n_ = jr_.get("entryCount", 0)
+        if n_ != 32:
+            err("fun.journal.entryCount: 32(사양 §2-1)")
+        fmt_ = jr_.get("lineKeyFormat", "")
+        for i_ in range(1, n_ + 1):
+            _t415_txt(fmt_.replace("{nn}", f"{i_:02d}"), 20)
+        texts_ = [S.get(fmt_.replace("{nn}", f"{i_:02d}")) for i_ in range(1, n_ + 1)]
+        if len(set(map(str, texts_))) != n_:
+            err("fun.journal: 32칸 문구 중복")
+        for kk_ in ("jr.card", "jr.hint", "codex.journal"):
+            _t415_txt(kk_, 22)
+        if (jr_.get("seed") or "").find("{day}") < 0 or jr_.get("seed") == T["craft"].get("seed"):
+            err("fun.journal.seed: {day} 포함·주섬주섬 시드와 다름(별도 스트림)")
+        pl_ = jr_.get("place", {})
+        if pl_.get("cls") != "B" or pl_.get("detour") != [2, 4] or pl_.get("useCraftPlace") is not True:
+            err("fun.journal.place: cls B·우회 [2,4]·craft.place 금지 규칙 재사용(사양 §2-2)")
+        if not (pl_.get("avoidMatsTiles", 0) >= 2):
+            err("fun.journal.place.avoidMatsTiles ≥ 2(재료와 시각 구분)")
+        tg_ = jr_.get("trigger", {})
+        if tg_.get("stopsPlayer") is not False or tg_.get("radiusTiles") != 1:
+            err("fun.journal.trigger: 1칸·플레이어 정지 없음(판정 영향 0)")
+        if not (0.8 <= jr_.get("bubble", {}).get("sec", 0) <= 1.5):
+            err("fun.journal.bubble.sec 0.8~1.5")
+        if jr_.get("marker", {}).get("frame", "").startswith("craft/"):
+            err("fun.journal.marker: 주섬주섬 재료 그림 금지(시각 구분)")
+        elig_ = [d_ for d_ in _all_days if d_ >= jr_.get("fromDay", 3) and _mode415(d_) not in jr_.get("offModes", [])]
+        cov_ = {i_ % 32 for i_ in range(len(elig_))}
+        if len(cov_) < 32:
+            err(f"fun.journal: 1~64일 대상 {len(elig_)}일로 32칸을 다 못 채움")
+        rep_.append(f"P1 일지 {'켬' if jr_.get('enabled') else '끔'} 대상 {len(elig_)}일·32칸 전부·45~52일 {sum(1 for d_ in elig_ if 45 <= d_ <= 52)}일")
+    # P2 탕비실 소문
+    ru_ = FUN_.get("rumor", {})
+    if ru_:
+        st_ = ru_.get("stories", {})
+        if len(st_) != 4:
+            err("fun.rumor.stories: 4편(사양 §3-1)")
+        used_ = {}
+        for sid_, s_ in st_.items():
+            ds_ = s_.get("days", [])
+            if len(ds_) != 6 or ds_ != sorted(ds_) or len(set(ds_)) != 6 or not all(1 <= d_ <= 64 for d_ in ds_):
+                err(f"fun.rumor.stories.{sid_}.days: 6개·1~64·오름차순")
+            for d_ in ds_:
+                if d_ in used_:
+                    err(f"fun.rumor: {d_}일 소문 2개({used_[d_]}·{sid_}) — 하루 최대 1화")
+                used_[d_] = sid_
+            if s_.get("sprite") == "snitch":
+                err(f"fun.rumor.stories.{sid_}: 고자질 동료 이야기 금지(감시 미화)")
+            if s_.get("sprite") == "ceo" and ds_ and ds_[0] <= _CEO_FROM:
+                err(f"fun.rumor.stories.{sid_}: 대표님 이야기는 대표님 데뷔({_CEO_FROM}일) 뒤부터")
+            _t415_txt(s_.get("nameKey", ""), 9)
+            for n_ in range(1, 7):
+                _t415_txt(ru_.get("lineKeyFormat", "").replace("{story}", sid_).replace("{n}", str(n_)), 20)
+        mid_ = sum(1 for d_ in used_ if 45 <= d_ <= 52)
+        if mid_ < 3:
+            err(f"fun.rumor: 45~52일 소문 {mid_}화 < 3(이탈 위험 구간)")
+        if ru_.get("show", {}).get("addSec", 1) != 0:
+            err("fun.rumor.show.addSec: 0(인트로 길이 불변)")
+        gaps_ = [b_ - a_ for a_, b_ in zip(sorted(used_), sorted(used_)[1:])]
+        for kk_ in ("rumor.label", "rumor.card", "codex.rumor"):
+            _t415_txt(kk_, 22)
+        rep_.append(f"P2 소문 {'켬' if ru_.get('enabled') else '끔'} {len(used_)}화·45~52일 {mid_}화·최대 간격 {max(gaps_) if gaps_ else 0}일")
+    # P3 불금
+    fr_ = FUN_.get("fridayLead", {})
+    if fr_:
+        lo_, hi_ = fr_.get("dayRange", [0, 0])
+        if (lo_, hi_) != (6, 27):
+            err("fun.fridayLead.dayRange: [6, 27](직책자 아닌 구간, D-269)")
+        fdays_ = [d_ for d_ in range(lo_, hi_ + 1) if (d_ - 1) % 5 == fr_.get("weekday") and _mode415(d_) in fr_.get("modes", [])]
+        if fr_.get("weekday") != 4 or fdays_ != [10, 15, 20, 25]:
+            err(f"fun.fridayLead: 금요일(weekday 4) 10·15·20·25일이어야 함(지금 {fdays_})")
+        if fr_.get("suspicionGain") != 0 or fr_.get("walk", {}).get("cone") != "none":
+            err("fun.fridayLead: 마주침·걷기 의심 0, 판정 콘 없음(공정성)")
+        if not (fr_.get("tell", {}).get("sec", 0) >= 0.4):
+            err("fun.fridayLead.tell.sec ≥ 0.4(전조 규칙)")
+        if not (2.0 <= fr_.get("startAfterSec", 0) <= 8.0):
+            err("fun.fridayLead.startAfterSec 2~8(★ 상승 손잡이)")
+        if not (0 < fr_.get("deferMaxSec", 0) <= 8):
+            err("fun.fridayLead.deferMaxSec 0~8")
+        mt_ = fr_.get("meet", {})
+        if mt_.get("stopsPlayer") is not False or mt_.get("lineSec", 9) > 0.8 or mt_.get("oncePerDay") is not True:
+            err("fun.fridayLead.meet: 플레이어 정지 없음·말풍선 ≤ 0.8초·하루 1회")
+        if fr_.get("walk", {}).get("blocksPlayer") is not False:
+            err("fun.fridayLead.walk.blocksPlayer: false(길막 금지)")
+        for kk_ in [fr_.get("tell", {}).get("lineKey"), fr_.get("hint", {}).get("key"), fr_.get("elevator", {}).get("leadLineKey"), fr_.get("elevator", {}).get("playerLineKey")] + mt_.get("leadLineKeys", []) + mt_.get("playerLineKeys", []):
+            _t415_txt(kk_ or "", 16)
+        rep_.append(f"P3 불금 {'켬' if fr_.get('enabled') else '끔'} {'·'.join(map(str, fdays_))}일·시작 +{fr_.get('startAfterSec')}초")
+    # P4 도전 도장
+    ch_ = FUN_.get("challenge", {})
+    if ch_:
+        tl_ = ch_.get("templates", [])
+        _ok_stats = {"stars", "talked", "endured", "closeCalls", "missionsDone", "missionsFailed", "backPasses", "comboMax", "talkDodged"}
+        _ok_req = {"mission", "block", "minMissions"}
+        ids_ = set()
+        for t_ in tl_:
+            tid_ = t_.get("id")
+            if tid_ in ids_:
+                err(f"fun.challenge.templates: id 중복 {tid_}")
+            ids_.add(tid_)
+            if t_.get("mode") not in ("sneak", "crackdown"):
+                err(f"fun.challenge.{tid_}.mode: sneak|crackdown")
+            for c_ in t_.get("when", []):
+                st0_ = c_.get("stat", "")
+                if st0_.split(".")[0] not in _ok_stats and not st0_.startswith("missionDoneBy."):
+                    err(f"fun.challenge.{tid_}: 통계 {st0_} 금지(시간·속도·의심 등 아이템으로 쉬워지는 조건 제외)")
+                if st0_ == "missionDoneBy.restroom":
+                    err(f"fun.challenge.{tid_}: 화장실 피신 조건 금지(S-04)")
+            if not t_.get("when"):
+                err(f"fun.challenge.{tid_}: when 필수")
+            if set(t_.get("requires", {})) - _ok_req:
+                err(f"fun.challenge.{tid_}.requires: mission·block·minMissions만")
+            if t_.get("requires", {}).get("block") and t_["requires"]["block"] not in FUN_:
+                err(f"fun.challenge.{tid_}.requires.block: fun.{t_['requires']['block']} 없음")
+            _t415_txt(t_.get("textKey", ""), 12)
+        for md0_ in ("sneak", "crackdown"):
+            if not any(t_.get("mode") == md0_ and not t_.get("requires") for t_ in tl_):
+                err(f"fun.challenge: {md0_} 모드에 requires 없는 템플릿 필요(모든 날 도전 1개 보장)")
+        if ch_.get("pick") != "rotate":
+            err("fun.challenge.pick: rotate(확률 없음)")
+        if "continued" not in ch_.get("noRecordIf", []) or "trial" not in ch_.get("noRecordIf", []):
+            err("fun.challenge.noRecordIf: continued·trial 포함(광고·체험 판 도장 없음)")
+        for kk_ in ("chal.label", "chal.detail", "chal.done"):
+            _t415_txt(kk_, 22)
+        # 수작업 날(1~15)은 미션을 알 수 있어 실제 고른 도전을 계산, 생성 날은 런타임
+        AUTH_ = {a_["day"]: [m_["eventId"] for m_ in a_.get("missions", [])] for a_ in T["days"]["authoredDays"]}
+        def _pick415(d_):
+            md0_ = "crackdown" if _mode415(d_) == "crackdown" else "sneak"
+            L_ = [t_ for t_ in tl_ if t_.get("mode") == md0_]
+            ms_ = AUTH_.get(d_)
+            for j_ in range(len(L_)):
+                t_ = L_[((d_ - 1) + j_) % len(L_)]
+                rq_ = t_.get("requires", {})
+                if ms_ is None and rq_:
+                    return "런타임"
+                if "mission" in rq_ and rq_["mission"] not in (ms_ or []):
+                    continue
+                if "minMissions" in rq_ and len(ms_ or []) < rq_["minMissions"]:
+                    continue
+                if "block" in rq_:
+                    fb_ = FUN_.get(rq_["block"], {})
+                    if not (_fun_on(fb_) and d_ >= fb_.get("fromDay", 1)):
+                        continue
+                return t_["id"]
+            return None
+        picks_ = {d_: _pick415(d_) for d_ in range(ch_.get("fromDay", 1), ch_.get("toDay", 64) + 1)}
+        if any(v_ is None for v_ in picks_.values()):
+            err(f"fun.challenge: 도전 없는 날 {[d_ for d_, v_ in picks_.items() if v_ is None]}")
+        rep_.append(f"P4 도전 {'켬' if ch_.get('enabled') else '끔'} 템플릿 {len(tl_)}종 · 1~15일 " + " ".join(f"{d_}:{picks_[d_]}" for d_ in range(1, 16)))
+    T415_REPORT = "T-415 재미 4종 · " + " · ".join(rep_)
+
 print("출시 플래그(T-259): " + " · ".join(LAUNCH_REPORT) + f" · 서버 {'켬' if SRV_.get('enabled') else '끔'} · 결제 끔")
 for line_ in SOC_REPORT:
     print("소셜(T-240): " + line_)
@@ -3989,6 +4185,8 @@ if globals().get("MOM_REPORT"):
     print("T-337 " + MOM_REPORT)
 if globals().get("T402_REPORT"):
     print(T402_REPORT)
+if globals().get("T415_REPORT"):
+    print(T415_REPORT)
 if globals().get("PACE_REPORT"):
     print("T-352 " + " · ".join(PACE_REPORT))
 print("OK" if not errors else f"{len(errors)} error(s)")

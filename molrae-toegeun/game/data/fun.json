@@ -1350,5 +1350,445 @@
       "_why": "멀면 작게, 가까우면 크게. 화살표 크기와 같은 단계"
     }
   },
-  "expr": {"relief": 1.2, "tense": 0.4, "near": 4}
+  "expr": {"relief": 1.2, "tense": 0.4, "near": 4},
+  "journal": {
+    "enabled": false,
+    "_comment": "T-415 P1 사무실 관찰 일지(design/fun-expansion-spec.md §2). 표시·수집 전용: 판정·★·점수·의심·시간 영향 0. 확률 없음(일차 고정 시드). 보상 없음",
+    "fromDay": 3,
+    "offModes": [
+      "crackdown"
+    ],
+    "_daysNote": "대상 날 = fromDay 이상 && 그날 scenario 모드가 offModes 아님(엔드리스 포함). 그날 칸 = entries[(대상 날 순번) mod 32], 순번 = fromDay부터 그날 앞까지 대상 날 수(0부터). 1~64일 대상 49일 → 32칸 전부 1회 이상(검사기 표)",
+    "seed": "day-{day}-journal",
+    "_seedNote": "별도 RNG(다른 스트림 소비 0). 주섬주섬 배치가 끝난 뒤 실행해 재료 칸을 피함. 켬/끔에 다른 난수 순서 불변",
+    "place": {
+      "cls": "B",
+      "detour": [
+        2,
+        4
+      ],
+      "fallback": "A",
+      "avoidMatsTiles": 2,
+      "useCraftPlace": true
+    },
+    "_placeNote": "craft.place(그날 placeByDay 병합 결과)의 금지 규칙(noTiles·noCone·minFromSeat·deskGap)을 그대로 쓰되 cls만 B 2~4칸으로 고정. 재료 칸에서 2칸 미만 금지. B 후보가 없으면 A(0~1칸), 그것도 없으면 그날 없음(journalSkip 기록, 목표 0)",
+    "trigger": {
+      "radiusTiles": 1,
+      "metric": "chebyshev",
+      "oncePerDay": true,
+      "stopsPlayer": false,
+      "phases": [
+        "day",
+        "leave"
+      ]
+    },
+    "marker": {
+      "frame": "ui/journal_mark",
+      "fallback": "dot_cool",
+      "liftPx": 8,
+      "bobPx": 1,
+      "bobHz": 1,
+      "seenAlpha": 0.5,
+      "depth": "aboveFloorBelowActors"
+    },
+    "bubble": {
+      "sec": 1.2,
+      "who": "player",
+      "waitIfBusyMaxSec": 2.0,
+      "priority": "lowest",
+      "sfx": "sfx_pop",
+      "sfxVol": 0.35,
+      "sfxDetune": 300
+    },
+    "hint": {
+      "key": "jr.hint",
+      "firstN": 1,
+      "sec": 1.5,
+      "when": "markerFirstOnScreen"
+    },
+    "codex": {
+      "titleKey": "codex.journal",
+      "cardKey": "jr.card",
+      "lockedKey": "codex.locked"
+    },
+    "storageKey": "mt.journal.v1",
+    "entryCount": 32,
+    "lineKeyFormat": "jr.j{nn}",
+    "_entryNote": "{nn} = 두 자리 번호 01~32. 도감 카드 이름 = jr.card {n}, 설명 = 그 칸 문구"
+  },
+  "rumor": {
+    "enabled": false,
+    "_comment": "T-415 P2 탕비실 소문(§3). 일차 고정 연재 4편 × 6화. 결과와 무관(인트로 보드가 판보다 먼저 뜸 = 성공·들킴 모두 같은 줄). 고자질 동료 이야기 없음, 성별 지칭어 없음(역할 이름만)",
+    "labelKey": "rumor.label",
+    "lineKeyFormat": "rumor.{story}.{n}",
+    "stories": {
+      "s1": {
+        "nameKey": "rumor.s1.name",
+        "sprite": "teamlead",
+        "days": [
+          3,
+          9,
+          18,
+          31,
+          47,
+          62
+        ]
+      },
+      "s2": {
+        "nameKey": "rumor.s2.name",
+        "sprite": "accomplice",
+        "days": [
+          6,
+          14,
+          24,
+          38,
+          51,
+          61
+        ]
+      },
+      "s3": {
+        "nameKey": "rumor.s3.name",
+        "sprite": "senior",
+        "days": [
+          4,
+          12,
+          22,
+          36,
+          45,
+          63
+        ]
+      },
+      "s4": {
+        "nameKey": "rumor.s4.name",
+        "sprite": "ceo",
+        "days": [
+          33,
+          42,
+          49,
+          54,
+          57,
+          64
+        ]
+      }
+    },
+    "_storiesNote": "days[n−1] = n화가 나오는 일차(1~64, 오름차순, 날마다 최대 1화). 그 외 날·엔드리스는 소문 줄 없음. sprite = 보드 줄 왼쪽 동그라미 안 idle_down 첫 프레임(캐스팅 성별 그대로, 새 그림 없음)",
+    "show": {
+      "introBoard": true,
+      "prepIfNoCard": true,
+      "addSec": 0
+    },
+    "codex": {
+      "titleKey": "codex.rumor",
+      "cardKey": "rumor.card",
+      "lockedKey": "codex.locked"
+    },
+    "storageKey": "mt.rumor.v1"
+  },
+  "fridayLead": {
+    "enabled": false,
+    "_comment": "T-415 P3 불금: 팀장님도 몰래 퇴근(§4). 6~27일 금요일(weekday 4 = 10·15·20·25일) 퇴근 단계에만. 팀장(1번)이 짐을 싸서 엘리베이터로 감. 이 동안 팀장 시선·말걸기·고자질 수신 없음, 마주침 의심 0. 확률 없음",
+    "dayRange": [
+      6,
+      27
+    ],
+    "weekday": 4,
+    "modes": [
+      "normal"
+    ],
+    "actor": {
+      "bossId": "team_lead",
+      "instance": 1
+    },
+    "startAfterSec": 4.0,
+    "_startNote": "퇴근 단계 시작 뒤 이 시간 동안 팀장은 평소대로(자리 돌아보기 포함). 📐 ★ 상승 손잡이: 클수록 평소 위협이 오래 남음. 🧪 QA 범위 2~8초에서 ★2+ 변화 +0~+5p로 맞춤",
+    "deferMaxSec": 6.0,
+    "_deferNote": "시작 순간 팀장이 말걸기·강제 돌아보기·회의(INT-08) 중이면 끝날 때까지 미룸. 최대 6초 넘으면 그날 불금 취소(friCancel, 평소대로). INT-08 회의실 퇴근 날은 회의 종료 전조(letout) 뒤 자리 대신 엘리베이터로 감",
+    "tell": {
+      "sec": 0.6,
+      "pose": "rise_down",
+      "sfx": "sfx_chair_creak",
+      "lineKey": "fri.lead_tell",
+      "lineOnScreenOnly": true
+    },
+    "walk": {
+      "speedMul": 0.8,
+      "to": "elevator",
+      "ignoreGate": true,
+      "peekEverySec": 0.8,
+      "peek": "headTurn",
+      "cone": "none",
+      "blocksPlayer": false
+    },
+    "suspicionGain": 0,
+    "suppress": {
+      "talk": true,
+      "snitchReceiver": "busy",
+      "forcedLook": true
+    },
+    "meet": {
+      "rangeTiles": 3,
+      "needLineOfSight": true,
+      "bothOnScreen": true,
+      "oncePerDay": true,
+      "leadStopSec": 0.8,
+      "leadLineKeys": [
+        "fri.meet_lead"
+      ],
+      "playerLineKeys": [
+        "fri.meet_player"
+      ],
+      "playerDelaySec": 0.4,
+      "lineSec": 0.8,
+      "playerExpr": "tense",
+      "sfx": "sfx_look_swish",
+      "stopsPlayer": false
+    },
+    "elevator": {
+      "waitSec": 1.5,
+      "sfx": "sfx_elevator_ding",
+      "meetRangeTiles": 3,
+      "leadLineKey": "fri.elev_lead",
+      "playerLineKey": "fri.elev_player"
+    },
+    "bag": {
+      "frame": "prop/tote_bag",
+      "fallback": "rect_mid_4x5"
+    },
+    "hint": {
+      "key": "fri.hint",
+      "firstN": 1,
+      "sec": 1.5,
+      "when": "tellStart"
+    },
+    "statName": "friMeet",
+    "_statNote": "DayStats.friMeet 0/1(블록 켠 날만 생김). 칭호·하이라이트·도전에 쓰지 않음(QA 집계용)"
+  },
+  "challenge": {
+    "enabled": false,
+    "_comment": "T-415 P4 출근부 챌린지 도장(§5). 일차마다 도전 1개를 규칙으로 고름(확률 없음). 달성 = 표시(도장)만. 보상·점수·포인트·랭킹·공유·월급 연결 없음. 🔶 결과 연동 표시라 칭호(D-223)와 같은 컴플라이언스 확인 필요",
+    "fromDay": 1,
+    "toDay": 64,
+    "visibleAfterSelectUnlock": true,
+    "_visibleNote": "출근부가 열린 뒤(stages.selectUnlockAfterDay)부터 보이고 판정. 그 전 첫 판(1·2일차 첫 출근)은 도전 없음",
+    "pick": "rotate",
+    "_pickRule": "그날 모드(sneak = 마감 아닌 모든 날, crackdown = 마감 챙기는 날)의 목록 L에서 시작 i0 = (day − 1) mod |L|, i0부터 차례로 requires를 모두 만족하는 첫 템플릿. requires: mission = 그날 미션 목록에 그 eventId, block = fun.<block>이 그날 켜짐, minMissions = 그날 미션 수 이상. requires 없는 템플릿이 각 모드에 있어 항상 1개 정해짐",
+    "noRecordIf": [
+      "practice",
+      "trial",
+      "race",
+      "continued"
+    ],
+    "_noRecordNote": "연습·체험(D-198)·레이스 판과 이어하기(광고) 판은 도장을 찍지 않음(광고 시청이 도장 경로가 되지 않게). 아이템 사용 판은 칭호와 같게 찍음(🔶 컴플라이언스 확인)",
+    "stamp": {
+      "frame": "ui/coupon_stamp",
+      "cellPx": 10,
+      "resultScale": 2,
+      "sfx": "sfx_pop",
+      "sfxVol": 0.5
+    },
+    "storageKey": "mt.stamps.v1",
+    "templates": [
+      {
+        "id": "coffee",
+        "mode": "sneak",
+        "requires": {
+          "mission": "coffee"
+        },
+        "when": [
+          {
+            "stat": "missionDoneBy.coffee",
+            "gte": 1
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ],
+        "textKey": "chal.coffee"
+      },
+      {
+        "id": "no_talk",
+        "mode": "sneak",
+        "when": [
+          {
+            "stat": "talked",
+            "lte": 0
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ],
+        "textKey": "chal.no_talk"
+      },
+      {
+        "id": "snack",
+        "mode": "sneak",
+        "requires": {
+          "mission": "snack"
+        },
+        "when": [
+          {
+            "stat": "missionDoneBy.snack",
+            "gte": 1
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ],
+        "textKey": "chal.snack"
+      },
+      {
+        "id": "back2",
+        "mode": "sneak",
+        "requires": {
+          "block": "backPass"
+        },
+        "when": [
+          {
+            "stat": "backPasses",
+            "gte": 2
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ],
+        "textKey": "chal.back2"
+      },
+      {
+        "id": "nap",
+        "mode": "sneak",
+        "requires": {
+          "mission": "nap"
+        },
+        "when": [
+          {
+            "stat": "missionDoneBy.nap",
+            "gte": 1
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ],
+        "textKey": "chal.nap"
+      },
+      {
+        "id": "poker4",
+        "mode": "sneak",
+        "when": [
+          {
+            "stat": "endured",
+            "gte": 4
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ],
+        "textKey": "chal.poker4"
+      },
+      {
+        "id": "shopping",
+        "mode": "sneak",
+        "requires": {
+          "mission": "shopping"
+        },
+        "when": [
+          {
+            "stat": "missionDoneBy.shopping",
+            "gte": 1
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ],
+        "textKey": "chal.shopping"
+      },
+      {
+        "id": "combo3",
+        "mode": "sneak",
+        "requires": {
+          "block": "combo"
+        },
+        "when": [
+          {
+            "stat": "comboMax",
+            "gte": 3
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ],
+        "textKey": "chal.combo3"
+      },
+      {
+        "id": "all3",
+        "mode": "sneak",
+        "requires": {
+          "minMissions": 3
+        },
+        "when": [
+          {
+            "stat": "missionsDone",
+            "gte": 3
+          },
+          {
+            "stat": "missionsFailed",
+            "lte": 0
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ],
+        "textKey": "chal.all3"
+      },
+      {
+        "id": "safe1",
+        "mode": "sneak",
+        "when": [
+          {
+            "stat": "closeCalls",
+            "gte": 1
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ],
+        "textKey": "chal.safe1"
+      },
+      {
+        "id": "crack_all",
+        "mode": "crackdown",
+        "when": [
+          {
+            "stat": "stars",
+            "eq": 3
+          }
+        ],
+        "textKey": "chal.crack_all"
+      },
+      {
+        "id": "crack_quiet",
+        "mode": "crackdown",
+        "when": [
+          {
+            "stat": "talked",
+            "lte": 0
+          },
+          {
+            "stat": "stars",
+            "gte": 2
+          }
+        ],
+        "textKey": "chal.crack_quiet"
+      }
+    ]
+  }
 }

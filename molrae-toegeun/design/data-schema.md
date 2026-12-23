@@ -1760,3 +1760,53 @@ crackdown.mood?: {                         // C 오늘의 팀 분위기·업무 
 ### 36-2. T-411 변경 내역 (schemaVersion 2 유지, 2026-12-22, D-266 ①)
 - **새 블록** `crackdown.inspection.sneak` { count: 0|1, seed: 'day-{day}-crackdown#insp-sneak', afterEnterSec: [1.0, 3.0], act: 'phone', tellSec: 0.6, staySec: 5 }: 점검 중 본부장이 층 위에 있는 동안(등장 + afterEnterSec 이후, cutoff 아님) 본부장 콘 밖·플레이어 시선 밖 자리 팀원 1명(시드)이 전조 뒤 자리 딴짓 1건. 그 팀원의 다음 대기 행동을 바꿔 씀(없으면 1건 추가). 동시 행동 상한·17:20 − 전조 − 1초 이전만. 블록 없음·count 0 = 기존 그대로. inspection이 꺼지면 읽지 않음(끔 불변).
 - 검사기: count 0|1, act = 이동 없는 행동, tellSec ≥ 0.4, staySec 1~8, 0.5 ≤ afterEnterSec lo ≤ hi < 최소 층 위 시간, seed에 {day}·#insp 포함·점검 시드와 다름.
+
+## 37. fun.json 재미 4종 블록 (T-415, REQ-051·D-269, schemaVersion 2 유지, 2026-12-23)
+- 사양: `design/fun-expansion-spec.md`, 문구: `design/fun-expansion-copy.md`. 네 블록 모두 **새 선택 블록**이고 `enabled: false`로 들어갑니다. 블록이 없거나 꺼지면 지금 동작과 같습니다(끔 불변). 기존 키 의미·값 변경 없음 → schemaVersion 2 유지.
+```ts
+fun.journal?: {                         // P1 사무실 관찰 일지(표시·수집 전용, 판정 영향 0)
+  enabled: boolean; fromDay: 3; offModes: ['crackdown'];
+  seed: 'day-{day}-journal';              // 별도 RNG. 주섬주섬 배치 뒤 실행
+  place: { cls: 'B'; detour: [2, 4]; fallback: 'A'; avoidMatsTiles: ≥2; useCraftPlace: true };
+  trigger: { radiusTiles: 1; metric: 'chebyshev'; oncePerDay: true; stopsPlayer: false; phases: ['day','leave'] };
+  marker: { frame: 'ui/journal_mark'; fallback; liftPx; bobPx; bobHz; seenAlpha; depth };
+  bubble: { sec: 0.8~1.5; who: 'player'; waitIfBusyMaxSec; priority: 'lowest'; sfx; sfxVol; sfxDetune };
+  hint: { key; firstN; sec; when: 'markerFirstOnScreen' };
+  codex: { titleKey; cardKey; lockedKey }; storageKey: 'mt.journal.v1';
+  entryCount: 32; lineKeyFormat: 'jr.j{nn}';   // 그날 칸 = (대상 날 순번) mod 32
+};
+fun.rumor?: {                           // P2 탕비실 소문(일차 고정 연재)
+  enabled: boolean; labelKey; lineKeyFormat: 'rumor.{story}.{n}';
+  stories: { [s1..s4]: { nameKey; sprite: 'teamlead'|'accomplice'|'senior'|'ceo'; days: number[6] } };
+  show: { introBoard: true; prepIfNoCard: true; addSec: 0 };
+  codex: { titleKey; cardKey; lockedKey }; storageKey: 'mt.rumor.v1';
+};
+fun.fridayLead?: {                      // P3 불금: 팀장님도 몰래 퇴근
+  enabled: boolean; dayRange: [6, 27]; weekday: 4; modes: ['normal'];
+  actor: { bossId: 'team_lead'; instance: 1 };
+  startAfterSec: 2~8; deferMaxSec: ≤8;
+  tell: { sec: ≥0.4; pose; sfx; lineKey; lineOnScreenOnly };
+  walk: { speedMul; to: 'elevator'; ignoreGate: true; peekEverySec; peek: 'headTurn'; cone: 'none'; blocksPlayer: false };
+  suspicionGain: 0; suppress: { talk: true; snitchReceiver: 'busy'; forcedLook: true };
+  meet: { rangeTiles; needLineOfSight; bothOnScreen; oncePerDay: true; leadStopSec; leadLineKeys; playerLineKeys; playerDelaySec; lineSec: ≤0.8; playerExpr; sfx; stopsPlayer: false };
+  elevator: { waitSec; sfx; meetRangeTiles; leadLineKey; playerLineKey };
+  bag: { frame: 'prop/tote_bag'; fallback }; hint: { key; firstN; sec; when: 'tellStart' };
+  statName: 'friMeet';                    // DayStats.friMeet 0/1(QA 집계용, 칭호·도전에 안 씀)
+};
+fun.challenge?: {                       // P4 출근부 도전 도장(표시만)
+  enabled: boolean; fromDay: 1; toDay: 64; visibleAfterSelectUnlock: true;
+  pick: 'rotate';                         // 모드 목록 L, i0 = (day−1) mod |L|, requires 만족 첫 템플릿
+  noRecordIf: ('practice'|'trial'|'race'|'continued')[];
+  stamp: { frame: 'ui/coupon_stamp'; cellPx: 10; resultScale: 2; sfx; sfxVol };
+  storageKey: 'mt.stamps.v1';
+  templates: { id; mode: 'sneak'|'crackdown'; requires?: { mission?: EventId; block?: 'backPass'|'combo'|...; minMissions?: n };
+               when: StatCond[];            // fun.titles와 같은 형식·같은 condMet
+               textKey }[];
+};
+```
+- 새 저장 키(로컬 Storage, 서버 동기화 없음): `mt.journal.v1` {v:1, ids:string[]} · `mt.rumor.v1` {v:1, seen:string[] ('s1.3')} · `mt.stamps.v1` {v:1, days:number[]} · 첫 안내 카운터 `mt.jr.hint`·`mt.fri.hint`(기존 `mt.crack.*Hint`와 같은 firstN 방식).
+- 새 문구 87키: `jr.*` 34, `codex.journal`·`codex.rumor`, `rumor.*` 30, `fri.*` 6(배열 2개 포함), `chal.*` 15.
+- 새 그림 키: `ui/journal_mark`(8×8), `prop/tote_bag`(6×6). 없으면 fallback 도형. 도장은 기존 `ui/coupon_stamp` 재사용.
+- 새 소리 없음(`sfx_pop`·`sfx_chair_creak`·`sfx_look_swish`·`sfx_elevator_ding` 재사용).
+- 검사기(T-415 블록): 네 블록 존재·enabled bool, 보상·점수·확률·성별 필드 이름 금지, 문구 키 존재·EUC-KR·글자 수(일지 20·소문 20·편 이름 9·불금 16·도전 12), 금칙어(기존 세 목록 + 성별·나이·외모 지칭·고자질·감시 미화). P1: 32칸·문구 중복 0·시드 분리·cls B [2,4]·재료 2칸·정지 없음·재료 그림 금지·1~64일 대상 날로 32칸 전부. P2: 4편×6화·하루 1화·1~64·고자질 이야기 금지·대표님 이야기 데뷔 뒤·45~52일 ≥ 3화·addSec 0. P3: 10·15·20·25일 정확히·의심 0·콘 없음·전조 ≥ 0.4·startAfterSec 2~8·말풍선 ≤ 0.8초·길막·정지 없음. P4: 허용 통계만(시간·속도·의심·점수 통계 금지, 화장실 금지)·requires 허용 키·모드마다 requires 없는 템플릿·rotate·continued·trial 기록 금지, 1~15일 고른 도전 출력. 실행 시 `T-415 …` 한 줄 출력.
+- 빌드 포함 크기(주석 `_` 제외 압축 전): journal 0.79KB, rumor 0.58KB, fridayLead 1.04KB, challenge 1.98KB, 문구 4.2KB(P1 1.6·P2 1.7·P3 0.3·P4 0.6).
