@@ -112,6 +112,8 @@ export interface TitleDef {
   readonly when: readonly StatCond[];
   /** T-335: 다른 표의 누적 조건으로 해금하는 칭호(예: 'scenario.crackdown.titles.quiet_leader'). when이 비어 하루 판정에서는 안 나옴 */
   readonly source?: string;
+  /** T-418 도감 이름 변수({n} 등, openTitleCodex가 nameKey에 넘김) */
+  readonly nv?: Readonly<Record<string, string | number>>;
 }
 
 export interface HighlightsDef { readonly rules: readonly HighlightRule[]; readonly fallbackKey: string | null }
@@ -349,6 +351,8 @@ export interface DayStats {
   asksGot?: number;
   asksDone?: number;
   asksFailed?: number;
+  /** T-418 P3 불금 마주침(0/1, 켜진 날만. QA 집계용) */
+  friMeet?: number;
 }
 
 export function freshStats(): DayStats {

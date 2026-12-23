@@ -19,6 +19,8 @@ import { getPlatform } from '../platform';
 import { color } from '../render/palette';
 import { ATLAS_KEY } from '../render/sprites';
 import { loadHelpers, loadInventory, loadProgress, saveInventory } from '../state/progress';
+import { chalFor, rumorDay } from '../content/funX';
+import { getDataTables } from '../data/loader';
 import { companyNameNow, refreshCompanyName, v4 } from '../state/v4';
 import { UiButton } from '../ui/button';
 import { addPixelText, placeText, setPixelText, setWrap, type UIText } from '../ui/pixelText';
@@ -73,6 +75,10 @@ export function createPrepV4(scene: Phaser.Scene, day: number, variant: PlayerVa
   else line(`${str.t('prep.missions', { n: c.missions.length, total: c.missionsRequired })} · ${str.t('prep.quota', { n: Math.round(c.work.quota * 100) })}`, color('dark'));
   const ceoLine = crack ? line('', color('dark')) : line(str.t(c.ceoVisit ? 'prep.ceo_forecast' : 'prep.ceo_none'), c.ceoVisit ? color('point') : color('dark'));
   if (!crack && c.facility?.mineHintKey && c.missions.some((m) => m.facilityMission) && str.has(c.facility.mineHintKey)) line(str.t(c.facility.mineHintKey), color('dark'));
+  // T-418 P4 오늘의 도전(출근부 열린 뒤, 1·2일차 첫 판은 숨김)·P2 오늘의 소문(일차 고정, 결과 무관)
+  const T = getDataTables(), ch = chalFor(T, day, smode, crack ? { missions: [] } : c), ru = rumorDay(T, day);
+  const chLine = ch ? line(str.t('chal.detail', { text: str.t(ch.key) }), color('dark')) : null;
+  if (ru) line(`${str.t('rumor.label')}: ${str.t(ru.key)}`, color('dark'));
   // T-271 오늘의 사무실 소식 1~2줄(6일차 이상·대표님 날 아님일 때만 = 변형이 실제로 적용되는 판). 꺼짐·서버 실패면 줄 없음(지금 화면 그대로)
   {
     const n = c.ceoVisit || crack ? null : newsLines(str, day);
@@ -272,6 +278,7 @@ export function createPrepV4(scene: Phaser.Scene, day: number, variant: PlayerVa
   void Promise.all([loadProgress(plat.storage), loadInventory(plat.storage), f.helper ? loadHelpers(plat.storage, V.helper.invite.storageKey) : Promise.resolve(null)]).then(async ([p, inv0, hs]) => {
     if (!scene.scene.isActive()) return;
     seenHints = p.seenHints;
+    if (day <= V.stages.selectUnlockAfterDay && p.unlockedDay <= V.stages.selectUnlockAfterDay) chLine?.setVisible(false);
     let cur = inv0;
     if (f.items) {
       // 6일차(사원 첫날) 첫 출근 준비: 종류별 1개 한 번(성적 무관 고정, Q12)

@@ -14,7 +14,7 @@
  */
 import { FloorSim, type SimEvent } from '../floorSim';
 import { tileCenter, tileOf, zoneAt, type Tile } from '../grid';
-import { DIR_ANGLE, canSee, type Dir } from '../vision';
+import { DIR_ANGLE, canSee, hasLineOfSight, type Dir } from '../vision';
 import { DIR_VEC } from '../player';
 import { Follower } from './follower';
 import { GreetQte, type QteResult } from './qte';
@@ -28,7 +28,7 @@ import { applyItemBoost, type CloakView, type DayItems } from './items';
 import { createRng } from '../rng';
 import { LocalTensionRuntime, isReturnee, type LtEvent, type LtStats } from './localTension';
 import { perkValue } from './growth';
-import { CraftRun, craftSeed, placeCraft, type CraftEvent, type CraftSnapshot, type CraftWatcher, type TapResult as CraftTapResult } from './craft';
+import { CraftRun, craftSeed, placeCraft, type CraftDayDef, type CraftPlaceInput, type CraftEvent, type CraftSnapshot, type CraftWatcher, type TapResult as CraftTapResult } from './craft';
 import {
   backPassCheck, backPassPoints, bump, comboMultiplier, earnedTitles, excuseOptions, freshStats, matchSituation, pickHighlight, pickLine,
   shrugLine, shrugSfxCandidates, sneakBonus, type DayStats, type ExcuseOption, type ResultFacts,
@@ -123,6 +123,8 @@ export type DayEvent =
   | { t: number; type: 'excuse'; stage: 'ask' | 'ok' | 'wrong'; npc: string | null; actor: string; key: string | null; timeout?: boolean; caught?: boolean }
   /** T-288 로컬 긴장 ①② (켜진 날만) */
   | LtEvent
+  /** T-418 P3 불금(켜진 날만): tell·meet·elev·gone·cancel */
+  | { t: number; type: 'fri'; stage: string }
   /** T-376 주섬주섬(켜진 판만): craftPlace·craftPick·craftMake·craftUse·craftEnd·craftFull·craftBlocked·craftFallback */
   | CraftEvent;
 
@@ -552,7 +554,7 @@ export class DaySim {
         settleExempt: () => this.atGateWaiting(),
         blockedForPlayer: (x, y) => this.gateBlocked(x, y),
         onNpcEnded: (npc) => this.onNpcEnded(npc),
-        npcFrozen: (npc) => (this.frozenAll && npc !== this.ceoNpc) || (this.lt?.holdsNpc(npc) ?? false),
+        npcFrozen: (npc) => (this.frozenAll && npc !== this.ceoNpc) || (this.lt?.holdsNpc(npc) ?? false) || npc === this.fri?.n,
         extraGaze: () => (this.lt?.hidden ? 0 : this.v5Walker?.peek ? Math.max(this.followerGaze(), this.peekGaze()) : this.followerGaze()),
         // T-302 ⑦⑧: 시선 판정 직전 움직이는 가림·어두운 칸 갱신(꺼진 날 lt = null → 아무것도 안 함)
         beforeSight: () => this.lt?.beforeSight(),
@@ -578,6 +580,8 @@ export class DaySim {
     this.push({ t: 0, type: 'phase', phase: 'intro' });
     if (content.localTension) this.setupLocalTension(content.localTension);
     if (content.craft) this.setupCraft(opts);
+    if (content.jr) this.setupJr();
+    if (content.fri) { this.fri = { st: 'wait', t: 0, n: null, pts: [], i: 0, skip: 0 }; this.stats.friMeet = 0; }
   }
 
   // ── T-376 주섬주섬 ───────────────────────────────────
@@ -585,6 +589,39 @@ export class DaySim {
   /** 배치(층 생성 뒤·인트로 전 1회). 판 RNG와 다른 스트림('craft:' 접두) → 맵·상사·미션 난수 불변 */
   private setupCraft(opts: DaySimOptions): void {
     const def = this.content.craft!;
+    const inp = this.craftInput(def);
+    const k = Math.max(0, Math.floor(opts.craftK ?? 0));
+    const seed = craftSeed(def, k, opts.craftRaceSeed);
+    const placement = placeCraft(def, inp, seed);
+    this.craft = new CraftRun(def, placement, seed, k, {
+      now: () => this.time,
+      addWork: (v) => { this.work = Math.min(this.content.work.max, this.work + v); },
+      unlockNext: () => {
+        const m = this.missions.find((x) => x.state === 'locked');
+        if (!m || this.phase !== 'day') return false;
+        this.openMission(m);
+        return true;
+      },
+      subSuspicion: (v) => addSuspicion(this.floor.suspicion, this.content.floor.rules.suspicion, -v),
+      addScore: (n) => { this.points += n; },
+      requiredMissions: this.content.missionsRequired,
+      blockedState: () => this.craftBlockedState(),
+      stateOn: (name) => name === 'ceo_visit' && this.ceoVisitLive(),
+    });
+    if (opts.craftRestore) this.craft.restore(opts.craftRestore);
+    this.drainCraft();
+  }
+
+  /** T-418 P1 관찰 일지 칸(대상 날만, 주섬주섬 배치 뒤). 별도 시드 'craft:day-{day}-journal' → 다른 난수 불변. hit = 오늘 지나감(씬이 저장) */
+  jr: { id: string; x: number; y: number; hit: boolean } | null = null;
+  private setupJr(): void {
+    const j = this.content.jr!, inp = this.craftInput(j.def), W = this.floor.map.width, r = (j.b['place']?.['avoidMatsTiles'] ?? 2) - 1;
+    for (const m of this.craft?.placement.mats ?? []) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (m.x + dx >= 0 && m.x + dx < W) inp.forbidTiles[(m.y + dy) * W + m.x + dx] = 1;
+    const t = placeCraft(j.def, inp, `day-${this.content.day}-journal`).mats[0];
+    if (t) this.jr = { id: j.id, x: t.x, y: t.y, hit: false };
+  }
+
+  private craftInput(def: CraftDayDef): CraftPlaceInput {
     const c = this.content, map = this.floor.map, W = map.width, H = map.height;
     const seat = c.playerSeat;
     const forbid = new Uint8Array(W * H);
@@ -655,26 +692,7 @@ export class DaySim {
     const same = (a: Tile, b: Tile) => a.x === b.x && a.y === b.y;
     const ends = this.missions.map((m) => this.missionStartTile(m)).filter((t) => !same(t, seat));
     const first = this.missions.find((m) => !same(this.missionStartTile(m), seat));
-    const k = Math.max(0, Math.floor(opts.craftK ?? 0));
-    const seed = craftSeed(def, k, opts.craftRaceSeed);
-    const placement = placeCraft(def, { map, seat, ends, spareEnds: [c.leave.gate.spot], blocked, forbidTiles: forbid, watchers, tutGoal: first ? this.missionStartTile(first) : null }, seed);
-    this.craft = new CraftRun(def, placement, seed, k, {
-      now: () => this.time,
-      addWork: (v) => { this.work = Math.min(this.content.work.max, this.work + v); },
-      unlockNext: () => {
-        const m = this.missions.find((x) => x.state === 'locked');
-        if (!m || this.phase !== 'day') return false;
-        this.openMission(m);
-        return true;
-      },
-      subSuspicion: (v) => addSuspicion(this.floor.suspicion, this.content.floor.rules.suspicion, -v),
-      addScore: (n) => { this.points += n; },
-      requiredMissions: c.missionsRequired,
-      blockedState: () => this.craftBlockedState(),
-      stateOn: (name) => name === 'ceo_visit' && this.ceoVisitLive(),
-    });
-    if (opts.craftRestore) this.craft.restore(opts.craftRestore);
-    this.drainCraft();
+    return { map, seat, ends, spareEnds: [c.leave.gate.spot], blocked, forbidTiles: forbid, watchers, tutGoal: first ? this.missionStartTile(first) : null };
   }
 
   /** 대표님 순시(전조~퇴장) 진행 중 */
@@ -1533,6 +1551,9 @@ export class DaySim {
     this.scriptWatchers();
     this.guideStep(dt);
     if (this.craft) this.craftStep(dt);
+    const J = this.jr;
+    if (J && !J.hit && (this.phase === 'day' || this.phase === 'leave')) { const t = this.floor.player.tile; J.hit = Math.max(Math.abs(t.x - J.x), Math.abs(t.y - J.y)) <= (this.content.jr!.b['trigger']?.['radiusTiles'] ?? 1); }
+    if (this.fri && this.phase === 'leave') this.friStep(dt);
     if ((this.phase as DayPhase) !== 'ended' && this.actionState().kind === 'use') this.tutorial('useAvailable');
     // T-204 F3: 처음 슬쩍 퇴근이 가능해지면 1회 안내(hint.sneak_ready, 본 안내는 seenHints로 다시 안 나옴)
     if (!this.sneakHinted && this.phase === 'day' && this.content.fun?.sneakLeave && this.canSneakLeave()) { this.sneakHinted = true; this.hint('hint.sneak_ready'); }
@@ -1931,6 +1952,47 @@ export class DaySim {
     this.phaseTime = 0;
     this.push({ t: this.time, type: 'phase', phase: p });
     if (p === 'day') this.tutorial('dayStart');
+  }
+
+  /**
+   * T-418 P3 불금 상태(QA). wait(퇴근 시작 startAfterSec 뒤 + 17:48 이후, D1) → 팀장이 말걸기·돌아보기·회의 중이면 deferMaxSec까지 미룸(넘으면 off = friCancel)
+   * → tell(시선 끔·붙잡힘) → sneak(엘리베이터로, 길막·시선 없음) ⇄ meet(1회, 멈춤) → elev → gone(제거). skip = friSkipInt
+   */
+  fri: { st: string; t: number; n: PatrolNpc | null; pts: { x: number; y: number }[]; i: number; skip: number } | null = null;
+  private friStep(dt: number): void {
+    const F = this.fri!, b = this.content.fri!, f = this.floor, n = F.n, ev = (stage: string) => this.push({ t: this.time, type: 'fri', stage });
+    F.t += dt;
+    if (F.st === 'wait') {
+      if (this.leaveTime < b['startAfterSec'] || this.clockMin < this.content.clock.leaveStartMin) { F.t = 0; return; }
+      const L = f.findNpc((x) => x.def.actorId === b['actor']['bossId']);
+      if (!L || !L.def.seated || L.mode === 'talk' || L.mode === 'tell' || L.mode === 'look' || f.talkingNpc === L || this.lt?.holdsNpc(L) || this.frozenAll) {
+        if (F.t > b['deferMaxSec']) { F.st = 'off'; ev('cancel'); }
+        return;
+      }
+      L.suppressed = L.noGlance = true; F.n = L; F.st = 'tell'; F.t = 0; ev('tell');
+      return;
+    }
+    if (!n) return;
+    if (F.st === 'tell') {
+      if (F.t < b['tell']['sec']) return;
+      F.pts = (findPath(f.map, tileOf(n), this.content.leave.exitSpot) ?? []).map(tileCenter);
+      n.mode = 'walk'; F.st = 'sneak'; F.t = 0;
+    }
+    const p = f.player.pos, M = b['meet'];
+    if (F.st !== 'gone' && !this.stats.friMeet && f.isOnScreen(n) && Math.hypot(p.x - n.x, p.y - n.y) <= M['rangeTiles'] && hasLineOfSight(f.map, n.pos, p)) {
+      this.stats.friMeet = 1; ev('meet');
+      if (F.st === 'sneak') { F.st = 'meet'; F.t = 0; }
+    }
+    if (F.st === 'meet' && F.t >= M['leadStopSec']) { F.st = 'sneak'; F.t = 0; }
+    if (F.st === 'sneak') {
+      for (let d = n.def.speedTilesPerSec * b['walk']['speedMul'] * dt; d > 1e-9 && F.i < F.pts.length;) {
+        const q = F.pts[F.i]!, dx = q.x - n.x, dy = q.y - n.y, L = Math.hypot(dx, dy), k = Math.min(1, d / Math.max(L, 1e-9));
+        n.x += dx * k; n.y += dy * k; d -= L * k;
+        if (L > 1e-9) n.facing = Math.atan2(dy, dx) + (F.t % b['walk']['peekEverySec'] < 0.25 ? (F.i % 2 ? 1 : -1) * Math.PI / 2 : 0);
+        if (k >= 1) F.i++;
+      }
+      if (F.i >= F.pts.length) { F.st = 'elev'; F.t = 0; ev('elev'); }
+    } else if (F.st === 'elev' && F.t >= b['elevator']['waitSec']) { f.removeNpc(n); F.st = 'gone'; ev('gone'); }
   }
 
   private startLeave(): void {
@@ -3128,6 +3190,8 @@ export class DaySim {
   }
 
   private startInterrupt(int: DayInterruptDef): void {
+    // T-418 P3: 팀장이 불금으로 빠진 뒤(전조~퇴장) 팀장이 나오는 퇴근 방해는 건너뜀(friSkipInt)
+    if (this.fri?.n && int.phase === 'leave' && this.interruptSpawns(int, 'team_lead')) { this.fri.skip++; return; }
     const pat = this.content.patrols;
     const e = int.effect;
     let started = true;

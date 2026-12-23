@@ -158,20 +158,24 @@ export async function saveHelpers(s: StorageAdapter, key: string, h: HelpersStor
 const TITLES_KEY = 'mt.titles.v1';
 
 /** 지금까지 받은 칭호 id(받은 순서) */
-export async function loadTitles(s: StorageAdapter): Promise<string[]> {
+export async function loadTitles(s: StorageAdapter): Promise<string[]> { return loadIds(s, TITLES_KEY) as Promise<string[]>; }
+
+/** 오늘 받은 칭호를 더해 저장. 반환: 이번에 처음 받은 id */
+export async function addTitles(s: StorageAdapter, ids: readonly string[]): Promise<string[]> { return addIds(s, TITLES_KEY, ids) as Promise<string[]>; }
+
+/** T-418 기기 로컬 id 모음({ v: 1, [f]: [...] }). 칭호·관찰 일지·소문·도장 공용 */
+export async function loadIds(s: StorageAdapter, key: string, f = 'ids'): Promise<(string | number)[]> {
   try {
-    const v = await readJson(s, TITLES_KEY) as { ids?: unknown } | null;
-    if (v && Array.isArray(v.ids)) return v.ids.filter((x): x is string => typeof x === 'string');
-  } catch (e) { console.warn('[titles] 읽기 실패', e); }
+    const v = (await readJson(s, key) as Record<string, unknown> | null)?.[f];
+    if (Array.isArray(v)) return v.filter((x): x is string | number => typeof x === 'string' || typeof x === 'number');
+  } catch { /* 무시 */ }
   return [];
 }
 
-/** 오늘 받은 칭호를 더해 저장. 반환: 이번에 처음 받은 id */
-export async function addTitles(s: StorageAdapter, ids: readonly string[]): Promise<string[]> {
-  const have = await loadTitles(s);
+/** 더해 저장. 반환: 이번에 처음 들어간 것 */
+export async function addIds(s: StorageAdapter, key: string, ids: readonly (string | number)[], f = 'ids'): Promise<(string | number)[]> {
+  const have = await loadIds(s, key, f);
   const fresh = ids.filter((id) => !have.includes(id));
-  if (fresh.length > 0) {
-    try { await s.setItem(TITLES_KEY, JSON.stringify({ v: 1, ids: [...have, ...fresh] })); } catch (e) { console.warn('[titles] 저장 실패', e); }
-  }
+  if (fresh.length > 0) try { await s.setItem(key, JSON.stringify({ v: 1, [f]: [...have, ...fresh] })); } catch { /* 무시 */ }
   return fresh;
 }

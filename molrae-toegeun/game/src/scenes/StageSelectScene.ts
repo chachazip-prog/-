@@ -11,10 +11,14 @@ import { cellState, rankPromoView, stageTabs, tabIndexOfDay, totalStars, type Ce
 import { getPlatform } from '../platform';
 import { color } from '../render/palette';
 import { ATLAS_KEY } from '../render/sprites';
-import { loadProgress, loadTitles } from '../state/progress';
+import { loadIds, loadProgress, loadTitles } from '../state/progress';
 import { buildFun } from '../content/funRules';
 import { getDataTables } from '../data/loader';
 import { openTitleCodex } from '../ui/titleCodex';
+import { chalFor, fx, jrCodex } from '../content/funX';
+import { stampImg } from './funXFx';
+import { scenarioDisplay } from './scenarioUi';
+import { openPicker } from '../ui/v4ui';
 import { v4 } from '../state/v4';
 import { UiButton } from '../ui/button';
 import { addPixelText, placeText, setPixelText, setWrap, type UIText } from '../ui/pixelText';
@@ -56,6 +60,7 @@ export class StageSelectScene extends Phaser.Scene {
   private raceBtn: UiButton | null = null;
   private leagueBtn: UiButton | null = null;
   private raceBusy = false;
+  private stamps: (string | number)[] | null = null;
 
   constructor() { super(SceneKey.StageSelect); }
 
@@ -84,9 +89,13 @@ export class StageSelectScene extends Phaser.Scene {
     setWrap(this.detail, LOGICAL_WIDTH - 28);
     this.goBtn = new UiButton(this, 10, 240, LOGICAL_WIDTH - 20, 34, '', { depth: 10, style: 'primary' });
     this.toast = new Toast(this, LOGICAL_HEIGHT - 50);
-    void loadProgress(getPlatform().storage).then((p) => {
+    const CB = fx(getDataTables(), 'challenge');
+    void Promise.all([loadProgress(getPlatform().storage), CB ? loadIds(getPlatform().storage, CB['storageKey'], 'days') : null]).then(([p, sd]) => {
       if (!this.scene.isActive()) return;
       this.p = p;
+      // T-418 P4 도장: 머리(도장 + 달성 수, x 100~)·칸·상세. 꺼지면 null
+      this.stamps = sd;
+      if (sd) { stampImg(this, 105, 12); placeText(addPixelText(this, 0, 0, String(sd.length), { role: 'num', color: ink }), 112, 12, 0, 0.5); }
       const cfg = v4().stages;
       this.tabs = stageTabs(p, cfg);
       this.selected = Math.min(p.unlockedDay, Math.max(1, this.wantDay || p.unlockedDay));
@@ -108,8 +117,8 @@ export class StageSelectScene extends Phaser.Scene {
     this.raceBusy = false;
     this.modal = null;
     const titles = buildFun(getDataTables(), 1)?.titles;
-    if (titles && titles.list.length > 0) {
-      this.codexBtn = new UiButton(this, Math.round(LOGICAL_WIDTH / 2 - 30), 303, 60, 15, tk(str, 'codex.titles'), { depth: 10, style: 'normal', role: 'label' });
+    if (titles?.list.length || jrCodex(getDataTables()).length) {
+      this.codexBtn = new UiButton(this, Math.round(LOGICAL_WIDTH / 2 - 30), 303, 60, 15, tk(str, this.codexKey()), { depth: 10, style: 'normal', role: 'label' });
     }
     this.input.on(Phaser.Input.Events.POINTER_DOWN, (ptr: Phaser.Input.Pointer) => { this.downX = ptr.x; });
     this.input.on(Phaser.Input.Events.POINTER_UP, (ptr: Phaser.Input.Pointer) => this.onUp(ptr));
@@ -129,7 +138,7 @@ export class StageSelectScene extends Phaser.Scene {
     if (league) items.push(['live.league.button', 52]);
     let x = Math.round(LOGICAL_WIDTH / 2 - (items.reduce((a, [, w]) => a + w + 4, 0) - 4) / 2);
     for (const [k, w] of items) {
-      const b = new UiButton(this, x, 303, w, 15, tk(str, k), { depth: 10, style: 'normal', role: 'label' });
+      const b = new UiButton(this, x, 303, w, 15, tk(str, k === 'codex.titles' ? this.codexKey() : k), { depth: 10, style: 'normal', role: 'label' });
       if (k === 'codex.titles') this.codexBtn = b; else if (k === 'live.race.button') this.raceBtn = b; else this.leagueBtn = b;
       x += w + 4;
     }
@@ -197,12 +206,26 @@ export class StageSelectScene extends Phaser.Scene {
     this.drawPage();
   }
 
-  private async openCodex(): Promise<void> {
-    const titles = buildFun(getDataTables(), 1)?.titles;
-    if (!titles || this.modal) return;
-    const owned = await loadTitles(getPlatform().storage);
+  /** T-418 도감: 관찰 일지가 켜지면 [칭호][관찰 일지] 선택 창(기존 openPicker), 아니면 칭호 바로 */
+  private codexKey(): string { return jrCodex(getDataTables()).length ? 'ui.codex' : 'codex.titles'; }
+
+  private async openCodex(kind?: string): Promise<void> {
+    const st = getPlatform().storage, str = getStrings(), T = getDataTables(), J = jrCodex(T), close = { depth: 20000, onClose: () => { this.modal = null; } };
+    if (this.modal && !kind) return;
+    if (!kind && J.length) {
+      this.modal = openPicker(this, str.t('ui.codex'), ['titles', 'journal'].map((k) => ({ id: k, label: str.t(`codex.${k}`), enabled: true })), (k) => { this.modal = null; void this.openCodex(k); }, { ...close, closeLabel: str.t('shop.close') });
+      return;
+    }
+    if (kind === 'journal') {
+      const owned = await loadIds(st, fx(T, 'journal')!['storageKey']) as string[];
+      if (this.scene.isActive() && !this.modal) this.modal = openTitleCodex(this, { list: J, maxShown: 1, badgeFrame: '' }, owned, str, { ...close, titleKey: 'codex.journal' });
+      return;
+    }
+    const titles = buildFun(T, 1)?.titles;
+    if (!titles) return;
+    const owned = await loadTitles(st);
     if (!this.scene.isActive() || this.modal) return;
-    this.modal = openTitleCodex(this, titles, owned, getStrings(), { depth: 20000, onClose: () => { this.modal = null; } });
+    this.modal = openTitleCodex(this, titles, owned, str, close);
   }
 
   private turn(d: number): void {
@@ -263,10 +286,12 @@ export class StageSelectScene extends Phaser.Scene {
         det += `\n${str.t('stage.detail_best', { stars: best, label, points: this.p.bestSlackAny[String(d)] ?? 0 })}`;
       }
       det += `\n${str.t('stage.detail_missions', { n: c.missions.length, req: c.missionsRequired })}`;
+      const ch = this.stamps && chalFor(getDataTables(), d, scenarioDisplay.mode(d), c);
+      if (ch) { det += `\n${str.t('chal.detail', { text: str.t(ch.key) })}`; if (this.stamps!.includes(d)) this.pageObjs.push(stampImg(this, 164, 228)); }
     } catch { det = str.t('stage.detail_none'); }
     void st;
     setPixelText(this.detail, det);
-    placeText(this.detail, 14, 191, 0, 0);
+    placeText(this.detail, 14, this.stamps ? 188 : 191, 0, 0);
     this.goBtn.setText(str.t('stage.go', { n: d }));
   }
 
@@ -306,6 +331,10 @@ export class StageSelectScene extends Phaser.Scene {
       placeText(t, x + CELL_W / 2, iy, 0.5, 0.5);
       this.pageObjs.push(t);
     } else drawStars(this, g, x + CELL_W / 2, iy, this.p.bestStars[String(day)] ?? 0, 5, this.pageObjs);
+    if (this.stamps && st !== 'locked') {
+      if (this.stamps.includes(day)) this.pageObjs.push(stampImg(this, x + 25, y + 4).setDepth(6));
+      else g.lineStyle(1, color('light'), 1).strokeCircle(x + 25, y + 4, 4);
+    }
   }
 
   override update(_t: number, delta: number): void {

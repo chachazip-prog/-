@@ -24,6 +24,8 @@ import { color, overlay } from '../render/palette';
 import { ATLAS_KEY, facing4 } from '../render/sprites';
 import { TILE, buildTileLayout } from '../render/tilemap';
 import { addTitles, loadProgress, saveProgress } from '../state/progress';
+import { firstN, stampFx, stampToday } from './funXFx';
+import { freshStats } from '../core/day/fun';
 import { bumpCrackTally } from '../state/cine';
 import { controlHandOr } from '../state/controlHand';
 import { removeAdsEntitled, submitCareerIfNeeded } from '../state/services';
@@ -353,13 +355,6 @@ export class CrackdownScene extends Phaser.Scene {
     }
   }
 
-  /** 처음 N회 안내(기기 저장 횟수). 반환 = 이번이 N회 안인가 */
-  private async firstN(k: string, n: number): Promise<boolean> {
-    const st = getPlatform().storage;
-    let c = 0;
-    try { c = Number(await st.getItem(k)) || 0; if (c < n) await st.setItem(k, String(c + 1)); } catch { /* 무시 */ }
-    return c < n;
-  }
 
   /** 위 띠(HUD 바로 아래 12px). 막판 배너·판 끝 컷인 문구 */
   private showStrip(key: string, sec: number): void {
@@ -400,7 +395,7 @@ export class CrackdownScene extends Phaser.Scene {
           audio.duckMain('insp', I.bgmDuck?.mainVol ?? 0.6, I.bgmDuck?.inSec ?? 0.3);
           const m = near(this.sim.ins!.door, true); if (m) sayM(m.id, I.tell?.lineKey, c.insp!.tellSec);
           const P = I.player ?? {};
-          void this.firstN('mt.crack.inspHint', P.hintFirstN ?? 2).then((ok) => { if (ok && this.scene.isActive()) this.showStrip(P.hintKey, 1.5); });
+          void firstN('mt.crack.inspHint', P.hintFirstN ?? 2).then((ok) => { if (ok && this.scene.isActive()) this.showStrip(P.hintKey, 1.5); });
         } else if (e.stage === 'enter') { const m = near(this.sim.ins!.door, true); if (m) sayM(m.id, I.team?.busyLineKey, 1.5); }
         else if (e.stage === 'lookTell') { if (this.sim.ins!.on) sfx(I.stopLook?.sfx, 0.7); }
         else if (e.stage === 'cutoff') sayD(I.cutoff?.lineKey, 1.5);
@@ -429,7 +424,7 @@ export class CrackdownScene extends Phaser.Scene {
         if (e.phase === 'day' && c.mood?.traitRaw) {
           const T = c.mood.traitRaw, gap = Math.max(typeof T.nameMinSec === 'number' ? T.nameMinSec : 0.6, (T.showSec ?? 1.5) / sim.members.length);
           sim.members.forEach((m, i) => this.time.delayedCall(i * gap * 1000, () => sayM(m.id, T.list?.[m.trait ?? '']?.nameKey, gap)));
-          void this.firstN('mt.crack.traitHint', T.hintFirstN ?? 2).then((ok) => { if (ok && this.scene.isActive()) this.showStrip(T.hintKey, 1.5); });
+          void firstN('mt.crack.traitHint', T.hintFirstN ?? 2).then((ok) => { if (ok && this.scene.isActive()) this.showStrip(T.hintKey, 1.5); });
         }
         break;
       default: break;
@@ -732,6 +727,8 @@ export class CrackdownScene extends Phaser.Scene {
     const st = getPlatform().storage;
     this.busy = true;
     // 진행 반영: 별은 승진 별에, 마감 점수는 커리어 점수(날짜별 최고 합)에. 이어하기 없음
+    // T-418 P4 도장(마감 날 = crackdown 템플릿). talked = 점검 말걸기 수 [추측: 마감 날의 '말 걸림']
+    const stamp = await stampToday(this.day, 'crackdown', { missions: [] }, { ...freshStats(), talked: r.stats?.inspTalks ?? 0 }, { outcome: '', stars: r.stars, peakSuspicion: 0, clockMin: r.clockMin, slackPoints: r.score, timeSec: r.timeSec, eyeContact: false, day: this.day }, {});
     const p0 = await loadProgress(st);
     const res = applyDayResultV2(p0, { ...V.stages, enabled: V.flags.stages }, V.leaderboard, this.day, { stars: r.stars, slackPoints: r.score, continued: false });
     await saveProgress(st, res.progress);
@@ -769,6 +766,7 @@ export class CrackdownScene extends Phaser.Scene {
       str.has(wl) && !gm ? `${str.t(wl)} ${Math.round(r.work * 100)}%` : '',
       V.flags.leaderboard ? (res.careerDelta > 0 ? (submitted ? str.t('lb.career_up', { n: res.careerDelta }) : str.t('lb.career_score', { n: res.progress.careerScore.toLocaleString('ko-KR') })) : str.t('lb.career_same', { n: res.progress.bestRankedSlack[String(this.day)] ?? 0 })) : '',
       res.promotedTo ? str.t('result.promotion_ready') : res.promoWaitStars ? str.t('result.promotion_short', { n: res.promoWaitStars }) : '',
+      stamp ? str.t('chal.done', { text: str.t(stamp) }) : '',
     ].filter((x) => x !== '');
     const { bg: panelBg, bottom } = this.panel(lines.join('\n'), LOGICAL_HEIGHT * 0.3);
     const body = this.ovObjects[this.ovObjects.length - 1] as UIText;
@@ -778,6 +776,7 @@ export class CrackdownScene extends Phaser.Scene {
       this.ovObjects.push(...goalRowInPanel(this, body, lines, g, OV + 1, { done: gm.done, mark: gm.mark ? str.t(`goal.mark.${gm.mark}`) : null, caught: gm.mark === 'caught' }));
     }
     if (titleName) this.titleRibbon(titleName, panelBg);
+    if (stamp) stampFx(this, panelBg, OV + 4, (o) => this.ovObjects.push(o));
     const sal = addPixelText(this, 0, 0, str.t('result.salary', { n: this.salary }), { role: 'body', color: color('outline') }).setScrollFactor(0).setDepth(OV + 1);
     placeText(sal, LOGICAL_WIDTH / 2, bottom + 10, 0.5, 0.5);
     this.ovObjects.push(sal);

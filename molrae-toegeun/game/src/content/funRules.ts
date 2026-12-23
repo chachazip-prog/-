@@ -118,7 +118,7 @@ function sneakOf(b: O, dayRules: O, warn: Warn): SneakDef | undefined {
   };
 }
 
-function condsOf(v: unknown): StatCond[] {
+export function condsOf(v: unknown): StatCond[] {
   const list = Array.isArray(v) ? v : isObj(v) ? [v] : [];
   const out: StatCond[] = [];
   for (const c of list) {

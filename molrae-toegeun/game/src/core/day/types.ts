@@ -595,6 +595,10 @@ export interface DayContent {
   readonly scenario?: import('../../content/scenarioRules').LeadSneakInfo;
   /** T-376 주섬주섬(craft.json). 없으면 기능 꺼짐(판 동작·RNG·결과 불변) */
   readonly craft?: import('./craft').CraftDayDef;
+  /** T-418 P1 관찰 일지(대상 날만): 칸 id·배치 정의·raw 블록 */
+  readonly jr?: { readonly id: string; readonly def: import('./craft').CraftDayDef; readonly b: Readonly<Record<string, any>> };
+  /** T-418 P3 불금(10·15·20·25일, 켜진 날만): raw 블록 */
+  readonly fri?: Readonly<Record<string, any>>;
 }
 
 export type DayPhase = 'intro' | 'day' | 'leave' | 'ended';
