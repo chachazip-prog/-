@@ -113,6 +113,12 @@ export class SeatProtoFx {
         if (npc) this.h.say(npc, str.t('proto.seat.huh'), d.check.noticeSec + 0.6);
         break;
       case 'stand': sfx(d.check.standSfx); break;
+      case 'recall':
+        sfx(d.check.safeSfx);
+        this.huh?.destroy(); this.huh = null;
+        if (npc) this.h.say(npc, str.t('proto.seat.recall_lead'), 1.6);
+        this.h.me(str.t('proto.seat.recall'), 1.6);
+        break;
       case 'safe':
         sfx(d.check.safeSfx);
         if (npc) this.h.say(npc, str.t('proto.seat.safe_lead'), 1.6);

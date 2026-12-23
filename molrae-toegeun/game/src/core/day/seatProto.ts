@@ -26,6 +26,8 @@ export interface SeatProtoDef {
   readonly check: {
     readonly leadActorId: string;
     readonly seatPatrolId: string;
+    /** bar_empty = 막대 0 즉시(팀장이 움직일 수 있을 때), look_sees_seat = 팀장 돌아보기 콘이 내 자리를 덮을 때 */
+    readonly trigger: 'bar_empty' | 'look_sees_seat';
     readonly noticeSec: number;
     readonly speedTilesPerSec: number;
     readonly arriveHoldSec: number;
@@ -44,7 +46,7 @@ export interface SeatProtoDef {
   readonly noBossTours: boolean;
 }
 
-export type SeatStage = 'low' | 'empty' | 'refill' | 'lure' | 'notice' | 'stand' | 'safe' | 'caught' | 'seated' | 'cancel';
+export type SeatStage = 'low' | 'empty' | 'refill' | 'lure' | 'recall' | 'notice' | 'stand' | 'safe' | 'caught' | 'seated' | 'cancel';
 export interface SeatEvent { readonly stage: SeatStage; readonly npc?: string; readonly gain?: number }
 
 export interface SeatHost {
@@ -55,6 +57,8 @@ export interface SeatHost {
   readonly playerAtSeat: boolean;
   /** 시계 정지(대표님 순시)·얼음 등 막대가 멈추는 상태 */
   readonly barPaused: boolean;
+  /** 이 NPC가 다른 규칙에 붙잡혀 움직일 수 없는가(대표님 얼음·숨기 확인·회의 등) */
+  npcHeld(npc: PatrolNpc): boolean;
   push(e: SeatEvent): void;
   /** 자리 확인으로 의심이 올랐을 때 적발 주체 기록 */
   blame(actorId: string): void;
@@ -74,7 +78,7 @@ export interface SeatView {
   readonly check: { readonly stage: 'notice' | 'walk' | 'back'; readonly npc: PatrolNpc; readonly left: number } | null;
 }
 
-export interface SeatStats { checks: number; safes: number; caught: number; lures: number; lows: number; empties: number; minBar: number }
+export interface SeatStats { checks: number; safes: number; caught: number; lures: number; recalls: number; lows: number; empties: number; minBar: number }
 
 const STOP_ID = 'stop_seat_check';
 
@@ -86,7 +90,7 @@ export class SeatProto {
   private luresUsed = 0;
   private cooldown = 0;
   private chk: { stage: 'notice' | 'walk' | 'back'; t: number; npc: PatrolNpc; judged: boolean; cancelled: boolean } | null = null;
-  readonly stats: SeatStats = { checks: 0, safes: 0, caught: 0, lures: 0, lows: 0, empties: 0, minBar: Infinity };
+  readonly stats: SeatStats = { checks: 0, safes: 0, caught: 0, lures: 0, recalls: 0, lows: 0, empties: 0, minBar: Infinity };
 
   constructor(readonly def: SeatProtoDef, private readonly h: SeatHost) { this.bar = def.barSec; }
 
@@ -112,10 +116,31 @@ export class SeatProto {
     if (!this.lureReady()) return false;
     this.luresUsed++;
     this.stats.lures++;
-    this.bar = Math.max(this.bar, this.def.barSec) + this.def.lure.addSec;
-    this.lowWarned = false; this.emptyWarned = false;
+    // 자리에서 = 가득 + addSec, 자리 밖(비상) = 남은 막대 + addSec
+    this.bar = (this.h.playerAtSeat ? Math.max(this.bar, this.def.barSec) : this.bar) + this.def.lure.addSec;
+    this.lowWarned = this.bar <= this.def.lowRatio * this.def.barSec; this.emptyWarned = false;
+    const k = this.chk;
+    // 자리 확인 중(도착 전)이면 팀장을 되돌려 보냄 = 확인 취소
+    if (k && !k.judged && !k.cancelled && k.stage !== 'back') {
+      const npc = k.npc;
+      if (k.stage === 'notice') this.restore(npc, false);
+      else this.sendBack(k);
+      this.stats.recalls++;
+      const cur = this.chk?.npc ?? this.findSeatedLead() ?? npc;
+      this.h.push({ stage: 'recall', npc: cur.def.id });
+    }
     this.h.push({ stage: 'lure' });
     return true;
+  }
+
+  /** 걷는 중인 확인을 지금 칸에서 자리로 되돌림(콘 꺼짐·길막 없음 그대로, 판정 없음) */
+  private sendBack(k: NonNullable<SeatProto['chk']>): void {
+    const npc = k.npc, sw = this.h.content.patrols[this.def.check.seatPatrolId]?.waypoints[0] ?? npc.def.waypoints[0]!;
+    const here = { x: Math.floor(npc.x), y: Math.floor(npc.y) };
+    k.judged = true; k.cancelled = true; k.stage = 'back'; k.t = 0;
+    if (!findPath(this.h.floor.map, here, sw)) return;
+    const def: NpcDef = { ...npc.def, id: `${npc.def.id}_recall`, waypoints: [{ x: here.x, y: here.y, waitSec: 0, lookChance: 0, coneOff: true }, { x: sw.x, y: sw.y, waitSec: 0, lookChance: 0, coneOff: true }] };
+    try { k.npc = this.h.floor.replaceNpc(npc, def); k.npc.noGlance = true; } catch { /* 그대로 걸어감(판정 없음) */ }
   }
 
   private findSeatedLead(): PatrolNpc | undefined {
@@ -163,9 +188,15 @@ export class SeatProto {
   private tryStartCheck(): void {
     const h = this.h, c = this.def.check;
     const lead = this.findSeatedLead();
-    if (!lead || lead.mode !== 'look' || lead.suppressed || !lead.coneActive) return;
-    const seat = h.content.playerSeat;
-    if (!canSee(h.floor.map, lead.pos, lead.facing, lead.cone, tileCenter(seat))) return;
+    if (!lead || lead.suppressed || h.npcHeld(lead)) return;
+    if (c.trigger === 'look_sees_seat') {
+      if (lead.mode !== 'look' || !lead.coneActive) return;
+      if (!canSee(h.floor.map, lead.pos, lead.facing, lead.cone, tileCenter(h.content.playerSeat))) return;
+    } else {
+      // 막대 0 즉시: 자리에 앉아 평소 상태(대기·돌아보기·전조·페이크·복귀)일 때만. 말걸기·통화·회의·붙잡힘 중이면 끝날 때까지 기다림
+      const ok = lead.mode === 'wait' || lead.mode === 'look' || lead.mode === 'fake' || lead.mode === 'return' || (lead.mode === 'tell' && lead.tellKind !== 'talk');
+      if (!ok) return;
+    }
     const sw = lead.def.waypoints[0]!;
     const ct = this.checkTile(sw);
     if (!ct) return;
@@ -227,14 +258,14 @@ export class SeatProto {
   }
 
   /** 예고 중 취소: 앉은 순찰로 되돌림(콘·돌아보기 복구) */
-  private restore(lead: PatrolNpc): void {
+  private restore(lead: PatrolNpc, emit = true): void {
     const c = this.def.check;
     lead.suppressed = false;
     const def = this.h.content.patrols[c.seatPatrolId] ?? lead.def;
     try { this.h.floor.replaceNpc(lead, def); } catch { lead.mode = 'wait'; }
     this.chk = null;
     this.cooldown = c.cooldownSec;
-    this.h.push({ stage: 'cancel', npc: lead.def.id });
+    if (emit) this.h.push({ stage: 'cancel', npc: lead.def.id });
   }
 
   /** 퇴근 시작: 막대 끝. 예고 중이면 취소, 걷는 중이면 판정 없이 돌아감 */

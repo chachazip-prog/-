@@ -54,6 +54,7 @@ export function protoSeatDef(t: T, day: number): SeatProtoDef | null {
     lowSfx: s(b['lowSfx'], ''),
     check: {
       leadActorId: s(c['leadActorId'], 'team_lead'),
+      trigger: c['trigger'] === 'look_sees_seat' ? 'look_sees_seat' : 'bar_empty',
       seatPatrolId: s(c['seatPatrolId'], 'p_tl_seat'),
       // 공정성: 예고는 0.4초 아래로 내려가지 않음(rules.tell.minSec)
       noticeSec: Math.max(0.4, num(c['noticeSec'], 1)),

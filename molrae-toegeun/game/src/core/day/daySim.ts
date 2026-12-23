@@ -603,6 +603,7 @@ export class DaySim {
       get dayTime() { return sim.dayTime; },
       get playerAtSeat() { return sim.playerAtSeat; },
       get barPaused() { return sim.clockPaused || sim.frozenAll || sim.excuseRun !== null; },
+      npcHeld: (n) => sim.frozenAll || (sim.lt?.holdsNpc(n) ?? false) || n === sim.fri?.n || sim.greetState !== 'idle' || sim.ceoNpc !== null,
       push: (e) => this.push({ t: this.time, type: 'seat', ...e }),
       blame: (id) => { if (this.caughtBy === null) this.caughtBy = id; },
     });
@@ -1257,6 +1258,9 @@ export class DaySim {
       }
       return none;
     }
+    // T-423 시험판: 자리 확인 중(팀장 도착 전)이면 미끼(비상 버튼)를 미션 사용보다 먼저
+    const sv = this.seatP?.view.check;
+    if (sv && sv.stage !== 'back' && this.seatP!.lureReady()) return { kind: 'decoy', rank: 4, icon: 'switch', labelKey: 'proto.seat.lure', missionIcon: 'ui/action_icon/switch', focus: false, enabled: true };
     if (this.offer && this.phase === 'day' && !this.frozenAll) return { kind: 'accept', rank: 6, icon: 'accept', labelKey: 'action.accept', missionId: this.offer.missionId, focus: false, enabled: true };
     const u = this.usableMission();
     if (u) {

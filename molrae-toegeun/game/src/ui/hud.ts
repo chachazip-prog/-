@@ -468,8 +468,10 @@ export class Hud {
       setPixelText(this.hintText, this.str.t(key));
       this.hintLeft = 4.0;
     }
-    if (this.hintLeft > 0) this.hintLeft -= dt;
-    const vis = this.hintLeft > 0 && this.sim.phase !== 'ended';
+    // T-423 시험판: 자리 확인 중에는 안내 상자를 숨김(팀장 머리 위 '?'가 가려지지 않게). 숨긴 동안 남은 시간은 멈춤
+    const hide = this.sim.seatProto?.view.check != null;
+    if (this.hintLeft > 0 && !hide) this.hintLeft -= dt;
+    const vis = this.hintLeft > 0 && this.sim.phase !== 'ended' && !hide;
     this.hintText.setVisible(vis);
     if (vis) {
       placeText(this.hintText, 10, topLinePx() + 6, 0, 0);
