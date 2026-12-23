@@ -65,11 +65,12 @@ export class FunXFx {
       hintOnce(b['hint'], 'mt.fri.hint', this.h);
       this.bag = art(this.s, b['bag']['frame'], 0, 0, 4, 5, 'mid').setOrigin(0, 0.5);
     } else if (e.stage === 'meet') {
-      // 변형은 일차 순서로 번갈아(10·20일 [0], 15·25일 [1])
-      const v = Math.floor(this.sim.content.day / 5) % 2;
+      // 변형은 일차 순서로 번갈아(10·20일 [0], 15·25일 [1]). T-420(BUG-102): 엘리베이터 앞 첫 마주침은 fri.elev_lead·fri.elev_player
+      const v = Math.floor(this.sim.content.day / 5) % 2, E = b['elevator'], el = e.at === 'elev' && !!E['leadLineKey'];
       sfx(M['sfx']);
-      this.h.say(n, str.t(M['leadLineKeys'][0], undefined, v), M['lineSec']);
-      this.s.time.delayedCall(M['playerDelaySec'] * 1000, () => this.h.me(str.t(M['playerLineKeys'][0], undefined, v), M['lineSec']));
+      this.h.say(n, el ? str.t(E['leadLineKey']) : str.t(M['leadLineKeys'][0], undefined, v), M['lineSec']);
+      const pk = el ? E['playerLineKey'] : null;
+      this.s.time.delayedCall(M['playerDelaySec'] * 1000, () => this.h.me(pk ? str.t(pk) : str.t(M['playerLineKeys'][0], undefined, v), M['lineSec']));
     } else if (e.stage === 'elev') { if (n && this.sim.floor.isOnScreen(n)) sfx(b['elevator']['sfx']); }
     else { this.bag?.destroy(); this.bag = null; }
   }

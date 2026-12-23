@@ -16,6 +16,7 @@ import { DaySim } from '../src/core';
 import { buildDayContent, type Tables } from '../src/content/buildDay';
 import { chalFor, rumorDay } from '../src/content/funX';
 import { scenarioModeOf } from '../src/content/scenarioRules';
+import { findPath } from '../src/core/pathfinding';
 
 function findRoot(start: string): string {
   let d = start;
@@ -33,6 +34,7 @@ const withFun = (on: boolean, ...ks: string[]): Tables => {
 };
 const OFF = withFun(false), JR = withFun(true, 'journal'), RU = withFun(true, 'rumor'), FR = withFun(true, 'fridayLead'), CH = withFun(true, 'challenge');
 let failures = 0;
+let detCache = 0;
 function check(name: string, ok: boolean, detail = ''): void { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  — ${detail}` : ''}`); if (!ok) failures++; }
 
 type Hook = (sim: DaySim, i: number) => void;
@@ -74,6 +76,36 @@ function play(T: Tables, day: number, seed?: string, hook?: Hook): { sim: DaySim
   check('P1 같은 일차 같은 칸·좌표', nondet === 0, String(nondet));
   check('P1 마감 챙기는 날 일지 없음', crack === 0, String(crack));
   check('P1 32칸 모두 1번 이상', ids.size === 32, String(ids.size));
+  // T-420(BUG-100·101): 주섬주섬 시도 번호 k 0~11 × 대상 날 — 같은 날 같은 좌표, 그 k 재료 2칸 안 0, 금지 칸 0,
+  // 우회(독립 계산: 자리↔각 미션 시작 칸·자리↔게이트 경로마다 d(s,t)+d(t,e)−d(s,e) 최소) 2~4칸 ≥ 95%
+  let kn = 0, moved = 0, kNear = 0, kForbid = 0, detOk = 0;
+  for (let day = 3; day <= 64; day++) {
+    const c = buildDayContent(JR, day);
+    if (!c.jr) continue;
+    let pos0 = '';
+    for (let k = 0; k < 12; k++) {
+      const sim = new DaySim(c, { view: CAMERA_VIEW, craftK: k }), J = sim.jr;
+      if (!J) continue;
+      kn++;
+      const pos = `${J.x},${J.y}`;
+      if (k === 0) pos0 = pos; else if (pos !== pos0) moved++;
+      if ((sim.craft?.placement.mats ?? []).some((m) => Math.max(Math.abs(m.x - J.x), Math.abs(m.y - J.y)) < 2)) kNear++;
+      const me = sim as unknown as { craftInput(d: unknown): { forbidTiles: Uint8Array; blocked: (x: number, y: number) => boolean }; missionStartTile(m: unknown): { x: number; y: number } };
+      const inp = me.craftInput(c.jr.def), W = sim.floor.map.width;
+      if (inp.forbidTiles[J.y * W + J.x] === 1 || inp.blocked(J.x, J.y)) kForbid++;
+      if (k > 0) { detOk += detCache; continue; }
+      const seat = c.playerSeat, d = (a: { x: number; y: number }, b: { x: number; y: number }) => { const q = findPath(sim.floor.map, a, b, inp.blocked); return q ? q.length : Infinity; };
+      const ends = [...sim.missions.map((m) => me.missionStartTile(m)), c.leave.gate.spot].filter((t) => t && !(t.x === seat.x && t.y === seat.y));
+      let det = Infinity;
+      for (const e of ends) det = Math.min(det, d(seat, J) + d(J, e) - d(seat, e));
+      detCache = det >= 2 && det <= 4 ? 1 : 0;
+      detOk += detCache;
+    }
+  }
+  check('P1 같은 날 = 같은 좌표(주섬주섬 시도 k 0~11)', moved === 0 && kn > 0, `바뀜 ${moved} / ${kn}판`);
+  check('P1 k 0~11 재료 2칸 안 0', kNear === 0, String(kNear));
+  check('P1 k 0~11 금지 칸 0', kForbid === 0, String(kForbid));
+  check('P1 우회 2~4칸(자리↔미션·자리↔게이트 기준) ≥ 95%', detOk >= kn * 0.95, `${detOk}/${kn} = ${(detOk / Math.max(1, kn) * 100).toFixed(1)}%`);
 }
 
 // ── P2 ──
@@ -92,14 +124,15 @@ function play(T: Tables, day: number, seed?: string, hook?: Hook): { sim: DaySim
   let same = 0;
   for (const d of [6, 9, 11, 26]) if (play(OFF, d).log === play(FR, d).log) same++;
   check('P3 다른 날 결과 불변', same === 4, `${same}/4`);
-  for (const day of on) {
-    const lead = (s: DaySim) => s.floor.findNpc((x) => x.def.actorId === 'team_lead');
+  // T-420: 불금 비교가 0스텝(봇이 퇴근 단계 전에 들킴 등)이면 PASS가 아님. 기본 시드에서 퇴근 단계·tell까지 못 가면 '|friN' 시드로 바꿔 실제로 비교
+  const lead = (s: DaySim) => s.floor.findNpc((x) => x.def.actorId === 'team_lead');
+  const pos = (s: DaySim, skipLead: boolean) => s.floor.npcs.filter((x) => !(skipLead && x.def.actorId === 'team_lead')).map((x) => `${x.def.id}:${x.x.toFixed(3)},${x.y.toFixed(3)}:${x.mode}`).join('|') + `#${s.floor.player.x.toFixed(3)},${s.floor.player.y.toFixed(3)},${s.floor.player.mode}`;
+  const runP3 = (day: number, seed: string | undefined) => {
     // 끔 판의 인물·플레이어 위치 기록(BUG-088류 비교)
     const offPos: string[] = [];
-    const pos = (s: DaySim, skipLead: boolean) => s.floor.npcs.filter((x) => !(skipLead && x.def.actorId === 'team_lead')).map((x) => `${x.def.id}:${x.x.toFixed(3)},${x.y.toFixed(3)}:${x.mode}`).join('|') + `#${s.floor.player.x.toFixed(3)},${s.floor.player.y.toFixed(3)},${s.floor.player.mode}`;
-    play(OFF, day, undefined, (s) => { offPos.push(pos(s, true)); });
+    play(OFF, day, seed, (s) => { offPos.push(pos(s, true)); });
     let split = false, seated = true, sees = 0, talk = 0, tellClock = -1, tellAt = -1, divergeOk = true, compared = 0, leaveSeen = false;
-    const r = play(FR, day, undefined, (s, i) => {
+    const r = play(FR, day, seed, (s, i) => {
       const L = lead(s), F = s.fri!;
       if (s.phase === 'leave' && !leaveSeen) { leaveSeen = true; seated = !!L?.def.seated && L.mode !== 'walk'; }
       if (F.st !== 'wait' && F.st !== 'off') {
@@ -111,12 +144,35 @@ function play(T: Tables, day: number, seed?: string, hook?: Hook): { sim: DaySim
         if (!split && b && a.split('#')[1] === b.split('#')[1]) { compared++; if (a !== b) divergeOk = false; } else split = true;
       }
     });
+    return { r, seated, sees, talk, tellClock, tellAt, divergeOk, compared, leaveSeen };
+  };
+  for (const day of on) {
+    const c0 = buildDayContent(FR, day);
+    let x = runP3(day, undefined), used = 'base';
+    for (let n = 1; n <= 8 && (x.tellAt < 0 || x.compared === 0); n++) { used = `${c0.seed}|fri${n}`; x = runP3(day, used); }
+    const { r, seated, sees, talk, tellClock, tellAt, divergeOk, compared } = x;
     const F = r.sim.fri!;
-    check(`P3 ${day}일 퇴근 시작 때 팀장 착석(4초 전 착석 규칙과 충돌 없음)`, seated);
-    check(`P3 ${day}일 tell 이후 팀장 시선·말걸기 0(의심 0)`, sees === 0 && talk === 0, `시선 ${sees} 말걸기 ${talk} 상태 ${F.st}`);
-    check(`P3 ${day}일 tell은 17:48 이후(D1)`, tellAt < 0 || tellClock >= r.sim.content.clock.leaveStartMin, `tell 시각 ${tellClock} 단계 ${F.st}`);
+    check(`P3 ${day}일 퇴근 시작 때 팀장 착석(4초 전 착석 규칙과 충돌 없음)`, seated && x.leaveSeen, `시드 ${used}`);
+    check(`P3 ${day}일 tell 이후 팀장 시선·말걸기 0(의심 0)`, tellAt >= 0 && sees === 0 && talk === 0, `시선 ${sees} 말걸기 ${talk} 상태 ${F.st}`);
+    check(`P3 ${day}일 tell은 17:48 이후(D1)`, tellAt >= 0 && tellClock >= r.sim.content.clock.leaveStartMin, `tell 시각 ${tellClock} 단계 ${F.st}`);
     check(`P3 ${day}일 마주침 ≤ 1, 전조 ≥ 0.4초`, (r.sim.stats.friMeet ?? 0) <= 1 && (r.sim.content.fri!['tell']['sec'] as number) >= 0.4, `friMeet ${r.sim.stats.friMeet} skip ${F.skip}`);
-    check(`P3 ${day}일 다른 인물 위치 = 끔(플레이어가 같은 동안)`, divergeOk, `비교 ${compared}스텝`);
+    check(`P3 ${day}일 다른 인물 위치 = 끔(플레이어가 같은 동안, 0스텝 = 실패)`, divergeOk && compared > 0, `비교 ${compared}스텝`);
+    // T-420(BUG-097): tell 뒤 의심이 문턱에 닿으면 추궁자는 불금 팀장이 아님(다른 인물이 묻거나 추궁 없이 적발). 기록 actor = 묻는 인물
+    {
+      const sim = new DaySim(c0, { view: CAMERA_VIEW, excuseAuto: 'wrong' }, used === 'base' ? c0.seed : used), bot = new PadBot(sim, { workBeforeMission: 0.5 });
+      let forced = false, ask: { npc: string | null; actor: string } | null = null;
+      for (let i = 0; i < 60 * 260 && sim.phase !== 'ended'; i++) {
+        bot.beforeStep();
+        if (!forced && sim.fri && (sim.fri.st === 'sneak' || sim.fri.st === 'elev' || sim.fri.st === 'meet')) { forced = true; sim.floor.suspicion.value = sim.content.floor.rules.suspicion.max; }
+        sim.step();
+        for (const e of sim.drainEvents()) if (forced && !ask && e.type === 'excuse' && e.stage === 'ask') ask = { npc: e.npc, actor: e.actor };
+        sim.drainFloorEvents(); bot.afterStep(i);
+      }
+      const L = sim.fri?.n, askNpc = ask ? sim.floor.npcs.find((n) => n.def.id === ask!.npc) : undefined;
+      const okAsk = !ask || (ask.npc !== L?.def.id && (!askNpc || askNpc.def.actorId === undefined || askNpc.def.actorId === ask.actor));
+      const by = sim.result?.caughtBy ?? null;
+      check(`P3 ${day}일 불금 팀장은 추궁 안 함·기록 = 묻는 인물(BUG-097)`, forced && okAsk && !(by === 'team_lead' && ask?.npc === L?.def.id), `강제 ${forced} 질문 ${ask ? `${ask.npc}/${ask.actor}` : '없음'} 결과 ${sim.result?.outcome}/${by}`);
+    }
   }
   // D1: 퇴근 단계가 17:48 전에 시작돼도(슬쩍 퇴근 16:30 등) 불금은 leaveStartMin 전에 시작하지 않음 — 기준 시각을 뒤로 민 판으로 확인
   {

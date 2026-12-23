@@ -124,7 +124,7 @@ export type DayEvent =
   /** T-288 로컬 긴장 ①② (켜진 날만) */
   | LtEvent
   /** T-418 P3 불금(켜진 날만): tell·meet·elev·gone·cancel */
-  | { t: number; type: 'fri'; stage: string }
+  | { t: number; type: 'fri'; stage: string; at?: 'elev' }
   /** T-376 주섬주섬(켜진 판만): craftPlace·craftPick·craftMake·craftUse·craftEnd·craftFull·craftBlocked·craftFallback */
   | CraftEvent;
 
@@ -616,7 +616,9 @@ export class DaySim {
   jr: { id: string; x: number; y: number; hit: boolean } | null = null;
   private setupJr(): void {
     const j = this.content.jr!, inp = this.craftInput(j.def), W = this.floor.map.width, r = (j.b['place']?.['avoidMatsTiles'] ?? 2) - 1;
-    for (const m of this.craft?.placement.mats ?? []) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (m.x + dx >= 0 && m.x + dx < W) inp.forbidTiles[(m.y + dy) * W + m.x + dx] = 1;
+    // T-420(BUG-100): 같은 날 = 같은 위치(주섬주섬 시도 번호 k와 무관). 재료 회피는 그날 가능한 모든 k(0~cycle−1) 배치의 합집합
+    const cd = this.content.craft, mats = cd && cd.mode !== 'tut' ? (() => { const ci = this.craftInput(cd); return Array.from({ length: cd.cycle }, (_, k) => placeCraft(cd, ci, craftSeed(cd, k)).mats).flat(); })() : (this.craft?.placement.mats ?? []);
+    for (const m of mats) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (m.x + dx >= 0 && m.x + dx < W && m.y + dy >= 0) inp.forbidTiles[(m.y + dy) * W + m.x + dx] = 1;
     const t = placeCraft(j.def, inp, `day-${this.content.day}-journal`).mats[0];
     if (t) this.jr = { id: j.id, x: t.x, y: t.y, hit: false };
   }
@@ -1979,8 +1981,10 @@ export class DaySim {
       n.mode = 'walk'; F.st = 'sneak'; F.t = 0;
     }
     const p = f.player.pos, M = b['meet'];
-    if (F.st !== 'gone' && !this.stats.friMeet && f.isOnScreen(n) && Math.hypot(p.x - n.x, p.y - n.y) <= M['rangeTiles'] && hasLineOfSight(f.map, n.pos, p)) {
-      this.stats.friMeet = 1; ev('meet');
+    const elev = F.st === 'elev';
+    if (F.st !== 'gone' && !this.stats.friMeet && f.isOnScreen(n) && Math.hypot(p.x - n.x, p.y - n.y) <= (elev ? b['elevator']['meetRangeTiles'] ?? M['rangeTiles'] : M['rangeTiles']) && hasLineOfSight(f.map, n.pos, p)) {
+      // T-420(BUG-102): 엘리베이터 앞 첫 마주침은 at 'elev'(씬이 fri.elev_* 대사)
+      this.stats.friMeet = 1; if (elev) this.push({ t: this.time, type: 'fri', stage: 'meet', at: 'elev' }); else ev('meet');
       if (F.st === 'sneak') { F.st = 'meet'; F.t = 0; }
     }
     if (F.st === 'meet' && F.t >= M['leadStopSec']) { F.st = 'sneak'; F.t = 0; }
@@ -2587,15 +2591,25 @@ export class DaySim {
     if (!sit) return false;
     // 묻는 상사: 지금 보고 있는 상사(배율 큰 쪽) → 적발 원인 액터 → fallbackActor
     const ok = (a: string | undefined): a is string => !!a && !a.startsWith('background:') && (!d.actors || d.actors.includes(a));
+    // T-420(BUG-097): 불금으로 빠진 팀장(전조~퇴장·제거 뒤)은 묻지 않음
+    const out = (n: PatrolNpc) => n === this.fri?.n;
     let npc: PatrolNpc | null = null;
-    f.npcs.forEach((n, i) => { if (f.seeing[i] && ok(n.def.actorId) && (!npc || n.gazeMultiplier > npc.gazeMultiplier)) npc = n; });
-    // T-302(BUG-063): 상사 시선 없이 ① 복귀자 시선으로 문턱에 닿았으면 그 복귀자가 묻는다(대사 고르기 액터는 아래 규칙 그대로)
+    f.npcs.forEach((n, i) => { if (f.seeing[i] && !out(n) && ok(n.def.actorId) && (!npc || n.gazeMultiplier > npc.gazeMultiplier)) npc = n; });
+    // T-302(BUG-063): 상사 시선 없이 ① 복귀자 시선으로 문턱에 닿았으면 그 복귀자가 묻는다
     if (!npc && this.lt) f.npcs.forEach((n, i) => { if (!npc && f.seeing[i] && isReturnee(n)) npc = n; });
+    // T-420(BUG-097): 배경 인물(탕비실 워커 등) 시선이면 그 인물이 묻는다
+    if (!npc) f.npcs.forEach((n, i) => { if (!npc && f.seeing[i] && !out(n) && n.def.actorId?.startsWith('background:')) npc = n; });
     const by = this.caughtBy;
     let asker = npc as PatrolNpc | null;
-    if (!asker && ok(by ?? undefined)) asker = f.findNpc((n) => n.def.actorId === by) ?? null;
-    if (!asker) asker = f.findNpc((n) => n.def.actorId === d.fallbackActor) ?? null;
-    const actor = asker?.def.actorId ?? (ok(by ?? undefined) ? by! : d.fallbackActor);
+    if (!asker && ok(by ?? undefined)) asker = f.findNpc((n) => n.def.actorId === by && !out(n)) ?? null;
+    if (!asker) asker = f.findNpc((n) => n.def.actorId === d.fallbackActor && !out(n)) ?? null;
+    // 불금 날 팀장이 빠져 fallback이 없으면 다른 상사(actors 순), 그래도 없으면 추궁 없이 적발
+    if (!asker && this.fri?.n) {
+      for (const a of d.actors ?? []) { asker = f.findNpc((n) => n.def.actorId === a && !out(n)) ?? null; if (asker) break; }
+      if (!asker) return false;
+    }
+    // T-420(BUG-097): 기록(이벤트 actor·결과 caughtBy)은 실제로 묻는 인물. 복귀자는 'returnee', 배경 인물은 그 actorId
+    const actor = asker ? (asker.def.actorId ?? (isReturnee(asker) ? 'returnee' : d.fallbackActor)) : (ok(by ?? undefined) ? by! : d.fallbackActor);
     // 적발 순간(문턱 1)을 가로챔: 판을 되살리고 이번 스텝의 적발 신호를 지운다
     if (f.outcome === 'caught') {
       f.revive();

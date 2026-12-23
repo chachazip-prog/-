@@ -19,11 +19,11 @@ import { getPlatform } from '../platform';
 import { color } from '../render/palette';
 import { ATLAS_KEY } from '../render/sprites';
 import { loadHelpers, loadInventory, loadProgress, saveInventory } from '../state/progress';
-import { chalFor, rumorDay } from '../content/funX';
 import { getDataTables } from '../data/loader';
 import { companyNameNow, refreshCompanyName, v4 } from '../state/v4';
 import { UiButton } from '../ui/button';
-import { addPixelText, placeText, setPixelText, setWrap, type UIText } from '../ui/pixelText';
+import { addPixelText, placeText, setPixelText, setWrap, textBox, type UIText } from '../ui/pixelText';
+import { PREP, helperBodyFits, planPrep, prepRows } from './prepLayout';
 import { ART, Toast, addArt, frameOf } from '../ui/v4ui';
 import type { GameSceneData } from './GameScene';
 import { SceneKey } from './keys';
@@ -32,7 +32,7 @@ import type { CrackdownSceneData } from './CrackdownScene';
 import type { ShopSceneData } from './ShopScene';
 import { debugParam } from '../config/debugQuery';
 
-const SLOT_W = 52, SLOT_H = 56;
+const SLOT_W = 52, SLOT_H = PREP.slotH;
 
 export function createPrepV4(scene: Phaser.Scene, day: number, variant: PlayerVariant | null): void {
   const str = getStrings();
@@ -58,45 +58,39 @@ export function createPrepV4(scene: Phaser.Scene, day: number, variant: PlayerVa
   const today = str.t('prep.today', { n: c.day, weekday: str.t(`day.weekday.${c.weekday}`) });
   const progress = f.stages ? (sp.endless ? str.t('stage.endless_label') : str.t('stage.progress_prep', { total: sp.total, n: sp.n })) : '';
   placeText(addPixelText(scene, 0, 0, [today, progress].filter(Boolean).join(' · '), { role: 'label', color: color('dark') }), cx, 29, 0.5, 0.5);
-  let y = 38;
-  const line = (text: string, col = ink, wrap = LOGICAL_WIDTH - 24) => {
-    const t = addPixelText(scene, 0, 0, text, { role: 'label', color: col, lineSpacing: 2 }); setWrap(t, wrap); placeText(t, 12, y, 0, 0);
-    y = Math.round(t.getBounds().bottom) + 4; return t;
-  };
-  // T-312 직책자 시나리오: 오늘 모드 표시. 마감 챙기는 날은 미션·대표님 줄 대신 부제, 아이템·동료 잠금
+  // T-420(BUG-096) 세로 배치는 순수 함수(prepLayout.ts)로 계산: 정보 줄이 넘치면 동료 설명 줄·제목·덜 중요한 줄 순으로 뺌(smoke-prep이 1~64일 검사)
+  const W24 = LOGICAL_WIDTH - 24;
+  const meas = addPixelText(scene, -1000, -1000, '', { role: 'label', color: ink, lineSpacing: 2 }).setVisible(false);
+  setWrap(meas, W24);
+  const h = (text: string) => { setPixelText(meas, text); return Math.round(textBox(meas).h); };
+  const h0 = (text: string) => { const t = addPixelText(scene, -1000, -1000, text, { role: 'label', color: ink }); setWrap(t, W24); const v = Math.round(textBox(t).h); t.destroy(); return v; };
   const smode = scenarioDisplay.mode(day);
   const crack = smode === 'crackdown';
-  const modeLine = scenarioDisplay.modeLine(str, day);
-  if (modeLine) line(modeLine, color('point'));
-  line(str.variants(c.titleKey) > 1 ? str.t(c.titleKey, undefined, c.day) : str.t(c.titleKey));
-  if (crack) { const sub = scenarioDisplay.modeSub(str, day); if (sub) line(sub, color('dark')); }
-  // T-353: 필수 0(pacing 1일차)이면 '칼퇴하려면 0개' 대신 '커피는 덤' 안내
-  else if (c.missionsRequired === 0 && str.has('pace.tut.coffee_optional')) { line(str.t('pace.tut.coffee_optional'), color('dark')); line(str.t('prep.quota', { n: Math.round(c.work.quota * 100) }), color('dark')); }
-  else line(`${str.t('prep.missions', { n: c.missions.length, total: c.missionsRequired })} · ${str.t('prep.quota', { n: Math.round(c.work.quota * 100) })}`, color('dark'));
-  const ceoLine = crack ? line('', color('dark')) : line(str.t(c.ceoVisit ? 'prep.ceo_forecast' : 'prep.ceo_none'), c.ceoVisit ? color('point') : color('dark'));
-  if (!crack && c.facility?.mineHintKey && c.missions.some((m) => m.facilityMission) && str.has(c.facility.mineHintKey)) line(str.t(c.facility.mineHintKey), color('dark'));
-  // T-418 P4 오늘의 도전(출근부 열린 뒤, 1·2일차 첫 판은 숨김)·P2 오늘의 소문(일차 고정, 결과 무관)
-  const T = getDataTables(), ch = chalFor(T, day, smode, crack ? { missions: [] } : c), ru = rumorDay(T, day);
-  const chLine = ch ? line(str.t('chal.detail', { text: str.t(ch.key) }), color('dark')) : null;
-  if (ru) line(`${str.t('rumor.label')}: ${str.t(ru.key)}`, color('dark'));
-  // T-271 오늘의 사무실 소식 1~2줄(6일차 이상·대표님 날 아님일 때만 = 변형이 실제로 적용되는 판). 꺼짐·서버 실패면 줄 없음(지금 화면 그대로)
-  {
-    const n = c.ceoVisit || crack ? null : newsLines(str, day);
-    if (n) {
-      // 이름 줄은 항상, 설명 줄은 아래 칸(아이템·동료·출근 버튼)을 밀어내지 않을 때만(좁은 화면 겹침 방지)
-      const nm = line(n.head ? `${n.head} · ${n.names}` : n.names, color('point'));
-      if (nm.getBounds().height > 14) { setPixelText(nm, n.names); y = Math.round(nm.getBounds().bottom) + 4; }
-      const below = (f.items ? 12 + SLOT_H + 3 + 32 : 0) + (f.helper ? 12 + 34 : 0);
-      if (n.detail) {
-        const y0 = y;
-        const d = line(n.detail, color('dark'));
-        if (Math.max(y + 2, 100) + below > LOGICAL_HEIGHT - 34 - 2) { d.destroy(); y = y0; }
-      }
-    } else void ensureDaily();
+  const T = getDataTables();
+  const n = c.ceoVisit || crack ? null : newsLines(str, day);
+  if (!n) void ensureDaily();
+  const rows = prepRows(T, str, day, c, n);
+  const hc = V.helper;
+  const helperBtnDay = f.helper && !crack && day >= hc.unlockDay && !(hc.blockedOnCeoDay && c.ceoVisit);
+  const plan = planPrep({
+    H: LOGICAL_HEIGHT, rows, h, ceoPass: !!c.prep?.ceoPassAvailable && !crack,
+    items: f.items, itemsOn: f.items && itemsUnlocked(V.items, day) && !crack,
+    lockedText: str.t(crack && str.has('crack.locked') ? 'crack.locked' : 'item.locked_tutorial'),
+    lbNoteH: f.leaderboard && plat.leaderboard.isSupported() ? h0(str.t(V.leaderboard.noticeKey)) : null, // T-335: 랭킹 못 쓰면 고지도 생략
+    helper: f.helper, helperButtons: helperBtnDay, helperTitleH: PREP.helperHead,
+  });
+  meas.destroy();
+  const colOf = { ink, point: color('point'), dark: color('dark') } as const;
+  const placed = new Map<string, UIText>();
+  for (const r of plan.rows) {
+    const t = addPixelText(scene, 0, 0, r.text, { role: 'label', color: colOf[r.row.col], lineSpacing: 2 }); setWrap(t, W24); placeText(t, 12, r.y, 0, 0);
+    placed.set(r.row.id, t);
   }
+  const ceoLine = placed.get('ceo') ?? null;
+  const chLine = placed.get('chal') ?? null;
   // CEO 순시 패스(기존 D-027 그대로)
-  if (c.prep?.ceoPassAvailable && !crack) {
-    const py = y; y += 30;
+  if (plan.ceoPassY !== null) {
+    const py = plan.ceoPassY;
     void flow.canOffer('ceo_pass').then((ok) => {
       if (!ok || !scene.scene.isActive()) return;
       const p = flow.placement('ceo_pass');
@@ -106,17 +100,13 @@ export function createPrepV4(scene: Phaser.Scene, day: number, variant: PlayerVa
         void flow.showRewarded('ceo_pass').then((r) => {
           busy = false;
           if (!scene.scene.isActive()) return;
-          if (r === 'rewarded') { skipCeo = true; pass.setVisible(false); setPixelText(ceoLine, str.t('prep.ceo_none')); }
+          if (r === 'rewarded') { skipCeo = true; pass.setVisible(false); if (ceoLine) setPixelText(ceoLine, str.t('prep.ceo_none')); }
           else { if (r === 'unavailable') pass.setVisible(false); else pass.setEnabled(p?.onNotEarned === 'keep_visit_button_reenabled'); const k = r === 'not_completed' ? p?.notCompletedKey : p?.unavailableKey; if (k && str.has(k)) toast.show(str.t(k)); }
         });
       } });
     });
   }
-  y = Math.max(y + 2, 100);
-  // 아래 칸이 들어갈 자리 계산(좁으면 랭킹 고지는 생략 — 타이틀·이어하기 화면에 같은 고지가 있음)
-  const goY0 = LOGICAL_HEIGHT - 34;
-  const need = (f.items ? 12 + SLOT_H + 3 + 32 : 0) + (f.helper ? 12 + 34 : 0);
-  const showLbNote = f.leaderboard && plat.leaderboard.isSupported() && y + need + 26 <= goY0 - 2; // T-335: 랭킹 못 쓰면 고지도 생략
+  const goY0 = plan.goY;
 
   // ── 아이템 ──
   let inv: InventoryV1 | null = null;
@@ -132,24 +122,22 @@ export function createPrepV4(scene: Phaser.Scene, day: number, variant: PlayerVa
   let slotY = 0;
   if (f.items) {
     const head = addPixelText(scene, 0, 0, str.t('item.section_title'), { role: 'label', color: ink });
-    placeText(head, 12, y, 0, 0);
-    if (showLbNote) {
-      const n = addPixelText(scene, 0, 0, str.t(V.leaderboard.noticeKey), { role: 'label', color: color('dark') });
-      setWrap(n, LOGICAL_WIDTH - 24); placeText(n, 12, y + 12, 0, 0);
-      y += Math.round(n.getBounds().height) + 4;
+    placeText(head, 12, plan.itemsY, 0, 0);
+    if (plan.lbNoteY !== null) {
+      const nt = addPixelText(scene, 0, 0, str.t(V.leaderboard.noticeKey), { role: 'label', color: color('dark') });
+      setWrap(nt, W24); placeText(nt, 12, plan.lbNoteY, 0, 0);
     }
-    y += 14;
-    if (!itemsOn) { line(str.t(crack && str.has('crack.locked') ? 'crack.locked' : 'item.locked_tutorial'), color('dark')); }
-    else {
-      slotY = y;
-      y += SLOT_H + 3;
+    if (!itemsOn) {
+      const t = addPixelText(scene, 0, 0, str.t(crack && str.has('crack.locked') ? 'crack.locked' : 'item.locked_tutorial'), { role: 'label', color: color('dark'), lineSpacing: 2 });
+      setWrap(t, W24); placeText(t, 12, plan.lockedY ?? plan.itemsY + PREP.itemsHead, 0, 0);
+    } else {
+      slotY = plan.slotY;
       // 설명 자리 = 광고 받기 자리(재고 0인 슬롯을 고르면 설명 대신 버튼)
       desc = addPixelText(scene, 0, 0, '', { role: 'label', color: color('dark'), lineSpacing: 2 });
-      setWrap(desc, LOGICAL_WIDTH - 24); placeText(desc, 12, y, 0, 0);
-      adBtn = new UiButton(scene, 12, y, LOGICAL_WIDTH - 24, 30, '', { depth: 10, style: 'normal', role: 'label' }).setVisible(false);
+      setWrap(desc, W24); placeText(desc, 12, plan.descY, 0, 0);
+      adBtn = new UiButton(scene, 12, plan.descY, LOGICAL_WIDTH - 24, 30, '', { depth: 10, style: 'normal', role: 'label' }).setVisible(false);
       adBtn.setEnabled(false);
       buttons.push({ b: adBtn, act: () => { if (adFor) watchItemAd(adFor); } });
-      y += 32;
     }
   }
 
@@ -225,12 +213,8 @@ export function createPrepV4(scene: Phaser.Scene, day: number, variant: PlayerVa
   let effect: HelperEffect = 'do_mission';
   let whoBtn: UiButton | null = null, fxBtn: UiButton | null = null;
   let helperBlockKey: string | null = null;
-  // 동료 줄은 [출근!] 바로 위에 고정(라벨 12 + 버튼 32)
-  const helperY = Math.max(y + 2, goY0 - 4 - 32 - 13);
-  if (f.helper) {
-    placeText(addPixelText(scene, 0, 0, str.t('helper.section_title'), { role: 'label', color: ink }), 12, helperY, 0, 0);
-    y = helperY + 13;
-  }
+  // 동료 줄은 [출근!] 바로 위에 고정(라벨 12 + 버튼 32). 넘치는 버튼 날은 제목 없이 버튼만(plan.helperTitle false)
+  const helperTitle = f.helper && plan.helperTitle ? placeText(addPixelText(scene, 0, 0, str.t('helper.section_title'), { role: 'label', color: ink }), 12, plan.helperY, 0, 0) : null;
   const helperLabel = () => helperIdx < 0 ? `${str.t('helper.prep_toggle')}: -` : str.t('helper.display', { helper: str.t(helperNickKey(V.helper, helpers[helperIdx]!)) });
   const drawHelper = () => {
     if (!f.helper) return;
@@ -296,10 +280,12 @@ export function createPrepV4(scene: Phaser.Scene, day: number, variant: PlayerVa
             : cur.helperUsedToday >= V.helper.perRealDayMax ? 'helper.daily_done' : null;
       if (helperBlockKey) {
         const t = addPixelText(scene, 0, 0, str.t(helperBlockKey), { role: 'label', color: color('dark') });
-        setWrap(t, LOGICAL_WIDTH - 24); placeText(t, 12, y, 0, 0);
+        setWrap(t, W24); placeText(t, 12, plan.bodyY, 0, 0);
+        // T-420(BUG-096, D-271): 정보 줄이 넘쳐 [출근!]에 닿으면 설명 줄을 빼고, 본문 없는 제목도 함께 뺌
+        if (!plan.helperTitle || !helperBodyFits(plan, Math.round(textBox(t).h))) { t.destroy(); helperTitle?.destroy(); }
       } else {
-        whoBtn = new UiButton(scene, 12, y, 58, 32, helperLabel(), { depth: 10, style: 'normal', role: 'label' });
-        fxBtn = new UiButton(scene, 74, y, LOGICAL_WIDTH - 86, 32, '', { depth: 10, style: 'normal', role: 'label' });
+        whoBtn = new UiButton(scene, 12, plan.bodyY, 58, 32, helperLabel(), { depth: 10, style: 'normal', role: 'label' });
+        fxBtn = new UiButton(scene, 74, plan.bodyY, LOGICAL_WIDTH - 86, 32, '', { depth: 10, style: 'normal', role: 'label' });
         buttons.push({ b: whoBtn, act: () => { helperIdx = helperIdx + 1 >= helpers.length ? -1 : helperIdx + 1; drawHelper(); } });
         buttons.push({ b: fxBtn, act: () => { effect = effect === 'do_mission' ? 'distract_lead' : 'do_mission'; drawHelper(); } });
         drawHelper();

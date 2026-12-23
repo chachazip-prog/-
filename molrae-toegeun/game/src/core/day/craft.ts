@@ -47,6 +47,8 @@ export interface CraftPlaceRules {
   readonly noTiles: readonly string[];
   /** 'other_cls' = 등급 후보가 모자라면 다른 등급에서 */
   readonly fallback: string;
+  /** T-420(BUG-101) 관찰 일지 전용: 모든 후보 층에서 우회를 자리↔미션 + 자리↔게이트 경로 최소값으로 판정(게이트 최단 경로 위 칸은 0칸 = B 아님). 주섬주섬은 없음(동작 불변) */
+  readonly withGate?: boolean;
 }
 
 /** 그날 주섬주섬 정의(buildDay가 데이터에서 만듦). 없으면 기능 꺼짐 */
@@ -223,6 +225,7 @@ export function placeCraft(def: CraftDayDef, inp: CraftPlaceInput, seed: string)
   };
   const detM = detOf(base);
   const detG = missionEnds.length > 0 && spareEnds.length > 0 ? detOf([...missionEnds, ...spareEnds]) : detM;
+  const withGate = def.place.withGate === true;
   const inCls = (d: number, cls: CraftCls) => d >= 0 && (cls === 'A' ? d >= def.place.clsA[0] && d <= def.place.clsA[1] : d >= def.place.clsB[0] && d <= def.place.clsB[1]);
   // 층별·등급별 후보((y, x) 정렬). 한 칸은 처음 들어가는 층에만
   const layers = CRAFT_LAYERS.map(([ref, pad, gate]) => ({ ref, gate, reach: far + pad, pool: { A: [] as Tile[], B: [] as Tile[] } }));
@@ -230,7 +233,7 @@ export function placeCraft(def: CraftDayDef, inp: CraftPlaceInput, seed: string)
     const i = y * W + x;
     if (forbid[i] || fromSeat[i]! < def.place.minFromSeat || !isWalkable(map, x, y) || inp.blocked(x, y)) continue;
     for (const cls of ['A', 'B'] as const) {
-      const L = layers.find((l) => fromSeat[i]! <= l.reach && inCls(l.gate ? detG[i]! : detM[i]!, cls));
+      const L = layers.find((l) => fromSeat[i]! <= l.reach && inCls(l.gate || withGate ? detG[i]! : detM[i]!, cls));
       if (!L) continue;
       L.pool[cls].push({ x, y });
     }
@@ -260,7 +263,7 @@ export function placeCraft(def: CraftDayDef, inp: CraftPlaceInput, seed: string)
     if (got !== want) fallbacks.push({ id, want, got });
     const i = r.t.y * W + r.t.x;
     refs.push(missionEnds.length === 0 ? 'gate' : r.L.ref);
-    mats.push({ id, x: r.t.x, y: r.t.y, cls: got, det: r.L.gate ? detG[i]! : detM[i]! });
+    mats.push({ id, x: r.t.x, y: r.t.y, cls: got, det: r.L.gate || withGate ? detG[i]! : detM[i]! });
   });
   // debug.det = 미션 경로 기준 우회 칸수(자리 미션만 있는 날은 게이트 경로 기준)
   const out = withDebug({ mats, fallbacks }, forbid, detM);

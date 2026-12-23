@@ -59,11 +59,11 @@ function placeRules(c: O, day: number, B?: unknown): CraftDayDef['place'] {
 
 /**
  * T-418 P1 관찰 일지 배치용 정의: craft.place(placeByDay 병합)의 금지 규칙 그대로, 등급은 B(journal.place.detour) 1칸 고정(cls 덮어쓰기 무시),
- * 없으면 A. 주섬주섬이 꺼진 날도 씀. 시드 'craft:day-{day}-journal'(별도 스트림)
+ * 없으면 A. 주섬주섬이 꺼진 날도 씀. 시드 'craft:day-{day}-journal'(별도 스트림). T-420(BUG-101): 우회는 자리↔게이트 경로까지 넣어 판정(withGate)
  */
 export function journalDef(tables: Tables, day: number, detour: unknown): CraftDayDef {
   const c = obj(tables['craft']), p = placeRules(c, day, detour);
-  return { day, mode: 'seed', kit: ['jr'], slots: ['B'], bag: 1, cycle: 1, seedFormat: '', tutPathIdx: [], recipes: [], place: { ...p, fallback: 'other_cls' }, fullToastGapSec: 0, endWarnSec: 0, blocked: [], blockedFx: {}, noticeDay: 0 };
+  return { day, mode: 'seed', kit: ['jr'], slots: ['B'], bag: 1, cycle: 1, seedFormat: '', tutPathIdx: [], recipes: [], place: { ...p, fallback: 'other_cls', withGate: true }, fullToastGapSec: 0, endWarnSec: 0, blocked: [], blockedFx: {}, noticeDay: 0 };
 }
 
 /** 그날 정의. 꺼진 날이면 null */

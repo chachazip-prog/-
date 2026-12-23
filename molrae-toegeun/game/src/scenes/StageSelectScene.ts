@@ -93,9 +93,10 @@ export class StageSelectScene extends Phaser.Scene {
     void Promise.all([loadProgress(getPlatform().storage), CB ? loadIds(getPlatform().storage, CB['storageKey'], 'days') : null]).then(([p, sd]) => {
       if (!this.scene.isActive()) return;
       this.p = p;
-      // T-418 P4 도장: 머리(도장 + 달성 수, x 100~)·칸·상세. 꺼지면 null
+      // T-418 P4 도장: 머리·칸·상세. 꺼지면 null
+      // T-420(BUG-099): 머리 도장은 제목('출근부' x 72~108)과 '★ n/192'(x ≥ 126) 사이 x 112~122, 달성 수는 도장 아래(y 13~21, 머리 띠 24 안)
       this.stamps = sd;
-      if (sd) { stampImg(this, 105, 12); placeText(addPixelText(this, 0, 0, String(sd.length), { role: 'num', color: ink }), 112, 12, 0, 0.5); }
+      if (sd) { stampImg(this, 117, 6); placeText(addPixelText(this, 0, 0, String(sd.length), { role: 'num', color: ink }), 117, 17, 0.5, 0.5); }
       const cfg = v4().stages;
       this.tabs = stageTabs(p, cfg);
       this.selected = Math.min(p.unlockedDay, Math.max(1, this.wantDay || p.unlockedDay));
@@ -333,7 +334,8 @@ export class StageSelectScene extends Phaser.Scene {
     } else drawStars(this, g, x + CELL_W / 2, iy, this.p.bestStars[String(day)] ?? 0, 5, this.pageObjs);
     if (this.stamps && st !== 'locked') {
       if (this.stamps.includes(day)) this.pageObjs.push(stampImg(this, x + 25, y + 4).setDepth(6));
-      else g.lineStyle(1, color('light'), 1).strokeCircle(x + 25, y + 4, 4);
+      // T-420(BUG-099): 미달성 = 지름 8 점선 원(1px 점 8개), 칸 테두리·벽과 구분되게 mid
+      else { g.fillStyle(color('mid'), 1); for (let k = 0; k < 8; k++) { const a = (k + 0.5) * Math.PI / 4; g.fillRect(Math.round(x + 25 + Math.cos(a) * 4 - 0.5), Math.round(y + 4 + Math.sin(a) * 4 - 0.5), 1, 1); } }
     }
   }
 
