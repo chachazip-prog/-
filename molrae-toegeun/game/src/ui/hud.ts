@@ -89,7 +89,8 @@ export class Hud {
       if (tex?.has('ui/cloak_btn')) this.cloakImg = fixedAt(scene.add.image(LOGICAL_WIDTH - 12, 12, ATLAS_KEY, 'ui/cloak_btn'), DEPTH + 2);
     }
     placeText(fixed(addPixelText(scene, 0, 0, str.t('hud.suspicion'), { role: 'label', color: ink })), 30, 6, 0, 0.5);
-    placeText(fixed(addPixelText(scene, 0, 0, str.t('hud.work'), { role: 'label', color: ink })), 30, 18, 0, 0.5);
+    // T-423 시험판: 업무 게이지 자리에 재킷 막대(라벨 '재킷')
+    placeText(fixed(addPixelText(scene, 0, 0, str.t(sim.seatProto && str.has('proto.seat.label') ? 'proto.seat.label' : 'hud.work'), { role: 'label', color: ink })), 30, 18, 0, 0.5);
     this.pct = fixed(addPixelText(scene, 0, 0, '0%', { role: 'num', color: ink }));
     this.snack = fixed(addPixelText(scene, 0, 0, '1', { role: 'num', color: ink }));
     if (this.hasAtlas) fixed(scene.add.image(150 - (v4.cloak ? 22 : 0), 18, ATLAS_KEY, 'icon_snack'));
@@ -129,6 +130,23 @@ export class Hud {
   private readonly cleanText: UIText;
 
   /** 망토 버튼: 켜기 전 = 버튼(쓸 수 없으면 흐림), 켠 뒤 = 남은 초 원형 게이지(ui/cloak_gauge_n, n = 남은 초 올림), 마지막 endWarnSec는 2Hz로 gauge_off와 교대 */
+  /**
+   * T-423 시험판 재킷 막대(업무 게이지 자리). 평소 cool, 30% 이하 point2 + 4Hz 깜빡, 미끼로 가득보다 많으면 green_sh.
+   * 팀장이 자리 확인 중이면 테두리가 point로 깜빡임
+   */
+  private drawSeatBar(g: Phaser.GameObjects.Graphics, t: number, ww: number, v: import('../core/day/seatProto').SeatView): void {
+    g.fillStyle(color('light'), 1).fillRect(BAR_X, 15, ww, 6);
+    const blink = v.low && v.away && Math.floor(t * 8) % 2 === 0;
+    const col = v.lureActive ? color('green_sh') : v.low ? color('point2') : color('cool');
+    const fw = Math.round(ww * Math.min(1, v.ratio));
+    if (!blink) g.fillStyle(col, 1).fillRect(BAR_X, 15, fw, 6);
+    else g.fillStyle(col, 0.45).fillRect(BAR_X, 15, fw, 6);
+    // 30% 눈금
+    g.fillStyle(color('outline'), 1).fillRect(BAR_X + Math.round(ww * this.sim.content.protoSeat!.lowRatio), 13, 1, 10);
+    const alarm = v.check !== null && Math.floor(t * 6) % 2 === 0;
+    g.lineStyle(1, alarm ? color('point') : color('mid'), 1).strokeRect(BAR_X - 0.5, 14.5, ww + 1, 7);
+  }
+
   private drawCloak(g: Phaser.GameObjects.Graphics, t: number): void {
     const cv = this.sim.cloak;
     const cx = LOGICAL_WIDTH - 12, cy = 12;
@@ -251,6 +269,9 @@ export class Hud {
     placeText(this.pct, BAR_X + bw + 4, 6, 0, 0.5);
     // 업무 게이지 + 할당량 눈금
     const ww = 80 - this.rightShift;
+    const sp = sim.seatProto;
+    if (sp) this.drawSeatBar(g, t, ww, sp.view);
+    else {
     g.fillStyle(color('light'), 1).fillRect(BAR_X, 15, ww, 6);
     const met = sim.work >= sim.content.work.quota;
     g.fillStyle(met ? color('green_sh') : color('shirt'), 1).fillRect(BAR_X, 15, Math.round(ww * sim.work), 6);
@@ -258,6 +279,7 @@ export class Hud {
     const qx = BAR_X + Math.round(ww * sim.content.work.quota);
     g.fillStyle(color('outline'), 1).fillRect(qx, 13, 1, 10);
     if (sim.seatedWorking && Math.floor(t * 2) % 2 === 0) g.fillStyle(0xffffff, 0.5).fillRect(BAR_X, 15, Math.round(ww * sim.work), 2);
+    }
     setPixelText(this.snack, String(sim.snackStock));
     placeText(this.snack, 158 - this.rightShift, 18, 0, 0.5);
     if (this.v4.cloak) this.drawCloak(g, t);
@@ -446,8 +468,10 @@ export class Hud {
       setPixelText(this.hintText, this.str.t(key));
       this.hintLeft = 4.0;
     }
-    if (this.hintLeft > 0) this.hintLeft -= dt;
-    const vis = this.hintLeft > 0 && this.sim.phase !== 'ended';
+    // T-423 시험판: 자리 확인 중에는 안내 상자를 숨김(팀장 머리 위 '?'가 가려지지 않게). 숨긴 동안 남은 시간은 멈춤
+    const hide = this.sim.seatProto?.view.check != null;
+    if (this.hintLeft > 0 && !hide) this.hintLeft -= dt;
+    const vis = this.hintLeft > 0 && this.sim.phase !== 'ended' && !hide;
     this.hintText.setVisible(vis);
     if (vis) {
       placeText(this.hintText, 10, topLinePx() + 6, 0, 0);

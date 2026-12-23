@@ -21,6 +21,8 @@ import { GreetQte, type QteResult } from './qte';
 import { findPath } from '../pathfinding';
 import type { NpcDef, PatrolNpc, WaypointDef } from '../patrol';
 import { addSuspicion } from '../suspicion';
+import type { SeatProto, SeatEvent } from './seatProto';
+import { protoHooks } from './protoHooks';
 import { PrintJob, createActivity, createGrabActivity, emptyEffects, type Activity, type ActivityEffects, type ActivityView } from './missions';
 import { evaluateMissionConditions } from './modifiers';
 import type { CameraView } from '../camera';
@@ -125,6 +127,8 @@ export type DayEvent =
   | LtEvent
   /** T-418 P3 불금(켜진 날만): tell·meet·elev·gone·cancel */
   | { t: number; type: 'fri'; stage: string; at?: 'elev' }
+  /** T-423 시험판 빈자리 들키기(?proto=seat 판만) */
+  | ({ t: number; type: 'seat' } & SeatEvent)
   /** T-376 주섬주섬(켜진 판만): craftPlace·craftPick·craftMake·craftUse·craftEnd·craftFull·craftBlocked·craftFallback */
   | CraftEvent;
 
@@ -142,7 +146,7 @@ export interface ExcuseView {
 }
 
 /** 행동 버튼 상태(control-dpad §4-2, 위가 먼저) */
-export type ActionKind = 'greet' | 'nod' | 'activity' | 'gate' | 'pack' | 'accept' | 'use' | 'start' | 'sneak' | 'hide' | 'unhide' | 'stairs' | 'none';
+export type ActionKind = 'greet' | 'nod' | 'activity' | 'gate' | 'pack' | 'accept' | 'use' | 'start' | 'sneak' | 'hide' | 'unhide' | 'stairs' | 'decoy' | 'none';
 
 export interface ActionState {
   readonly kind: ActionKind;
@@ -509,6 +513,9 @@ export class DaySim {
   private lastSafeAt = -Infinity;
   /** T-295 ④ QA 봇 숨기 정책(없으면 null) */
   private hideBot: { minSuspicion: number; maxTiles: number } | null = null;
+  /** T-423 시험판(?proto=seat 판만). 없으면 기존 판과 완전히 같음 */
+  private seatP: SeatProto | null = null;
+  get seatProto(): SeatProto | null { return this.seatP; }
   private coWalkBot = false;
 
   // ── T-376 주섬주섬(켜진 판만, 없으면 null = 기존 판과 완전히 같음) ──
@@ -582,6 +589,24 @@ export class DaySim {
     if (content.craft) this.setupCraft(opts);
     if (content.jr) this.setupJr();
     if (content.fri) { this.fri = { st: 'wait', t: 0, n: null, pts: [], i: 0, skip: 0 }; this.stats.friMeet = 0; }
+    if (content.protoSeat && protoHooks.seatMake) this.setupSeatProto(content.protoSeat, protoHooks.seatMake);
+  }
+
+  /** T-423 시험판: 막대·자리 확인 규칙(seatProto.ts). 판 RNG 미사용 */
+  private setupSeatProto(def: NonNullable<DayContent['protoSeat']>, make: NonNullable<typeof protoHooks.seatMake>): void {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    const sim = this;
+    this.seatP = make(def, {
+      get floor() { return sim.floor; },
+      get content() { return sim.content; },
+      get phase() { return sim.phase; },
+      get dayTime() { return sim.dayTime; },
+      get playerAtSeat() { return sim.playerAtSeat; },
+      get barPaused() { return sim.clockPaused || sim.frozenAll || sim.excuseRun !== null; },
+      npcHeld: (n) => sim.frozenAll || (sim.lt?.holdsNpc(n) ?? false) || n === sim.fri?.n || sim.greetState !== 'idle' || sim.ceoNpc !== null,
+      push: (e) => this.push({ t: this.time, type: 'seat', ...e }),
+      blame: (id) => { if (this.caughtBy === null) this.caughtBy = id; },
+    });
   }
 
   // ── T-376 주섬주섬 ───────────────────────────────────
@@ -999,6 +1024,7 @@ export class DaySim {
     this.comboDirty.clear(); this.bpState.clear();
     this.continued = true;
     this.lt?.onContinue();
+    this.seatP?.onContinue();
     this.endedFrom = null;
     this.push({ t: this.time, type: 'continued' });
     this.push({ t: this.time, type: 'phase', phase: this.phase });
@@ -1232,6 +1258,9 @@ export class DaySim {
       }
       return none;
     }
+    // T-423 시험판: 자리 확인 중(팀장 도착 전)이면 미끼(비상 버튼)를 미션 사용보다 먼저
+    const sv = this.seatP?.view.check;
+    if (sv && sv.stage !== 'back' && this.seatP!.lureReady()) return { kind: 'decoy', rank: 4, icon: 'switch', labelKey: 'proto.seat.lure', missionIcon: 'ui/action_icon/switch', focus: false, enabled: true };
     if (this.offer && this.phase === 'day' && !this.frozenAll) return { kind: 'accept', rank: 6, icon: 'accept', labelKey: 'action.accept', missionId: this.offer.missionId, focus: false, enabled: true };
     const u = this.usableMission();
     if (u) {
@@ -1243,6 +1272,8 @@ export class DaySim {
     // T-199 F3: 할 일을 다 끝낸 뒤 자리에서 '슬쩍 퇴근'(아이콘이 없으면 가방 아이콘)
     const sd = this.content.fun?.sneakLeave;
     if (sd && this.canSneakLeave()) return { kind: 'sneak', rank: 8, icon: sd.icon, labelKey: sd.labelKey, missionIcon: 'ui/action_icon/pack', focus: false, enabled: true };
+    // T-423 시험판: 미끼 소품(모니터에 표 띄우기)
+    if (this.seatP?.lureReady()) return { kind: 'decoy', rank: 8, icon: 'switch', labelKey: 'proto.seat.lure', missionIcon: 'ui/action_icon/switch', focus: false, enabled: true };
     return none;
   }
 
@@ -1272,6 +1303,7 @@ export class DaySim {
       case 'hide': if (!this.lt?.enterHide()) return 'none'; break;
       case 'unhide': if (!this.lt?.exitHide()) return 'none'; break;
       case 'stairs': if (!this.lt?.chooseStairs()) return 'none'; break;
+      case 'decoy': if (!this.seatP?.useLure()) return 'none'; break;
       case 'none': return 'none';
     }
     this.push({ t: this.time, type: 'action', kind: st.kind, source });
@@ -1542,6 +1574,7 @@ export class DaySim {
     if ((this.phase as DayPhase) === 'ended') return;
     if (this.lt) { this.lt.step(dt); if (this.hideBot) this.lt.botStep(this.hideBot.minSuspicion, this.hideBot.maxTiles); if (this.coWalkBot) this.lt.coWalkBotStep(); }
     this.afterInterrupts(dt);
+    if (this.seatP) this.seatP.step(dt);
     this.facilityStopStep();
     if (this.facCueLeft > 0) this.facCueLeft = Math.max(0, this.facCueLeft - dt);
     this.ceoPostStep(dt, wasMoving);
@@ -2015,6 +2048,7 @@ export class DaySim {
     }
     if (this.ceoState === 'pending') { this.ceoState = 'cancelled'; this.push({ t: this.time, type: 'ceo', stage: 'cancelled' }); }
     else if (this.ceoState === 'exit' || this.ceoState === 'resume') this.endCeoVisit(true);
+    this.seatP?.onLeave();
     this.setPhase('leave');
     this.leaveStage = 'pack';
     if (this.content.fun?.elevatorRush) this.rushDepartAt = this.rushDepartFrom('pack');
@@ -2071,7 +2105,7 @@ export class DaySim {
     let outc = outcome;
     let titleKey = 'result.title_caught';
     if (outcome === 'leave' || outcome === 'leave_short') {
-      if (this.work < c.work.quota) { outc = 'overtime'; stars = 1; titleKey = 'result.title_overtime'; }
+      if (this.work < c.work.quota && !c.protoSeat?.ignoreQuota) { outc = 'overtime'; stars = 1; titleKey = 'result.title_overtime'; }
       else if (done < c.missionsRequired) { outc = 'leave_short'; stars = 1; titleKey = 'result.title_leave_short'; }
       else { stars = peak < c.scoring.star3PeakBelow ? 3 : 2; titleKey = 'result.title_leave'; }
     } else if (outcome === 'overtime') { stars = 1; titleKey = 'result.title_overtime'; }

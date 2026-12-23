@@ -31,6 +31,9 @@ import { patchTouchCancel } from './input/touchCancelPatch';
 import { cloudStartBackground, cloudStartupLocal } from './cloud';
 import { liveStartupLocal } from './live';
 import { debugParam } from './config/debugQuery';
+import { getDataTables, replaceTables } from './data/loader';
+import { enableProtoSeat, protoSeatTables } from './content/protoSeat';
+import { enableSeatProtoFx } from './scenes/seatProtoFx';
 import { awaitFirstStorage } from './boot/stallNotice';
 
 const PARENT_ID = 'game';
@@ -45,6 +48,10 @@ async function start(): Promise<void> {
   await cloudStartupLocal().catch(() => null);
   // T-271: 받아 둔 오늘의 변형 id(원격 킬 스위치 적용 뒤에 읽음). 꺼져 있으면 아무것도 안 함
   await liveStartupLocal().catch(() => null);
+  // T-423(D-273) A안 '빈자리 들키기' 시험판: 개발·미리보기 빌드의 ?proto=seat에서만(프로덕션 빌드는 debugParam이 항상 null)
+  // 점 표기 env는 빌드 때 상수로 바뀌어 출시 빌드에서 이 분기와 시험판 모듈이 통째로 빠진다(DEBUG_QUERY는 대괄호 표기라 접히지 않음)
+  // eslint-disable-next-line dot-notation
+  if ((import.meta.env.DEV || import.meta.env.VITE_DEBUG_QUERY === '1') && debugParam('proto') === 'seat') { replaceTables(protoSeatTables(getDataTables())); enableProtoSeat(); enableSeatProtoFx(); }
 
   const parent = document.getElementById(PARENT_ID) ?? document.body;
   // T-170 조작대 손잡이 설정(저장값) + 세이프 에어리어: 캔버스 아래 레터박스가 홈 표시줄보다 좁으면 그 차이만큼 조작대를 올림(control-dpad §8-4)

@@ -7,6 +7,8 @@ import { HUD_TOP_PX, LOGICAL_HEIGHT, LOGICAL_WIDTH, cameraViewNow, deckBottomPx,
 import { HEAD_COMMENT_WRAP_PX, placeHeadComment } from '../ui/headCaption';
 import { CraftFx, craftNoticeLine } from './craftFx';
 import { FunXFx, stampFx, stampToday } from './funXFx';
+import type { SeatProtoFx, SeatFxHost } from './seatProtoFx';
+import { protoHooks } from '../core/day/protoHooks';
 import { takeCraftAttempt } from '../state/craftAttempts';
 import { getStrings, lastAuthoredDay, loadDayContent, loadRaceContent } from '../content';
 import { DaySim, conePolygon, isGateOnly, withSnitchRoute, zoneAt, type DayEvent, type PatrolNpc, type SimEvent, type Threat } from '../core';
@@ -271,6 +273,8 @@ export class GameScene extends Phaser.Scene {
   /** T-376 주섬주섬 표시(켜진 판만) */
   private craftFx: CraftFx | null = null;
   private fxx: FunXFx | null = null;
+  /** T-423 시험판(?proto=seat 판만) */
+  private seatFx: SeatProtoFx | null = null;
   private me: [string, number] = ['', 0];
   /** T-271 이 판에 고정된 오늘의 변형(없으면 null) */
   private dailyVariant: DailyVariant | null = null;
@@ -459,6 +463,8 @@ export class GameScene extends Phaser.Scene {
     this.hud = new Hud(this, this.sim, str, this.deck.layout, this.v4x.hudOptions());
     this.craftFx?.destroy();
     this.fxx = this.sim.jr || this.sim.fri ? new FunXFx(this, this.sim, { practice: this.practice, wx: (x) => this.offsetX + x * TILE, sprite: (n) => this.views.get(n)?.sprite, say: (n, t, sec) => this.npcSay(n, t, sec), me: (t, sec) => { this.me = [t, sec]; }, hint: (k) => this.hud.hint(k) }) : null;
+    const mkSeatFx = protoHooks.seatFx as ((s: Phaser.Scene, sim: DaySim, h: SeatFxHost) => SeatProtoFx) | undefined;
+    this.seatFx = this.sim.seatProto && mkSeatFx ? mkSeatFx(this, this.sim, { offsetX: this.offsetX, sprite: (n) => this.views.get(n)?.sprite, say: (n, t, sec) => this.npcSay(n, t, sec), me: (t, sec) => { this.me = [t, sec]; }, toast: (t) => this.showToast(t), hint: (k) => this.hud.hint(k), topY: () => this.topReservedBottom() }) : null;
     this.craftFx = this.sim.craft ? new CraftFx(this, this.sim, this.deck.layout, () => this.offsetX, (t, sec) => this.showToast(t, sec), () => this.hud.bottomPanelsTop()) : null;
     this.bannerBg = this.add.rectangle(0, 0, 1, 1, 0xffffff, 0.94).setScrollFactor(0).setDepth(11000).setStrokeStyle(1, color('dark'));
     this.banner = addPixelText(this, 0, 0, '', { role: 'body', color: color('outline'), align: 'center', lineSpacing: 3 }).setScrollFactor(0).setDepth(11001);
@@ -764,6 +770,7 @@ export class GameScene extends Phaser.Scene {
     this.socialFx?.update(dt);
     this.craftFx?.update(dt);
     this.fxx?.update(dt);
+    this.seatFx?.update(dt);
     if (this.result) this.resultAge += dt;
     this.overlayAge += dt;
     if (this.overlay === 'cutin') { this.cutinLeft -= dt; if (this.cutinLeft <= 0) void this.afterCutin(); }
@@ -828,6 +835,7 @@ export class GameScene extends Phaser.Scene {
     this.ltFx?.onDayEvent(e);
     if (this.craftFx && e.type.startsWith('craft')) this.craftFx.onEvent(e);
     this.fxx?.onEvent(e);
+    this.seatFx?.onEvent(e);
     if (this.qaBot && (e.type === 'shrug' || e.type === 'safe' || e.type === 'sneak' || e.type === 'result' || e.type === 'combo' || e.type === 'backPass' || e.type === 'excuse')) console.info(`[qa] ${e.type} ${e.type === 'result' ? e.result.outcome : ''}`);
     switch (e.type) {
       case 'hint':
@@ -1097,9 +1105,11 @@ export class GameScene extends Phaser.Scene {
     const offApproach = [...threats.entries()].filter(([n, th]) => (th === 'turning' || th === 'approaching') && n.gazeMultiplier > 0 && !floor.isOnScreen(n)).length;
     const turnSee = floor.gazeNow > 0 || [...threats.entries()].some(([n, th]) => th === 'turning' && n.gazeMultiplier > 0);
     this.lastTurnSee = turnSee;
+    // T-423 시험판: 팀장 자리 확인 = danger(추격 BGM), 자리 비움 + 막대 30% 이하 = alert(긴장 스템). 꺼진 판은 둘 다 false
+    const sb = this.seatFx?.stageBoost;
     const ds: DangerStage = this.stage.update(dt, {
-      stopped: sim.phase === 'ended' || this.overlay !== 'none', freeze: sim.frozen, turningOrSeeing: turnSee,
-      suspicion: sim.suspicion, leavePhase: sim.phase === 'leave', offscreenApproaching: offApproach,
+      stopped: sim.phase === 'ended' || this.overlay !== 'none', freeze: sim.frozen, turningOrSeeing: turnSee || sb?.chase === true,
+      suspicion: sim.suspicion, leavePhase: sim.phase === 'leave', offscreenApproaching: offApproach + (sb?.alert ? 1 : 0),
     });
     audio.setStage(ds);
     const stage: BorderStage = sim.phase === 'intro' || ds === 'stopped' || ds === 'freeze' ? 'calm' : ds;
