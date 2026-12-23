@@ -798,3 +798,13 @@ python3 art/tools/pixelgen.py --preview-tag t130   # 미리보기 파일 접두�
 | `prop_snack_box` | 16×16 (0.5, 1) | 뚜껑 열린 종이 상자 + 쿠키·봉지 과자(글자·로고 없음) | `mood.list.snack_arrival.event.prop` |
 
 - 업무 스타일 아이콘은 평가로 읽히는 모양(별·등수·막대그래프·체크·느낌표·표정)을 쓰지 않는다. 빨강 없음.
+
+## 27. T-417 재미 확장 소품 (REQ-051, design/fun-expansion-spec.md A1·A2)
+- 원본 생성 `python3 art/tools/t417_src.py` → `art/src/sprites/t417-*.json`, 미리보기 `python3 art/tools/t417_preview.py` → `art/preview/req051/`.
+
+| 키 | 크기·원점 | 그림 | 데이터 |
+|---|---|---|---|
+| `ui/journal_mark` | 8×8 (0.5, 0.5) | `cool` 생각 말풍선(남색 외곽선) + 흰 '…' + 왼쪽 아래 꼬리 방울. 반짝임·그림자 없음(주섬주섬 재료와 구분) | `game/data/fun.json` 관찰 일지 마커 |
+| `prop/tote_bag` | 6×6 (0.5, 0.5) | 손잡이 달린 서류 가방(`mid`·`dark`), 좌우 대칭. 로고 없음 | `game/data/fun.json` `bag.frame` |
+
+- 가방 배치(사양 §4-5)의 x 값은 가방 **왼쪽 끝**, y 값은 가방 **세로 중심**으로 읽습니다(팀장 발 기준). 코드에서는 `setOrigin(0, 0.5)`.
