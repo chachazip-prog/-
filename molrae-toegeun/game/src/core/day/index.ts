@@ -7,3 +7,5 @@ export { Follower } from './follower';
 export * from './modifiers';
 export { PadPilot, dirBetween } from './padPilot';
 export type { ActionKind, ActionState, GuideView } from './daySim';
+export type { SeatProto, SeatProtoDef, SeatView, SeatStats, SeatEvent, SeatStage } from './seatProto';
+export { protoHooks } from './protoHooks';

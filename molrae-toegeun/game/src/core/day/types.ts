@@ -599,6 +599,8 @@ export interface DayContent {
   readonly jr?: { readonly id: string; readonly def: import('./craft').CraftDayDef; readonly b: Readonly<Record<string, any>> };
   /** T-418 P3 불금(10·15·20·25일, 켜진 날만): raw 블록 */
   readonly fri?: Readonly<Record<string, any>>;
+  /** T-423 A안 빈자리 들키기 시험판(?proto=seat, 대상 날만). 없으면 기존 판과 같음 */
+  readonly protoSeat?: import('./seatProto').SeatProtoDef;
 }
 
 export type DayPhase = 'intro' | 'day' | 'leave' | 'ended';
