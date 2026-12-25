@@ -1,0 +1,29 @@
+{
+ "name": "zz-t434-proud-player_f",
+ "prefix": "face",
+ "group": "character",
+ "lean": true,
+ "size": [
+  16,
+  7
+ ],
+ "origin": [
+  0.5,
+  2.714286
+ ],
+ "note": "T-434(REQ-054). 원본 생성: art/tools/t434_src.py(손으로 고치지 말 것). 글자·로고·상표·반투명 없음. #5 뿌듯한 얼굴. face/* 규격과 같음",
+ "frames": [
+  {
+   "name": "player_f_proud",
+   "rows": [
+    "................",
+    "................",
+    "...SSSS.SSSSS...",
+    "...OOOSSSSOOS...",
+    "...SOOSSSOSSO...",
+    "...SSSSOOOSSS...",
+    "...OOOssssOOO..."
+   ]
+  }
+ ]
+}

@@ -13113,6 +13113,268 @@
    ],
    "key": "ui/jacket_on_chair_low",
    "repeat": -1
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 10,
+   "frames": [
+    {
+     "frame": "player_f/hop_0"
+    },
+    {
+     "frame": "player_f/hop_0"
+    },
+    {
+     "frame": "player_f/hop_1"
+    },
+    {
+     "frame": "player_f/hop_1"
+    },
+    {
+     "frame": "player_f/hop_1"
+    },
+    {
+     "frame": "player_f/hop_0"
+    }
+   ],
+   "key": "player_f/hop",
+   "repeat": 0
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 10,
+   "frames": [
+    {
+     "frame": "player_m/hop_0"
+    },
+    {
+     "frame": "player_m/hop_0"
+    },
+    {
+     "frame": "player_m/hop_1"
+    },
+    {
+     "frame": "player_m/hop_1"
+    },
+    {
+     "frame": "player_m/hop_1"
+    },
+    {
+     "frame": "player_m/hop_0"
+    }
+   ],
+   "key": "player_m/hop",
+   "repeat": 0
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 10,
+   "frames": [
+    {
+     "frame": "player_f/near_sit_0"
+    },
+    {
+     "frame": "player_f/near_sit_0"
+    },
+    {
+     "frame": "player_f/idle_up"
+    },
+    {
+     "frame": "player_f/near_sit_1"
+    },
+    {
+     "frame": "player_f/near_sit_1"
+    },
+    {
+     "frame": "player_f/near_sit_1"
+    },
+    {
+     "frame": "player_f/near_sit_1"
+    },
+    {
+     "frame": "player_f/near_sit_1"
+    },
+    {
+     "frame": "player_f/idle_up"
+    }
+   ],
+   "key": "player_f/near_sit",
+   "repeat": 0
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 10,
+   "frames": [
+    {
+     "frame": "player_m/near_sit_0"
+    },
+    {
+     "frame": "player_m/near_sit_0"
+    },
+    {
+     "frame": "player_m/idle_up"
+    },
+    {
+     "frame": "player_m/near_sit_1"
+    },
+    {
+     "frame": "player_m/near_sit_1"
+    },
+    {
+     "frame": "player_m/near_sit_1"
+    },
+    {
+     "frame": "player_m/near_sit_1"
+    },
+    {
+     "frame": "player_m/near_sit_1"
+    },
+    {
+     "frame": "player_m/idle_up"
+    }
+   ],
+   "key": "player_m/near_sit",
+   "repeat": 0
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 10,
+   "frames": [
+    {
+     "frame": "teamlead_f/idle_left"
+    },
+    {
+     "frame": "teamlead_f/peek_seat_0"
+    },
+    {
+     "frame": "teamlead_f/peek_seat_0"
+    },
+    {
+     "frame": "teamlead_f/peek_seat_0"
+    },
+    {
+     "frame": "teamlead_f/peek_seat_0"
+    },
+    {
+     "frame": "teamlead_f/peek_seat_1"
+    },
+    {
+     "frame": "teamlead_f/peek_seat_1"
+    },
+    {
+     "frame": "teamlead_f/peek_seat_1"
+    },
+    {
+     "frame": "teamlead_f/peek_seat_1"
+    },
+    {
+     "frame": "teamlead_f/peek_seat_1"
+    },
+    {
+     "frame": "teamlead_f/peek_seat_1"
+    },
+    {
+     "frame": "teamlead_f/peek_seat_1"
+    }
+   ],
+   "key": "teamlead_f/peek_seat",
+   "repeat": 0
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 10,
+   "frames": [
+    {
+     "frame": "teamlead_m/idle_left"
+    },
+    {
+     "frame": "teamlead_m/peek_seat_0"
+    },
+    {
+     "frame": "teamlead_m/peek_seat_0"
+    },
+    {
+     "frame": "teamlead_m/peek_seat_0"
+    },
+    {
+     "frame": "teamlead_m/peek_seat_0"
+    },
+    {
+     "frame": "teamlead_m/peek_seat_1"
+    },
+    {
+     "frame": "teamlead_m/peek_seat_1"
+    },
+    {
+     "frame": "teamlead_m/peek_seat_1"
+    },
+    {
+     "frame": "teamlead_m/peek_seat_1"
+    },
+    {
+     "frame": "teamlead_m/peek_seat_1"
+    },
+    {
+     "frame": "teamlead_m/peek_seat_1"
+    },
+    {
+     "frame": "teamlead_m/peek_seat_1"
+    }
+   ],
+   "key": "teamlead_m/peek_seat",
+   "repeat": 0
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 8,
+   "frames": [
+    {
+     "frame": "fx/promo_shine_0"
+    },
+    {
+     "frame": "fx/promo_shine_1"
+    },
+    {
+     "frame": "fx/promo_shine_1"
+    },
+    {
+     "frame": "fx/promo_shine_2"
+    }
+   ],
+   "key": "fx/promo_shine",
+   "repeat": 0
+  },
+  {
+   "defaultTextureKey": "sprites",
+   "frameRate": 10,
+   "frames": [
+    {
+     "frame": "fx/paper_spill_0"
+    },
+    {
+     "frame": "fx/paper_spill_0"
+    },
+    {
+     "frame": "fx/paper_spill_1"
+    },
+    {
+     "frame": "fx/paper_spill_1"
+    },
+    {
+     "frame": "fx/paper_spill_2"
+    },
+    {
+     "frame": "fx/paper_spill_2"
+    },
+    {
+     "frame": "fx/paper_spill_2"
+    },
+    {
+     "frame": "fx/paper_spill_2"
+    }
+   ],
+   "key": "fx/paper_spill",
+   "repeat": 0
   }
  ]
 }
