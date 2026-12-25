@@ -12,6 +12,7 @@ import { HUD_TOP_PX, LOGICAL_HEIGHT, LOGICAL_WIDTH, deckBottomPx, topLinePx } fr
 import type { CineCut, CineScene } from '../content/cinematics';
 import { MAX_VOLUME, MAX_ZOOM } from '../content/cinematics';
 import { color } from '../render/palette';
+import { EvoOverlay, evoNow } from '../render/evoSprite';
 import { ATLAS_KEY } from '../render/sprites';
 import { reduceFxNow } from '../state/fxSettings';
 import { goalIcon } from './goalRow';
@@ -205,6 +206,9 @@ export class CinePlayer {
       let base: { x: number; y: number };
       if (floor) base = this.host.focusPx(cut.camera?.focus ?? 'player') ?? this.host.focusPx('player') ?? { x: W / 2, y: H / 2 };
       else { base = { x: W / 2, y: groundY }; sp.setScrollFactor(0); }
+      // T-429 진화 외형(머리·소품). 옷 색은 판 씬이 아틀라스에 이미 적용
+      const evo = a.sprite === 'player' ? evoNow() : null;
+      if (evo) new EvoOverlay(s, sp, key, evo, floor ? 1 : 0.001);
       live.actors.push({ sp, from: [a.from[0], a.from[1]], to: a.to ? [a.to[0], a.to[1]] : null, base, screen: !floor });
     }
     // 머리 위 표시(기존 프레임·애니). 깜빡임 ≤ 2Hz, 효과 줄이기 = 고정

@@ -39,6 +39,8 @@ import { addPixelText, fitPanel, placeText, setPixelText, setWrap, textBox, type
 import type { CinePlayer, CineHost } from './cinePlayer';
 import { cineOn, goalMarks, goalsToday, logGoals, startCine, resultStage } from './cineFlow';
 import { drawGoalRow, GOAL_ROW, goalRowInPanel } from './goalRow';
+import { applyPlayerPalette } from '../render/playerPalette';
+import { EvoOverlay, evoNow } from '../render/evoSprite';
 import { STAGE_ROW, stageRowInPanel } from '../ui/stageBar';
 import { goalBoardOf, type GoalResult } from '../content/goals';
 import { SceneKey } from './keys';
@@ -154,6 +156,9 @@ export class CrackdownScene extends Phaser.Scene {
     const sk = this.content.skins;
     this.playerKey = sk && this.has(`${sk.player}/idle_down`) ? sk.player : (sk?.playerFallback ?? this.content.playerSpriteKey ?? 'player');
     this.player = this.add.sprite(0, 0, ATLAS_KEY, `${this.playerKey}/idle_down`).setOrigin(0.5, 1);
+    // T-429 진화 외형(최고 직급). 꺼짐 = 기존 그대로
+    const evo = evoNow();
+    if (evo) { applyPlayerPalette(this, this.playerKey, evo.look.palette); new EvoOverlay(this, this.player, this.playerKey, evo); }
     const keys = crackMemberSprites(sk, this.sim.members.length);
     this.sim.members.forEach((_m, i) => {
       const k = keys[i]!;

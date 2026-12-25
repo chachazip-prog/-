@@ -20,6 +20,7 @@ import { armGhostRun, markIncomingShown, social, type Incoming } from '../social
 import { floorKeyForContent } from '../social/floor';
 import { liveSnitch } from '../live';
 import type { GameSceneData } from './GameScene';
+import type { CharSelectData } from './CharSelectScene';
 import { SceneKey } from './keys';
 import type { PrepSceneData } from './PrepScene';
 import type { TitleSceneData } from './TitleScene';
@@ -111,7 +112,8 @@ export class GhostScene extends Phaser.Scene {
     }
     if (p.unlockedDay >= run.day) {
       armGhostRun({ ...run, practice: false, ...extra });
-      const go = () => { if (this.scene.isActive()) this.scene.start(SceneKey.Prep, { day: run.day, playerVariant: variant } satisfies PrepSceneData); };
+      // T-429: 도전장으로 처음 들어온 사람도 캐릭터부터 고름(D-088 첫 출근 전 필수)
+      const go = () => { if (!this.scene.isActive()) return; if (!variant) this.scene.start(SceneKey.CharSelect, { mode: 'first', day: run.day } satisfies CharSelectData); else this.scene.start(SceneKey.Prep, { day: run.day, playerVariant: variant } satisfies PrepSceneData); };
       if (extra.snitch && !extra.snitch.route) this.time.delayedCall(1600, go); else go();
       return;
     }
@@ -119,7 +121,9 @@ export class GhostScene extends Phaser.Scene {
     toast.show(`${tk(str, 'ghost.locked', { n: run.day })}`);
     armGhostRun({ ...run, practice: true, ...extra });
     this.time.delayedCall(1600, () => {
-      if (this.scene.isActive()) this.scene.start(SceneKey.Game, { day: run.day, playerVariant: variant, seenHints: practiceSeenHints() } satisfies GameSceneData);
+      if (!this.scene.isActive()) return;
+      const game: GameSceneData = { day: run.day, playerVariant: variant, seenHints: practiceSeenHints() };
+      if (variant) this.scene.start(SceneKey.Game, game); else this.scene.start(SceneKey.CharSelect, { mode: 'first', game } satisfies CharSelectData);
     });
   }
 }

@@ -19,6 +19,9 @@ import { loadPlayerVariant } from '../state/playerVariant';
 import { loadProgress } from '../state/progress';
 import { consumeInviteIntake } from '../state/services';
 import { companyNameNow, refreshCompanyName, v4 } from '../state/v4';
+import { evoLookOfDay } from '../content/evoRules';
+import { evoNow, evoTexture } from '../render/evoSprite';
+import { loadLookSeen, openEvoCard, saveLookSeen, type EvoCard } from '../ui/evoCard';
 import { UiButton } from '../ui/button';
 import { addPixelText, placeText, setPixelText, setWrap } from '../ui/pixelText';
 import { ensureDaily, newsLines } from '../live';
@@ -42,6 +45,7 @@ export function createTitleV4(scene: Phaser.Scene, toastKey: string | undefined)
   const storage = getPlatform().storage;
   const buttons: { b: UiButton; act: () => void }[] = [];
   let ready = false;
+  let card: EvoCard | null = null;
 
   placeText(addPixelText(scene, 0, 0, str.t('ui.title'), { role: 'body', color: ink, scale: 2 }), cx, 40, 0.5, 0.5);
 
@@ -64,6 +68,11 @@ export function createTitleV4(scene: Phaser.Scene, toastKey: string | undefined)
       if (!sign) { g.fillStyle(0xffffff, 1).fillRect(cx - 44, sy - 10, 88, 18); g.lineStyle(1, ink, 1).strokeRect(cx - 43.5, sy - 9.5, 88, 18); }
       placeText(addPixelText(scene, 0, 0, companyNameNow(), { role: 'label', color: ink }), sign ? sign.x : cx, sy, 0.5, 0.5);
     }
+    // T-429 지금 외형(건물 앞, 2배). 외형을 고르기 전에는 없음
+    const evo = variant ? evoNow() : null;
+    const pk = playerKeyOf(scene, variant);
+    const ek = evo ? evoTexture(scene, pk, evo.def, evo.look) : null;
+    if (ek) scene.add.image(cx - 20, 167 - 52, ek).setOrigin(0, 0).setScale(2);
     // 직급 · 진행
     const R = rankOfDay(V.stages, day);
     const sp = stageProgress(V.stages, day);
@@ -91,7 +100,7 @@ export function createTitleV4(scene: Phaser.Scene, toastKey: string | undefined)
       }
       drawStageBar(g, BX, BY, BW, BH, bm, bm.day - 1, { today: true, frame: true });
       if (pu.title.showMilestoneIcons) addMilestoneIcons(scene, BX, BW, BY - 1, bm, pu.props, 1);
-      addHeadMarker(scene, playerKeyOf(scene, variant), Math.round((cellX(BX, BW, bm.total, bm.day) + cellX(BX, BW, bm.total, bm.day + 1)) / 2), BY - 1, 9, 2);
+      addHeadMarker(scene, pk, Math.round((cellX(BX, BW, bm.total, bm.day) + cellX(BX, BW, bm.total, bm.day + 1)) / 2), BY - 1, 9, 2);
       // 직급 마지막 3일: 승진 별 조건 함께(기존 stage.promo_need)
       if (R && bm.daysToNext !== null && bm.daysToNext <= 3) {
         const pv = rankPromoView(p, R);
@@ -135,6 +144,13 @@ export function createTitleV4(scene: Phaser.Scene, toastKey: string | undefined)
       setWrap(note, LOGICAL_WIDTH - 16); placeText(note, cx, 274, 0.5, 0);
     }
     ready = true;
+    // T-429 따라잡기 카드: 기존 사용자(사원 이상)에게 업데이트 뒤 한 번. 새 사용자는 지금 직급만 기록. 화면을 막지 않음(톡하면 닫히고 그 톡은 그대로 처리)
+    if (evo) void loadLookSeen(storage, evo.def).then((seen) => {
+      if (seen !== null || !scene.scene.isActive()) return;
+      const to = evoLookOfDay(evo.def, p.unlockedDay), from = evo.def.looks[0]!;
+      if (to !== from && evo.def.catchUpKey) card = openEvoCard(scene, { playerKey: pk, def: evo.def, from, to, title: str.t(evo.def.catchUpKey), cy: 126, depth: 100 });
+      if (to === from || card) void saveLookSeen(storage, evo.def, to.order);
+    });
     // T-271 오늘의 사무실 소식(감사·상사 성격). 플래그 꺼짐·서버 실패 = 그리지 않음. 받아 둔 값이 없으면 오늘 한 번 받아 온 뒤 그림
     const drawNews = () => {
       const n = newsLines(str, null);
@@ -155,6 +171,8 @@ export function createTitleV4(scene: Phaser.Scene, toastKey: string | undefined)
 
   scene.input.on(Phaser.Input.Events.POINTER_UP, (ptr: Phaser.Input.Pointer) => {
     if (!ready) return;
+    card?.close();
+    card = null;
     const hit = buttons.find((x) => x.b.contains(ptr.x, ptr.y));
     hit?.act();
   });

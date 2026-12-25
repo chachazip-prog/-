@@ -39,6 +39,8 @@ import { gameV4Init, GameV4 } from './gameV4';
 import { FunFx } from './funFx';
 import { V5Fx } from './v5Fx';
 import { GrowthFx } from './growthFx';
+import { evoOf, evoLookOfRank } from '../content/evoRules';
+import { openEvoCard, saveLookSeen, type EvoCard } from '../ui/evoCard';
 import { TensionFx } from './tensionFx';
 import { LocalTensionFx, RETURNEE_SPRITES } from './localTensionFx';
 import { growthOf } from '../content/growthRules';
@@ -251,6 +253,7 @@ export class GameScene extends Phaser.Scene {
   private v5fx: V5Fx | null = null;
   /** T-225 직급 외형(옷 색·소품·책상 장식) */
   private growthFx: GrowthFx | null = null;
+  private evoCard: EvoCard | null = null;
   /** T-228 긴장 요소 연출(고자질·찍힘·엘리베이터·심장·발소리) */
   private tensionFx: TensionFx | null = null;
   /** T-339 긴장 순간 연출(moments.enabled일 때만) */
@@ -416,7 +419,8 @@ export class GameScene extends Phaser.Scene {
     this.prevSusp = 0;
     this.events.once('v4-ready', () => this.v4x.attachPlayer(this.player));
     this.growthFx?.destroy();
-    this.growthFx = new GrowthFx(this, this.sim, this.playerKey, this.offsetX);
+    this.evoCard = null;
+    this.growthFx = new GrowthFx(this, this.sim, this.player, this.playerKey, this.offsetX);
     this.fun = new FunFx(this, this.sim);
     this.v5fx?.destroy();
     this.v5fx = new V5Fx(this, this.sim, () => this.offsetX, (t, sec) => this.showToast(t, sec));
@@ -641,6 +645,9 @@ export class GameScene extends Phaser.Scene {
     if (this.overlay !== 'none') {
       // 오버레이 버튼만 받음. 결과·제안 화면이 뜬 직후 보호 시간(rules.input.resultInputGuardSec, BUG-006)
       if (this.overlay === 'cutin' || this.overlay === 'busy' || this.overlayAge < sim.content.resultInputGuardSec) return;
+      // T-429 승진 전후 카드: 톡 = 닫힘, 버튼 위 톡은 그대로 버튼으로
+      this.evoCard?.close();
+      this.evoCard = null;
       const hit = this.buttons.find((x) => x.b.contains(pointer.x, pointer.y));
       if (hit) { audio.sfx('sfx_tap'); hit.act(); }
       return;
@@ -2096,6 +2103,7 @@ export class GameScene extends Phaser.Scene {
       const extra: string[] = [];
       // BUG-076: extra 안 승진 안내 묶음(머리 문장 + 외형·능력). 화면이 모자라면 머리 문장 하나로 접음
       let promo: { at: number; n: number; short: string } | null = null;
+      let evoCard: (() => void) | null = null;
       if (V.flags.leaderboard) {
         const best = res.progress.bestRankedSlack[String(this.day)] ?? 0;
         extra.push(res.careerDelta > 0
@@ -2111,7 +2119,17 @@ export class GameScene extends Phaser.Scene {
         extra.push(head + headline);
         // T-225: 새 직급 외형·능력 안내(ranks look.promoKey·perk). [임시] 문구 키가 없으면 대체 문구
         const gw = growthOf(getDataTables(), res.promotedTo.id);
-        if (gw?.look?.promoKey) extra.push(str.has(gw.look.promoKey) ? str.t(gw.look.promoKey) : '새 옷 지급!');
+        // T-429 진화가 켜지면 새 외형 문구(evo.promo.*) + 전후 카드
+        const def = evoOf(getDataTables()), to = def ? evoLookOfRank(def, res.promotedTo.id) : undefined;
+        const from = def && to ? def.looks[def.looks.indexOf(to) - 1] : undefined;
+        if (def && to?.promoKey) {
+          const line = str.t(to.promoKey);
+          extra.push(line);
+          if (def.promo.on && from) evoCard = () => {
+            this.evoCard = openEvoCard(this, { playerKey: this.playerKey, def, from, to, title: str.t(def.promo.lineKey, { rank: str.t(to.nameKey) }), line, cy: LOGICAL_HEIGHT * 0.3, depth: OV + 20 });
+            if (this.evoCard) void saveLookSeen(getPlatform().storage, def, to.order);
+          };
+        } else if (gw?.look?.promoKey) extra.push(str.has(gw.look.promoKey) ? str.t(gw.look.promoKey) : '새 옷 지급!');
         for (const pk of gw?.newPerks ?? []) {
           const nm = str.has(pk.nameKey) ? str.t(pk.nameKey) : pk.id;
           extra.push(str.has('perk.new') ? str.t('perk.new', { name: nm }) : `새 능력: ${nm}`);
@@ -2192,6 +2210,7 @@ export class GameScene extends Phaser.Scene {
       const lp = this.lastPanel;
       if (lp) lp.setSize(lp.width, Math.max(lp.height, Math.ceil(rowBottom(0) + 6 - lp.y)));
       this.mountSocial();
+      (evoCard as (() => void) | null)?.();
       // 보상형 버튼은 하나만: 야근 결과 = 야식(아이템 해금 뒤), 아니면 월급 2배. 팝업 자동 제안 없음(버튼만)
       const snack = r.outcome === 'overtime' && V.flags.items && this.day >= V.items.unlockDay && (await this.canNightSnack());
       if (!this.scene.isActive() || this.overlay !== 'result') return;

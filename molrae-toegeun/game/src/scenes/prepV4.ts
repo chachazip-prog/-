@@ -24,6 +24,7 @@ import { companyNameNow, refreshCompanyName, v4 } from '../state/v4';
 import { UiButton } from '../ui/button';
 import { addPixelText, placeText, setPixelText, setWrap, textBox, type UIText } from '../ui/pixelText';
 import { PREP, helperBodyFits, planPrep, prepRows } from './prepLayout';
+import { createPrepCraft, prepCraftOn } from './prepCraft';
 import { ART, Toast, addArt, frameOf } from '../ui/v4ui';
 import type { GameSceneData } from './GameScene';
 import { SceneKey } from './keys';
@@ -51,13 +52,15 @@ export function createPrepV4(scene: Phaser.Scene, day: number, variant: PlayerVa
   let skipCeo = false;
   let seenHints: string[] = [];
 
-  const header = addPixelText(scene, 0, 0, f.company ? str.t('prep.header_company', { company: companyNameNow() }) : str.t('prep.title'), { role: 'body', color: ink });
-  placeText(header, cx, 14, 0.5, 0.5);
-  void refreshCompanyName().then((n) => { if (f.company && scene.scene.isActive()) { setPixelText(header, str.t('prep.header_company', { company: n })); placeText(header, cx, 14, 0.5, 0.5); } });
+  // T-429 조합 탭이 있는 날은 머리 두 줄을 줄이고 올려 탭 자리를 만듦
+  const craftTab = prepCraftOn(c.craft), headY = craftTab ? 12 : 14;
+  const header = addPixelText(scene, 0, 0, f.company ? str.t('prep.header_company', { company: companyNameNow() }) : str.t('prep.title'), { role: craftTab ? 'label' : 'body', color: ink });
+  placeText(header, cx, headY, 0.5, 0.5);
+  void refreshCompanyName().then((n) => { if (f.company && scene.scene.isActive()) { setPixelText(header, str.t('prep.header_company', { company: n })); placeText(header, cx, headY, 0.5, 0.5); } });
   const sp = stageProgress(V.stages, day);
   const today = str.t('prep.today', { n: c.day, weekday: str.t(`day.weekday.${c.weekday}`) });
   const progress = f.stages ? (sp.endless ? str.t('stage.endless_label') : str.t('stage.progress_prep', { total: sp.total, n: sp.n })) : '';
-  placeText(addPixelText(scene, 0, 0, [today, progress].filter(Boolean).join(' · '), { role: 'label', color: color('dark') }), cx, 29, 0.5, 0.5);
+  placeText(addPixelText(scene, 0, 0, [today, progress].filter(Boolean).join(' · '), { role: 'label', color: color('dark') }), cx, craftTab ? 22 : 29, 0.5, 0.5);
   // T-420(BUG-096) 세로 배치는 순수 함수(prepLayout.ts)로 계산: 정보 줄이 넘치면 동료 설명 줄·제목·덜 중요한 줄 순으로 뺌(smoke-prep이 1~64일 검사)
   const W24 = LOGICAL_WIDTH - 24;
   const meas = addPixelText(scene, -1000, -1000, '', { role: 'label', color: ink, lineSpacing: 2 }).setVisible(false);
@@ -107,6 +110,7 @@ export function createPrepV4(scene: Phaser.Scene, day: number, variant: PlayerVa
     });
   }
   const goY0 = plan.goY;
+  const craftGuide = craftTab ? createPrepCraft(scene, c.craft!, goY0) : null;
 
   // ── 아이템 ──
   let inv: InventoryV1 | null = null;
@@ -295,6 +299,7 @@ export function createPrepV4(scene: Phaser.Scene, day: number, variant: PlayerVa
 
   scene.input.on(Phaser.Input.Events.POINTER_UP, (ptr: Phaser.Input.Pointer) => {
     if (busy) return;
+    if (craftGuide?.hit(ptr.x, ptr.y)) return;
     const hit = buttons.find((x) => x.b.contains(ptr.x, ptr.y));
     if (hit) { hit.act(); return; }
     if (!itemsOn || !inv) return;

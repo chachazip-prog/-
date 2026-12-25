@@ -754,6 +754,9 @@ export class DaySim {
     return null;
   }
 
+  /** 지금 가방·조합 안내 입력을 막는 상태인가(표시용 읽기) */
+  get craftBlocked(): boolean { return this.craftBlockedState() !== null; }
+
   /** 클립보드 입력 유예(대표님이 보고 있으면 기본값) */
   private craftGrace(): number | null {
     const g = this.craft?.grace();

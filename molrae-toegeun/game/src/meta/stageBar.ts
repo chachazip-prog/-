@@ -3,6 +3,7 @@
  * 데이터: days.stages.progressUi(기본 꺼짐) + ranks[].dayRange(구간) + ranks[].look.prop(구간 경계 아이콘).
  * 사양 design/stage-progress-pacing-spec.md §5.
  */
+import { evoLookOfRank, evoOf } from '../content/evoRules';
 import { arr, num, obj, type RankSpan, type StageConfig } from './config';
 
 type Tables = Readonly<Record<string, unknown>>;
@@ -23,9 +24,11 @@ export function progressUiOf(tables: Tables): ProgressUiDef | null {
   if (st['enabled'] !== true || Object.keys(pu).length === 0) return null;
   if (pu['enabled'] !== true) return null;
   const h = obj(pu['hud']), t = obj(pu['title']), ic = obj(pu['introCard']), r = obj(pu['result']);
-  const props: Record<string, string> = {};
+  const props: Record<string, string> = {}, evo = evoOf(tables);
   for (const rk of arr(obj(tables['ranks'])['ranks']).map(obj)) {
-    const p = obj(rk['look'])['prop'];
+    // T-429 진화가 켜지면 새 소품(손, 없으면 목)
+    const l = evo ? evoLookOfRank(evo, String(rk['id'])) : null, id = l?.hand ?? l?.neck;
+    const p = evo ? (id ? evo.propFrame.replace('{id}', id).replace('_{dir}', '') : null) : obj(rk['look'])['prop'];
     if (typeof rk['id'] === 'string' && typeof p === 'string') props[rk['id']] = p;
   }
   return {
