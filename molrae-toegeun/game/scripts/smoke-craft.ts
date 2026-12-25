@@ -9,7 +9,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CAMERA_VIEW } from '../src/config/display';
-import { PadBot } from '../src/dev/padBot';
+import { TapBot } from '../src/dev/tapBot';
 import { DaySim } from '../src/core';
 import { buildDayContent, type Tables } from '../src/content/buildDay';
 
@@ -51,7 +51,7 @@ check('같은 일차 k 0~11 우회 합 편차 ≤ 4', spreadMax <= 4, String(spr
 // ②③
 function play(day: number, craft: boolean, k: number, useAll: boolean, cont = false): DaySim {
   const sim = new DaySim(buildDayContent(T, day, undefined, { craft }), { view: CAMERA_VIEW, craftK: k });
-  const bot = new PadBot(sim, { workBeforeMission: 0.5 });
+  const bot = new TapBot(sim, { workBeforeMission: 0.5 });
   let continued = false;
   for (let i = 0; i < 60 * 260; i++) {
     if (sim.phase === 'ended') {

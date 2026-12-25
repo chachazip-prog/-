@@ -71,7 +71,7 @@ export class TitleScene extends Phaser.Scene {
         placeText(start, cx, LOGICAL_HEIGHT * 0.65, 0.5, 0.5);
       }
       if (v) settings = new UiButton(this, 40, LOGICAL_HEIGHT - 44, LOGICAL_WIDTH - 80, 22, str.t('settings.character'), { depth: 10, style: 'normal', role: 'label' });
-      // T-170 설정 '조작 위치'(오른손/왼손, control-dpad §1-4·Q8 A): 톡할 때마다 바꾸고 바로 저장. 문구 키가 없으면 버튼 없음
+      // T-428 설정 '버튼 위치'(오른손/왼손, 상황 버튼이 뜨는 쪽): 톡할 때마다 바꾸고 바로 저장. 문구 키가 없으면 버튼 없음
       if (handSetting && str.has('settings.control_hand') && str.has('settings.control_hand.right')) {
         const label = () => `${str.t('settings.control_hand')}: ${str.t(`settings.control_hand.${hand}`)}`;
         handBtn = new UiButton(this, 40, LOGICAL_HEIGHT - (v ? 72 : 44), LOGICAL_WIDTH - 80, 22, label(), { depth: 10, style: 'normal', role: 'label' });

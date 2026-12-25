@@ -257,6 +257,15 @@ function stripDataMemos(): Plugin {
       if (name === 'cinematics.json') slimCinematics(data);
       // T-343: 코드가 읽지 않는 설명 문장·QA 참고값(경로 확인: src 전체에서 키 이름 참조 0, 해시 대상 아님)
       if (name === 'rules.json') { const t = (data['talk'] ?? {}) as Record<string, unknown>; delete t['catchRadiusRule']; delete t['releaseSecRule']; for (const st of ((data['threat'] as { stages?: Record<string, unknown>[] } | undefined)?.stages ?? [])) delete st['offScreen']; }
+      // T-428: tapMove의 설명용 필드(src/core/tapMove.ts가 읽지 않음)와 봇 값(개발 서버 전용 봇만 씀, 없으면 같은 기본값)
+      if (name === 'rules.json') {
+        const tm = ((data['input'] ?? {}) as Record<string, Record<string, unknown>>)['tapMove'];
+        if (tm) {
+          for (const k of ['tapWhileMoving', 'tapWhileStopped', 'tapOnSelfWhileStopped', 'hudTapDoesNotStop', 'autoStartOnArrive', 'resumeAfterTalk', 'postTalkHoldInCone', 'chips', 'restroomExit', ...(releaseBuild ? ['bot'] : [])]) delete tm[k];
+          const drop = (o: string, ks: string[]) => { for (const k of ks) delete (tm[o] as Record<string, unknown> | undefined)?.[k]; };
+          drop('contextButton', ['modes', 'side']); drop('dash', ['trigger']); drop('crackdown', ['tapMember', 'nearSelf', 'coughButton']); drop('pathPreview', ['riskFrom']); drop('blocked', ['waitIsStill']);
+        }
+      }
       if (name === 'maps.json') for (const m of ((data['maps'] ?? []) as (Record<string, unknown> & { playerRoutes?: Record<string, unknown>[] })[])) { delete m['measuredPathsTiles']; for (const r of m.playerRoutes ?? []) delete r['risk']; }
       if (name === 'rules.json') { const vc = (data['visualCues'] ?? {}) as Record<string, Record<string, unknown>>; delete vc['dangerBorder']?.['byStage']; delete vc['missionChipDone']; delete ((data['characters'] as Record<string, Record<string, unknown>> | undefined)?.['casting'])?.['balance']; }
       if (name === 'npcs.json') for (const n of ((data['npcs'] ?? []) as Record<string, unknown>[])) delete n['inspection'];
@@ -304,6 +313,13 @@ function stripDataMemos(): Plugin {
         const base = (data['strings'] ?? {}) as Record<string, unknown>;
         data['strings'] = { ...pendingStrings(), ...base };
         for (const f of STRINGS_SOURCES) this.addWatchFile(DATA_DIR + f);
+        // T-428: 출시 빌드에서 탭 이동이 켜져 있으면 바뀐 옛 문구(패드 전제)는 읽히지 않음(content/strings.ts가 새 문구를 그 키에 넣음) → 뺌
+        const tm = (JSON.parse(readFileSync(DATA_DIR + 'rules.json', 'utf8')) as { input?: { tapMove?: { enabled?: boolean; stringSwap?: Record<string, string> } } }).input?.tapMove;
+        if (releaseBuild && tm?.enabled === true) {
+          const st = data['strings'] as Record<string, unknown>;
+          for (const [a, b] of Object.entries(tm.stringSwap ?? {})) if (b in st) delete st[a];
+          for (const k of ['hud.pad_locked_hint', 'tutorial.tut_sit']) delete st[k];
+        }
       }
       return { code: JSON.stringify(data), map: null };
     },

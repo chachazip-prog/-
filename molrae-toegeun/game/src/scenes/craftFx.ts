@@ -66,8 +66,8 @@ export class CraftFx {
     this.run = sim.craft!;
     this.view = craftViewOf(getDataTables());
     this.tex = scene.textures.exists(ATLAS_KEY) ? scene.textures.get(ATLAS_KEY) : null;
-    // 조작대 윗변 바로 위, 패드 쪽(오른손 = 오른쪽 끝, 왼손 = 왼쪽 끝)
-    this.bagX = deck.hand === 'right' ? LOGICAL_WIDTH - BAG_W - 2 : 2;
+    // 하단 줄 바로 위, 상황 버튼 반대쪽(T-428: 버튼 위치 오른쪽 = 가방 왼쪽 끝)
+    this.bagX = deck.hand === 'left' ? LOGICAL_WIDTH - BAG_W - 2 : 2;
     this.bagY = this.baseY = deck.top - BAG_H - 2;
     const fixed = <T extends Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.ScrollFactor & Phaser.GameObjects.Components.Depth>(o: T, d = 0): T => { o.setScrollFactor(0); o.setDepth(DEPTH + d); return o; };
     this.bagBg = this.has('craft/ui/bag') ? fixed(scene.add.image(this.bagX, this.bagY, ATLAS_KEY, 'craft/ui/bag').setOrigin(0, 0))

@@ -69,7 +69,7 @@
     },
     "_t171Note": "T-171(D-131): inputScheme 'dpad'일 때 tapWhileMoving·tapWhileStopped·tapOnSelfWhileStopped·hudTapDoesNotStop과 rules.tapSnapRadius는 무시(삭제는 v3 정리 D-060, Q9 A). tapMaxPressSec·inputGraceSec·resultInputGuardSec는 그대로 씀",
     "tapMove": {
-      "enabled": false,
+      "enabled": true,
       "_note": "T-425(REQ-053 ③, D-127·D-131·D-134 번복 오너 결정) 위치 탭 → A* 자동 이동 복귀. enabled=true면 inputScheme을 tap_to_move로 보고 input.dpad·action·layout(패드·조작대)을 쓰지 않음. 아래 값은 design/req053-spec.md §3",
       "tapWhileMoving": "stop_and_disguise",
       "tapWhileStopped": "move_to_tile",

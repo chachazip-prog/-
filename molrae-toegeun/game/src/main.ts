@@ -54,7 +54,7 @@ async function start(): Promise<void> {
   if ((import.meta.env.DEV || import.meta.env.VITE_DEBUG_QUERY === '1') && debugParam('proto') === 'seat') { replaceTables(protoSeatTables(getDataTables())); enableProtoSeat(); enableSeatProtoFx(); }
 
   const parent = document.getElementById(PARENT_ID) ?? document.body;
-  // T-170 조작대 손잡이 설정(저장값) + 세이프 에어리어: 캔버스 아래 레터박스가 홈 표시줄보다 좁으면 그 차이만큼 조작대를 올림(control-dpad §8-4)
+  // T-428 버튼 위치 설정(저장값) + 세이프 에어리어: 캔버스 아래 레터박스가 홈 표시줄보다 좁으면 그 차이만큼 하단 줄을 올림
   await loadControlHand(platform.storage).catch(() => null);
   // T-312 연출 설정(전체/짧게/끄기). 로컬 mock QA: ?scenario=1|0, ?cine=1|0 강제(데이터 enabled false여도)
   await loadCineSetting(platform.storage).catch(() => null);
@@ -102,7 +102,7 @@ async function start(): Promise<void> {
     // T-300: 프리·포스트 FX 미사용(빌드에서 FX 모듈 제외, vite.config.ts PHASER_STUBS). 쓰려면 둘 다 되돌릴 것
     disablePreFX: true,
     disablePostFX: true,
-    // T-170 멀티터치: 패드 1 + 행동 버튼 1(+여유 1). 포인터 이벤트 기반(click 300ms 지연 없음)
+    // T-428 이동 톡 1 + 버튼·칩 1(+여유 1). 포인터 이벤트 기반(click 300ms 지연 없음)
     input: { activePointers: 3 },
     scale: {
       mode: Phaser.Scale.NONE,

@@ -1,6 +1,6 @@
 /**
- * 게임 HUD (카메라 고정, 라이트 모드). 상단: 시계·의심·업무(할당량 눈금)·간식 / 하단 조작대 안: 미션 칩 2×2·상태줄(T-170 control-dpad §2-2).
- * 조작대 배경·패드·행동 버튼은 ui/dpad.ts(Deck)가 그린다.
+ * 게임 HUD (카메라 고정, 라이트 모드). 상단: 시계·의심·업무(할당량 눈금)·간식 / 하단 한 줄: 미션 칩·상태줄(T-428).
+ * 하단 줄 배경·집중 상황 안내·상황 버튼은 ui/tapBar.ts(TapBar)가 그린다(T-428).
  * 미션 칩·HUD 영역 탭은 '화면 탭'으로 치지 않는다(rules.input.hudTapDoesNotStop) → 씬이 hitTest로 먼저 걸러 냄.
  * 색·맥동은 art/palette.json overlay(gauge_danger, border_*), 칩 상태 규격은 style-guide §11-4.
  */
@@ -14,7 +14,7 @@ import type { DaySim } from '../core/day/daySim';
 import type { MissionDef } from '../core/day/types';
 import { color, overlay, pulseAlpha } from '../render/palette';
 import { ATLAS_KEY, iconFallback } from '../render/sprites';
-import { addPixelText, fitPanel, placeText, setPixelText, setWrap, textBox, type UIText } from './pixelText';
+import { addPixelText, fitPanel, placeText, setPixelText, setWrap, type UIText } from './pixelText';
 
 const DEPTH = 10000;
 /** 칩 그림 20×20(판정은 deckLayout 22×22) */
@@ -49,8 +49,6 @@ export class Hud {
   /** 변형 배지 대체 점(아트 mod/* 전) */
   private readonly modDots: { x: number; y: number }[] = [];
   private readonly stageText: UIText;
-  /** 글자 폭 재기 전용(보이지 않음) */
-  private readonly measure: UIText;
   private readonly leaveIcon: Phaser.GameObjects.Image | null;
   private readonly panelText: UIText;
   private readonly hintText: UIText;
@@ -110,11 +108,17 @@ export class Hud {
         this.chipDone.push(fixed(scene.add.image(x + CHIP / 2 - 3, y - CHIP / 2 + 3, ATLAS_KEY, 'icon_done')).setVisible(false));
       }
     });
+    // T-428 시험판 '내 자리' 칩: 미션 칩 다음 칸(자리가 화면 밖이어도 한 번에 돌아가기)
+    const sc = deck.chips[sim.missions.length];
+    if (sim.seatProto && sim.floor.tm?.seatChip && sc) {
+      if (this.chipFrames) this.seatChip.push(fixedAt(scene.add.image(sc.cx, sc.cy, ATLAS_KEY, 'ui/chip_small'), DEPTH - 1));
+      const f = tex0?.has('ui/jacket_icon') ? 'ui/jacket_icon' : 'icon_leave';
+      if (this.hasAtlas) this.seatChip.push(fixed(scene.add.image(sc.cx, sc.cy, ATLAS_KEY, f)));
+    }
     const c0 = deck.chips[0]!;
     this.leaveBg = this.chipFrames ? fixedAt(scene.add.image(c0.cx, c0.cy, ATLAS_KEY, 'ui/chip_small_guide'), DEPTH - 1).setVisible(false) : null;
     this.leaveIcon = this.hasAtlas ? fixed(scene.add.image(c0.cx, c0.cy, ATLAS_KEY, 'icon_leave')).setVisible(false) : null;
     this.stageText = fixed(addPixelText(scene, 0, 0, '', { role: 'label', color: ink }));
-    this.measure = addPixelText(scene, -1000, -1000, '', { role: 'label', color: ink }).setVisible(false);
     this.panelText = fixed(addPixelText(scene, 0, 0, '', { role: 'label', color: ink }));
     this.hintBg = fixed(scene.add.rectangle(0, 0, 1, 1, 0xffffff, 0.94)).setStrokeStyle(1, color('dark'));
     this.hintText = fixed(addPixelText(scene, 0, 0, '', { role: 'label', color: ink, lineSpacing: 2 }));
@@ -128,6 +132,7 @@ export class Hud {
   }
 
   private readonly cleanText: UIText;
+  private readonly seatChip: Phaser.GameObjects.Image[] = [];
 
   /** 망토 버튼: 켜기 전 = 버튼(쓸 수 없으면 흐림), 켠 뒤 = 남은 초 원형 게이지(ui/cloak_gauge_n, n = 남은 초 올림), 마지막 endWarnSec는 2Hz로 gauge_off와 교대 */
   /**
@@ -203,6 +208,7 @@ export class Hud {
         const i = this.deck.chips.findIndex((c) => inRect(c.hit, x, y));
         const m = i >= 0 ? this.sim.missions[i] : undefined;
         if (m) return `chip:${m.def.id}`;
+        if (i === this.sim.missions.length && this.seatChip.length > 0) return 'chip:seat';
       }
       return 'hud';
     }
@@ -284,11 +290,13 @@ export class Hud {
     placeText(this.snack, 158 - this.rightShift, 18, 0, 0.5);
     if (this.v4.cloak) this.drawCloak(g, t);
 
-    // 하단 미션 칩(조작대 안 2×2, 배경은 Deck)
+    // 하단 미션 칩(한 줄, 배경은 TapBar)
     const leaving = sim.phase === 'leave' || (sim.phase === 'ended' && sim.result?.outcome !== 'caught' && sim.leaveTime > 0);
     this.leaveIcon?.setVisible(leaving);
     this.leaveBg?.setVisible(leaving);
-    const gid = sim.guide?.id ?? '';
+    for (const o of this.seatChip) o.setVisible(!leaving);
+    // 지금 걸어가는 미션(도착하면 시작) = 칩 하늘색 테두리
+    const gid = sim.pendingMission?.def.id ?? '';
     const cl = sim.content.facility?.cleaning;
     const ci = cl && sim.cleaningActive && !leaving && cl.missionId ? sim.missions.findIndex((m) => m.def.id === cl.missionId) : -1;
     this.cleanText.setVisible(ci >= 0);
@@ -328,30 +336,16 @@ export class Hud {
       g.fillStyle(0xffffff, 1).fillRect(c0.cx - CHIP / 2, c0.cy - CHIP / 2, CHIP, CHIP);
       g.lineStyle(2, gid.startsWith('leave') ? color('cool') : color('green_sh'), 1).strokeRect(c0.cx - CHIP / 2 + 0.5, c0.cy - CHIP / 2 + 0.5, CHIP - 1, CHIP - 1);
     }
-    // 상태줄(칩 아래, control-dpad §2-2): 퇴근 단계·근태 점검·얼음·회의 중·길 안내
+    // 상태줄(칩 오른쪽): 퇴근 단계·근태 점검·얼음. 집중 상황에는 TapBar 안내가 같은 자리를 씀
     let stageKey = '';
     if (sim.phase === 'leave') stageKey = sim.leaveStage === 'pack' ? 'event.leave.pack' : sim.leaveStage === 'gate' ? 'event.leave.gate' : sim.leaveStage === 'elevator' ? 'event.leave.elevator' : 'event.leave.name';
     else if (sim.hrCountdown !== null) stageKey = 'hud.seat_countdown';
     else if (sim.ceoState === 'tell' || sim.ceoState === 'freeze') stageKey = 'hud.ceo_freeze';
-    else if (sim.guide && this.str.has('hud.guide_on')) stageKey = 'hud.guide_on';
-    const stageStr = stageKey ? this.str.t(stageKey, { n: Math.ceil(sim.hrCountdown ?? 0) }) : '';
-    setWrap(this.stageText, 0);
-    setPixelText(this.stageText, stageStr);
-    let stw = this.stageText.width;
-    // T-204: 상태줄이 칸(46px)보다 길면 행동 버튼 라벨(같은 줄) 앞까지만 쓰고, 그래도 길면 두 줄로 접음('가방 챙기는 중'·'멈춤' 겹침)
-    const right = this.deck.hand === 'right';
-    if (stw > this.deck.status.w) {
-      const act = sim.actionState();
-      const al = act.labelKey && this.str.has(act.labelKey) ? this.str.t(act.labelKey) : '';
-      setPixelText(this.measure, al);
-      const half = al ? this.measure.width / 2 + 3 : -12;
-      const avail = Math.max(this.deck.status.w, Math.floor(right ? this.deck.action.cx - half - 2 : LOGICAL_WIDTH - 2 - (this.deck.action.cx + half)));
-      // 가방 챙기기는 바로 위 진행 패널에 같은 문구가 있으므로 넘치면 상태줄을 비움. 그 밖은 두 줄로 접음
-      if (stw > avail && stageKey === 'event.leave.pack') { setPixelText(this.stageText, ''); stw = 0; }
-      else if (stw > avail) { setWrap(this.stageText, avail); stw = this.stageText.width; }
-    }
-    const sx = stw > this.deck.status.w ? (right ? 2 : LOGICAL_WIDTH - 2 - stw) : this.deck.status.cx - stw / 2;
-    placeText(this.stageText, Math.round(sx), Math.min(this.deck.status.y + 8, LOGICAL_HEIGHT - 1 - textBox(this.stageText).h / 2), 0, 0.5);
+    if (sim.playfieldFocus) stageKey = '';
+    const S = this.deck.status;
+    setWrap(this.stageText, S.w);
+    setPixelText(this.stageText, stageKey ? this.str.t(stageKey, { n: Math.ceil(sim.hrCountdown ?? 0) }) : '');
+    placeText(this.stageText, S.x, S.cy, 0, 0.5);
 
     if (sim.phase !== 'ended') this.drawPanel(t); else setPixelText(this.panelText, '');
     this.drawOffer();

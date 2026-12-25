@@ -8,7 +8,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CAMERA_VIEW } from '../src/config/display';
-import { PadBot } from '../src/dev/padBot';
+import { TapBot } from '../src/dev/tapBot';
 import { DaySim, type DayEvent } from '../src/core';
 import { buildDayContent, type BuildOptions, type Tables } from '../src/content/buildDay';
 import { coWalkDays, elevBossDays, waitCallDays } from '../src/content/tensionRules';
@@ -43,7 +43,7 @@ function play(day: number, seed?: string, opts: { continueOnce?: boolean; skipCe
   const content = buildDayContent(tables as Tables, day, warnings, opts.build ?? BUILD);
   const sim = new DaySim(content, { view: VIEW, ...(opts.skipCeo ? { skipCeoVisit: true } : {}), ...(TENSION ? { hideBot: 'disguise' as const } : {}), ...(opts.coWalkBot ? { coWalkBot: true } : {}) }, seed);
   const log: string[] = [...warnings.map((w) => `warn ${w}`)];
-  const bot = new PadBot(sim, { workBeforeMission: opts.workBeforeMission ?? 0.5 });
+  const bot = new TapBot(sim, { workBeforeMission: opts.workBeforeMission ?? 0.5 });
   for (let i = 0; i < 60 * 260; i++) {
     if (sim.phase === 'ended') {
       if (opts.continueOnce && sim.canContinue) { sim.continueFromCheckpoint(); bot.pilot.stop(); continue; }

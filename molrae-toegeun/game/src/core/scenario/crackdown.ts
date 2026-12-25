@@ -7,7 +7,7 @@
  * 점수·별은 데이터 키(scenario.json crackdown.points·stars) 그대로 계산. 들킴은 점수가 아니라 자리 복귀 효과뿐(D-220).
  */
 import { CameraModel, type CameraView } from '../camera';
-import { buildGridMap, isGateOnly, isWalkable, tileCenter, tileOf, type GridMap, type Tile, type Vec } from '../grid';
+import { buildGridMap, isGateOnly, isWalkable, nearestWalkable, tileCenter, tileOf, type GridMap, type Tile, type Vec } from '../grid';
 import { findPath } from '../pathfinding';
 import { PlayerMover } from '../player';
 import { createRng } from '../rng';
@@ -108,6 +108,8 @@ export type CrackEvent =
   | { t: number; type: 'inspTalk'; stage: 'start' | 'nod' | 'end'; lineKey: string | null }
   | { t: number; type: 'rush'; members: string[] }
   | { t: number; type: 'mood'; id: string }
+  /** T-428 탭 이동: 팀원에게 길이 막혀 멈춤 */
+  | { t: number; type: 'blockedStop' }
   | { t: number; type: 'buddy'; stage: 'tell' | 'caught' | 'revert'; members: [string, string] };
 
 export interface CrackFairness {
@@ -176,6 +178,11 @@ export class CrackdownSim {
   private introLeft: number;
   private events: CrackEvent[] = [];
   private heldDir: Dir | null = null;
+  /** T-428 탭 이동: 목적지, 정지할 때 기억한 목적지, 도착하면 바라볼 방향, 길막 남은 시간 */
+  destination: Tile | null = null;
+  private resumeTo: { goal: Tile; face: number | null } | null = null;
+  private faceOnArrive: number | null = null;
+  private blockLeft = -1;
   private cnt = { caught: 0, blockReturn: 0, ignoredFake: 0, deterred: 0, aways: 0 };
   private catchLine = 0;
   /** T-406 */
@@ -192,7 +199,8 @@ export class CrackdownSim {
     this.map = buildGridMap(c.rows, c.legend);
     this.cone = c.def.cone;
     this.player = new PlayerMover(c.playerStart);
-    this.player.manual = c.manual;
+    if (c.tap) this.player.tapSnapSec = c.tap.releaseSnapMaxSec;
+    else this.player.manual = c.manual;
     this.player.canEnter = (x, y) => isWalkable(this.map, x, y) && !isGateOnly(this.map, x, y) && !this.memberAt(x, y);
     this.facing = DIR_ANGLE[c.playerFacing];
     this.player.facing = this.facing;
@@ -337,8 +345,76 @@ export class CrackdownSim {
 
   /** 패드(null = 손 뗌). 누른 방향을 바로 바라봄(벽 쪽이어도) — '보기 = 마지막 이동 방향' */
   setPad(dir: Dir | null): void {
+    if (this.content.tap) return;
     this.heldDir = dir;
     if (this.phase === 'day' && !this.ins?.talk) this.player.setHeldDir(dir);
+  }
+
+  /**
+   * T-428 화면 톡(design/req053-spec.md §3-5). 걷는 중 = 정지, 바닥 = 그 칸으로, 팀원 = 톡한 순간 위치의 옆 칸까지 걸어가 그쪽을 봄(따라가지 않음),
+   * 내 옆 1칸 = 그쪽으로 돌아보기만, 나 = 가던 곳으로 이어 가기, 본부장 말걸기 중 = '네네'
+   */
+  tapWorld(tx: number, ty: number): 'moving' | 'member' | 'stopped' | 'turn' | 'here' | 'unreachable' | 'nod' | 'none' {
+    const tm = this.content.tap, p = this.player;
+    if (!tm || this.phase !== 'day') return 'none';
+    if (this.ins && this.ins.talk > 0) { this.pressAction(); return 'nod'; }
+    if (p.mode === 'moving' || p.paused) {
+      this.resumeTo = this.destination ? { goal: this.destination, face: this.faceOnArrive } : null;
+      p.stop(); this.destination = null; this.faceOnArrive = null; this.blockLeft = -1;
+      return 'stopped';
+    }
+    const me = p.tile, near = Math.abs(tx - me.x) + Math.abs(ty - me.y);
+    if (near === 0) { const r = this.resumeTo; return r ? this.walkTo(r.goal, r.face) : 'here'; }
+    if (near <= tm.crackNearSelfTiles) { p.facing = this.facing = Math.atan2(ty - me.y, tx - me.x); this.updateSight(); return 'turn'; }
+    // 팀원 톡: 발 칸 또는 머리(한 칸 위)
+    const at = (y: number) => this.members.find((m) => m.state !== 'gone' && Math.floor(m.x) === tx && Math.floor(m.y) === y);
+    const m = at(ty) ?? at(ty + 1);
+    if (m) {
+      const mt = tileOf(m);
+      let best: { t: Tile; n: number } | null = null;
+      for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]] as const) {
+        const t = { x: mt.x + dx, y: mt.y + dy };
+        const n = t.x === me.x && t.y === me.y ? 0 : p.canEnter(t.x, t.y) ? this.pathFor(t)?.length : undefined;
+        if (n !== undefined && (!best || n < best.n)) best = { t, n };
+      }
+      if (!best) return 'unreachable';
+      const face = Math.atan2(mt.y - best.t.y, mt.x - best.t.x);
+      if (best.n === 0) { p.facing = this.facing = face; this.updateSight(); return 'turn'; }
+      return this.walkTo(best.t, face) === 'moving' ? 'member' : 'unreachable';
+    }
+    const goal = nearestWalkable(this.map, tx, ty, tm.snapRadius, (x, y) => !p.canEnter(x, y));
+    return goal ? this.walkTo(goal, null) : 'unreachable';
+  }
+
+  private pathFor(goal: Tile): Tile[] | null { return findPath(this.map, this.player.tile, goal, (x, y) => !this.player.canEnter(x, y)); }
+
+  private walkTo(goal: Tile, face: number | null): 'moving' | 'here' | 'unreachable' {
+    const path = this.pathFor(goal);
+    if (!path) return 'unreachable';
+    this.resumeTo = null;
+    if (!this.player.move(path)) return 'here';
+    this.destination = goal; this.faceOnArrive = face; this.blockLeft = -1;
+    return 'moving';
+  }
+
+  /** 탭 이동 한 스텝: 앞 칸에 팀원이 있으면 waitSec 기다렸다가 멈춤(자동 우회 없음), 도착하면 팀원 쪽을 봄 */
+  private tapStep(dt: number): void {
+    const p = this.player, me = p.tile, n = p.remainingPath()[0];
+    const nt = n ? tileOf(n) : null;
+    const blocked = !!nt && (nt.x !== me.x || nt.y !== me.y) && !p.canEnter(nt.x, nt.y);
+    if (p.mode === 'moving' && blocked) { p.pauseFor(Infinity); this.blockLeft = this.content.tap!.blocked.waitSec; }
+    else if (p.paused && !blocked) { this.blockLeft = -1; p.resumePaused(); }
+    else if (p.paused && (this.blockLeft -= dt) <= 0) {
+      this.resumeTo = this.destination ? { goal: this.destination, face: this.faceOnArrive } : null;
+      p.stop(); this.destination = null; this.faceOnArrive = null; this.blockLeft = -1;
+      this.events.push({ t: this.t, type: 'blockedStop' });
+    }
+    p.step(dt, this.content.manual.speedTilesPerSec);
+    if (this.destination && p.mode !== 'moving' && !p.paused) {
+      if (this.faceOnArrive !== null) p.facing = this.faceOnArrive;
+      this.destination = null; this.faceOnArrive = null;
+    }
+    this.facing = p.facing;
   }
 
   /** 행동 버튼 = 헛기침. 반환: 'cough' 시작 / 'cooldown' 쿨다운 중 / 'none' 판 밖 */
@@ -390,7 +466,8 @@ export class CrackdownSim {
     const mo = this.content.mood;
     if (mo && mo.atSec !== null && !this.moodFired && this.dayTime >= mo.atSec - 1e-9) { this.moodFired = true; this.events.push({ t: this.t, type: 'mood', id: mo.id }); }
     // 플레이어(본부장 말걸기 중에는 묶임)
-    if (!this.ins?.talk) {
+    if (!this.ins?.talk && this.content.tap) this.tapStep(dt);
+    else if (!this.ins?.talk) {
       this.player.step(dt, this.content.manual.speedTilesPerSec);
       this.player.drainManualEvents();
       this.facing = this.heldDir ? DIR_ANGLE[this.heldDir] : this.player.facing;
