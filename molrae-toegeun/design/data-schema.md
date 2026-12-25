@@ -1810,3 +1810,52 @@ fun.challenge?: {                       // P4 출근부 도전 도장(표시만)
 - 새 소리 없음(`sfx_pop`·`sfx_chair_creak`·`sfx_look_swish`·`sfx_elevator_ding` 재사용).
 - 검사기(T-415 블록): 네 블록 존재·enabled bool, 보상·점수·확률·성별 필드 이름 금지, 문구 키 존재·EUC-KR·글자 수(일지 20·소문 20·편 이름 9·불금 16·도전 12), 금칙어(기존 세 목록 + 성별·나이·외모 지칭·고자질·감시 미화). P1: 32칸·문구 중복 0·시드 분리·cls B [2,4]·재료 2칸·정지 없음·재료 그림 금지·1~64일 대상 날로 32칸 전부. P2: 4편×6화·하루 1화·1~64·고자질 이야기 금지·대표님 이야기 데뷔 뒤·45~52일 ≥ 3화·addSec 0. P3: 10·15·20·25일 정확히·의심 0·콘 없음·전조 ≥ 0.4·startAfterSec 2~8·말풍선 ≤ 0.8초·길막·정지 없음. P4: 허용 통계만(시간·속도·의심·점수 통계 금지, 화장실 금지)·requires 허용 키·모드마다 requires 없는 템플릿·rotate·continued·trial 기록 금지, 1~15일 고른 도전 출력. 실행 시 `T-415 …` 한 줄 출력.
 - 빌드 포함 크기(주석 `_` 제외 압축 전): journal 0.79KB, rumor 0.58KB, fridayLead 1.04KB, challenge 1.98KB, 문구 4.2KB(P1 1.6·P2 1.7·P3 0.3·P4 0.6).
+
+## 38. REQ-053 진화·조합 안내·탭 이동 (T-425, schemaVersion 2 유지, 2026-12-25)
+- 사양: `design/req053-spec.md`. 세 블록 모두 **새 선택 블록**이고 `enabled: false`입니다. 기존 키의 의미·값은 바꾸지 않았습니다(추가만) → schemaVersion 2 유지. 꺼진 동안 출력 불변(smoke·smoke:craft 통과 확인).
+```ts
+ranks.ranks[].look.evo?: {              // ① 진화 외형(남녀 공통). evolution.enabled일 때 look.palette·prop 대신
+  outfit: 'basic_shirt'|'shirt'|'vest'|'jacket'|'suit';   // 설명용 이름(코드는 palette만 씀)
+  palette: { shirt?: '#rrggbb'; shirt_sh?: '#rrggbb' };    // P(가운데)·p(옆선·아랫단). 밝은 P + 진한 p = 조끼·재킷
+  hair: 0 | 1 | 2;                        // 머리 겹침 단계(직급 순서대로 줄지 않음)
+  neck: string | null; hand: string | null;  // fx/rank_gear/<id>_<down|right>
+  promoKey: string | null;                // evo.promo.<직급>
+};
+rules.characters.evolution?: {
+  enabled: boolean; basis: 'max_reached_rank'; perkBasis: 'played_day_rank';
+  hairStages: 3; hairFrame: 'fx/hair/{v}_h{stage}_{dir}'; hairDirs; hairStage0Overlay: false;
+  hairDyFrom: 'art_head_dy'; hairHideIn: string[];   // 머리 모양이 다른 포즈는 겹침 숨김
+  propSlots: ['neck','hand']; propFrame; seenStorage: 'mt.look.seen';
+  catchUpCard: boolean; catchUpKey; charSelect: { previewRanks: RankId[]; noteKey };
+  promo: { resultBeforeAfter: boolean; beforeAfterSec: 1.2; lineKey; introCine: 'in_promo' };
+};
+craft.guide?: {                         // ② 판 전 조합 안내
+  enabled: boolean;
+  prep: { mode: 'tab'; autoOpen: 'new_recipe'; maxRecipes: 4; showMats: boolean; footerKey; footerFirstN: 3 };
+  inPlay: { button: boolean; anchor: 'bag_left'; stripSec: 3.0; pause: false; tapOutsidePassThrough: true; matTapHint: boolean };
+  seenStorage: 'mt.craft.seen'; tutDay: { autoOpen: boolean };
+};
+rules.input.tapMove?: {                 // ③ 위치 탭 + A* 자동 이동(enabled면 inputScheme = tap_to_move로 봄, dpad·action·layout 무시)
+  enabled: boolean; tapWhileMoving: 'stop_and_disguise'; tapWhileStopped: 'move_to_tile';
+  tapOnSelfWhileStopped: 'resume_previous_destination'; hudTapDoesNotStop: true;
+  snapRadius: 2; snapPrefer: ('hide_spot'|'mission_use')[]; releaseSnapMaxSec: 0.15;
+  autoStartOnArrive: 'tapped_mission_only'; autoStartOnStop: ('seat'|'restroom_stall'|'gate')[];
+  blocked: { waitSec: 0.5; autoRerouteExtraTiles: 0..12; waitIsStill: 'day_only'; leaveWaitWithDestIsMoving: true; hintKey };
+  resumeAfterTalk: true; postTalkHoldInCone: true;
+  pathPreview: { sec: 0.6; riskTiles: boolean; riskFrom: 'visible_static_cones' };
+  chips: { tapAction: 'move_and_start'; leave: 'move_to_gate'; guideTrail: false };
+  focusTapAnywhere: ('qte'|'talk'|'activity'|'gate'|'pack')[]; restroomExit: 'tap_exit_then_move';
+  freezeMove: { confirmTaps: 2; withinSec: 0.6; hintKey };
+  contextButton: { modes: ('crackdown'|'proto_seat')[]; sizePx: 36; side: 'hand_setting' };
+  dash: { enabled: false; trigger: 'double_tap_destination'; withinSec; speedMul; movingPerSecMul ≥ 1; stopSlideSec ≤ 0.25 };
+  crackdown: { tapMember: 'walk_to_adjacent_and_face'; tapNearSelfTiles: 1; nearSelf: 'turn_only'; coughButton: true };
+  protoSeat: { seatChip: boolean; lureButton: boolean };
+  stringSwap: { [oldKey]: newKey };      // 켜면 패드 전제 문구를 새 키로 교체
+  bot: { reactSec: [mean, sd]; fingerSec; nextTapSec: [mean, sd] };   // QA 탭 봇
+};
+```
+- 새 저장 키(로컬 전용, 클라우드 병합 제외): `mt.look.seen`(숫자, 마지막으로 전후 카드를 본 직급 순서), `mt.craft.seen`(레시피 id 배열). 기존 `mt.player.variant`·`controlHand` 키는 그대로(이전 작업 없음).
+- 새 문구 40키: `evo.*` 9, `craft.guide.*` 9, `tap.*` 21, `settings.button_side` 1.
+- 새 그림 키(아트 예정): `fx/hair/<m|f>_h<1|2>_<down|up|right|left>` 16, `fx/rank_gear/<tie|pin>_<down|right>` 4, 위험 점 1, 조합 '?' 버튼 1(선택). 없으면 겹침·점은 생략(fallback = 그리지 않음).
+- 필드 이름 주의: 검사기는 `…Key`로 끝나는 값을 문구 키로 검사하므로 저장 키는 `seenStorage`로 둡니다.
+- 검사기(T-425 블록): 진화 = enabled bool·perkBasis 고정·`{v}` 포함·직급마다 `look.evo`·머리 단계 0~2 비감소·성별 필드 금지·팔레트 역할 2개와 #rrggbb·빨강·초록·보라 계열 금지·문구 존재. 조합 안내 = inPlay.pause false·maxRecipes ≥ 키트 최대 레시피 수(현재 4)·`craft.guide.*` 24자·글꼴. 탭 이동 = 정지 탭 고정·releaseSnap ≤ disguiseSettleSec·우회 0~12·얼음 두 번 톡 0.3~1.0초·종종걸음 상승 배율 ≥ 1·미끄러짐 ≤ 0.25·stringSwap 키 존재·`tap.*`·`evo.*` 40자·금지 단어(확률·보상·나이·성별 고정관념)·`tap.*`에 패드 전제 표현 금지. 실행 시 `T-425 REQ-053 …` 한 줄 출력.

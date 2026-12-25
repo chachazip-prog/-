@@ -36,7 +36,16 @@
         "palette": {},
         "prop": null,
         "desk": [],
-        "_note": "T-230: 인턴은 기본 옷(사원증만)·빈 책상·능력 없음"
+        "_note": "T-230: 인턴은 기본 옷(사원증만)·빈 책상·능력 없음",
+        "evo": {
+          "outfit": "basic_shirt",
+          "palette": {},
+          "hair": 0,
+          "neck": null,
+          "hand": null,
+          "promoKey": null
+        },
+        "_evoNote": "T-425(REQ-053) 진화 외형. rules.characters.evolution.enabled=true일 때만 look.palette·prop 대신 읽음(꺼지면 T-230 그대로). palette: shirt = 몸통 가운데(P), shirt_sh = 몸통 옆·아랫단(p) → 밝은 셔츠 + 진한 p = 조끼·재킷이 열린 모양(새 그림 0B). hair 0~2 = 머리 겹침 단계(남녀 같은 직급에서 바뀜). neck·hand = fx/rank_gear/<id>_<down|right> 두 칸(남녀 공용). 빨강·초록·보라·하늘(cool, 내 사원증 줄)은 쓰지 않음. design/req053-spec.md §1"
       },
       "dayRange": [
         1,
@@ -131,7 +140,18 @@
         "desk": [
           "fx/desk_deco/mug"
         ],
-        "promoKey": "promo.look.staff"
+        "promoKey": "promo.look.staff",
+        "evo": {
+          "outfit": "shirt",
+          "palette": {
+            "shirt": "#3f8fd9",
+            "shirt_sh": "#2b67a6"
+          },
+          "hair": 0,
+          "neck": null,
+          "hand": "pen",
+          "promoKey": "evo.promo.staff"
+        }
       },
       "perk": {
         "id": "map_icons",
@@ -271,7 +291,18 @@
         "desk": [
           "fx/desk_deco/pencup"
         ],
-        "promoKey": "promo.look.assistant_manager"
+        "promoKey": "promo.look.assistant_manager",
+        "evo": {
+          "outfit": "vest",
+          "palette": {
+            "shirt": "#dfe6ee",
+            "shirt_sh": "#5a7fa3"
+          },
+          "hair": 1,
+          "neck": "scarf",
+          "hand": "pen",
+          "promoKey": "evo.promo.assistant_manager"
+        }
       },
       "perk": {
         "id": "quick_pack",
@@ -422,7 +453,18 @@
         "desk": [
           "fx/desk_deco/frame"
         ],
-        "promoKey": "promo.look.manager"
+        "promoKey": "promo.look.manager",
+        "evo": {
+          "outfit": "jacket",
+          "palette": {
+            "shirt": "#e3e8ee",
+            "shirt_sh": "#44546a"
+          },
+          "hair": 1,
+          "neck": "tie",
+          "hand": "tablet",
+          "promoKey": "evo.promo.manager"
+        }
       },
       "perk": {
         "id": "safe_eye",
@@ -575,7 +617,18 @@
         "desk": [
           "fx/desk_deco/tray"
         ],
-        "promoKey": "promo.look.deputy_general_manager"
+        "promoKey": "promo.look.deputy_general_manager",
+        "evo": {
+          "outfit": "jacket",
+          "palette": {
+            "shirt": "#e3e8ee",
+            "shirt_sh": "#6b5d52"
+          },
+          "hair": 2,
+          "neck": "tie",
+          "hand": "tablet",
+          "promoKey": "evo.promo.deputy_general_manager"
+        }
       },
       "perk": {
         "id": "calm_excuse",
@@ -726,7 +779,18 @@
         "desk": [
           "fx/desk_deco/calendar"
         ],
-        "promoKey": "promo.look.general_manager"
+        "promoKey": "promo.look.general_manager",
+        "evo": {
+          "outfit": "jacket",
+          "palette": {
+            "shirt": "#e3e8ee",
+            "shirt_sh": "#7a8b99"
+          },
+          "hair": 2,
+          "neck": "scarf",
+          "hand": "case",
+          "promoKey": "evo.promo.general_manager"
+        }
       },
       "perk": {
         "id": "routine",
@@ -877,7 +941,18 @@
         "desk": [
           "fx/desk_deco/nameplate"
         ],
-        "promoKey": "promo.look.executive"
+        "promoKey": "promo.look.executive",
+        "evo": {
+          "outfit": "suit",
+          "palette": {
+            "shirt": "#e3e8ee",
+            "shirt_sh": "#2e3440"
+          },
+          "hair": 2,
+          "neck": "pin",
+          "hand": "tumbler",
+          "promoKey": "evo.promo.executive"
+        }
       },
       "perk": {
         "id": "seat_done",

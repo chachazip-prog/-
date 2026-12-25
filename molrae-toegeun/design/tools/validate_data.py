@@ -4154,6 +4154,91 @@ if any(k_ in FUN_ for k_ in _T415_BLOCKS):
         rep_.append(f"P4 도전 {'켬' if ch_.get('enabled') else '끔'} 템플릿 {len(tl_)}종 · 1~15일 " + " ".join(f"{d_}:{picks_[d_]}" for d_ in range(1, 16)))
     T415_REPORT = "T-415 재미 4종 · " + " · ".join(rep_)
 
+# ── T-425(REQ-053) ① 캐릭터 진화 ② 주섬주섬 사전 안내 ③ 위치 탭 자동 이동 (design/req053-spec.md) ──
+T425_REPORT = []
+_T425_BAN = ("아이템", "뽑기", "확률", "랜덤", "대성공", "포인트", "보상", "늙", "아줌마", "아저씨", "남자답", "여자답", "꼰대", "흰머리", "대머리")
+_EVO_ = rules.get("characters", {}).get("evolution")
+if _EVO_ is not None:
+    if not isinstance(_EVO_.get("enabled"), bool):
+        err("rules.characters.evolution.enabled: bool 필수(T-425)")
+    if _EVO_.get("perkBasis") != "played_day_rank":
+        err("rules.characters.evolution.perkBasis: played_day_rank 고정(능력은 그날 직급, 랭킹 공정성 D-180)")
+    if "{v}" not in _EVO_.get("hairFrame", ""):
+        err("rules.characters.evolution.hairFrame: {v} 필요(남녀 같은 단계 규칙, 성별별 그림만 다름)")
+    rks_ = sorted(T["ranks"]["ranks"], key=lambda r_: r_.get("order", 0))
+    prev_h_, bad_col_ = -1, ("#ff", "#e5", "#d9")
+    for r_ in rks_:
+        ev_ = (r_.get("look") or {}).get("evo")
+        if not isinstance(ev_, dict):
+            err(f"ranks.{r_['id']}.look.evo 없음(T-425)")
+            continue
+        h_ = ev_.get("hair")
+        if not isinstance(h_, int) or not 0 <= h_ < _EVO_.get("hairStages", 3) or h_ < prev_h_:
+            err(f"ranks.{r_['id']}.look.evo.hair: 0~{_EVO_.get('hairStages', 3) - 1} 정수, 직급 순서대로 줄지 않음")
+        prev_h_ = h_ if isinstance(h_, int) else prev_h_
+        if any(k_ in ev_ for k_ in ("m", "f", "male", "female", "gender", "variant")):
+            err(f"ranks.{r_['id']}.look.evo: 성별별 필드 금지(남녀 같은 옷·소품·머리 단계, D-087)")
+        for role_, hx_ in (ev_.get("palette") or {}).items():
+            if role_ not in ("shirt", "shirt_sh") or not re.fullmatch(r"#[0-9a-fA-F]{6}", str(hx_)):
+                err(f"ranks.{r_['id']}.look.evo.palette.{role_}: shirt·shirt_sh와 #rrggbb만")
+                continue
+            rr_, gg_, bb_ = (int(str(hx_)[i_:i_ + 2], 16) for i_ in (1, 3, 5))
+            if rr_ > gg_ + 60 and rr_ > bb_ + 60 or gg_ > rr_ + 60 and gg_ > bb_ + 40 or rr_ > gg_ + 40 and bb_ > gg_ + 40:
+                err(f"ranks.{r_['id']}.look.evo.palette.{role_}: 빨강·초록·보라 계열 금지(역할 색, D-037)")
+        for sl_ in ("neck", "hand"):
+            if ev_.get(sl_) is not None and not isinstance(ev_.get(sl_), str):
+                err(f"ranks.{r_['id']}.look.evo.{sl_}: 소품 id 문자열 또는 null")
+        pk_ = ev_.get("promoKey")
+        if pk_ is not None and pk_ not in S:
+            err(f"ranks.{r_['id']}.look.evo.promoKey: 문구 없음 {pk_}")
+    for k_ in (_EVO_.get("catchUpKey"), (_EVO_.get("charSelect") or {}).get("noteKey"), (_EVO_.get("promo") or {}).get("lineKey")):
+        if k_ and k_ not in S:
+            err(f"rules.characters.evolution: 문구 없음 {k_}")
+    T425_REPORT.append(f"①진화 {'켬' if _EVO_.get('enabled') else '끔'} 머리 " + "/".join(str((r_.get('look') or {}).get('evo', {}).get('hair')) for r_ in rks_))
+_CG_ = T["craft"].get("guide")
+if _CG_ is not None:
+    if not isinstance(_CG_.get("enabled"), bool):
+        err("craft.guide.enabled: bool 필수(T-425)")
+    if (_CG_.get("inPlay") or {}).get("pause") is not False:
+        err("craft.guide.inPlay.pause: false 고정(판 중 안내로 콘 읽기 방지, craft.pause와 같음)")
+    rec_g_ = T["craft"].get("recipes", [])
+    mx_ = max(sum(1 for r_ in rec_g_ if set(r_["in"]) <= set(k_)) for k_ in T["craft"].get("kits4", []) + T["craft"].get("kits5", []))
+    if (_CG_.get("prep") or {}).get("maxRecipes", 0) < mx_:
+        err(f"craft.guide.prep.maxRecipes < 키트 최대 레시피 {mx_}")
+    for k_, v_ in S.items():
+        if k_.startswith("craft.guide.") and (not font_ok(v_) or len(v_) > 24):
+            err(f"strings.{k_}: 글꼴 밖 글자 또는 24자 초과")
+    T425_REPORT.append(f"②조합 안내 {'켬' if _CG_.get('enabled') else '끔'} 레시피 최대 {mx_}")
+_TM_ = INP_.get("tapMove")
+if _TM_ is not None:
+    if not isinstance(_TM_.get("enabled"), bool):
+        err("rules.input.tapMove.enabled: bool 필수(T-425)")
+    if _TM_.get("tapWhileMoving") != "stop_and_disguise":
+        err("rules.input.tapMove.tapWhileMoving: stop_and_disguise 고정(정지 = 탭 1번, 반응 예산 0.52초 보호)")
+    if _TM_.get("releaseSnapMaxSec", 1) > rules["suspicion"].get("disguiseSettleSec", 0.15) + 1e-9:
+        err("rules.input.tapMove.releaseSnapMaxSec ≤ suspicion.disguiseSettleSec")
+    if not 0 <= (_TM_.get("blocked") or {}).get("autoRerouteExtraTiles", -1) <= 12:
+        err("rules.input.tapMove.blocked.autoRerouteExtraTiles: 0~12")
+    fz_ = _TM_.get("freezeMove") or {}
+    if fz_.get("confirmTaps", 0) < 2 or not 0.3 <= fz_.get("withinSec", 0) <= 1.0:
+        err("rules.input.tapMove.freezeMove: 두 번 톡(0.3~1.0초 안), 얼음 중 오조작 방지")
+    ds_ = _TM_.get("dash") or {}
+    if ds_ and (ds_.get("movingPerSecMul", 1) < 1 or ds_.get("stopSlideSec", 0) > 0.25):
+        err("rules.input.tapMove.dash: 시선 상승 배율 ≥ 1, 미끄러짐 ≤ 0.25초(전조 0.4 + 유예 0.12 안에서 멈출 수 있게)")
+    for a_, b_ in (_TM_.get("stringSwap") or {}).items():
+        if a_ not in S or b_ not in S:
+            err(f"rules.input.tapMove.stringSwap: 문구 없음 {a_ if a_ not in S else b_}")
+    for k_, v_ in S.items():
+        if (k_.startswith("tap.") or k_.startswith("evo.")) and (not font_ok(v_) or len(v_) > 40):
+            err(f"strings.{k_}: 글꼴 밖 글자 또는 40자 초과")
+        if (k_.startswith("tap.") or k_.startswith("evo.") or k_.startswith("craft.guide.")) and any(w_ in v_ for w_ in _T425_BAN):
+            err(f"strings.{k_}: 금지 단어(확률·보상·나이·성별 고정관념)")
+        if k_.startswith("tap.") and ("패드" in v_ or "손을 떼" in v_):
+            err(f"strings.{k_}: 패드 전제 표현")
+    T425_REPORT.append(f"③탭 이동 {'켬' if _TM_.get('enabled') else '끔'} 우회 +{(_TM_.get('blocked') or {}).get('autoRerouteExtraTiles')} 종종걸음 {'켬' if ds_.get('enabled') else '끔'}")
+if T425_REPORT:
+    print("T-425 REQ-053 · " + " · ".join(T425_REPORT))
+
 print("출시 플래그(T-259): " + " · ".join(LAUNCH_REPORT) + f" · 서버 {'켬' if SRV_.get('enabled') else '끔'} · 결제 끔")
 for line_ in SOC_REPORT:
     print("소셜(T-240): " + line_)

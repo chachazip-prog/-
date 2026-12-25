@@ -67,7 +67,122 @@
       "handSetting": true,
       "_designNote": "T-171(control-dpad.md §2, Q3 A·Q8 A). 아래 불투명 조작대 72px(논리) = 4.5칸, config/display.ts HUD_BOTTOM_PX 대체(표시값이라 코드 상수여도 됨). 키 큰 폰은 레터박스. 손잡이는 설정에서만 바꾸고(Storage 저장) 1일차 결과 화면에서 tutorial.tut_hand_setting으로 안내"
     },
-    "_t171Note": "T-171(D-131): inputScheme 'dpad'일 때 tapWhileMoving·tapWhileStopped·tapOnSelfWhileStopped·hudTapDoesNotStop과 rules.tapSnapRadius는 무시(삭제는 v3 정리 D-060, Q9 A). tapMaxPressSec·inputGraceSec·resultInputGuardSec는 그대로 씀"
+    "_t171Note": "T-171(D-131): inputScheme 'dpad'일 때 tapWhileMoving·tapWhileStopped·tapOnSelfWhileStopped·hudTapDoesNotStop과 rules.tapSnapRadius는 무시(삭제는 v3 정리 D-060, Q9 A). tapMaxPressSec·inputGraceSec·resultInputGuardSec는 그대로 씀",
+    "tapMove": {
+      "enabled": false,
+      "_note": "T-425(REQ-053 ③, D-127·D-131·D-134 번복 오너 결정) 위치 탭 → A* 자동 이동 복귀. enabled=true면 inputScheme을 tap_to_move로 보고 input.dpad·action·layout(패드·조작대)을 쓰지 않음. 아래 값은 design/req053-spec.md §3",
+      "tapWhileMoving": "stop_and_disguise",
+      "tapWhileStopped": "move_to_tile",
+      "tapOnSelfWhileStopped": "resume_previous_destination",
+      "hudTapDoesNotStop": true,
+      "snapRadius": 2,
+      "snapPrefer": [
+        "hide_spot",
+        "mission_use"
+      ],
+      "_snapNote": "못 가는 칸·사물 탭은 2칸 안에서 가장 가까운 칸. 숨는 곳(반짝 칸)·미션 사용 칸이 2칸 안에 있으면 그 칸 우선 → 엄폐 칸에 멈추는 계획을 쉽게",
+      "releaseSnapMaxSec": 0.15,
+      "autoStartOnArrive": "tapped_mission_only",
+      "autoStartOnStop": [
+        "seat",
+        "restroom_stall",
+        "gate"
+      ],
+      "_startNote": "미션 사물·칩을 톡해서 도착하면 자동 시작. 그냥 멈춘 곳이 사용 칸이어도 시작하지 않음(숨으려고 멈췄는데 커피가 시작되는 억울함 방지)",
+      "blocked": {
+        "waitSec": 0.5,
+        "autoRerouteExtraTiles": 0,
+        "waitIsStill": "day_only",
+        "leaveWaitWithDestIsMoving": true,
+        "hintKey": "tap.blocked"
+      },
+      "_blockedNote": "길막: 0.5초 기다렸다가 그래도 막히면 멈춤(자동 우회 없음 = 길 고르기는 플레이어 몫). 근무 단계 대기 = 위장(D-131 범프 규칙 대응), 퇴근 단계에서 목적지가 남은 대기는 말걸기 판정상 이동(D-162 대응)",
+      "resumeAfterTalk": true,
+      "postTalkHoldInCone": true,
+      "pathPreview": {
+        "sec": 0.6,
+        "riskTiles": true,
+        "riskFrom": "visible_static_cones",
+        "_note": "목적지 탭 순간 경로 점선 0.6초. 지금 화면에 보이는 앉은 상사 돌아보기 콘·순찰 콘이 덮을 수 있는 칸은 주황 점(정보만, 판정 무관). 걸음은 바로 시작(대기 없음)"
+      },
+      "chips": {
+        "tapAction": "move_and_start",
+        "leave": "move_to_gate",
+        "guideTrail": false
+      },
+      "focusTapAnywhere": [
+        "qte",
+        "talk",
+        "activity",
+        "gate",
+        "pack"
+      ],
+      "restroomExit": "tap_exit_then_move",
+      "freezeMove": {
+        "confirmTaps": 2,
+        "withinSec": 0.6,
+        "hintKey": "tap.freeze"
+      },
+      "_freezeNote": "대표님 얼음 중 이동은 0.6초 안 두 번 톡(패드 0.3초 꾹 대응, 스치는 터치 오조작 방지, 판정 아님)",
+      "contextButton": {
+        "modes": [
+          "crackdown",
+          "proto_seat"
+        ],
+        "sizePx": 36,
+        "side": "hand_setting"
+      },
+      "dash": {
+        "enabled": false,
+        "trigger": "double_tap_destination",
+        "withinSec": 0.35,
+        "speedMul": 1.4,
+        "movingPerSecMul": 1.5,
+        "stopSlideSec": 0.2,
+        "_note": "선택 기능(오너 결정 Q3). 같은 곳 두 번 톡 = 종종걸음. 빠르지만 시선 안 상승 ×1.5, 멈추면 0.2초 미끄러짐(위장 안착 0.15초보다 길어 늦은 정지에 비용). 전조 0.4초·입력 유예는 그대로"
+      },
+      "crackdown": {
+        "tapMember": "walk_to_adjacent_and_face",
+        "tapNearSelfTiles": 1,
+        "nearSelf": "turn_only",
+        "coughButton": true
+      },
+      "protoSeat": {
+        "seatChip": true,
+        "lureButton": true
+      },
+      "stringSwap": {
+        "tutorial.tut_pad_move": "tap.tut_move",
+        "tutorial.tut_pad_release": "tap.tut_stop",
+        "tutorial.tut_stop_disguise": "tap.tut_stop",
+        "tutorial.tut_smalltalk": "tap.tut_smalltalk",
+        "tutorial.tut_ceo": "tap.tut_ceo",
+        "tutorial.assist_hint": "tap.assist_hint",
+        "tutorial.tut_use": "tap.tut_use",
+        "tutorial.tut_guide": "tap.tut_chip",
+        "tutorial.tut_coffee": "tap.tut_coffee",
+        "tutorial.tut_gate": "tap.tut_gate",
+        "tutorial.tut_parcel": "tap.tut_parcel",
+        "tutorial.tut_route": "tap.tut_route",
+        "tutorial.tut_hand_setting": "tap.tut_button_side",
+        "hud.map_tap_hint": "tap.tut_move",
+        "hud.pad_frozen": "tap.freeze",
+        "settings.control_hand": "settings.button_side"
+      },
+      "_stringSwapNote": "켜면 왼쪽 키 대신 오른쪽 키를 씀(패드 전제 문구 교체). hud.pad_locked_hint·tutorial.tut_sit은 쓰지 않음",
+      "bot": {
+        "reactSec": [
+          0.38,
+          0.1
+        ],
+        "fingerSec": 0.05,
+        "nextTapSec": [
+          0.45,
+          0.15
+        ],
+        "_note": "QA 탭 봇: 전조를 본 뒤 N(0.38,0.10)+0.05초에 정지 탭, 멈춘 뒤 다음 탭까지 N(0.45,0.15)초"
+      }
+    }
   },
   "movement": {
     "pathfinding": "astar_4dir",
@@ -438,6 +553,56 @@
         }
       },
       "_comment": "T-148(D-087·D-088). 고정(fixed) = 기억해야 하는 인물: 날마다 같은 사람·같은 변형. 회전(rotate) = 교대·여러 명이 있는 역할: 일차 시드로 플레이어 기준 같은/다른 성별. 성별에 따라 달라지는 메카닉은 회전 인물(본부장)과 '내 쪽' 시설에만 걸고, 고정 인물의 성별은 그림에만 씀"
+    },
+    "evolution": {
+      "enabled": false,
+      "basis": "max_reached_rank",
+      "_basisNote": "외형 = 지금까지 오른 가장 높은 직급(progress.unlockedDay가 속한 직급). 지난 날 다시 하기에서도 유지. 능력(perk)은 그대로 그날 직급 기준(랭킹 공정성, D-180)",
+      "perkBasis": "played_day_rank",
+      "hairStages": 3,
+      "hairFrame": "fx/hair/{v}_h{stage}_{dir}",
+      "hairDirs": [
+        "down",
+        "up",
+        "right",
+        "left"
+      ],
+      "hairStage0Overlay": false,
+      "hairDyFrom": "art_head_dy",
+      "hairHideIn": [
+        "caught",
+        "hide",
+        "pose_nap_on_sofa",
+        "stretch",
+        "slump",
+        "wave",
+        "high5"
+      ],
+      "_hairNote": "머리 겹침(20×12, 원점 (0.5,1)을 몸과 같은 자리). 0단계는 원래 그림(겹침 없음). 프레임별 머리 위치 차(dy)는 아트가 내 주는 표(hairDyFrom). 머리 모양이 다른 특수 포즈(hairHideIn)는 겹침을 숨기고 원래 머리. 바깥 윤곽은 기존 머리 윤곽 안(실루엣·20×26·판정 불변)",
+      "propSlots": [
+        "neck",
+        "hand"
+      ],
+      "propFrame": "fx/rank_gear/{id}_{dir}",
+      "seenStorage": "mt.look.seen",
+      "catchUpCard": true,
+      "catchUpKey": "evo.catchup",
+      "charSelect": {
+        "previewRanks": [
+          "intern",
+          "assistant_manager",
+          "manager",
+          "executive"
+        ],
+        "noteKey": "evo.charsel_note"
+      },
+      "promo": {
+        "resultBeforeAfter": true,
+        "beforeAfterSec": 1.2,
+        "lineKey": "evo.before_after",
+        "introCine": "in_promo"
+      },
+      "_note": "T-425(REQ-053, 오너 피드백 ①) 캐릭터 진화. 판정·시선·히트박스·크기 20×26 불변(그림만). 남녀 같은 옷·소품·머리 단계 직급. 친구 초대 외형 번호(helpers.looks 1~6)와 별개라 초대 링크 호환 그대로. 끄면(false) T-230 look 그대로"
     }
   },
   "work": {
