@@ -787,24 +787,7 @@ def replace_named(lst, new, key):
 
 
 def main():
-    write("t169-deck.json", {
-        "name": "t169-deck", "prefix": "ui", "group": "ui", "lean": True, "size": [180, 72],
-        "note": NOTE + "조작대 배경(논리 180x320의 아래 72px, y 248~320). 밝은 판 + 위쪽 1px 외곽선 + 밝은 턱. 좌우 대칭이라 왼손 배치에서도 그대로 씀",
-        "frames": [{"name": "deck_bg", "rows": deck()}]})
-    write("t169-dpad.json", {
-        "name": "t169-dpad", "prefix": "ui", "group": "ui", "lean": True, "size": [64, 64],
-        "note": NOTE + "원형 패드 판(좌우 대칭). 십자 홈 = 화살표 자리(중심에서 ±20px), 가운데 링 = 데드존 반경 6. _locked = 회색(개발이 알파 0.4를 함께 적용), _frozen = 대표님 얼음(하늘색 테두리·금·반짝이·고드름)",
-        "frames": [{"name": "dpad_base", "rows": dpad("normal")},
-                   {"name": "dpad_base_locked", "rows": dpad("locked")},
-                   {"name": "dpad_base_frozen", "rows": dpad("frozen")}]})
-    fr = []
-    for d in ("up", "down", "left", "right"):
-        fr.append({"name": "dpad_arrow_%s" % d, "rows": arrow(d, False)})
-        fr.append({"name": "dpad_arrow_%s_pressed" % d, "rows": arrow(d, True)})
-    write("t169-arrow.json", {
-        "name": "t169-arrow", "prefix": "ui", "group": "ui", "lean": True, "size": [16, 16],
-        "note": NOTE + "패드 화살표. 기본 = 진한 남색 + 아래 1px 그림자(떠 있음), _pressed = 1px 내려가고 진한 파랑(색만으로 구분하지 않음, §8-2). 위 화살표를 90° 단위로 돌려 만들고 그림자·눌림은 모두 화면 아래쪽",
-        "frames": fr})
+    # T-436: ui/deck_bg·ui/dpad_base*·ui/dpad_arrow_* 는 방향 패드 삭제로 더 만들지 않는다.
     write("t169-btn.json", {
         "name": "t169-btn", "prefix": "ui", "group": "ui", "lean": True, "size": [40, 40],
         "note": NOTE + "행동 버튼(지름 40, 판정 48은 코드). 흰 면 + 파랑 테두리(플레이어 색) + 아래 턱. 아이콘 16은 면 중심 = 기본·맥동 (20,19) / 눌림 (20,20)에 놓음. _dim = 회색(알파 0.4 함께), _pulse_1 = 테두리 노랑(튜토리얼 맥동)",
@@ -849,14 +832,7 @@ def main():
         "name": "t169-pin", "prefix": "fx", "group": "ui", "lean": True, "size": [8, 12], "origin": [0.5, 1],
         "note": NOTE + "길 안내 목적지 핀(하늘색 + 흰 점, 아래 바닥 그림자). 원점 = 아래 가운데 → 사용 칸 중심 아래쪽 4px에 두면 핀 끝이 칸 가운데",
         "frames": [{"name": "guide_pin", "rows": PIN}]})
-    f0, f1 = hand_frames()
-    write("t169-tutorial.json", {
-        "name": "t169-tutorial", "prefix": "tutorial", "group": "ui", "lean": True, "size": [16, 16],
-        "origin": [0.4375, 0.0625],
-        "note": NOTE + "1일차 ④ '손 떼기' 손가락(오른손). _0 = 손끝이 패드에 닿음(하늘색 접촉 표시), _1 = 손이 아래로 떨어지고 손끝 위에 떼기 줄. 원점 = 손끝(x 7, y 1). 왼손 배치에서는 setFlipX(true)로 거울(원점 x는 1-0.4375)",
-        "frames": [{"name": "hand_release_0", "rows": f0}, {"name": "hand_release_1", "rows": f1}],
-        "anims": [{"key": "hand_release", "frames": ["hand_release_0", "hand_release_0", "hand_release_1", "hand_release_1"],
-                   "frameRate": 4, "repeat": -1}]})
+    # T-436: tutorial/hand_release_* 는 참조가 없어 더 만들지 않는다.
 
     p = os.path.join(SPR, "char-player.json")
     d = json.load(open(p, encoding="utf-8"))
