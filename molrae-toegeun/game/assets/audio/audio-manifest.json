@@ -518,6 +518,90 @@
         "design/stage-goal-outro-spec.md §7 B안"
       ],
       "visual": "결과 카드 흔들림 + 땀방울/한숨 이모티콘"
+    },
+    {
+      "key": "sfx_chair_slide",
+      "category": "feedback",
+      "files": {
+        "mp3": "sfx/sfx_chair_slide.mp3"
+      },
+      "durationSec": 0.36,
+      "loop": false,
+      "play": "§4-2 #1 간발의 차로 앉는 연출 시작 1회(sfx_safe와 함께). 볼륨 0.4",
+      "dataRefs": [
+        "design/rules-polish-spec.md §4-2"
+      ],
+      "visual": "의자 2px 미끄러짐·회전 + 서류 두 장 + '0.4초 전!'"
+    },
+    {
+      "key": "sfx_jacket_lift",
+      "category": "feedback",
+      "files": {
+        "mp3": "sfx/sfx_jacket_lift.mp3"
+      },
+      "durationSec": 0.33,
+      "loop": false,
+      "play": "§4-2 #2 팀장이 재킷을 들추는 순간 1회. 놀람은 기존 sfx_gasp를 0.15초 뒤에. 볼륨 0.4",
+      "dataRefs": [
+        "design/rules-polish-spec.md §4-2"
+      ],
+      "visual": "내 자리 창 + 재킷 들춤 + 나의 긴장 표정"
+    },
+    {
+      "key": "sfx_papers_drop",
+      "category": "feedback",
+      "files": {
+        "mp3": "sfx/sfx_papers_drop.mp3"
+      },
+      "durationSec": 0.53,
+      "loop": false,
+      "play": "§4-2 #3 '추가 +N'이 떨어지기 시작할 때 1회. 광고 버튼과 함께 재생하지 않음. 볼륨 0.4",
+      "dataRefs": [
+        "design/rules-polish-spec.md §4-2"
+      ],
+      "visual": "숫자 조각·서류 낙하 + '욕심냈다 들켰다!'"
+    },
+    {
+      "key": "sfx_read_tick",
+      "category": "feedback",
+      "files": {
+        "mp3": "sfx/sfx_read_tick.mp3"
+      },
+      "durationSec": 0.11,
+      "loop": false,
+      "play": "§4-2 #5 속임 전조 중 1칸 이상 걸어 지나간 순간 1회. 볼륨 0.35",
+      "dataRefs": [
+        "design/rules-polish-spec.md §4-2"
+      ],
+      "visual": "발밑 바람 선 + '읽었다!'"
+    },
+    {
+      "key": "sting_promote",
+      "category": "feedback",
+      "files": {
+        "mp3": "sfx/sting_promote.mp3"
+      },
+      "durationSec": 1.4,
+      "loop": false,
+      "play": "§4-2 #9 새 모습이 문에서 나오는 순간 1회. 칼퇴 팡파르가 끝난 뒤에. 볼륨 0.45",
+      "dataRefs": [
+        "design/rules-polish-spec.md §4-2"
+      ],
+      "visual": "새 모습 등장 + 박수 + 반짝임"
+    },
+    {
+      "key": "sfx_rewind",
+      "category": "feedback",
+      "files": {
+        "mp3": "sfx/sfx_rewind.mp3"
+      },
+      "durationSec": 0.34,
+      "loop": false,
+      "play": "§4-2 #10 [바로 다시]를 누른 프레임 1회(시작 1.0초 안). 볼륨 0.3",
+      "dataRefs": [
+        "design/rules-polish-spec.md §4-2"
+      ],
+      "visual": "벽시계 역회전 + 자리로 되감김"
     }
   ],
   "bgm": {
