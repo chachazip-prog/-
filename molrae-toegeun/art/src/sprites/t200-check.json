@@ -1,0 +1,42 @@
+{
+ "name": "t200-check",
+ "prefix": "ui",
+ "group": "ui",
+ "lean": true,
+ "size": [
+  24,
+  24
+ ],
+ "note": "T-200(D-168, design/fun-review.md §4). 원본 생성: art/tools/t200_src.py. 빨강·글자·로고·반투명 없음. F2 글자 없는 세이프 도장(초록 원 이중 테 + 굵은 체크). 작은 자리·글자 없이 쓸 때. 도감·하이라이트 줄 아이콘으로도 사용 가능",
+ "frames": [
+  {
+   "name": "safe_check",
+   "rows": [
+    ".........OOOOOO.........",
+    "......OOOGGGGGGOOO......",
+    ".....OGGGGGGGGWGGGO.....",
+    "....OWGGGWWWWWWGGGWO....",
+    "...OGGGWWWWGGWWWWGGGO...",
+    "..OGGGWWGGGWWGGGWWGGGO..",
+    ".OGGGWWGWWWWWWWWGWWGGWO.",
+    ".OGGWWGWWWWWWWWWOOWWGGO.",
+    ".OGGWGWWWWWWWWWOggOWGGO.",
+    "OGGWWGWWWWWWWWOggOGWWGgO",
+    "OGGWWGWOWWWWWOggOWGWWggO",
+    "OGGWGWOgOWWWOggOWWWGWGGO",
+    "OGWWWWOggOWOggOWWWWGWGGO",
+    "OGGWWWWOggOggOWWWWGWWGGO",
+    "OGGWWGWWOgggOWWWWWGWWGGO",
+    ".OGGWWWWWOgOWWWWWWGWGgO.",
+    ".OGGWWGWWWOWWWWWWWWWgGO.",
+    ".OGGGWWGWWWWWWWWGWWggGO.",
+    "..OGGGWWGGGWWGGGWWgGGO..",
+    "...OGGWWWWWGGWWWWgggO...",
+    "....OGGGGWWWWWWgGggO....",
+    ".....OGGGGggggGgGgO.....",
+    "......OOOgggGgGOOO......",
+    ".........OOOOOO........."
+   ]
+  }
+ ]
+}

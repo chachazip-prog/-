@@ -1,0 +1,754 @@
+{
+  "schemaVersion": 2,
+  "_comment": "T-286 로컬 긴장 요소 4종(REQ-041, D-211). 사양 design/local-tension-spec.md, 스키마 design/data-schema.md §28. 🔧 개발 미구현. 켜지는 조건 = enabled && 블록.enabled(둘 다 기본 false, D-211 측정 통과 후 출시 설정에서 켬). 서버 불필요. 시드는 별도 문자열(day-{day}-…)이라 days.generator.rngStreams 기존 스트림 시드는 그대로. 결과에 따른 보상·확률형 보상 필드 없음. 기존 fun.json(tattle·marked·elevatorRush·tensionAudio·safe·backPass·excuse)과 겹치지 않게 따로 둠(fun.json 스키마 불변)",
+  "enabled": true,
+  "fairness": {
+    "_note": "4종 공통 불변값. 검사기가 rules.json 값과 대조",
+    "minTellSec": 0.4,
+    "minNoticeSec": 0.6,
+    "offscreenNoJudgement": true,
+    "stopIsDisguise": true,
+    "fakeCap": 0.35,
+    "noJumpScare": {
+      "maxSfxVolume": 0.5,
+      "minSfxFadeInSec": 0.1,
+      "maxZoom": 1.08,
+      "noFlash": true,
+      "noShake": true,
+      "_why": "갑자기 큰 소리·화면 흔들림·번쩍임 금지. 긴장은 '미리 들리는 발소리'와 '느려지는 시간'으로만"
+    },
+    "noHorror": {
+      "maxDimAlpha": 0.35,
+      "bossesAlwaysVisible": true,
+      "conesAlwaysVisible": true,
+      "noFlicker": true,
+      "_why": "REQ-042 ④: 라이트 모드 기준 어둡게 해도 35%까지만. 상사·NPC·콘·화살표는 어둠 위 레이어에 원래 밝기로 그림. 깜빡임·번쩍임 없음(조명 전환은 1초 페이드)"
+    }
+  },
+  "overtimeReturn": {
+    "enabled": true,
+    "_note": "① 조여오는 퇴근 시간. T-294 재설계(BUG-059): 퇴근 구간이 시작되고 2분(17:50) 뒤부터 지체 시간에 따라 저녁 먹고 온 야근 팀이 출구 쪽(위, 임원실 문)에서 화면 밖으로 들어와 플레이어 퇴근 경로를 거슬러 팀 자리로 내려감 → 출구로 가는 길에서 정면으로 마주침. 화면 밖 시작·예고 화살표 선행은 그대로. 도착 후 한 번 힐끔 뒤 콘 꺼짐. 게이트 통과 뒤에는 생성 안 함",
+    "fromDay": 6,
+    "_fromDayNote": "인턴 주간(1~5일)은 튜토리얼과 초반 성공률 70~80% 보호로 제외",
+    "startClock": "17:50",
+    "lateSecBasis": "leave_clock_minutes_after_start",
+    "_basisNote": "지체 L = 퇴근 시계(분) − 18:00. leaveGameMinutesPerSec 1.0이라 L(분) = 실제 초. 대표님 순시로 시계가 멈춘 동안은 L도 멈춤",
+    "byRank": {
+      "intern": {
+        "start": {
+          "max": 0,
+          "firstAtLateSec": 0,
+          "intervalSec": 0
+        },
+        "end": {
+          "max": 0,
+          "firstAtLateSec": 0,
+          "intervalSec": 0
+        }
+      },
+      "staff": {
+        "start": {
+          "max": 2,
+          "firstAtLateSec": 0,
+          "intervalSec": 3
+        },
+        "end": {
+          "max": 3,
+          "firstAtLateSec": 0,
+          "intervalSec": 2.5
+        }
+      },
+      "assistant_manager": {
+        "start": {
+          "max": 1,
+          "firstAtLateSec": 0,
+          "intervalSec": 4
+        },
+        "end": {
+          "max": 1,
+          "firstAtLateSec": 0,
+          "intervalSec": 4
+        }
+      },
+      "manager": {
+        "start": {
+          "max": 1,
+          "firstAtLateSec": 0,
+          "intervalSec": 4
+        },
+        "end": {
+          "max": 1,
+          "firstAtLateSec": 0,
+          "intervalSec": 4
+        }
+      },
+      "deputy_general_manager": {
+        "start": {
+          "max": 1,
+          "firstAtLateSec": 0,
+          "intervalSec": 4
+        },
+        "end": {
+          "max": 1,
+          "firstAtLateSec": 0,
+          "intervalSec": 4
+        }
+      },
+      "general_manager": {
+        "start": {
+          "max": 1,
+          "firstAtLateSec": 0,
+          "intervalSec": 4
+        },
+        "end": {
+          "max": 1,
+          "firstAtLateSec": 0,
+          "intervalSec": 4
+        }
+      },
+      "executive": {
+        "start": {
+          "max": 1,
+          "firstAtLateSec": 0,
+          "intervalSec": 4
+        },
+        "end": {
+          "max": 1,
+          "firstAtLateSec": 0,
+          "intervalSec": 4
+        }
+      }
+    },
+    "_byRankNote": "T-294: 지금은 사원(6~15일)만 켬. k번째 복귀 L_k = firstAtLateSec + (k−1) × intervalSec(L = 퇴근 시계 − 17:50, 1분 = 1초), max는 t < 0.5면 start, 아니면 end. 📐 20시드(6~15일, scratch 측정): 위장 봇 칼퇴 74.0 → 72.0%(−2.0p, 목표 −1~−4p), 적발 1.0 → 4.0%(≤ 8), 대충 봇 적발 20.0 → 24.5%(≥ 12), 화살표 선행 최소 1.37초, 화면 안 생성 0, 상한 위반 0. (T-297 이전 기록) 대리 이상은 같은 콘(배율 1.0)으로 1명만 넣어도 16~30일 위장 봇 적발 9.4 → 11.7%(+2.3p, 12시드), 2~3명이면 18.9%라 보류(0명). 콘 배율을 직급별로 받는 기능(개발 필요, walker.cone.gazeMultiplierByRank)이 생기면 대리 0.5·과장 이상 0.6에서 재측정 예정",
+    "announceSec": 1.0,
+    "_announceNote": "생성 1.0초 전부터 화면 가장자리 화살표(진입 방향) + 발소리 시작 + 첫 1명만 토스트",
+    "spawn": {
+      "entries": [
+        "exec_door",
+        "tour_exec_report",
+        "meeting_door_w",
+        "elevator_service_spawn"
+      ],
+      "_entriesNote": "T-294: 출구 쪽(위) 입구 우선. 위에서부터 이 층에 있는 스팟 중 생성 순간 화면 밖(여유 2칸)인 것을 시드(day-{day}-overtime)로 고름 → 보통 임원실 문(y≈10)에서 나와 퇴근 길목을 거슬러 내려옴. 화면 안이면 아래 입구(회의실 문·화물 엘리베이터)로 넘어감. 게이트 홀·로비는 금지(게이트 뒤 안전). 전부 화면 안이면 0.5초마다 재확인, 3초 넘게 밀리면 그 회차 생략",
+      "seed": "day-{day}-overtime",
+      "offscreenOnly": true,
+      "offscreenMarginTiles": 2,
+      "forbidZones": [
+        "gate_hall",
+        "lobby"
+      ],
+      "retrySec": 0.5,
+      "maxDelaySec": 3.0,
+      "_forbidNote": "T-294: exec_wing을 뺌(임원실 문에서 나와 아래로 가는 경로가 임원 구역 칸을 지나므로). 게이트 홀·로비는 유지"
+    },
+    "destinations": [
+      "tour_water",
+      "tour_whiteboard",
+      "tour_desk_memo"
+    ],
+    "_destNote": "T-294: 도착지 = 팀 구역(플레이어 자리 근처) 순회 스팟. 출구 쪽 입구 → 팀 자리 경로가 곧 플레이어의 퇴근 경로(역방향)라 길목에서 마주침. 경로가 게이트 홀·로비를 지나면 다음 후보",
+    "walker": {
+      "speedTilesPerSec": 1.8,
+      "cone": {
+        "range": 3,
+        "halfAngleDeg": 25,
+        "gazeMultiplier": 1.0,
+        "activeIn": [
+          "walk",
+          "glance"
+        ],
+        "gazeMultiplierByRank": {
+          "staff": 1.0,
+          "assistant_manager": 0.5,
+          "manager": 0.6,
+          "deputy_general_manager": 0.6,
+          "general_manager": 0.6,
+          "executive": 0.6
+        }
+      },
+      "turnTellSec": 0.5,
+      "arriveGlance": {
+        "tellSec": 0.5,
+        "lookSec": 0.8,
+        "fake": false
+      },
+      "afterArrive": "seated_no_cone",
+      "_why": "T-294: 콘 2칸·배율 0.5 → 3칸·1.0. 마주 오는 속도 1.8 + 3.0 = 4.8칸/초라 2칸·0.5면 통과 0.4초에 의심 +0.1 남짓으로 영향 0(변형 B: −0.5p). 0.75는 −0.5p, 1.0은 −2.0p. 팀장 콘(5칸·30°)보다 작음. 진행 방향 콘이라 미리 보이고, 멈추면 의심 0(정지 = 위장). 속도 1.8 < 플레이어 3.0. 모퉁이 회전은 rules.sight.cornerTurnTellSec 규칙 그대로"
+    },
+    "caps": {
+      "countsTowardFloorCap": true,
+      "countsTowardScreenCap": true,
+      "onCapFull": "skip_slot",
+      "_why": "층 12명·화면 8명 상한(D-049) 우선. 넘으면 그 회차 생략(보충 안 함)"
+    },
+    "stopAfterGate": true,
+    "offscreenArrow": {
+      "lanyard": "gray",
+      "minLeadSec": 0.6
+    },
+    "footsteps": {
+      "sfx": "sfx_footsteps_1",
+      "volume": 0.3,
+      "panByDirection": true
+    },
+    "hud": {
+      "toastKey": "tension.overtime.toast",
+      "toastOnlyFirst": true,
+      "clockTintAfterStart": "point2"
+    },
+    "lineKeys": [
+      "tension.overtime.line_1",
+      "tension.overtime.line_2",
+      "tension.overtime.line_3"
+    ],
+    "tutorialKey": "tension.overtime.tutorial",
+    "_qa": "🧪 화살표 선행 ≥ 0.6초(미달 0건), 화면 안 생성 0건, 인원 상한 위반 0건, 18:20 야근률 변화 ≤ +2%p, 6~15일 위장 봇 칼퇴 하락 1~4%p·적발 ≤ 8%·대충 적발 ≥ 12%. T-294 메모: 켬 판 '원인불명 상승 판'이 39 → 49(20시드)로 늘어 하니스가 복귀자 시선을 원인으로 집계하는지 확인 필요",
+    "_startNote": "T-294: 18:00 → 17:50. 입구(임원실 문, y≈10)는 플레이어가 그보다 13칸 아래(카메라 위 11칸 + 여유 2칸)에 있을 때만 화면 밖이라, 18:00이면 대부분 이미 길목을 지나 생성이 화면 안 조건에 걸리거나 뒤쪽에서 생겨 효과 0이었음(QA T-292 화면 진입 0). 17:50 = 짐 싸고 자리를 뜬 직후. 늦게 출발할수록 더 많이 마주침(지체에 비례)",
+    "_t296Note": "T-296: 직급별 콘 배율(walker.cone.gazeMultiplierByRank, 개발 T-295 지원)로 대리 이상 재측정(scratch 20시드, 16~30일). 끔 기준 위장 봇 적발이 이미 9.3%(QA 40시드 7.7%)라 '적발 ≤ 8%'를 만족하는 값 없음 → 대리 이상 0명 유지(배율 필드도 넣지 않음). 증분: 대리 0.5·과장 0.6 + 1명 적발 +0.7p·칼퇴 −0.3p, 같은 배율 + 2명 +1.0p·−0.3p, 0.35/0.4 + 2명 +0.4p·0.0p(효과 거의 없음). 기준을 '끔 대비 적발 +1p 이하'로 바꾸면 대리 0.5·과장 이상 0.6 + 1~2명 채택 가능(PM 판단)",
+    "_t297Note": "T-297(D-212): 16~30일 기준을 '끔 대비 위장 적발 +1%p 이하·칼퇴 하락 ≤ 5%p'로 변경. 대리 이상 1명(L 0초), 배율 대리 0.5·과장 이상 0.6으로 켬. 📐 T-296 scratch 20시드 16~30일: 적발 +0.7p·칼퇴 −0.3p. 2명(+1.0p)은 출시 후 지표 보고 판단. 사원은 배율 1.0 그대로"
+  },
+  "waitCall": {
+    "enabled": true,
+    "_note": "② 막판 '잠깐만!'. 출구(게이트 사용 칸) 앞에서 팀장이 부름. 예고 0.6초 → 선택 1.0초. 멈추면 위장(돌아서기: 1.5초 짧은 대화, 의심 0), 계속 가면 돌파(못 들은 척 달리기: 잠깐 빨라지지만 다음 게이트 1회 칸이 좁아짐). 하루 1회. 점수·아이템 보상 없음. 발생 날은 일차 해시로 정해짐(모든 사용자 같은 날, 판 RNG 미사용)",
+    "fromDay": 6,
+    "maxPerDay": 1,
+    "schedule": {
+      "hash": "fnv1a32_fmix32",
+      "_hashNote": "rules.characters.casting.rotation과 같은 FNV-1a 32비트 + murmur3 fmix32(개발 gender.ts fnv1a32·fmix32 재사용). FNV만 쓰면 일차 끝자리가 거의 순서대로 나와(6→1, 7→2, …) 주기처럼 보여서 섞음",
+      "seedFormat": "waitcall-{day}",
+      "onIfModTen": {
+        "staff": 3,
+        "assistant_manager": 4,
+        "manager": 5,
+        "deputy_general_manager": 5,
+        "general_manager": 5,
+        "executive": 5
+      },
+      "noConsecutiveDays": true,
+      "_rule": "T-291: base(d) = fmix32(fnv1a32('waitcall-{d}')) % 10 < onIfModTen[직급]. on(d) = base(d) && !ceoScheduled(d) && !on(d−1)(d−1 < fromDay면 false). ceoScheduled(d) = d ≥ 대표님 데뷔일(days.generator.debuts, 28) && weekday == bosses.ceo.occurrence.scheduledWeekday(수). 검사기가 6~64일 표를 계산해 출력(지금 19일)",
+      "skipOnCeoDay": true,
+      "_skipNote": "대표님 날은 CEO 생존율 40~60% 보호로 제외. 정기(수요일)는 위 식에서 정적으로 빼고, 무작위 대표님 날(occurrence.randomChancePerDay, 출근 준비 화면 예보)은 실행 중에 뺌(기대 손실 약 1일). T-291: INT-01 있는 날 생략(skipIfLeaveInterrupts)은 폐지. 16일 이후 INT-01이 퇴근 중 항상 켜져 있어(days.generator.leaveInterrupts.alwaysOn) 발생일이 3일로 줄었음 → 날짜 생략 대신 아래 int01Guard로 실행 중 조정. INT-11은 게이트 뒤 엘리베이터 대기라 시점이 겹치지 않아 제외 조건에서 뺌"
+    },
+    "int01Guard": {
+      "_note": "T-291 🔧 개발 필요. INT-01(팀장 말걸기)과 같은 날에도 발생. 같은 사람이 연달아 붙잡는 어색함은 대사로 웃음 처리하고, 두 상호작용이 겹치지 않게만 함. 판정·전조 규칙 불변",
+      "deferWhileInt01Active": true,
+      "int01BlockedDuringAndAfterSec": 3.0,
+      "_blockNote": "잠깐만! 예고 시작부터 해소 + 3초까지 INT-01 새 말걸기 시작 금지(기존 말걸기 쿨다운과 별개). 두 말걸기가 이어 붙어 반응할 틈이 없는 일 방지",
+      "recentInt01Sec": 8.0,
+      "recentInt01CallKey": "tension.wait.call_again",
+      "_recentNote": "부르는 사람이 최근 8초 안에 INT-01로 플레이어와 말했으면 생략하지 않고 '아, 그리고 하나만 더!'로 부름(예고 0.6초·선택 1.0초 그대로). 다른 호출자를 찾지 않음(호출자 우선순위 단순 유지)",
+      "afterInt01MinGapSec": 1.0,
+      "_gapNote": "INT-01 대화가 끝난 뒤 1.0초 안에는 띠 안에서 미룸(풀려나자마자 바로 다시 붙잡히지 않게). 📐 1초 = 3칸 이동이라 띠(5~4칸) 시작 근처에서 끝났으면 미루다 띠를 벗어날 수 있음 → QA가 이 사유 생략 수를 셈"
+    },
+    "trigger": {
+      "phase": "leave_before_gate",
+      "pathTilesToGate": [
+        4,
+        5
+      ],
+      "requirePlayerMoving": true,
+      "requireNoActiveTalkOrInterrupt": true,
+      "requireNoTurningThreat": true,
+      "_why": "게이트 사용 칸까지 통행 경로 5~4칸 안으로 걸어 들어온 첫 순간. 5칸 = 3.0칸/초로 1.67초 = 예고 0.6 + 선택 1.0과 같아 그대로 걸으면 선택 끝에 게이트 도착. 다른 말걸기·방해·'!' 전조 중이면 띠 안에서 미룸. 띠를 벗어나면 그날은 없음(보충 없음)"
+    },
+    "callers": [
+      "team_lead",
+      "senior"
+    ],
+    "_callersNote": "층에 있고 회의·대표님 응대·말걸기 중이 아닌 첫 사람. 없으면 그날 없음. 부르는 사람이 화면 밖이면 그 방향 가장자리 화살표만(시선 판정 없음)",
+    "tellSec": 0.6,
+    "tellSfx": "sfx_hey",
+    "tellVisual": "edge_arrow_pulse_and_bubble",
+    "decideSec": 1.0,
+    "decideRule": {
+      "disguiseIf": "stopped_for_sec",
+      "stoppedForSec": 0.3,
+      "dashIf": "moving_at_window_end_or_reached_gate",
+      "inputDuringTellCounts": true,
+      "_why": "정지 = 위장(기존 원칙 그대로)이라 새 버튼 없음. 예고 중에 이미 멈춘 것도 인정. 선택 창 동안 0.3초 멈춰 있으면 바로 위장, 창 끝까지 움직이거나 게이트 칸에 닿으면 돌파"
+    },
+    "disguise": {
+      "talkSec": 1.5,
+      "suspicionPerSec": 0.0,
+      "lineKeys": [
+        "tension.wait.turn_1",
+        "tension.wait.turn_2",
+        "tension.wait.turn_3"
+      ],
+      "_why": "📐 시간 손해 = 예고·선택 일부 + 1.5초 ≈ 2초. 퇴근 시계 1초 = 1분이라 18:05 조기 퇴근·엘리베이터를 놓칠 수 있는 정도, 야근(18:20)에는 영향 거의 없음"
+    },
+    "dash": {
+      "speedMul": 1.25,
+      "speedSec": 1.2,
+      "gateWindowMul": 0.75,
+      "gateWindowAttempts": 1,
+      "suspicionAdd": 0.0,
+      "lineKey": "tension.wait.dash",
+      "callerLineKey": "tension.wait.dash_caller",
+      "_why": "돌파의 대가는 의심이 아니라 '급해서 손이 떨림' = 다음 게이트 시도 1회만 초록 칸 ×0.75(사원 22% → 16.5%). 부르는 사람이 화면 밖일 수 있어 의심을 올리면 화면 밖 판정이 됨 → 판정과 무관한 게이트 칸으로만 대가. 실패해도 기존 3회 규칙 그대로(1회 실패 ≈ 1.2초). 달리기 ×1.25·1.2초는 이동 상태라 보이는 콘 안이면 기존 이동 의심 그대로"
+    },
+    "hud": {
+      "hintKey": "tension.wait.hint",
+      "callKey": "tension.wait.call"
+    },
+    "_qa": "🧪 6~64일 실제 발생 15~20일(T-291), 발생 날 ⊂ 검사기 표, 생략 사유별 수(대표님·호출자 없음·띠 통과·INT-01 직후), 하루 ≤ 1회, 예고 시작 → 선택 창 시작 ≥ 0.6초, 대표님 날 0회, 잠깐만 진행 중·해소 3초 안 INT-01 시작 0건, 위장 봇 = 위장 100%, 6~15일 위장 봇 칼퇴 하락 ≤ 5%p, 엘리베이터 탑승률 일차대별 60~90% 유지"
+  },
+  "graze": {
+    "enabled": true,
+    "_note": "③ 아슬아슬 연출. 위장(멈춤) 중 화면 안 상사·NPC의 실제 콘(가림 반영) 가장자리가 1칸 이내를 스치면 짧은 슬로·줌·숨소리. 판정·점수·결과 불변(고정 스텝 판정은 그대로, fun.safe 슬로와 같은 방식). 콘이 나를 덮는 경우는 '스침'이 아님(그건 fun.safe 아슬아슬 판정 영역)",
+    "fromDay": 1,
+    "condition": {
+      "playerState": "disguised",
+      "notHidden": true,
+      "ownerOnScreen": true,
+      "ownerConeActive": true,
+      "playerInsideCone": false,
+      "edgeDistTiles": 1.0,
+      "edgeTriggered": true,
+      "_why": "플레이어 칸 중심 → 실제 콘 영역(가림 반영) 최단 거리 ≤ 1.0칸이고 콘 밖. 띠에 들어오는 첫 틱에만(같은 콘이 띠 안에 머무는 동안 반복 없음). 화면 밖 콘·꺼진 콘은 제외"
+    },
+    "sources": [
+      "senior",
+      "team_lead",
+      "director",
+      "ceo",
+      "hr_inspector",
+      "security_guard",
+      "snitch",
+      "walker",
+      "returnee"
+    ],
+    "slowMoScale": 0.6,
+    "slowMoSec": 0.6,
+    "zoom": {
+      "scale": 1.06,
+      "inSec": 0.15,
+      "outSec": 0.3,
+      "center": "player",
+      "respectReduceMotion": true
+    },
+    "breath": {
+      "sfx": "sfx_breath_hold",
+      "_sfxNote": "T-294: 사운드 T-289에서 만든 sfx_breath_hold(숨 참기 약 0.5초, 페이드 인 ≥ 0.1초, 매니페스트 등록)로 교체. 이전 임시값 sfx_heartbeat",
+      "volume": 0.35,
+      "fadeInSec": 0.15,
+      "captionKey": "tension.graze.caption",
+      "_captionNote": "무음 대응 시각 짝(rules.visualCues.alwaysOn). 플레이어 머리 위 작은 글씨 0.8초"
+    },
+    "cooldownSec": 5.0,
+    "maxPerDay": 5,
+    "skipIfFunSafeWithinSec": 1.5,
+    "skipDuring": [
+      "tutorial_scripted_slowmo",
+      "gate_minigame",
+      "caught_cutin",
+      "excuse",
+      "talk",
+      "ceo_greeting_qte"
+    ],
+    "judgementUnchanged": true,
+    "scoreUnchanged": true,
+    "_why": "📐 회당 실제 시간 +0.6 × (1 − 0.6) = 0.24초, 하루 최대 5회 = +1.2초(fun.safe 최대 +1.2와 합쳐도 판 95초 안). 0.6배 = '숨 멈춤'이 느껴지되 fun.safe(0.4배)보다 약하게(판정 성공과 구분). 줌 1.06 = 화면 가장자리 약 3% 잘림, 판독성 유지. 쿨다운 5초·하루 5회 = 1분 판에 연출 피로 방지",
+    "_qa": "🧪 같은 시드 켬/끔에서 판정 시간축의 의심 기록·결과·점수·★ 완전 동일(차이 0), 위장 봇 하루 스침 1~3회, 쿨다운 위반 0, 하루 추가 실제 시간 ≤ 1.5초"
+  },
+  "hide": {
+    "enabled": true,
+    "_note": "④ 숨는 곳 + 확인하러 오는 상사. 층마다 2~3곳. 옆 칸에서 행동 버튼 '숨기'. 숨어 있는 동안 콘에 안 잡히고 말걸기·고자질 발견이 시작되지 않으며 의심이 조금 빨리 식음. 업무·미션은 멈춤. 오래 숨거나 들어가는 걸 보이거나 같은 곳을 연달아 쓰면 상사가 확인하러 옴(전조 0.8초 + 걷는 시간 + 들여다보기 전조 0.6초). 들여다볼 때 안에 있으면 들킴 = 의심 +0.4(최대 0.9까지, 바로 적발 아님)",
+    "fromDay": 6,
+    "spotsByRank": {
+      "staff": 2,
+      "assistant_manager": 2,
+      "manager": 3,
+      "deputy_general_manager": 3,
+      "general_manager": 3,
+      "executive": 3
+    },
+    "kinds": [
+      {
+        "id": "copier_back",
+        "anchorSpot": "copier_use",
+        "coverKind": "printer",
+        "nameKey": "tension.hide.kind.copier_back"
+      },
+      {
+        "id": "meeting_table",
+        "anchorSpot": "meeting_inside",
+        "coverKind": "meeting",
+        "nameKey": "tension.hide.kind.meeting_table"
+      },
+      {
+        "id": "whiteboard_back",
+        "anchorSpot": "tour_whiteboard",
+        "coverKind": "whiteboard",
+        "nameKey": "tension.hide.kind.whiteboard_back"
+      },
+      {
+        "id": "pantry_fridge",
+        "anchorSpot": "coffee_use",
+        "coverKind": "pantry",
+        "nameKey": "tension.hide.kind.pantry_fridge"
+      },
+      {
+        "id": "cabinet_gap",
+        "anchorSpot": "storage_corner_use",
+        "coverKind": "cabinet_tall",
+        "nameKey": "tension.hide.kind.cabinet_gap"
+      }
+    ],
+    "placement": {
+      "seed": "day-{day}-hide",
+      "tileFromAnchorTiles": [
+        1,
+        2
+      ],
+      "notMissionUseTile": true,
+      "notCutVertex": true,
+      "minPathFromSeats": {
+        "tl_seat": 5,
+        "tl2_seat": 5,
+        "exec_seat": 6,
+        "player_seat": 3
+      },
+      "excludeZones": [
+        "gate_hall",
+        "lobby",
+        "exec_wing",
+        "restroom",
+        "restroom_a",
+        "restroom_b",
+        "locker_room",
+        "locker_a",
+        "locker_b",
+        "fitness"
+      ],
+      "minDistFromFacilityDoorTiles": 2,
+      "genderNeutralOnly": true,
+      "_why": "D-087: 숨는 곳은 성별 시설이 아닌 공용 가구(캐비닛·복합기·회의실 책상)만. 시설 안·문 2칸 안은 후보에서 빼므로 남녀 플레이어가 같은 일차에 같은 숨는 곳을 받음(같은 맵·같은 거리). 상사·고정 인물은 원래 시설에 들어가지 않아 확인 동선도 대칭. 후보가 모자라면 적게 놓음(0곳이면 그날 기능 없음)"
+    },
+    "enterSec": 0.3,
+    "exitSec": 0.25,
+    "whileHidden": {
+      "coneImmune": true,
+      "talkCannotStart": true,
+      "snitchCannotSpot": true,
+      "suspicionDecayPerSec": 0.05,
+      "workProgress": false,
+      "missionActivity": "locked",
+      "_why": "📐 기본 감소 0.02/초 → 0.05/초. 1회 최대 6초 = −0.3(기본보다 −0.18 더). 의심 0.7(위험)을 0.4(alert)로 내리는 정도. 대신 업무가 멈춰 할당량·야근 위험",
+      "missionTimers": "paused",
+      "_t299MissionNote": "BUG-060(D-214) 🔧 개발 필요: 숨어 있는 동안 진행 중 미션의 제한 시간·실패 판정을 일시정지(나오면 이어서). 숨은 중 미션 실패 패널티로 의심이 오르던 문제 → 숨은 동안 의심 상승 0을 규칙으로 보장"
+    },
+    "limits": {
+      "maxHideSec": 6.0,
+      "stuffyWarnSec": 4.0,
+      "dailyHideSecCap": 15.0,
+      "dailyEntries": 4,
+      "dailyExtraDecayCap": 0.45,
+      "noEnterWhileActivity": true,
+      "_why": "남용 방지: 1회 6초(넘으면 저절로 나옴, 기지개 자세 = 위장), 하루 합계 15초·4회, 숨기로 더 식는 의심 하루 0.45까지. 📐 판 60~90초 중 15초 = 최대 약 20%를 숨어 보내면 근무 시간 손해가 커서 자연 억제"
+    },
+    "check": {
+      "checkers": [
+        "team_lead",
+        "senior",
+        "director"
+      ],
+      "_checkersNote": "층에 있고 회의·대표님 응대·말걸기·순시 대본 중이 아닌 사람 중 경로가 가장 가까운 1명. 대표님·인사팀·경비는 확인하러 오지 않음(CEO 생존율 보호, 역할 혼동 방지)",
+      "triggers": {
+        "seenEntering": true,
+        "seenEnteringStages": [
+          "seeing",
+          "turning",
+          "approaching"
+        ],
+        "hiddenOverSec": 3.5,
+        "sameSpotWithinSec": 20,
+        "_why": "들어가는 걸 화면 안 상사가 보고 있었거나(전조·접근 포함), 한 번에 3.5초 넘게 숨었거나, 같은 곳을 나온 지 20초 안에 다시 쓰면. 3.5초 = 6초 상한 전에 확인이 닿을 수 있는 값(전조 0.8 + 걷기 + 들여다보기 전조 0.6)"
+      },
+      "maxPathTiles": 14,
+      "tellSec": 0.8,
+      "tellVisual": "question_mark",
+      "tellSfx": "sfx_senior_hmm",
+      "walkSpeedMul": 1.0,
+      "coneWhileChecking": false,
+      "peekTellSec": 0.6,
+      "peekTellVisual": "lean_in",
+      "peekTellSfx": "sfx_footstep_stop",
+      "peekSec": 1.0,
+      "minEscapeSec": 1.6,
+      "_escapeNote": "📐 전조 0.8 + 걷기 + 들여다보기 전조 0.6 ≥ 1.6초가 되게, 너무 가까우면 상사가 전조 뒤 그만큼 기다렸다 출발. 나오기 0.25초라 1.35초 이상 여유. 화면 밖 상사는 화살표 + 발소리(rules.offscreenWarning 그대로)",
+      "peekOffscreenNoJudgement": true,
+      "fake": {
+        "chance": 0.2,
+        "capChance": 0.3,
+        "noConsecutive": true,
+        "visual": "stop_halfway_shrug",
+        "mode": "pattern",
+        "pattern": {
+          "mod": 5,
+          "dayMul": 3,
+          "offset": 0
+        },
+        "seed": "day-{day}-hidecheck",
+        "_why": "BUG-062(D-214) 🔧 개발 필요: 일차 시드 난수(seed) 대신 규칙. 그날 i번째(0부터) 확인이 페이크 ⇔ (3 × day + i + offset) % 5 == 0. 비율 정확히 1/5(0.2 ≤ 상한 0.3 ≤ 0.35), 같은 날 연속 페이크 불가(i·i+1의 나머지가 다름), 첫 확인 페이크는 5일마다 하루(10·15·20…일)라 연속 날 몰림 없음. 이전 시드 방식은 7~11일 연속 첫 확인 페이크(QA T-298). mode가 'pattern'이 아니면 기존 seed 방식(하위 호환). 판 RNG 미사용"
+      },
+      "maxPerDay": 3,
+      "cooldownSec": 12,
+      "onEmpty": {
+        "lineKey": "tension.hide.check_empty",
+        "then": "return_with_normal_tells"
+      },
+      "onFound": {
+        "suspicionAdd": 0.4,
+        "suspicionClampMax": 0.75,
+        "forceExit": true,
+        "marks": true,
+        "lineKey": "tension.hide.found",
+        "replyKey": "tension.hide.found_reply",
+        "_why": "D-214 보정: 이전 상한 0.9는 경고 무시 들킴 6건 중 5건이 약 1초 뒤 적발(QA T-298) = 사실상 적발. 🔧 개발 필요: 들킨 뒤 1.5초 핑계 대화(talk 상태 = 의심 0, D-043) + 확인 상사는 자리로 돌아갈 때까지 콘 꺼짐(돌아간 뒤 평소 전조 규칙). 상한 0.75 = 위험(0.7) 바로 위라 게이지가 빨갛게 맥동해 경고는 크지만, 팀장 콘 안을 걸어도 약 0.55초 여유. 원래 의심이 0.75보다 높았으면 그대로(내리지 않음). fun.marked 찍힘은 그대로(켜져 있을 때)",
+        "clampRule": "min(current + add, max(current, clampMax))",
+        "talkSec": 1.5,
+        "checkerConeOffUntilSeat": true
+      }
+    },
+    "ui": {
+      "enterBtnKey": "tension.hide.btn_enter",
+      "exitBtnKey": "tension.hide.btn_exit",
+      "stuffyKey": "tension.hide.stuffy",
+      "autoExitKey": "tension.hide.auto_exit",
+      "checkTellKey": "tension.hide.check_tell",
+      "limitKey": "tension.hide.limit",
+      "timerRing": true,
+      "spotMarker": "floor_sparkle"
+    },
+    "tutorialKey": "tension.hide.tutorial",
+    "_qa": "🧪 확인 전조 ≥ 0.6초·탈출 여유 ≥ 1.6초 위반 0, 화면 밖 들여다보기 판정 0, 하루 숨기 ≤ 15초·4회, 남/여 같은 시드 지표 차이 0, 숨는 곳이 시설 안·문 2칸 안 0곳, 40시드(D-211) 6~15일 위장 봇 칼퇴 하락 ≤ 5%p·적발 ≤ 8%, 대충 봇 적발 ≥ 12%",
+    "_kindsNote": "T-296: 앵커를 모든 층에 있는 스팟 위주로 교체. 이전 printer_use·storage_corner_use는 일부 모듈에만 있어 6~40일 대부분 회의실 1곳, 8·14·29·40일 0곳이었음. copier_use·tour_whiteboard(팀 모듈, 매일), coffee_use(탕비실, 매일), meeting_inside(회의실)·storage_corner_use(창고, 있을 때만). 종류마다 최대 1곳, 순서는 시드. 📐 scratch 측정(6~64일): 하루 2곳 이상 59/59일(0곳·1곳 0일), 남/여 배치 완전 동일. 출현 화이트보드 44·탕비실 43·복합기 31·회의실 29·캐비닛 6일. 시설 구역·문 2칸 제외(D-087)는 placement 그대로"
+  },
+  "noiseGauge": {
+    "enabled": true,
+    "_note": "2-① 발소리 소음 게이지(REQ-042, design/local-tension-spec.md §8). 쉬지 않고 오래 걷거나 빨리 달리면 게이지가 참. 가득 차면 근처 상사가 예고 후 '방금 무슨 소리?' 하고 돌아봄(평소 보기와 같은 콘·전조). 멈추면 빨리 줄어듦 = 정지 = 위장 원칙과 같은 방향. HUD 게이지는 코드 드로잉. 판 RNG 미사용(이동 거리로만 결정)",
+    "fromDay": 6,
+    "gainPerTile": 0.05,
+    "fastMoveMul": 2.0,
+    "fastMoveIf": "speed_above_base",
+    "_gainNote": "📐 기본 속도 3.0으로 쉬지 않고 20칸(약 6.7초) = 가득. 퇴근 동선 자리→게이트 약 25~30칸이라 한 번도 안 멈추면 1회 걸림, 콘 피하며 1~2번 멈추는 위장 플레이는 거의 안 걸림. 달리기(② 잠깐만 돌파 ×1.25, 운동화 아이템 등 기본 속도 초과)는 ×2",
+    "decayStoppedPerSec": 0.35,
+    "decayAfterStoppedSec": 0.15,
+    "_decayNote": "멈춰 위장이 정착(rules.suspicion.disguiseSettleSec 0.15)된 뒤 초당 −0.35 → 가득 찬 게이지도 약 3초 쉬면 비워짐. 걷는 중에는 줄지 않음",
+    "warnAt": 0.75,
+    "warnVisual": "gauge_pulse_2hz",
+    "warnFootstepVolumeMul": 1.5,
+    "_warnNote": "0.75부터 게이지 맥동(2Hz ≤ 3Hz) + 내 발소리 볼륨 ×1.5 = 예고. 이때 멈추면 걸리지 않음",
+    "trigger": {
+      "at": 1.0,
+      "listeners": [
+        "senior",
+        "team_lead",
+        "director"
+      ],
+      "listenPathTiles": 7,
+      "pick": "nearest_path",
+      "requireListenerState": [
+        "idle",
+        "walk",
+        "seated_back"
+      ],
+      "notWithinSecOfOwnLook": 2.0,
+      "tellSec": 0.6,
+      "tellVisual": "head_tilt_question",
+      "tellSfx": "sfx_senior_hmm",
+      "lookSecRange": [
+        1.0,
+        1.3
+      ],
+      "fake": false,
+      "afterTriggerGauge": 0.3,
+      "cooldownSec": 10,
+      "maxPerDay": 3,
+      "lineKey": "tension.noise.hmm",
+      "_why": "경로 7칸 안에서 가장 가까운 상사 1명이 전조 0.6초 뒤 평소 콘으로 1.0~1.3초 봄. 그 상사의 평소 보기 직후 2초 안이면 미룸(연속 보기로 읽히지 않게). 페이크 없음(전역 페이크 상한 계산에 안 들어감). 대표님은 듣지 않음(CEO 생존율 보호). 상사가 화면 밖이면 기존 규칙대로 판정 없음 + 가장자리 화살표 맥동. 듣는 상사 없으면 게이지만 0.3으로 내려감"
+    },
+    "hud": {
+      "gauge": "footprint_bar",
+      "position": "under_suspicion_gauge"
+    },
+    "_qa": "🧪 판당 발동 수(위장 봇 ≤ 0.3, 대충 봇 ≥ 위장 봇 — T-305 완화 제안), 전조 ≥ 0.6초, 상사 평소 보기와 2초 안 연속 0건, 화면 밖 판정 0",
+    "_t305Note": "T-305(BUG-067): 데이터 손잡이로 '대충 봇 0.5~1.5·위장 봇 ≤ 0.3'을 동시에 맞추는 값이 없음. scratch 20시드 6~15일(위장/대충 판당 발동): 현재 0.05·7칸 0.165/0.180, 0.06·10칸 0.575/0.525(위장 칼퇴 −1.0p), 0.065·10칸 0.765/0.645(−2.0p), 감소 지연 0.8초·0.6/초 0.680/0.605(−6.0p), 1.0초·0.8/초 0.425/0.340(−3.5p), 0.07·5칸 0.355/0.315. 두 봇의 걷는 양이 비슷해 늘 함께 움직이고, 오히려 위장 봇이 더 많이 걸림. 현재 값 유지(안전, 출시 켬). 🔧 개발 제안: '듣는 상사 경로 N칸 안에서 걸을 때만 쌓임'(gainOnlyNearListenerTiles) 같은 위치 조건이 있어야 무시형 플레이만 더 걸림. QA 목표는 '위장 ≤ 0.3, 대충 ≥ 위장'으로 완화 제안"
+  },
+  "elevatorBoss": {
+    "enabled": true,
+    "_note": "2-② 엘리베이터 안의 상사. 게이트를 통과해 탈 엘리베이터(fun.elevatorRush '탐')가 도착할 때 문 너머 그림자로 예고 → 상사가 내림. 멈춰 위장하면 상사는 '수고~' 하고 지나가고 다음 칸을 탐, 계단 버튼이면 바로 계단으로. 계속 문으로 걸어가면 어색한 대화. 게이트 뒤 로비는 안전(의심·적발 없음), 대가는 시간과 웃음만",
+    "fromDay": 6,
+    "schedule": {
+      "hash": "fnv1a32_fmix32",
+      "seedFormat": "elevboss-{day}",
+      "onIfModTen": {
+        "staff": 2,
+        "assistant_manager": 3,
+        "manager": 3,
+        "deputy_general_manager": 3,
+        "general_manager": 3,
+        "executive": 3
+      },
+      "noConsecutiveDays": true,
+      "skipOnCeoDay": true,
+      "skipIfElevatorMissed": true,
+      "skipIfWaitCallDay": true,
+      "_rule": "base(d) = fmix32(fnv1a32('elevboss-{d}')) % 10 < onIfModTen. on(d) = base(d) && !waitCall.on(d) && !ceoScheduled(d) && !on(d−1). 대표님 날(INT-11 엘리베이터 대표님과 겹침)·잠깐만 날(출구 앞 이벤트 하루 1개)·엘리베이터를 놓친 판(놓침 연출 팀장이 이미 로비로 옴)은 생략. 검사기가 6~64일 표 출력"
+    },
+    "actorByDay": [
+      {
+        "fromDay": 6,
+        "actor": "senior"
+      },
+      {
+        "fromDay": 16,
+        "actor": "director"
+      }
+    ],
+    "_actorNote": "6~15일 '외근 다녀온 선배', 16일~ 본부장(회전 인물 same/other, D-087 그대로). 그림자는 그 인물 실루엣을 코드로 어둡게(새 그림 0)",
+    "tellSec": 0.8,
+    "tellVisual": "door_window_silhouette",
+    "tellSfx": "sfx_elevator_ding",
+    "choice": {
+      "disguiseIf": "stopped_at_door_open",
+      "stairsButtonKey": "tension.elev.stairs",
+      "stairsButtonShownFrom": "tell_start",
+      "_why": "정지 = 위장 그대로. 예고 0.8초 동안 '계단' 버튼이 뜸(엘리베이터 사용 칸 HUD). 버튼 없이 계속 문 쪽으로 움직이면 어색"
+    },
+    "outcomes": {
+      "disguise": {
+        "waitSec": 2.0,
+        "lineKey": "tension.elev.pass",
+        "suspicionAdd": 0.0
+      },
+      "stairs": {
+        "exitSec": 2.5,
+        "suspicionAdd": 0.0
+      },
+      "walkIn": {
+        "talkSec": 2.5,
+        "lineKey": "tension.elev.awkward",
+        "suspicionAdd": 0.0
+      },
+      "_why": "📐 기존 탐 대기 0.8초 대비 +1.2(위장)·+1.7(계단)·+1.7(어색). 놓침 3.0초보다 짧아 판 최대 95초 영향 ≤ +1.7초. 계단 0.5초 더 들지만 예고 중 바로 고를 수 있는 탈출구. 결과는 모두 시간뿐이라 칼퇴·적발 불변, 조기 퇴근 점수 시각만 늦어짐"
+    },
+    "_qa": "🧪 발생 날 ⊂ 검사기 표, 예고 ≥ 0.8초, 의심 변화 0·적발 0(로비 안전), 판 최대 ≤ 95초, 엘리베이터 탑승률·칼퇴 변화 0"
+  },
+  "coWalk": {
+    "enabled": false,
+    "_note": "2-③ 동료와 같이 퇴근. 퇴근 구간이 시작되면 공범 동료도 짐을 싸서 게이트로 걸어감. 바로 뒤(1칸)에 붙어 걸으면 앞에서 오는 시선이 동료 몸에 가려짐. 대신 동료는 느리고(2.2칸/초) 몇 칸마다 멈춰서 말을 검. 따라갈지 말지는 플레이어 선택(보상 없음)",
+    "fromDay": 7,
+    "companion": "accomplice",
+    "_companionNote": "공범 동료(7일차부터, 고정). 시설과 무관해 성별 대칭(D-087) 영향 없음. 공범 제안(INT-12) 진행 중이거나 층에 없으면 그날 없음",
+    "schedule": {
+      "hash": "fnv1a32_fmix32",
+      "seedFormat": "cowalk-{day}",
+      "onIfModTen": 4,
+      "skipOnCeoDay": true,
+      "_rule": "on(d) = fmix32(fnv1a32('cowalk-{d}')) % 10 < 4 && !ceoScheduled(d). 연속 허용(선택형 도움이라 피로가 적음)"
+    },
+    "startAfterLeaveSec": 1.0,
+    "speedTilesPerSec": 2.8,
+    "inviteRadiusTiles": 3,
+    "inviteLineKey": "tension.cowalk.invite",
+    "cover": {
+      "followMaxTiles": 1.0,
+      "blocksRaysThroughCompanionTile": true,
+      "countsAsNearCover": true,
+      "renderEqualsJudgement": true,
+      "_why": "동료 칸을 지나는 시선 레이를 그 뒤 칸(플레이어)에 대해 막음 = 움직이는 전높이 칸막이 1칸. 옆·뒤에서 오는 콘은 그대로. 그려지는 콘도 동료 뒤가 잘린 모양(보이는 것 = 판정). 위장 정체 면제(엄폐물 옆) 대상"
+    },
+    "chat": {
+      "everyTiles": 14,
+      "warnSec": 0.4,
+      "warnVisual": "speech_dots",
+      "stopSec": 0.8,
+      "lineKeys": [
+        "tension.cowalk.chat_1",
+        "tension.cowalk.chat_2"
+      ],
+      "_why": "14칸마다 말줄임 말풍선 0.4초 예고 → 0.8초 멈춰 말함(같이 멈추면 가림 유지, 앞질러 가면 가림 끝). 📐 25칸 동선이면 1~2회 ≈ 1.6초 + 속도 차(25/2.8 − 25/3.0 ≈ 0.6초) + 게이트 대기 → 실측 평균 +3.8초"
+    },
+    "gate": {
+      "companionFirst": true,
+      "companionGateSec": 1.5,
+      "_why": "게이트는 동료가 먼저 찍고 지나감(게이트 대기 = 위장이라 가림 불필요)"
+    },
+    "_qa": "🧪 가림으로 막힌 시선 틱이 화면 콘 그림과 100% 일치, 따라간 판 비율·평균 지연, 6~15일 위장 봇(따라가기 정책) 적발·칼퇴 변화, 엘리베이터 탑승률",
+    "_t305Note": "T-305(BUG-065, D-215): 속도 2.2→2.8, 수다 간격 8→14칸, 멈춤 1.2→0.8초. 📐 scratch t196-t303 20시드 6~15일: 따라간 판 퇴근 지연 +10.1초(QA) → +3.79초(목표 ≤ 5), ⑦ 단독 위장 봇 칼퇴 −7.0p → −1.5p(목표 ≤ 3p), 적발 +0.5p. 2.6·12칸은 +5.67초, 2.7·14칸은 +4.56초·−3.0p. 따라간 판만 보면 칼퇴 74.4%(같은 판 끔 82.1%). 켜기는 QA 재측정 후(D-215)"
+  },
+  "powerSave": {
+    "enabled": true,
+    "_note": "2-④ 절전 소등 구역. 18:00부터 층의 일부 구역 조명이 절전으로 은은하게 어두워짐(1초 페이드, 35%까지). 어두운 구역 안에서는 상사 콘의 끝 1칸이 닿지 않음(빛이 모자라 멀리 못 봄). 걸어 들어가면 0.6초 뒤 센서등이 켜져 그 구역이 다시 밝아지고 콘도 원래대로. 상사·NPC·콘·화살표는 항상 원래 밝기로 보임. 공포 톤 금지(사무실 절전 코미디)",
+    "fromDay": 6,
+    "startClock": "18:00",
+    "fadeSec": 1.0,
+    "dimAlpha": 0.3,
+    "zonesByRank": {
+      "staff": 1,
+      "assistant_manager": 1,
+      "manager": 2,
+      "deputy_general_manager": 2,
+      "general_manager": 2,
+      "executive": 2
+    },
+    "zonePool": [
+      "corridor_mid",
+      "next_team",
+      "lounge",
+      "printer_room",
+      "pantry",
+      "meeting_room"
+    ],
+    "excludeZones": [
+      "gate_hall",
+      "lobby",
+      "team",
+      "exec_wing",
+      "restroom",
+      "restroom_a",
+      "restroom_b",
+      "locker_room",
+      "locker_a",
+      "locker_b",
+      "fitness"
+    ],
+    "seed": "day-{day}-powersave",
+    "_zoneNote": "후보 중 이 층에 있는 구역을 시드로 고름. 내 팀 구역(상사 자리)·게이트 홀·로비·임원실·성별 시설은 제외(D-087: 시설 조명은 건드리지 않아 남녀 동일). 후보가 모자라면 적게",
+    "coneRangeReduceTiles": 1,
+    "minConeRange": 2,
+    "_coneNote": "어두운(센서 꺼짐) 구역 안의 칸은 콘 거리 −1(최소 2)로만 덮음. 그려지는 콘도 그 칸에서 한 칸 짧게(보이는 것 = 판정). 판정 영향은 플레이어에게 유리한 쪽뿐",
+    "sensor": {
+      "onAfterMovingSec": 0.6,
+      "stayOnSec": 5.0,
+      "sfx": "sfx_tap",
+      "_why": "구역 안에서 0.6초 넘게 걸으면 센서등 켜짐(딸깍) → 5초 동안 밝음·콘 원래대로. 멈춰 있으면 안 켜짐 = 정지 = 위장과 같은 방향. 꺼질 때도 1초 페이드"
+    },
+    "toastKey": "tension.power.toast",
+    "_qa": "🧪 어두운 칸 판정과 그려진 콘 일치 100%, 상사·콘 밝기 불변(스크린샷), 깜빡임 0, 남/여 같은 시드 구역 동일, 6~15일 위장 봇 적발·칼퇴 변화(유리한 쪽 예상)"
+  },
+  "targets": {
+    "_note": "REQ-041 지표. 비교 기준 = 같은 시드·4종 끔. 요소 하나씩 켜서 측정, 마지막에 4종 모두 켬",
+    "band": [
+      6,
+      15
+    ],
+    "disguiseBotLeaveDropMaxPp": 5,
+    "disguiseBotCaughtMaxPct": 8,
+    "sloppyBotCaughtMinPct": 12,
+    "maxRunSec": 95,
+    "band16to30": {
+      "band": [
+        16,
+        30
+      ],
+      "disguiseBotCaughtMaxIncreasePp": 1,
+      "disguiseBotLeaveDropMaxPp": 5,
+      "_why": "D-212: 이 구간은 끔 기준선 적발이 7.7~9.3%라 절대 기준 대신 증분 기준"
+    },
+    "_note2": "REQ-042 2차 4종도 같은 기준. 16~30일은 D-212(끔 대비 위장 적발 +1%p 이하·칼퇴 하락 ≤ 5%p). REQ-041 4종과 함께 켠 '8종 켬'에서도 같은 기준"
+  },
+  "_launchNote": "T-305(D-215): 출시 설정 = 이 파일의 플래그. 켬: REQ-041 ①②③ + REQ-042 ⑤ noiseGauge·⑥ elevatorBoss(T-303 8종 통합 QA 통과). 끔: ④ hide(BUG-060 부탁 선물 기한 정지 후), ⑦ coWalk(BUG-065 재측정 후), ⑧ powerSave(BUG-066 콘 그림 불일치 수정 후). 이전: T-299(D-214) ①②③ 켬"
+}

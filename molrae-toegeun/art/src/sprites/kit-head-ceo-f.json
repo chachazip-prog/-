@@ -1,0 +1,125 @@
+{
+ "name": "kit-head-ceo-f",
+ "kit": true,
+ "note": "T-154 머리 키트(바디 B, 머리 길이 L): 대표님 여: 원본 퐁파두르 + 롱코트 어깨에 닿는 긴 머리(금 넥타이·롱코트는 역할 표지). D-101: 남녀가 머리 모양으로 한눈에 갈리게. D-093: 체형·피부·옷·소품·줄 색은 역할 원본과 같음 | T-375: 20x26 이전(행 0·5·6·12·13·17, 열 2·5·10·13 복제) 후 손보정",
+ "stamps": [
+  {
+   "dir": "down",
+   "clear": true,
+   "x": 0,
+   "y": 0,
+   "rows": [
+    ".....OOOOOOOOO......",
+    ".....OOOOOOOOO......",
+    "..OOOHHHHHHHHHOO....",
+    "..OOHHHHLLHHHHHHOO..",
+    ".OHHHHLLHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHSSSSSSSSSSHHHO.",
+    ".OHHHSSSSSSSSSSHHHO.",
+    ".OHHSSSSSSSSSSSSHHO.",
+    ".OHHSSSSSSSSSSSSHHO.",
+    ".OHHSSOOSSSSOOSSHHO.",
+    ".OHHSSOOSSSSOOSSHHO.",
+    ".OHHSSSSSssSSSSSHHO.",
+    ".OHHHOOOssssOOOHHHO."
+   ]
+  },
+  {
+   "frames": [
+    "idle_down",
+    "walk_down_0",
+    "walk_down_1",
+    "walk_down_2",
+    "walk_down_3",
+    "found_down"
+   ],
+   "x": 0,
+   "y": 14,
+   "_note": "머리 아래(11행~) 옆머리·묶음 끝. '.'은 몸·소품 그대로",
+   "rows": [
+    ".OHHH..........HHHO.",
+    "..OOO..........OOO..",
+    "..OOO..........OOO.."
+   ]
+  },
+  {
+   "dir": "up",
+   "clear": true,
+   "x": 0,
+   "y": 0,
+   "rows": [
+    "......OOOOOOOOO.....",
+    "......OOOOOOOOO.....",
+    "....OOHHHHHHHHHOOO..",
+    "..OOHHHHHHLLHHHHOO..",
+    ".OHHHHHHHHHHLLHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO."
+   ]
+  },
+  {
+   "frames": [
+    "idle_up",
+    "walk_up_0",
+    "walk_up_1",
+    "walk_up_2",
+    "walk_up_3"
+   ],
+   "x": 0,
+   "y": 14,
+   "_note": "머리 아래(11행~) 옆머리·묶음 끝. '.'은 몸·소품 그대로",
+   "rows": [
+    ".OHHHH........HHHHO.",
+    "..OOOO........OOOO..",
+    "..OOOO........OOOO.."
+   ]
+  },
+  {
+   "dir": "right",
+   "clear": true,
+   "x": 0,
+   "y": 0,
+   "rows": [
+    "......OOOOOOOO......",
+    "......OOOOOOOO......",
+    "....OOHHHHHHHHOO....",
+    "..OOHHHHHHHLLLHHOO..",
+    ".OHHHHHHHHHHHHLHHHO.",
+    ".OHHHHHHHHHHHHHHOO..",
+    ".OHHHHHHHHHHHHHHOO..",
+    ".OHHHHHHHHHHHHHHOO..",
+    ".OHHHHHHHHHSSSSSOO..",
+    ".OHHHHHHHHHSSSSSOO..",
+    ".OHHHHHHHSSSSSOSOO..",
+    ".OHHHHHHHsSSSSOSOO..",
+    ".OHHHHHHHSSSSSOSOO..",
+    ".OHHHHHHOsssOOOO...."
+   ]
+  },
+  {
+   "frames": [
+    "idle_right",
+    "walk_right_0",
+    "walk_right_1",
+    "walk_right_2",
+    "walk_right_3"
+   ],
+   "x": 0,
+   "y": 14,
+   "_note": "머리 아래(11행~) 옆머리·묶음 끝. '.'은 몸·소품 그대로",
+   "rows": [
+    "OHHH................",
+    "OO..................",
+    "OO.................."
+   ]
+  }
+ ]
+}

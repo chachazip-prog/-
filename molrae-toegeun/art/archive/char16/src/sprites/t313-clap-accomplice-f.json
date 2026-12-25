@@ -1,0 +1,86 @@
+{
+ "name": "t313-clap-accomplice_f",
+ "prefix": "accomplice_f",
+ "group": "npc",
+ "lean": true,
+ "size": [
+  16,
+  24
+ ],
+ "origin": [
+  0.5,
+  1
+ ],
+ "note": "T-313(REQ-043·044, D-219). 원본 생성: art/tools/t313_src.py. 빨강·글자·로고·반투명 없음. 박수(정면, 16x24). clap_0 = 손 벌림, clap_1 = 짝(노랑 박수 표시). 공범·배경 공용(배경 동료 장면에도 이 몸통을 씀). accomplice_f/idle_down 에서 생성",
+ "anims": [
+  {
+   "key": "clap",
+   "frames": [
+    "clap_0",
+    "clap_1"
+   ],
+   "frameRate": 6,
+   "repeat": -1
+  }
+ ],
+ "frames": [
+  {
+   "name": "clap_0",
+   "rows": [
+    "................",
+    "................",
+    "................",
+    "................",
+    "..............O.",
+    ".....OOOOOO..OHO",
+    "...OOGGGGGGOOHHO",
+    "..OGHHHDDHHHGOHO",
+    ".OGHHHHHHHHHHGOO",
+    "OGGOHHHHHHHHOGGO",
+    "OGgOSSSSSSSSOgGO",
+    "OGgSSOSSSSSSSgGO",
+    ".OOSSOSSSOOSSOO.",
+    "..OSSSSssSSSSO..",
+    "..OOOOssssOOOO..",
+    ".OSSOYGYYGYOSSO.",
+    ".OSSOOYGGYOOSSO.",
+    "..OYYOYWWYOYYO..",
+    "...OOTYWWYTOO...",
+    "....OTTTTTTO....",
+    "....ODDDDDDO....",
+    "....ODDOODDO....",
+    "....ODDOODDO....",
+    "....OOOOOOOO...."
+   ]
+  },
+  {
+   "name": "clap_1",
+   "rows": [
+    "................",
+    "................",
+    "................",
+    "................",
+    "..............O.",
+    ".....OOOOOO..OHO",
+    "...OOGGGGGGOOHHO",
+    "..OGHHHDDHHHGOHO",
+    ".OGHHHHHHHHHHGOO",
+    "OGGOHHHHHHHHOGGO",
+    "OGgOSSSSSSSSOgGO",
+    "OGgSSOSSSSSSSgGO",
+    ".OOYSOSSSOOSYOO.",
+    "..YSSSOOOOSSSY..",
+    "...OOOSSSSOOO...",
+    "....OYOSSOYO....",
+    "...OYYOOOOYYO...",
+    "...OOYYWWYYOO...",
+    "....OTYWWYTO....",
+    "....OTTTTTTO....",
+    "....ODDDDDDO....",
+    "....ODDOODDO....",
+    "....ODDOODDO....",
+    "....OOOOOOOO...."
+   ]
+  }
+ ]
+}

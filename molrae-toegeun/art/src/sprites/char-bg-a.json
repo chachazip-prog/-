@@ -1,0 +1,202 @@
+{
+ "name": "bg_a",
+ "group": "background",
+ "base": "body-a",
+ "note": "배경 동료(D-049, 메카닉 없음·상호작용 없음). 사원증 줄 = 회색(mid, 배경 동료 전용 중립색). 걷기 4방향 + 앉아서 타이핑 sit_type_0/1(뒷모습, 의자 등받이 쪽에서 본 모습, 2px 낮춤). 옷은 채도가 낮은 색으로 골라 역할 캐릭터보다 덜 튀게 함. bg_a: 바디 A + 베이지 니트. 기본 머리(옆 가르마) T-135: 앉아서 기지개 sit_stretch_0/1(anim sit_stretch, 1회 재생 후 sit_type_0 에서 멈춤). 서기 정지 = idle_<dir> | T-375: 20x26 이전(행 0·5·6·12·13·17, 열 2·5·10·13 복제) 후 손보정",
+ "swap": {
+  "shirt": "floor",
+  "shirt_sh": "floor_sh",
+  "$lanyard": "mid"
+ },
+ "frames": [
+  {
+   "name": "sit_type_0",
+   "from": "idle_up",
+   "bob": [
+    2,
+    21
+   ]
+  },
+  {
+   "name": "sit_type_1",
+   "from": "idle_up",
+   "bob": [
+    2,
+    21
+   ]
+  },
+  {
+   "name": "sit_stretch_0",
+   "from": "idle_up",
+   "bob": [
+    2,
+    21
+   ]
+  },
+  {
+   "name": "sit_stretch_1",
+   "from": "idle_up",
+   "bob": [
+    1,
+    21
+   ]
+  }
+ ],
+ "stamps": [
+  {
+   "frames": [
+    "sit_type_0"
+   ],
+   "x": 2,
+   "y": 17,
+   "rows": [
+    "OOp",
+    "OOp"
+   ]
+  },
+  {
+   "frames": [
+    "sit_type_1"
+   ],
+   "x": 15,
+   "y": 17,
+   "rows": [
+    "pOO",
+    "pOO"
+   ]
+  },
+  {
+   "frames": [
+    "sit_type_0",
+    "sit_type_1"
+   ],
+   "x": 5,
+   "y": 19,
+   "rows": [
+    "p........p"
+   ]
+  },
+  {
+   "frames": [
+    "sit_stretch_0"
+   ],
+   "x": 0,
+   "y": 5,
+   "rows": [
+    ".OOO............OOO.",
+    "OSSSO..........OSSSO",
+    "OSSSO..........OSSSO",
+    "OPOO............OOPO",
+    "OPOO............OOPO",
+    "OPOO............OOPO",
+    "OpOO............OOpO",
+    ".OppO..........OppO.",
+    "..OOpO........OpOO..",
+    "....OP........PO...."
+   ]
+  },
+  {
+   "frames": [
+    "sit_stretch_1"
+   ],
+   "x": 0,
+   "y": 0,
+   "rows": [
+    ".OOO............OOO.",
+    ".OOO............OOO.",
+    "OSSSO..........OSSSO",
+    "OPOO............OOPO",
+    "OPOO............OOPO",
+    "OPOO............OOPO",
+    "OPOO............OOPO",
+    "OPOO............OOPO",
+    "OPOO............OOPO",
+    "OPOO............OOPO",
+    "OPOO............OOPO",
+    "OpOO............OOpO",
+    ".OppO..........OppO.",
+    "..OOpO........OpOO..",
+    "....OP........PO...."
+   ]
+  },
+  {
+   "frames": [
+    "sit_stretch_0",
+    "sit_stretch_1"
+   ],
+   "x": 5,
+   "y": 19,
+   "rows": [
+    "p........p"
+   ]
+  },
+  {
+   "dir": "right",
+   "x": 0,
+   "y": 5,
+   "over": [
+    "H"
+   ],
+   "slot": "hair_detail",
+   "rows": [
+    "......D.............",
+    ".....D..............",
+    ".....D..D...........",
+    "....D..D............",
+    "....D..D............",
+    "......D............."
+   ]
+  },
+  {
+   "dir": "up",
+   "x": 0,
+   "y": 5,
+   "over": [
+    "H"
+   ],
+   "slot": "hair_detail",
+   "rows": [
+    "..........D.........",
+    ".........D..........",
+    "......D...DD..D.....",
+    ".....D.........D....",
+    ".....D.........D...."
+   ]
+  }
+ ],
+ "anims": [
+  {
+   "key": "sit_type",
+   "frames": [
+    "sit_type_0",
+    "sit_type_1"
+   ],
+   "frameRate": 4,
+   "repeat": -1
+  },
+  {
+   "key": "sit_idle",
+   "frames": [
+    "sit_type_0"
+   ],
+   "frameRate": 1,
+   "repeat": -1
+  },
+  {
+   "key": "sit_stretch",
+   "frames": [
+    "sit_stretch_0",
+    "sit_stretch_1",
+    "sit_stretch_1",
+    "sit_stretch_1",
+    "sit_stretch_0",
+    "sit_type_0"
+   ],
+   "frameRate": 4,
+   "repeat": 0
+  }
+ ],
+ "post": [
+  "thin"
+ ]
+}

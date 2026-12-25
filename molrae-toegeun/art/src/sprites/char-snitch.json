@@ -1,0 +1,183 @@
+{
+ "name": "snitch",
+ "group": "npc",
+ "base": "body-b",
+ "note": "고자질 동료(NPC, 화면 표시명 '정의로운 동료'). 바디 B + 초록 셔츠 + 파랑 사원증 줄(D-037) + 반짝이는 사각 안경(하늘색 렌즈 + 흰 반사 1px) + 일자 앞머리(바가지) + 메모장. 악당이 아니라 눈치 없는 정의파 | T-375: 20x26 이전(행 0·5·6·12·13·17, 열 2·5·10·13 복제) 후 손보정",
+ "swap": {
+  "shirt": "green",
+  "shirt_sh": "green_sh",
+  "$lanyard": "shirt"
+ },
+ "stamps": [
+  {
+   "dir": "down",
+   "clear": true,
+   "x": 0,
+   "y": 0,
+   "slot": "head",
+   "rows": [
+    "....................",
+    "....................",
+    "..OOOOOOOOOOOOOOOO..",
+    "..OOHHHHHHHHHHHHOO..",
+    ".OHHHHHHDDHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHSSSSSSSSSSSSHHO.",
+    ".OHHSSSSSSSSSSSSHHO.",
+    ".OSSOCCCOOOOCCCOSSO.",
+    ".OSSOWCCOSSOWWCOSSO.",
+    ".OSSSSSSSssSSSSSSSO.",
+    "..OOOOOOssssOOOOOO.."
+   ]
+  },
+  {
+   "dir": "right",
+   "clear": true,
+   "x": 0,
+   "y": 0,
+   "slot": "head",
+   "rows": [
+    "....................",
+    "....................",
+    "..OOOOOOOOOOOOO.....",
+    "..OOHHHHHHHHHHO.....",
+    ".OHHHHHHHHDDHHHO....",
+    ".OHHHHHHHHHHHHHHOO..",
+    ".OHHHHHHHHHHHHHHOO..",
+    ".OHHHHHHHHHHHHHHOO..",
+    ".OHHHHHHHHHSSSSSOO..",
+    ".OHHHHHHHHHSSSSSOO..",
+    ".OHHHHHHHOOOCCCOOO..",
+    ".OHHHHHHHsSOWWCOOO..",
+    ".OHHHHHHHSSSSSSSOO..",
+    "..OOOOOOOsssOOOO...."
+   ]
+  },
+  {
+   "dir": "down",
+   "x": 0,
+   "y": 15,
+   "rows": [
+    "OOOOO",
+    "OOOOO",
+    "OWWWO",
+    "OWWWO",
+    "OMWWS",
+    "OOOOO"
+   ]
+  },
+  {
+   "dir": "up",
+   "x": 15,
+   "y": 15,
+   "rows": [
+    "OOOOO",
+    "OOOOO",
+    "OWWWO",
+    "OWWWO",
+    "SWWMO",
+    "OOOOO"
+   ]
+  },
+  {
+   "dir": "right",
+   "x": 9,
+   "y": 17,
+   "rows": [
+    "OOOOO",
+    "OOOOO",
+    "OWMOO",
+    "SWWOO",
+    "OOOOO"
+   ]
+  },
+  {
+   "dir": "right",
+   "x": 0,
+   "y": 5,
+   "over": [
+    "H"
+   ],
+   "slot": "hair_detail",
+   "rows": [
+    "......D.............",
+    ".....D..............",
+    ".....D..D...........",
+    "....D..D............",
+    "....D..D............",
+    "......D............."
+   ]
+  },
+  {
+   "dir": "up",
+   "x": 0,
+   "y": 5,
+   "over": [
+    "H"
+   ],
+   "slot": "hair_detail",
+   "rows": [
+    "..........D.........",
+    ".........D..........",
+    "......D...DD..D.....",
+    ".....D.........D....",
+    ".....D.........D...."
+   ]
+  },
+  {
+   "frames": [
+    "found_down"
+   ],
+   "x": 0,
+   "y": 14,
+   "slot": "found_arm",
+   "rows": [
+    "...............OOOO.",
+    "..............PPPSSO",
+    "..............pOOSO.",
+    "...............O____",
+    "...............O____",
+    "...............O____",
+    "...............O____"
+   ]
+  },
+  {
+   "frames": [
+    "found_down"
+   ],
+   "x": 2,
+   "y": 7,
+   "slot": "found_face",
+   "rows": [
+    "................",
+    "................",
+    "...SSSSSSSSSS...",
+    "...CCCOOOOCCC...",
+    "...WOWOSSOWOW...",
+    "...SSSSOOSSSS...",
+    "...OOOsOOsOOO..."
+   ]
+  }
+ ],
+ "post": [
+  "thin"
+ ],
+ "frames": [
+  {
+   "name": "found_down",
+   "from": "idle_down"
+  }
+ ],
+ "anims": [
+  {
+   "key": "found",
+   "frames": [
+    "found_down"
+   ],
+   "frameRate": 1,
+   "repeat": -1
+  }
+ ]
+}

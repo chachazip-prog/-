@@ -1,0 +1,705 @@
+{
+  "schemaVersion": 2,
+  "_comment": "T-311(REQ-044, D-218·D-219·D-220) 직책자 시나리오. 사양 design/manager-scenario-spec.md(§7 초안 필드 그대로, D-220 바뀐 필드는 사양 §7-1 목록). 🔧 개발 구현 중. D-219: 마감 챙기는 날 긴장 요소·방해 이벤트 끔, 대표님 정기 순시·데뷔 날 몰래 퇴근 고정(넘기지 않음), 화면 점수 이름 '마감 점수'. D-220: 화면 모드 이름 '마감 챙기는 날'(데이터 id crackdown 유지), 무대는 정시(18:00) 전 '근무 중 자리 비움'만, 별·점수는 팀 마감 달성 중심(붙잡은·막은 건수 점수 없음)",
+  "enabled": true,
+  "schedule": {
+    "fromDay": 28,
+    "crackdownIf": "(day-28)%2==1",
+    "forceSneakOn": [
+      "ceo_scheduled",
+      "debut"
+    ],
+    "_rule": "28일 이상에서 (day−28) % 2 == 1이면 단속, 아니면 몰래 퇴근. 대표님 정기 순시 날(28일~ 수요일)·상사 데뷔 날(41일)은 몰래 퇴근으로 고정하고 넘기지 않음. 28~64일 단속 13일(검사기 표)"
+  },
+  "crackdown": {
+    "seed": "day-{day}-crackdown",
+    "startRule": "teamExit",
+    "exitGapTiles": 3,
+    "_startRuleNote": "T-321(D-224) 🔧 개발 신규: 'teamExit' = 팀장 시작 칸을 '팀원 첫 자리 → 로비' 최단 경로 위에서 모든 팀원 자리와 체비셰프 거리 exitGapTiles(3) 이상인 첫 칸으로, 시선은 팀원 자리 평균 쪽(큰 축). 없으면 기존 tl_seat. 'tl_seat' = 기존. 📐 원인: 층마다 팀장 자리가 팀과 로비 사이(35·45·49·57·59일, ★3 60~85%)거나 팀 뒤(나머지, ★3 0~10%)라 날마다 운이 갈림. 모든 날 '팀 출입구 쪽에 서서 시작'으로 맞춤. 거리 2면 너무 쉬움(★3 52%), 4면 ★3 5%",
+    "window": {
+      "startClock": "09:00",
+      "endClock": "17:48",
+      "mustEndBefore": "18:00",
+      "_rule": "D-220: 판은 17:48 '팀 마감'에서 끝나고 퇴근 구간 없음. 정시(18:00) 이후 팀원을 붙잡는 장면·대사 금지(검사기: endClock < mustEndBefore)"
+    },
+    "teamSizeByRank": {
+      "manager": 3,
+      "deputy_general_manager": 4,
+      "general_manager": 4,
+      "executive": 4
+    },
+    "actsPerMemberRange": [
+      2,
+      3
+    ],
+    "assignIgnore": [
+      "gender",
+      "generation",
+      "rank"
+    ],
+    "windowFrac": [
+      0.15,
+      0.9
+    ],
+    "minGapSec": 2,
+    "maxConcurrent": 2,
+    "acts": [
+      {
+        "id": "away",
+        "tellSec": 0.6,
+        "tellVisual": "phone_pocket",
+        "speedTilesPerSec": 2.2,
+        "tellKey": "crack.tell.away",
+        "staySec": 5,
+        "returnToSeat": true
+      },
+      {
+        "id": "coffee",
+        "tellSec": 0.5,
+        "tellVisual": "stretch",
+        "speedTilesPerSec": 2.2,
+        "staySec": 4,
+        "tellKey": "crack.tell.coffee"
+      },
+      {
+        "id": "phone",
+        "tellSec": 0.4,
+        "tellVisual": "look_around",
+        "staySec": 3,
+        "tellKey": "crack.tell.phone"
+      }
+    ],
+    "fake": {
+      "chance": 0.2,
+      "capChance": 0.3,
+      "noConsecutiveSameMember": true
+    },
+    "reactSecRange": [
+      0.25,
+      0.55
+    ],
+    "catch": {
+      "gainPerSecInCone": 2.75,
+      "offscreenNoGain": true,
+      "stoppedIsDisguised": true,
+      "cooldownAfterCatchSec": 6,
+      "lineKeys": [
+        "crack.caught_1",
+        "crack.caught_2"
+      ],
+      "_t317Note": "T-317: 0.9 → 2.75. 0.9면 반응 0.25~0.55초 안에 게이지 최대 0.5라 한 번 봐서는 못 잡고, 오래 볼수록 위장만 이어져 업무가 줄었음. 2.75면 콘에 0.36초 = 들킴 → 반응이 느린 팀원(0.36초 이상)은 한 번에, 빠른 팀원은 두 번 보면 잡힘. 전조 ≥ 0.4초·화면 밖 무판정·멈춤 = 위장 불변"
+    },
+    "playerCone": {
+      "copyFrom": "npcs.walkerV5.cone",
+      "_t317Note": "T-317: 'bosses.team_lead.sim.cone'(5칸·30°) → 걷는 동료 콘(2칸·25°). 팀장 자리 콘이 팀 전체를 덮어 행동이 시작되지 않았음(자리 고정 봇 ★2+ 83%). 2칸이면 자리에서는 바로 옆 팀원만 보이고, 걸어가서 챙겨야 보임 = '가만히 있으면 손해'. 그리기 = 판정 그대로"
+    },
+    "cough": {
+      "radiusTiles": 4,
+      "tellSec": 0.4,
+      "freezeSec": 1.5,
+      "cooldownSec": 6,
+      "sfx": "sfx_cough",
+      "buttonKey": "crack.cough_btn",
+      "lineKey": "crack.cough_line"
+    },
+    "block": {
+      "waitSec": 2,
+      "thenReturnToSeat": true,
+      "lineKey": "crack.blocked"
+    },
+    "work": {
+      "sitShareForFull": 0.75,
+      "labelKey": "crack.work_gauge"
+    },
+    "stars": {
+      "s1NeedWork": 0.6,
+      "s2NeedWork": 1.0,
+      "s3NeedWork": 1.15,
+      "s3AllTogether": true,
+      "s3MaxCoughs": 3,
+      "_why": "D-220 팀 마감 중심. ★0 업무 < 0.6 / ★1 ≥ 0.6 / ★2 ≥ 1.0 / ★3 ≥ 1.0 + 17:48에 모두 자리(함께 마감) + 헛기침 3회 이하. 자리 비움 팀원은 업무 게이지를 0으로 만들 뿐 직접 감점 없음. 📐 3명 중 1명이 처음 1/3 지점에서 자리를 비우면 게이지 최대 ≈ (1+1+0.33)/3 ÷ 0.75 ≈ 1.04라 ★2는 가능·★3만 막힘. 🧪 QA 재측정 대상",
+      "_t317Note": "T-317: s3NeedWork 1.0 → 1.15(★3 38% → 26%). 헛기침 3회 상한은 봇 기준 거의 걸리지 않아 그대로"
+    },
+    "points": {
+      "workPerTenth": 40,
+      "workDone": 200,
+      "togetherAll": 150,
+      "ignoredFake": 20,
+      "_why": "D-220: 붙잡은·막은 건수 자체 점수 없음. 업무 게이지 0.1당 40(1.0에서 멈춤, 최대 400) + 1.0 달성 200 + 함께 마감 150 + 페이크에 헛기침 안 씀 1건 20. 🧪 T-317 후 마감 봇 평균 565점, 자리 고정 354점"
+    },
+    "disabled": [
+      "items",
+      "helper",
+      "continueAd",
+      "localTension",
+      "interrupts"
+    ],
+    "ui": {
+      "modeKey": "crack.mode.crackdown",
+      "modeSubKey": "crack.mode.sub",
+      "scoreLabelKey": "crack.score_label",
+      "escapedKey": "crack.escaped",
+      "lockedKey": "crack.locked",
+      "shareKey": "crack.share",
+      "shareKeys": [
+        "crack.share.s0",
+        "crack.share.s1",
+        "crack.share.s2"
+      ],
+      "_shareKeysRule": "T-321(BUG-070): 공유 문구 = shareKeys[별 개수], 별이 배열보다 많으면 마지막 키(★2·★3 같은 문구). shareKey는 예전 코드 대비 대체 문구",
+      "resultKeys": [
+        "crack.result.s0",
+        "crack.result.s1",
+        "crack.result.s2",
+        "crack.result.s3"
+      ]
+    },
+    "_why": "📐 사양 §2. 들킴 게이지 0.9/초 = 기존 이동 0.45 × 2(1.1초 노출이면 들킴), 반응 0.25~0.55초 = 사람 반응 범위라 빠르게 돌아보면 잡힘. 팀원 전조 ≥ 0.4초·화면 밖 무판정·멈춤 = 위장·페이크 ≤ 0.3을 플레이어가 받던 규칙 그대로 팀원에게 적용. 들킴은 점수가 아니라 팀원이 자리로 돌아가 업무 게이지가 다시 오르는 효과뿐(D-220). 🧪 마감 봇 ★2+ 55~75%·★3 15~30%, 자리 고정 봇 ★2+ ≤ 15%",
+    "_actsRule": "D-220·D-221: 'away' = 근무 중 로비 쪽으로 자리 비움(가방 없음, 퇴근 아님). 로비에 닿으면 staySec 5초 머문 뒤 같은 속도로 자기 자리로 돌아옴(고정값, 결정론). 비운 동안 업무 기여 0, 직접 감점 없음. 📐 과장 지도 로비까지 약 6칸 = 편도 2.7초 → 한 번 비우면 약 10.5초(31초 근무의 1/3), 3명 팀 게이지 약 −0.15. 늦게(근무 약 0.66 이후) 나간 팀원은 17:48 전에 못 돌아와 ★3 '함께 마감'만 놓침(붙잡으면 막을 수 있음). 행동·대사 배정은 시드로만, 성별·세대·직급과 연결하지 않음(assignIgnore)",
+    "titles": {
+      "quiet_leader": {
+        "needStars": 3,
+        "count": 3
+      },
+      "team_first": {
+        "rule": "allTogether",
+        "count": 5,
+        "_rule": "D-220: '함께 마감'(17:48 모두 자리 + 업무 ≥ 1.0) 5회. 게임 안 표시만, 아이템·재화 지급 없음"
+      }
+    },
+    "_t317Measure": "🧪 T-317 scratchpad 측정(28~64일 마감 챙기는 날 13일 + 65·67일, 시드 12개, game/src/dev/crackdownRun.ts): 전 마감 봇 ★2+ 38.3%·★3 16.7% / 자리 고정 ★2+ 83.3% → 후 마감 봇 ★2+ 62.8%·★3 25.6%·평균 565점·업무 1.04 / 자리 고정 ★2+ 7.8%·★3 0%·업무 0.85(★1). 직급별 마감 봇 ★2+: 과장 53%·차장 81%·부장 69%·임원 38%(4명). 공정성 불변식 smoke 전부 PASS",
+    "byRank": {
+      "_rule": "T-321(D-224) 🔧 개발 신규: 직급별 덮어쓰기. 키 = rankId, 값 = crackdown의 같은 이름 블록(객체면 얕은 병합, 아니면 교체). 없는 직급은 기본값 그대로. 현재 코드는 이 블록을 읽지 않으므로 기본값(s2NeedWork 1.0)으로 동작",
+      "manager": {
+        "stars": {
+          "s2NeedWork": 1.06
+        }
+      },
+      "deputy_general_manager": {
+        "stars": {
+          "s2NeedWork": 1.04
+        }
+      },
+      "general_manager": {
+        "stars": {
+          "s2NeedWork": 1.04
+        }
+      },
+      "executive": {
+        "stars": {
+          "s2NeedWork": 1.01
+        }
+      },
+      "_why": "📐 teamExit 뒤 s2NeedWork 1.0이면 과장 84%·차장 72%·부장 79%·임원 61%(★2+) → 직급별로 1.01~1.06. 임원은 4명·짧은 판(23초) 날이 있어 낮게"
+    },
+    "byDay": {
+      "_rule": "T-326(D-224) 🔧 개발 신규: 일차별 덮어쓰기. 키 = 일차 문자열, byRank 다음에 같은 규칙(객체 블록 얕은 병합, BYRANK_GUARDED 값 무시)으로 적용. 쓸 수 있는 키 = stars·exitGapTiles 등 crackdown 키. 없는 날은 그대로. 현재 코드는 읽지 않음",
+      "45": {
+        "stars": {
+          "s2NeedWork": 1.1
+        }
+      },
+      "55": {
+        "stars": {
+          "s2NeedWork": 1.08
+        }
+      },
+      "59": {
+        "stars": {
+          "s2NeedWork": 1.08
+        }
+      },
+      "51": {
+        "stars": {
+          "s2NeedWork": 0.98,
+          "s3NeedWork": 1.1
+        }
+      },
+      "61": {
+        "stars": {
+          "s2NeedWork": 1.0
+        }
+      },
+      "_why": "📐 같은 일차 = 같은 층이라 층 모양에 따라 쉬운 날(45·55·59, 마감 봇 ★2+ 87~92%)·어려운 날(51·61, 42~45%)이 고정됨. exitGapTiles 일차 덮어쓰기(4·5 / 2)는 ★3이 2~10% / 55~60%로 튀어서 버리고, ★2 기준만 조정(★3 기준 1.15 그대로). 🧪 scratchpad 프로토타입 40시드: 45일 90→65%, 55일 87.5→70%, 59일 92.5→72.5%, 51일 45→60%, 61일 42.5→57.5%. 15일 모두 52.5~72.5%, 차장 61.9%·부장 63.1%(직급 목표 안)",
+      "47": {
+        "stars": {
+          "s2NeedWork": 1.0,
+          "s3NeedWork": 1.1
+        }
+      },
+      "57": {
+        "stars": {
+          "s2NeedWork": 1.0,
+          "s3NeedWork": 1.1
+        }
+      },
+      "_t362": "T-362(BUG-074) 100시드 마감 봇 재측정 후 미달 날만 보정: 47일 53→63%(1.04→1.0), 51일 ★2+ 53→62%·★3 12→22%(1.0→0.98, ★3 기준 1.15→1.1, 가만히 봇 ★2 12%), 55일 55→66%(1.1→1.08, 하한 여유), 57일 47→63%(1.04→1.0), 59일 52→68%(1.1→1.08). 45·49일(63·62%)·37·39일 ★3(19·18%)은 범위 안이라 그대로. 공정성 위반 0"
+    },
+    "_t321Measure": "🧪 T-321 scratchpad 프로토타입(startRule·byRank를 src 사본에 구현, QA 하니스 t319cd.ts 사본, 13일 + 65·67일 × 40시드, 마감 봇/자리 고정 봇): 직급별 ★2+/★3/자리 고정 ★2+ = 과장 69/19/0·차장 64/22/1·부장 69/19/2·임원 60/21/9(전 56/18/2.5·75/40/7.5·74/36/11.9·41/5/7.5). 일차별 마감 봇 ★3 10~35%(전 0~85%), ★2+ 42~92%(전 25~100%), 자리 고정 최대 12%(59일 25% → 12%). 공정성 불변식 위반 0/1200",
+    "funStars": {
+      "_rule": "T-410(REQ-050) 🔧 개발 미구현: finale·inspection·mood 중 하나라도 enabled일 때만 byRank → byDay 다음에 같은 규칙(stars 얕은 병합)으로 덮어씀. 셋 다 끄면 읽지 않음 = 지금 판 그대로(끔 불변). 개발 반영 전에 A·B·C를 켜면 이 값이 빠진 채라 직급 ★2+ 약 47~61%로 떨어짐",
+      "byRank": {
+        "executive": {
+          "stars": {
+            "s3NeedWork": 1.12
+          }
+        }
+      },
+      "byDay": {
+        "31": {
+          "stars": {
+            "s2NeedWork": 1.1
+          }
+        },
+        "35": {
+          "stars": {
+            "s2NeedWork": 1.01,
+            "s3NeedWork": 1.09
+          }
+        },
+        "45": {
+          "stars": {
+            "s2NeedWork": 1.01,
+            "s3NeedWork": 1.08
+          }
+        },
+        "47": {
+          "stars": {
+            "s2NeedWork": 1.04,
+            "s3NeedWork": 1.1
+          }
+        },
+        "49": {
+          "stars": {
+            "s3NeedWork": 1.12
+          }
+        },
+        "51": {
+          "stars": {
+            "s2NeedWork": 1.02,
+            "s3NeedWork": 1.05
+          }
+        },
+        "55": {
+          "stars": {
+            "s2NeedWork": 1.03,
+            "s3NeedWork": 1.11
+          }
+        },
+        "57": {
+          "stars": {
+            "s2NeedWork": 1.02
+          }
+        },
+        "59": {
+          "stars": {
+            "s2NeedWork": 1.07,
+            "s3NeedWork": 1.1
+          }
+        },
+        "61": {
+          "stars": {
+            "s3NeedWork": 1.02,
+            "s2NeedWork": 1.0
+          }
+        },
+        "29": {
+          "stars": {
+            "s2NeedWork": 1.08,
+            "s3NeedWork": 1.15
+          }
+        },
+        "39": {
+          "stars": {
+            "s2NeedWork": 1.07,
+            "s3NeedWork": 1.13
+          }
+        },
+        "65": {
+          "stars": {
+            "s2NeedWork": 1.05,
+            "s3NeedWork": 1.1
+          }
+        },
+        "67": {
+          "stars": {
+            "s2NeedWork": 1.03,
+            "s3NeedWork": 1.1
+          }
+        }
+      },
+      "_why": "📐 A·B·C를 켜면 막판(마지막 행동이 17:46 근처)·분위기 사건 때문에 일차별 업무 분포가 바뀜. ★2 기준은 모두 1.0 이상 유지(인트로 '팀 업무 100%' 문구와 일치, 51일 0.98 → 1.0으로 오히려 올림). ★3은 '함께 마감'보다 업무 기준이 병목이라 s3만 0.03~0.1 내림. 🧪 ABC 40시드(멈춘 팀원 추격 봇): 직급 ★2+ 과장 68.0·차장 63.8·부장 61.9·임원 63.8, ★3 19.5·18.1·21.2·18.8, 일차 ★2+ 55~72%, 자리 고정 봇 ≤ 7.5%. 최종값(적용 후) = 31:1.1/1.15, 35:1.04/1.1, 45:1.02/1.1, 47:1.02/1.05, 49:1.04/1.12, 51:1.0/1.05, 55:1.06/1.12, 57:1.02/1.1, 59:1.1/1.1, 61:1.0/1.05, 임원 1.01/1.12, 나머지 그대로"
+    },
+    "finale": {
+      "enabled": true,
+      "_rule": "T-402(REQ-050·D-260) A안 '17:30 막판 스퍼트'. 사양 design/manager-fun-spec.md §2. 🔧 개발 미구현. enabled false = 지금 판과 완전히 같음(이 블록 전체 무시, 시드 소비 불변). 켜면 근무 마지막 durSec초가 17:30~17:48 막판(시계는 구간별 선형: 0~D−F초 = 09:00~17:30, D−F~D초 = 17:30~17:48)",
+      "startClock": "17:30",
+      "durSec": {
+        "fracOfDay": 0.2,
+        "min": 6,
+        "max": 8,
+        "roundTo": 0.5
+      },
+      "_durWhy": "📐 F = clamp(round(D×0.2 ÷ 0.5)×0.5, 6, 8). 마감 날 D 32.5~36초 → F 6.5~7초. 짧으면 절정이 체감 안 되고(5초 미만), 길면 본편이 줄어 13:00~16:00 사건(본부장·분위기)이 들어갈 자리가 없음",
+      "windowFrac": [
+        0.12,
+        0.97
+      ],
+      "_windowWhy": "기존 [0.15, 0.9] → 앞 빈 구간 4.9초 → 3.9~4.3초, 뒤 빈 3초 → 막판 행동으로 채움. 마지막 행동 시작은 기존 규칙(D − 전조 − 1초 뒤 시작 금지)이 그대로 막음",
+      "planShare": 0.3,
+      "_planShareWhy": "🧪 막판(F초, 근무의 약 20%)에 행동 시작의 25~35%. 계획 N건 중 round(N×0.3)건을 막판 구간 [D−F, D×0.97]에 균등 배치(주 시드 순서 그대로, 추가 난수 없음 — 사양 §2-3)",
+      "acts": [
+        "phone",
+        "coffee"
+      ],
+      "_actsWhy": "막판에는 'away'(로비) 금지: 정시 직전 로비로 나가는 그림이 '일찍 퇴근'으로 읽힘(D-220 톤). 막판 행동이 커피라면 17:48 전에 못 돌아올 수 있음 = ★3만 위험(기존 규칙)",
+      "maxConcurrent": 3,
+      "tellStartGapSec": 0.8,
+      "_concurrentWhy": "막판만 동시 2 → 3. 두 전조 시작 간격 ≥ 0.8초(동시 3건이 한꺼번에 시작하지 않게, 전조 0.4~0.6초 + 0.2초 여유). 3건 중 1건 포기는 의도한 선택",
+      "workMul": 1.5,
+      "workNormalize": true,
+      "_workWhy": "막판 자리 팀원 기여 ×1.5. workNormalize true = 게이지 분모를 D 대신 (D−F) + F×1.5로 바꿔 '모두 끝까지 자리'의 최종값은 지금과 같게(★ 기준 s2·s3 그대로 쓸 수 있게). 막판 자리 비움의 무게만 20% → 약 27%로 커짐",
+      "ui": {
+        "bannerKey": "crack.finale.banner",
+        "bannerSec": 1.5,
+        "bannerPlace": "underHud",
+        "clockColor": "point2",
+        "dots": {
+          "place": "hudUnderBar",
+          "sizePx": 3,
+          "gapPx": 2,
+          "on": "green",
+          "off": "light",
+          "sameAs": "stars.s3AllTogether"
+        },
+        "returning": {
+          "icon": "ui/icon_returning",
+          "iconFallback": "ui/edge_down",
+          "blinkHz": 2,
+          "edgeArrow": true,
+          "from": "always"
+        }
+      },
+      "bgm": {
+        "rate": 1.08,
+        "rampSec": 0.5
+      },
+      "endCut": {
+        "sec": 0.8,
+        "skippable": true,
+        "allKey": "crack.finale.end_all",
+        "partKey": "crack.finale.end_part",
+        "visual": "stretch",
+        "sfx": "sfx_pop"
+      },
+      "feedback": {
+        "_rule": "표시 전용(점수·별·판정 무관). finale.enabled와 같이 켜짐. 기존 이벤트(deterred·fakeEnd·disguise·caught)에 그림·소리만 붙임",
+        "deterred": {
+          "lineKey": "crack.fb.deterred",
+          "sec": 0.9,
+          "expr": "worried"
+        },
+        "fakeIgnored": {
+          "lineKey": "crack.fb.fake_ignored",
+          "sec": 0.8,
+          "who": "player"
+        },
+        "disguise": {
+          "lineKey": "crack.fb.disguise",
+          "sec": 0.6
+        },
+        "caughtFreezeSec": 0.1,
+        "brink": {
+          "memberGaugeAt": 0.6,
+          "visual": "moments.spotted",
+          "oncePerAct": true
+        }
+      }
+    },
+    "inspection": {
+      "enabled": true,
+      "_rule": "T-402(REQ-050·D-260) B안 '본부장 마감 점검'. 사양 design/manager-fun-spec.md §3. 🔧 개발 미구현. D-219 '마감 날 위협 끔'의 부분 변경(이 점검만 허용). 본부장은 팀원을 판정하지 않음(고자질·처벌 구도 없음). 플레이어 벌칙 = 말걸기로 묶인 시간뿐, 별·점수 직접 감점 없음",
+      "seed": "day-{day}-crackdown#insp",
+      "actor": {
+        "bossId": "director",
+        "sprite": "bosses.director.variants",
+        "casting": "bosses.director.casting",
+        "cone": "bosses.director.sim.cone",
+        "speedFrom": "bosses.director.rankScaling.{rank}.end"
+      },
+      "count": 1,
+      "_countWhy": "📐 제안서의 '4명 팀 2회'는 시간이 안 들어감: 시계가 압축돼 1시간 ≈ 3.1~3.4초, 점검 1회 = 전조 1.5 + 층 위 8~10초. 부장 날 2회면 17:20 마감·분위기 사건과 겹침. 대신 직급별 멈춰 둘러보기 횟수(looksByRank)로 강도를 올림",
+      "window": [
+        "11:00",
+        "13:00"
+      ],
+      "mustLeaveBy": "17:20",
+      "gapBeforeMoodSec": 1.0,
+      "_windowRule": "시작 시각 = 시드로 [lo, hi] 균등. lo = 11:00, hi = min(13:00, 17:20 − tell.sec − maxOnFloorSec, 분위기 사건 시작 − gapBeforeMoodSec − tell.sec − maxOnFloorSec). 검사기가 13일 + 65·67일 모두 hi − lo ≥ 1.0초 확인",
+      "route": {
+        "from": "lobby",
+        "to": "teamAisleAnchor",
+        "back": "lobby",
+        "anchorRule": "팀원 자리 중심에 가장 가까운 통로 칸(걷기 가능·자리 칸 아님, 동률이면 로비 쪽)",
+        "_why": "INT-10 순찰 경로(p_director_walkdown/up)는 일반 날 층 전체 경로라 마감 맵에서 팀 구역을 안 지나는 날이 있음. 'away' 행동 목표와 같은 로비 칸 → 팀 통로 기준 칸 → 로비. 그림·콘·속도·멈춰 둘러보기·말걸기는 기존 본부장 것 재사용"
+      },
+      "looksByRank": {
+        "manager": 1,
+        "deputy_general_manager": 1,
+        "general_manager": 2,
+        "executive": 2
+      },
+      "maxOnFloorSecByLooks": {
+        "1": 8.0,
+        "2": 10.0
+      },
+      "tell": {
+        "sec": 1.5,
+        "sfx": "sfx_elevator_ding",
+        "arrow": true,
+        "lineKey": "crack.insp.tell"
+      },
+      "_tellWhy": "INT-10 전조 1.5초 그대로(≥ 1.0초 가드). 띵 + 화면 끝 화살표 + 팀원 한 명 말풍선. 전조 동안 콘 없음",
+      "stopLook": {
+        "tellSec": 0.5,
+        "lookSec": 1.5,
+        "sfx": "sfx_look_swish",
+        "where": "teamAisleCenter"
+      },
+      "player": {
+        "gainPerSecMovingInCone": 1.0,
+        "stoppedGain": 0,
+        "offscreenNoGain": true,
+        "decayPerSec": 0.6,
+        "fullAt": 1.0,
+        "brinkAt": 0.6,
+        "talkSec": 2.0,
+        "nodShortenSec": 0.5,
+        "maxTalksPerInspection": 1,
+        "coneOffAfterTalk": true,
+        "talkLineKeys": [
+          "crack.insp.talk_1",
+          "crack.insp.talk_2"
+        ],
+        "afterLineKey": "crack.insp.after",
+        "nodBtnKey": "crack.insp.nod_btn",
+        "hintKey": "crack.insp.hint",
+        "hintFirstN": 2,
+        "_why": "📐 콘 안에서 움직인 시간 합 1.0초 = 말걸기(멈추면 0 = 위장, 몰래 퇴근하는 날 규칙과 같은 감각). 2.0초 묶임 = 근무의 약 6%, 그동안 팀원 일정은 계속 흐름(이게 진짜 비용). '네네'(행동 버튼) 1회 −0.5초. 말걸기 뒤 콘 꺼짐 = 한 점검에 최대 1회"
+      },
+      "team": {
+        "blockNewTells": true,
+        "tellInProgress": "sitBack",
+        "seatedWorkContinues": true,
+        "awayMembers": "unchanged",
+        "busyLineKey": "crack.insp.busy",
+        "_why": "점검 중 새 전조 없음, 전조 중이던 팀원은 앉음(그 행동은 대기열로 돌아감, 페이크·기세 꺾기로 세지 않음). 자리 팀원은 '급 집중' 연출이고 업무 기여는 정상(벌 아님). 이미 나간 팀원은 하던 대로"
+      },
+      "rush": {
+        "delaySec": 0.3,
+        "maxActs": 4,
+        "gapSec": 1.6,
+        "pullAheadSec": 6.0,
+        "reliefLineKey": "crack.insp.relief",
+        "sfx": "sfx_exhale",
+        "_why": "본부장이 층을 나간(출입 칸 도달) 0.3초 뒤 '휴~'와 함께 밀린 행동(없으면 6초 안의 다음 행동을 당겨) 최대 4건을 1.6초 간격으로(T-410) 시작. 새 행동 추가 없음 = 총 행동 수 불변",
+        "_t410": "T-410: maxActs 2 → 4, gapSec 0.8 → 1.6. 점검 동안 밀린 행동이 러시 2건 밖이면 태그 없이 퇴장 순간 한꺼번에 시작해 둘 이상 동시에 자리를 비웠음(마감 봇이 한 명씩만 잡음 = AB 하락의 직접 원인). 밀린 것 전부(최대 4건)를 러시로 묶어 1.6초 간격으로 풀어 줌 = '휴~' 뒤 차례로 일어나는 그림. 총 행동 수 불변. 🧪 ABC 40시드 마감 봇 ★2+ 44.2 → 53.8%(maxActs 6은 54.3%로 차이 없음, gap 1.2는 47.8%, 2.0은 52.2%)"
+      },
+      "sneak": {
+        "count": 1,
+        "seed": "day-{day}-crackdown#insp-sneak",
+        "afterEnterSec": [
+          1.0,
+          3.0
+        ],
+        "act": "phone",
+        "tellSec": 0.6,
+        "staySec": 5,
+        "_rule": "T-411(REQ-050·D-266 ①) 점검 중 '몰래 행동' 1건. 본부장이 층 위(콘 켜짐·cutoff 아님)에 있는 동안 등장 + afterEnterSec(시드, 별도 시드 #insp-sneak) 이후, 본부장 콘 밖·플레이어 시선 밖 자리 팀원 1명(시드 roll로 고름)이 전조 tellSec(≥ 0.4초, 기존 전조 연출) 뒤 자리 딴짓(act = 이동 없는 행동만, 로비 금지) staySec초. 그 팀원의 다음 대기 행동을 바꿔 씀(없으면 1건 추가). 동시 행동 상한·17:20 − 전조 − 1초 이전만. 본부장이 나갈 때까지 조건이 안 맞으면 없음. count 0 = 끔",
+        "_why": "§12-2: 점검 중 쫓을 팀원이 없어 플레이어가 멈춤 → 말걸기 위협이 연출뿐. '본부장 등 뒤에서 몰래 폰 보는 팀원'을 챙기려면 본부장 콘 안에서 움직여야 함. staySec 5 = 기본 자리 딴짓 3초보다 길게(도착·확인 시간)"
+      },
+      "cutoff": {
+        "lineKey": "crack.insp.phone_call",
+        "coneOff": true,
+        "_why": "maxOnFloorSec 초과 또는 시계 17:20 도달 시 콘 끄고 '(전화)' 말풍선 뒤 가장 짧은 길로 퇴장. 17:20 이후 판정 0 보장(안전장치, 정상 일정에서는 안 걸려야 함)"
+      },
+      "bgmDuck": {
+        "mainVol": 0.6,
+        "inSec": 0.3,
+        "outSec": 0.4
+      },
+      "_t410Window": "T-410(REQ-050·D-264): 상한 14:00 → 13:00. 조용한 층 날(분위기 사건 없음)에 점검이 17:20 직전까지 밀려 퇴장 직후 밀린 행동이 막판(17:30)과 겹치던 것(AB −14p)을 막는 완충. 13:00이면 퇴장 ~ 막판 시작 ≥ 약 3.5초(러시 3건 × 1.6초 ≈ 4.8초가 대부분 막판 전에 시작). 분위기 날은 사건 시각이 이미 상한을 더 당겨서 영향 없음. 하한 11:00은 그대로(10:30으로 당기면 40시드 ★2+ 52.8 → 46.7%)"
+    },
+    "mood": {
+      "enabled": true,
+      "_rule": "T-402(REQ-050·D-260) C안 '오늘의 팀 분위기'와 업무 스타일. 사양 design/manager-fun-spec.md §4. 🔧 개발 미구현. 분위기 = 일차 표(byDay)로 고정, 업무 스타일 = 별도 시드로 팀 안 서로 다르게 배정. 둘 다 결정론, 보상·확률형 요소 아님. 행동은 '옮기기'만 하고 새로 만들지 않음(총 행동 수 불변)",
+      "byDay": {
+        "29": "quiet_floor",
+        "31": "slow_afternoon",
+        "35": "buddy",
+        "37": "snack_arrival",
+        "39": "quiet_floor",
+        "45": "snack_arrival",
+        "47": "slow_afternoon",
+        "49": "buddy",
+        "51": "quiet_floor",
+        "55": "snack_arrival",
+        "57": "buddy",
+        "59": "slow_afternoon",
+        "61": "buddy"
+      },
+      "_byDayWhy": "📐 첫 마감 날(29일)은 규칙 변화가 가장 작은 조용한 층. 어려운 날(51일, byDay ★2 기준을 이미 낮춘 날)에도 조용한 층. 쉬운 날(45·55일)에 몰리는 사건(간식). 같은 분위기 연속 0, 4종 모두 3~4회",
+      "endlessCycle": [
+        "quiet_floor",
+        "slow_afternoon",
+        "buddy",
+        "snack_arrival"
+      ],
+      "_endlessRule": "65일 이후 마감 날: endlessCycle[((day − 65) ÷ 2 버림) mod 4]",
+      "labelKey": "crack.mood.label",
+      "list": {
+        "quiet_floor": {
+          "nameKey": "crack.mood.quiet_floor.name",
+          "descKey": "crack.mood.quiet_floor.desc",
+          "cough": {
+            "radiusTiles": 6,
+            "cooldownSec": 9
+          },
+          "_why": "헛기침 반경 4 → 6칸, 쿨다운 6 → 9초. 한 번에 둘을 멈출 수 있지만 자주 못 씀 = 타이밍 판단. 멈춤 1.5초·전조 0.4초 불변"
+        },
+        "snack_arrival": {
+          "nameKey": "crack.mood.snack_arrival.name",
+          "descKey": "crack.mood.snack_arrival.desc",
+          "event": {
+            "atClock": "16:00",
+            "tellSec": 1.0,
+            "sfx": "sfx_pop",
+            "sfxDetune": 500,
+            "sfxNew": "sfx_snack_chime",
+            "arrowTo": "pantry",
+            "lineKey": "crack.mood.snack_arrival.tell",
+            "prop": "prop_snack_box"
+          },
+          "pull": {
+            "n": 2,
+            "act": "coffee",
+            "offsetsSec": [
+              0,
+              2.4
+            ],
+            "distinctMembers": true
+          },
+          "_why": "예고(딩동 1.0초 + 탕비실 화살표) 뒤 커피 행동 2건이 0.8초 간격으로 시작. 2건은 원래 계획에서 시각이 가장 가까운 행동을 옮긴 것(다른 시간대 1~2건 감소). '미리 길목에 서기' 계획을 만듦",
+          "_t410": "T-410: 두 번째 커피 0.8 → 2.4초 뒤. 0.8초면 둘이 사실상 동시에 일어나 한 명만 잡힘(간식 날 ★2+ 36.7%). 2.4초 = 첫 사람을 탕비실 길목에서 막고 돌아설 시간 → '미리 길목에 서기' 계획이 통함. 🧪 ABC 40시드(멈춘 팀원 추격 봇) 간식 날 33.3 → 51.7%, 3.2초는 50.0%로 차이 없음"
+        },
+        "slow_afternoon": {
+          "nameKey": "crack.mood.slow_afternoon.name",
+          "descKey": "crack.mood.slow_afternoon.desc",
+          "window": [
+            "15:30",
+            "16:45"
+          ],
+          "forceAct": "phone",
+          "pull": {
+            "n": 2,
+            "offsetsSec": [
+              0.5,
+              2.5
+            ],
+            "distinctMembers": true
+          },
+          "catchGainMul": 0.8,
+          "_why": "창 안 행동은 모두 자리 딴짓(phone, 걷지 않음)으로, 최소 2건을 창으로 옮김. 이 창의 phone 들킴 상승 ×0.8(2.75 → 2.2/초, 0.45초 노출 = 들킴). 자리 가까이 돌며 오래 봐야 하는 구간"
+        },
+        "buddy": {
+          "nameKey": "crack.mood.buddy.name",
+          "descKey": "crack.mood.buddy.desc",
+          "event": {
+            "atClock": "15:30",
+            "pair": "nearestSeats",
+            "act": "coffee",
+            "tellSec": 0.6,
+            "leadLineKey": "crack.mood.buddy.ask",
+            "followLineKey": "crack.mood.buddy.nod",
+            "caughtLineKey": "crack.mood.buddy.caught"
+          },
+          "sharedGauge": true,
+          "caughtBothReturn": true,
+          "neverFake": true,
+          "deferMaxSec": 5.0,
+          "_why": "자리가 가장 가까운 두 팀원(시드·성별 무관, 동률이면 낮은 번호)이 함께 전조 0.6초 → 나란히 탕비실. 게이지 1개를 공유해 한 번 보면 둘 다 머쓱 복귀 = 한 번에 둘 챙기는 쾌감. 빈 자리 2개가 deferMaxSec(5초) 안에 안 나면 원래 개별 행동 2건으로 되돌림",
+          "_t410": "T-410: deferMaxSec 3 → 5초. 동시 칸(2)이 차 있으면 3초 안에 둘이 같이 못 나가 되돌림 32%(T-407) → 짝꿍 장면이 나오는 판을 늘림. 5초 = 근무의 약 15%, 15:30 사건이 16:45 전에는 끝남"
+        }
+      },
+      "traits": {
+        "seed": "day-{day}-crackdown#trait",
+        "assign": "shuffleDistinct",
+        "assignIgnore": [
+          "gender",
+          "generation",
+          "rank"
+        ],
+        "labelKey": "crack.trait.label",
+        "hintKey": "crack.trait.hint",
+        "hintFirstN": 2,
+        "showSec": 1.5,
+        "nameMinSec": 0.6,
+        "_nameMinSecWhy": "T-410(T-409 임시값 데이터화): 업무 스타일 이름 말풍선 1명당 표시 = max(showSec ÷ 인원, nameMinSec). 4명 팀 0.375초는 누구 이름인지 연결이 어려움(QA T-407) → 0.6초(한글 3글자 읽기 + 머리 위치 연결). 검사기 0.5~1.0",
+        "list": {
+          "quick": {
+            "nameKey": "crack.trait.quick",
+            "icon": "ui/trait_quick",
+            "reactSecRange": [
+              0.25,
+              0.35
+            ],
+            "_why": "반응 시간 기본 [0.25, 0.55]에서 뽑은 값을 [0.25, 0.35]로 선형 변환(추가 난수 없음). 한 번 봐서는 위장, 두 번 봐야 잡힘"
+          },
+          "careful": {
+            "nameKey": "crack.trait.careful",
+            "icon": "ui/trait_careful",
+            "fakeChance": 0.3,
+            "_why": "이 팀원 페이크 0.2 → 0.3. 전체 상한 floor(0.3 × 행동 수)·같은 팀원 연속 금지 그대로"
+          },
+          "calm": {
+            "nameKey": "crack.trait.calm",
+            "icon": "ui/trait_calm",
+            "speedTilesPerSec": 1.8,
+            "_why": "걷기 2.2 → 1.8칸/초. 쫓아가 잡기 쉬움, 대신 나가면 오래 비움(업무 −)"
+          },
+          "steady": {
+            "nameKey": "crack.trait.steady",
+            "icon": "ui/trait_steady",
+            "_why": "변화 없음(기준점). 4명 팀은 4종 모두, 3명 팀은 4종 중 3종"
+          }
+        }
+      }
+    }
+  },
+  "leadSneak": {
+    "upperActorSpriteFrom": "director",
+    "subordinates": {
+      "count": 2,
+      "coneFrom": "npcs.walkerV5.cone",
+      "gazeMultiplier": 1.0,
+      "lineKey": "lead.sub_line",
+      "_t321GazeNote": "T-321(D-224): 0.5 → 1.0. 0.5는 기존 걷는 동료와 같아 켬/끔 결과가 1,920쌍 모두 같았음(T-319). 🧪 scratchpad 8시드 × 28~64일 몰래 퇴근하는 날(192판): 배수 1.0·2.0, 콘 senior(4칸)·director(6칸) 모두 위장 칼퇴 변화 −0.5~+2.6p, 적발 −1.6~+1.0p로 잡음 수준(걷는 동료가 퇴근 길과 잘 안 만남). 데이터만으로는 기준(칼퇴 −1~−5p) 불가 → farewellGlance(개발 신규)로 만남을 만듦",
+      "farewellGlance": {
+        "enabled": true,
+        "phase": "leave",
+        "triggerRangeTiles": 4,
+        "onScreenOnly": true,
+        "tellSec": 0.6,
+        "lookSec": 1.5,
+        "oncePerSubordinate": true,
+        "tellLineKey": "lead.sub_line",
+        "afterLineKey": "lead.sub_line_after",
+        "_rule": "T-321(D-224) 🔧 개발 신규: 퇴근 단계에서 플레이어가 화면 안 팀원(부하) 3칸 안에 들어오면 그 팀원이 멈춰 전조(말풍선 '팀장님 벌써 가세요…?' + 고개 돌림 0.6초) 뒤 플레이어 쪽으로 0.8초 바라봄(자기 콘·gazeMultiplier 그대로, 가림 반영). 팀원마다 하루 한 번. 끝나면 '(못 본 척해 드릴게요…)' 말풍선. 멈춤·위장 = 0/초, 화면 밖 무판정 그대로. 지금 GameScene syncLeadSneak 말풍선(표시만)을 판정 있는 힐끔으로 바꾸는 것",
+        "_why": "📐 위장 봇은 전조를 보고 0.6~1.4초 멈추므로 시간만 잃고(칼퇴 −1~−5p 목표), 전조 0.6초 ≥ 0.4초라 적발은 거의 늘지 않음(≤ +1p 목표). 대충 봇(위협 50% 무시)은 적발이 늘어 '아래 눈치' 차이가 남. 🧪 개발 구현 뒤 QA t196-t319 son/soff로 확인",
+        "_t326Note": "T-326: 3칸·0.8초 → 4칸·1.5초. 🧪 scratchpad QA 하니스 t196-t319 사본, 28~64일 몰래 퇴근하는 날 × 16시드(384판, 켬/끔 같은 시드): 위장 칼퇴 44.3 → 43.5%(−0.8p)·위장 적발 8.1 → 7.8%, 대충 칼퇴 46.1 → 43.0%(−3.1p)·적발 +0.5p. 다른 후보(16시드): 5칸·1.5초 +0.8p, 하루 2회(프로토타입)·4칸 −0.3p·5칸 +1.0p, 8시드 현행 +0.6p·4칸 +1.1p·5칸·1.2초 +1.6p. 위장 봇은 전조를 보고 멈춰 시간만 조금 잃어 칼퇴 결과가 거의 안 바뀜(켬/끔 짝 비교에서 결과가 바뀐 판이 양방향으로 비슷하게 섞임 = 잡음). 후보 범위 안에서 −1p 이상은 안정적으로 안 나옴"
+      }
+    },
+    "modeKey": "crack.mode.sneak",
+    "_why": "사양 §3. 팀장 역할 수치는 그 직급 값 그대로, 그림·이름만 본부장. 팀원 2명은 걷는 동료 콘(2칸·25°)·배율 0.5부터, QA 후 0.3~0.5에서 조정"
+  }
+}

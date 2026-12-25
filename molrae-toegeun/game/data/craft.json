@@ -1,0 +1,414 @@
+{
+  "schemaVersion": 2,
+  "_comment": "T-372(REQ-049, D-243, 컴플라이언스 T-373). 사무실 줍기·조합 '주섬주섬'. 사양 정본 design/item-craft-spec.md. 판 안에서만 유효(퇴근·적발·종료 시 모두 사라짐, 저장·이월 없음). 결제·광고·유료 3종(items.json)·광고 제거·동료 선물·서버와 연결 없음. 확률 없음: 일차별 재료 구성은 표로 고정, 위치만 '일차 + 도전 횟수' 시드로 결정. 조합은 100% 성공·결과 고정. enabled=false면 재료·가방·조합 UI 없음, 판 동작·RNG·맵 해시 지금과 같음",
+  "enabled": true,
+  "featureFlag": "craft",
+  "fromDay": 7,
+  "_fromDayNote": "5일 튜토리얼(고정 배치) → 6일은 끔(팀장 데뷔·유료 아이템 첫 지급과 겹치지 않게) → 7일부터 시드 배치. T-397(D-255): 40일도 끔(근무 19초·긴 퇴근 대표님 날, 줍기가 전부 퇴근길에서 일어나 초과근무로 이어짐, 배치 6종 시험 모두 불가)",
+  "offDays": [
+    6,
+    40
+  ],
+  "offModes": [
+    "crackdown"
+  ],
+  "_offModesNote": "마감 챙기는 날(crackdown)은 재료·가방·조합 전부 없음(플레이어가 보는 쪽, 아이템 잠금 N-08과 같은 처리). 팀장 몰래 퇴근(leadsneak)·대표님 날은 켬",
+  "bag": 4,
+  "_bagNote": "재료+만든 물건 공용 4칸. 모든 키트의 '서로 조합 안 되는 재료 최대 묶음'(MIS) ≤ 3 < 4라서 가방이 재료로 꽉 차면 반드시 조합 가능한 쌍이 있음(검사기)",
+  "seed": "day-{day}-craft#a{k}",
+  "cycle": 12,
+  "_seedNote": "k = 그 일차 도전 횟수(0부터, 인트로 시작 때 +1, 이어하기는 증가 안 함) mod cycle. 같은 k = 모든 사용자 같은 배치. 고스트 도전장(race)은 {race seed}-craft#a0 고정. 정수 RNG는 layout 생성기와 같은 함수(rngPrefix 'craft:')",
+  "tut": {
+    "day": 5,
+    "kit": [
+      "mug",
+      "mix"
+    ],
+    "pathIdx": [
+      2,
+      8
+    ],
+    "_note": "자리 → 첫 미션 사용 칸 최단 경로의 2·8번째 칸(1부터). T-387(BUG-086): 5번째 칸(6,30)은 화장실 최단 경로 2개 중 x=6 열에만 있어 x=4 열로 가면 머그를 놓침 → 두 경로 공통 칸인 2번째(5,32)로. 3번째(5,31)는 금지 칸이라 다음 칸으로 밀려 같은 문제. 튜토리얼은 시선 콘·감시자 둘레 금지를 적용하지 않고(반드시 지나는 길이라 미끼가 아님) 고정 타일 금지(noTiles)만 적용, 걸리면 경로 다음 칸. 시드 무관 고정"
+  },
+  "pick": {
+    "auto": true,
+    "radius": 0,
+    "fullToastGapSec": 4,
+    "_note": "발밑 칸이 재료 칸이면 자동 줍기(지나가기 포함), 시간 0초·정지 없음. 재료 칸 탭 = 그 칸으로 이동(바닥 탭과 같음). 가방이 차면 재료는 그 자리에 남음"
+  },
+  "place": {
+    "cls": {
+      "A": [
+        0,
+        1
+      ],
+      "B": [
+        2,
+        4
+      ]
+    },
+    "_clsNote": "우회 칸수 = min(핵심 경로마다 d(시작,t)+d(t,끝)−d(시작,끝)). 핵심 경로 = 자리↔각 미션 사용 칸, 자리↔게이트. 4방향 A*, 다른 사람 의자 통행 불가",
+    "minFromSeat": 3,
+    "minGap": 3,
+    "pairGap": 4,
+    "deskGap": 2,
+    "noCone": [
+      "seated_look",
+      "stop_look"
+    ],
+    "noTiles": [
+      "seat",
+      "mission_use",
+      "facility",
+      "restroom",
+      "gate",
+      "elevator",
+      "hide_spot",
+      "npc_stop"
+    ],
+    "tries": 64,
+    "fallback": "other_cls",
+    "_note": "금지: 앉은 상사·선배 돌아보기 콘(가림 반영, 모든 돌아보는 방향), 걷는 사람 멈춰 둘러보는 칸의 콘, 상사 책상 2칸 안, 시설·화장실·숨는 곳, 자리에서 경로 3칸 미만, 도달 불가. 재료끼리 3칸, 같은 레시피 짝끼리 4칸 이상. 후보가 모자라면 다른 등급에서 뽑고 craftFallback 기록(목표 0)"
+  },
+  "placeByDay": [
+    {
+      "days": [
+        7,
+        15
+      ],
+      "deskGap": 3,
+      "_why": "T-391(D-251): 사원 구간 상사 책상 둘레 3칸 금지(2 → 3). 상사 책상 옆 재료가 자리 밖 노출을 늘림(T-387·T-390)"
+    },
+    {
+      "days": [
+        21,
+        23
+      ],
+      "cls": {
+        "B": [
+          0,
+          1
+        ]
+      },
+      "_why": "T-397(D-255): 시간이 빠듯한 날(★2+ 큰 하락)은 B 등급도 경로 위(우회 0~1칸, 격자라 실제 0칸). 2~4칸 우회 비용이 초과근무·필수 미완료로 번지던 날. T-399(D-259): 21일 추가 — '할당량 후' 점수 +12.3%(≤10%), 우회 칸 재료가 주우러 가는 경로를 바꿔 기준선 적발(16.7%)을 피하는 효과 → 0칸 배치로 +4.6%"
+    },
+    {
+      "days": [
+        25,
+        26
+      ],
+      "cls": {
+        "B": [
+          0,
+          1
+        ]
+      },
+      "_why": "T-397(D-255): 시간이 빠듯한 날(★2+ 큰 하락)은 B 등급도 경로 위(우회 0~1칸, 격자라 실제 0칸). 2~4칸 우회 비용이 초과근무·필수 미완료로 번지던 날. T-399(D-259): 26일 추가 — '길 위만' ★3 +16.7(≤+15), B 우회 1초가 퇴근 타이밍을 밀어 최고 의심을 낮춤 → 0칸 배치로 +0.0"
+    },
+    {
+      "days": [
+        46,
+        46
+      ],
+      "cls": {
+        "A": [
+          6,
+          6
+        ],
+        "B": [
+          6,
+          6
+        ]
+      },
+      "_why": "T-397(D-255): 46일은 미션 길이 한 복도(x=5)라 우회 0칸 칸이 전부 갈림길 앞뒤. 길 위 재료를 줍는 0.5초가 순회 타이밍과 겹쳐 필수 미완료가 늘어남 → 재료를 옆방(우회 6칸)으로 빼서 '지나가며 줍기' 대상에서 제외, 일부러 가야 하는 선택지로"
+    },
+    {
+      "days": [
+        52,
+        52
+      ],
+      "cls": {
+        "B": [
+          0,
+          1
+        ]
+      },
+      "_why": "T-397(D-255): 시간이 빠듯한 날(★2+ 큰 하락)은 B 등급도 경로 위(우회 0~1칸, 격자라 실제 0칸). 2~4칸 우회 비용이 초과근무·필수 미완료로 번지던 날"
+    }
+  ],
+  "_placeByDayNote": "T-388 코드·T-391 데이터. [{days:[from,to](양끝 포함), ...place 필드 일부}]. 그날을 포함하는 첫 항목 1개만 적용. cls는 A·B 각각 병합, noCone·noTiles는 배열 통째로 교체, 나머지 숫자는 덮어씀. 검사기: 구간 겹침 금지·허용 필드·병합 후 필수 금지 항목",
+  "slots": {
+    "4": [
+      "A",
+      "B",
+      "A",
+      "B"
+    ],
+    "5": [
+      "A",
+      "B",
+      "A",
+      "B",
+      "A"
+    ],
+    "_note": "키트 재료 순서 [짝1-1, 짝1-2, 짝2-1, 짝2-2, 공유 재료]에 붙는 우회 등급. 어떤 시드든 등급별 개수가 같음(거리 균형)"
+  },
+  "size": {
+    "intern": 0,
+    "staff": 4,
+    "assistant_manager": 5,
+    "manager": 5,
+    "deputy_general_manager": 5,
+    "general_manager": 5,
+    "executive": 5,
+    "ceoDayMinus": 1,
+    "_note": "대표님 날은 키트 마지막 재료 1개 뺌(5 → 4, 공유 재료가 빠짐). 4 → 3이 되는 사원 대표님 날은 없음(대표님은 과장부터)"
+  },
+  "kits4": [
+    [
+      "stamp",
+      "ink",
+      "mug",
+      "mix"
+    ],
+    [
+      "postit",
+      "pen",
+      "mug",
+      "mix"
+    ],
+    [
+      "mirror",
+      "postit",
+      "stamp",
+      "ink"
+    ],
+    [
+      "clip",
+      "pen",
+      "mug",
+      "mix"
+    ],
+    [
+      "clip",
+      "stamp",
+      "postit",
+      "pen"
+    ],
+    [
+      "mirror",
+      "postit",
+      "clip",
+      "pen"
+    ]
+  ],
+  "kits5": [
+    [
+      "postit",
+      "pen",
+      "mug",
+      "mix",
+      "mirror"
+    ],
+    [
+      "stamp",
+      "ink",
+      "mug",
+      "mix",
+      "clip"
+    ],
+    [
+      "clip",
+      "pen",
+      "stamp",
+      "ink",
+      "postit"
+    ],
+    [
+      "postit",
+      "mirror",
+      "clip",
+      "pen",
+      "stamp"
+    ],
+    [
+      "mug",
+      "mix",
+      "clip",
+      "pen",
+      "postit"
+    ],
+    [
+      "stamp",
+      "ink",
+      "mirror",
+      "postit",
+      "pen"
+    ]
+  ],
+  "_kitNote": "그날 키트 = kitsN[(day − 1) mod 6](N = size). 일차로만 정해짐(도전 횟수 무관, 확률 없음). 5개 키트는 마지막 재료가 다른 짝과도 조합돼 '어느 걸 만들까' 선택이 생김",
+  "mats": [
+    "postit",
+    "pen",
+    "mug",
+    "mix",
+    "stamp",
+    "ink",
+    "mirror",
+    "clip"
+  ],
+  "recipes": [
+    {
+      "id": "stamp_set",
+      "in": [
+        "stamp",
+        "ink"
+      ],
+      "fx": {
+        "t": "work_add",
+        "v": 0.08
+      }
+    },
+    {
+      "id": "plan",
+      "in": [
+        "postit",
+        "pen"
+      ],
+      "fx": {
+        "t": "unlock_next",
+        "alt": 0.04
+      }
+    },
+    {
+      "id": "coffee",
+      "in": [
+        "mug",
+        "mix"
+      ],
+      "fx": {
+        "t": "susp_sub",
+        "v": 0.15
+      }
+    },
+    {
+      "id": "mirror",
+      "in": [
+        "mirror",
+        "postit"
+      ],
+      "fx": {
+        "t": "tell_add",
+        "v": 0.2,
+        "sec": 20,
+        "ex": [
+          "ceo"
+        ],
+        "stack": "max"
+      }
+    },
+    {
+      "id": "clip",
+      "in": [
+        "clip",
+        "pen"
+      ],
+      "fx": {
+        "t": "grace",
+        "v": 0.4,
+        "sec": 15,
+        "ex": [
+          "ceo"
+        ]
+      }
+    },
+    {
+      "id": "report",
+      "in": [
+        "clip",
+        "stamp"
+      ],
+      "fx": {
+        "t": "score",
+        "perReq": 12,
+        "cap": 30,
+        "once": true
+      }
+    }
+  ],
+  "_fxNote": "work_add: 업무 게이지 즉시 +v(자리 업무 2초분). unlock_next: 아직 잠긴 다음 미션 즉시 열기, 잠긴 미션이 없으면 업무 +alt. susp_sub: 의심 즉시 −v(0 미만 없음, 하루 최고 의심 peak는 그대로 → ★3 판정 불변). tell_add: sec초 동안 시선 전조 +v초(대표님 제외, 동료 선물 gift_memo와 같은 종류라 큰 값 하나). grace: sec초 동안 입력 유예 0.12 → v초(대표님 시선 제외, '아슬아슬' 판정 창은 기본값 그대로). score: 땡땡이 점수 +min(perReq × 그날 필수 미션 수, cap), 판당 1회. 유료 3종 효과 종류(mission_progress_mul·player_speed_mul·suppress_talk)는 쓰지 않음(검사기)",
+  "use": {
+    "blocked": [
+      "caught_cutin",
+      "ceo_freeze",
+      "qte",
+      "gate_timing"
+    ],
+    "blockedFx": {
+      "susp_sub": [
+        "ceo_visit"
+      ]
+    },
+    "_note": "만든 물건 칸 톡 = 바로 사용(HUD 탭이라 화면 탭으로 치지 않음). 대표님 순시(전조~퇴장) 동안 susp_sub만 막음(눈도장 판정 보호). tell_add·grace는 대표님 시선을 제외하므로 영향 없음",
+    "endWarnSec": 2
+  },
+  "pause": false,
+  "_pauseNote": "조합·사용 중 일시정지 없음(일시정지로 콘을 읽는 꼼수 방지). 조합은 0초",
+  "str": {
+    "mat": "craft.m.{id}",
+    "name": "craft.i.{id}.name",
+    "desc": "craft.i.{id}.desc",
+    "line": "craft.i.{id}.line",
+    "ph": {
+      "stamp_set": {
+        "pct": "v*100"
+      },
+      "coffee": {
+        "pct": "v*100"
+      },
+      "mirror": {
+        "sec": "sec"
+      },
+      "clip": {
+        "sec": "sec"
+      },
+      "plan": {},
+      "report": {
+        "n": "perReq"
+      }
+    }
+  },
+  "fxSprite": "fx_mat_glint",
+  "sfx": {
+    "pick": "sfx_pop",
+    "make": "sfx_stamp",
+    "use": "sfx_cup_ready",
+    "full": "sfx_tap",
+    "end": "sfx_footstep_stop",
+    "_note": "모두 기존 소리 재사용(새 오디오 0바이트). 전용 '뚝딱' 소리는 용량 확정 뒤 사운드 판단(backlog)"
+  },
+  "guide": {
+    "enabled": false,
+    "_note": "T-425(REQ-053 ②) 판 전 조합 안내. 출근 준비 화면 탭 [오늘 근무][주섬주섬] + 판 중 가방 옆 ? 버튼(일시정지 없음). 그날 실제 재료(대표님 날 1개 뺀 뒤)로 만들 수 있는 레시피만. 끄면 지금 그대로",
+    "prep": {
+      "mode": "tab",
+      "autoOpen": "new_recipe",
+      "maxRecipes": 4,
+      "showMats": true,
+      "footerKey": "craft.guide.foot",
+      "footerFirstN": 3
+    },
+    "inPlay": {
+      "button": true,
+      "anchor": "bag_left",
+      "stripSec": 3.0,
+      "pause": false,
+      "tapOutsidePassThrough": true,
+      "matTapHint": true
+    },
+    "seenStorage": "mt.craft.seen",
+    "tutDay": {
+      "autoOpen": true
+    }
+  }
+}

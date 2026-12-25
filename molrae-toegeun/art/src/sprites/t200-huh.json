@@ -1,0 +1,81 @@
+{
+ "name": "t200-huh",
+ "prefix": "fx",
+ "group": "ui",
+ "lean": true,
+ "size": [
+  12,
+  12
+ ],
+ "origin": [
+  0.5,
+  1
+ ],
+ "note": "T-200(D-168, design/fun-review.md §4). 원본 생성: art/tools/t200_src.py. 빨강·글자·로고·반투명 없음. F1 상사 머리 위 '?' 갸웃(ui/suspect 와 같은 12x12·원점, 같은 머리 위 자리). 흰 생각 풍선 + 남색 '?' + 아래 점(꼬리 아님). huh_0 왼쪽으로 기울임, huh_1 똑바로, huh_2 오른쪽. 의심 '?'(노랑 판)와 색·모양이 달라 헷갈리지 않음. anim fx/huh 4fps: 1→0→1→2 반복(갸웃갸웃)",
+ "frames": [
+  {
+   "name": "huh_0",
+   "rows": [
+    "..OOOOOOOO..",
+    ".OWOOOWWWWO.",
+    "OWOOWOOWWWWO",
+    "OWWWWOOWWWWO",
+    "OWWWWOOWWWWO",
+    "OWWWWWWWWWWO",
+    "OWWWWOOWWWLO",
+    ".OWWWWWWWLLO",
+    "..OOOOOOOOO.",
+    "............",
+    "...OO.......",
+    "...OO......."
+   ]
+  },
+  {
+   "name": "huh_1",
+   "rows": [
+    "..OOOOOOOO..",
+    ".OWWOOOWWWO.",
+    "OWWOOWOOWWWO",
+    "OWWWWWOOWWWO",
+    "OWWWWOOWWWWO",
+    "OWWWWWWWWWWO",
+    "OWWWWOOWWWLO",
+    ".OWWWWWWWLLO",
+    "..OOOOOOOOO.",
+    "............",
+    "...OO.......",
+    "...OO......."
+   ]
+  },
+  {
+   "name": "huh_2",
+   "rows": [
+    "..OOOOOOOO..",
+    ".OWWWOOOWWO.",
+    "OWWWOOWOOWWO",
+    "OWWWWWWOOWWO",
+    "OWWWWOOWWWWO",
+    "OWWWWWWWWWWO",
+    "OWWWWOOWWWLO",
+    ".OWWWWWWWLLO",
+    "..OOOOOOOOO.",
+    "............",
+    "...OO.......",
+    "...OO......."
+   ]
+  }
+ ],
+ "anims": [
+  {
+   "key": "huh",
+   "frames": [
+    "huh_1",
+    "huh_0",
+    "huh_1",
+    "huh_2"
+   ],
+   "frameRate": 4,
+   "repeat": -1
+  }
+ ]
+}

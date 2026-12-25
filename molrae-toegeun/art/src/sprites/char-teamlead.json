@@ -1,0 +1,529 @@
+{
+ "name": "teamlead",
+ "group": "boss",
+ "base": "body-b",
+ "note": "팀장(상사). 바디 B(평평한 윗머리) + 보라 정장 + 흰 셔츠 깃 + 빨간 사원증 줄(D-037) + 결재판(갈색). T-125: 왼쪽 가르마(밝은 가르마선 M) + 굵은 눈썹 2px(플레이어는 눈썹 없음, 삐침머리 없음) T-143: 순회용 sit_up(뒷모습 앉기, chair_high 뒤 dy:-3) · rise_up_0/1(일어나기 전조: 팔꿈치 벌림 → 반쯤 일어남 + 먼지), 정면 sit_down · rise_down_0/1, 프린터 앞 대기 wait_up_0/1(결재판 뒷짐 + 발 까딱) T-166: 옆모습 대기 wait_side_right·_left(화이트보드·정수기 앞, idle_<dir> 재사용 + _1 = 결재판 1px 내려감 + 발끝 까딱) | T-375: 20x26 이전(행 0·5·6·12·13·17, 열 2·5·10·13 복제) 후 손보정",
+ "swap": {
+  "shirt": "suit",
+  "shirt_sh": "suit_sh",
+  "$lanyard": "point"
+ },
+ "stamps": [
+  {
+   "dir": "down",
+   "clear": true,
+   "x": 0,
+   "y": 0,
+   "rows": [
+    "....................",
+    "....................",
+    "..OOOOOOOOOOOOOOOO..",
+    "..OOHHHHMHHHHHHHOO..",
+    ".OHHHHHHMHHDDDHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHSSSSSSSSSSHHHO.",
+    ".OHHHSSSSSSSSSSHHHO.",
+    ".OHHSHHHSSSSHHHSHHO.",
+    ".OHHSSSSSSSSSSSSHHO.",
+    ".OSSSSOOSSSSOOSSSSO.",
+    ".OSSSSOOSSSSOOSSSSO.",
+    ".OSSSSSSSssSSSSSSSO.",
+    "..OOOOOOssssOOOOOO.."
+   ],
+   "slot": "head"
+  },
+  {
+   "dir": "up",
+   "clear": true,
+   "x": 0,
+   "y": 0,
+   "rows": [
+    "....................",
+    "....................",
+    "..OOOOOOOOOOOOOOOO..",
+    "..OOHHHHHHHMHHHHOO..",
+    ".OHHHHDDDHHMHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OSSHHHHHHHHHHHHSSO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    "..OOOOOOssssOOOOOO.."
+   ],
+   "slot": "head"
+  },
+  {
+   "dir": "right",
+   "clear": true,
+   "x": 0,
+   "y": 0,
+   "rows": [
+    "....................",
+    "....................",
+    "..OOOOOOOOOOOOO.....",
+    "..OOHHHHHHMHHHO.....",
+    ".OHHHHHHHHMDDDHO....",
+    ".OHHHHHHHHHHHHHHOO..",
+    ".OHHHHHHHHHHHHHHOO..",
+    ".OHHHHHHHHHHHHHHOO..",
+    ".OHHHHHHHHHSHHHHOO..",
+    ".OHHHHHHHHHSHHHHOO..",
+    ".OHHHHHHHSSSSSOSOO..",
+    ".OHHHHHHHsSSSSOSOO..",
+    ".OHHHHHHHSSSSSSSOO..",
+    "..OOOOOOOsssOOOO...."
+   ],
+   "slot": "head"
+  },
+  {
+   "dir": "down",
+   "x": 9,
+   "y": 14,
+   "rows": [
+    "WW"
+   ]
+  },
+  {
+   "dir": "down",
+   "x": 15,
+   "y": 15,
+   "rows": [
+    ".OOOO",
+    ".OOOO",
+    ".OOtO",
+    ".OOtO",
+    "SOOtO",
+    "OOOtO",
+    ".OOtO",
+    ".OOOO",
+    ".OOOO"
+   ]
+  },
+  {
+   "dir": "up",
+   "x": 0,
+   "y": 15,
+   "rows": [
+    "OOOO",
+    "OOOO",
+    "OtOO",
+    "OtOO",
+    "OtOO",
+    "OtOO",
+    "OtOO",
+    "OOOO",
+    "OOOO"
+   ]
+  },
+  {
+   "dir": "right",
+   "x": 12,
+   "y": 14,
+   "rows": [
+    "WW"
+   ]
+  },
+  {
+   "dir": "right",
+   "x": 4,
+   "y": 15,
+   "rows": [
+    "OOOOO",
+    "OOOOO",
+    "OWttO",
+    "OWttO",
+    "OWttO",
+    "OWttO",
+    "OOOOO"
+   ]
+  },
+  {
+   "frames": [
+    "rise_up_0",
+    "rise_up_1"
+   ],
+   "x": 0,
+   "y": 15,
+   "clear": true,
+   "rows": [
+    "..OOPPPPPPPPPPPPOO..",
+    "..OOPPPPPPPPPPPPOO..",
+    ".OppOPPPPPPPPPPOppO.",
+    ".OppOPPPPPPPPPPOppO.",
+    ".OppOpPPPPPPPPpOppO.",
+    ".OSSOppppppppppOSSO.",
+    "....ODDDDDDDDDDO....",
+    "....ODDDDOODDDDO....",
+    "....ODDDDOODDDDO...."
+   ]
+  },
+  {
+   "frames": [
+    "rise_up_1",
+    "rise_down_1"
+   ],
+   "x": 0,
+   "y": 24,
+   "rows": [
+    "W..................W",
+    ".W................W."
+   ]
+  },
+  {
+   "frames": [
+    "rise_down_0",
+    "rise_down_1"
+   ],
+   "x": 0,
+   "y": 15,
+   "rows": [
+    ".OOO................",
+    ".OOO................",
+    "OpOO................",
+    "OpOO................",
+    "OSOO................",
+    ".O.................."
+   ]
+  },
+  {
+   "frames": [
+    "sit_down",
+    "rise_down_0"
+   ],
+   "x": 0,
+   "y": 20,
+   "rows": [
+    "...............OOOOO",
+    "....................",
+    "....................",
+    "....................",
+    "..OODDDDDDDDDDDDOO..",
+    "..OOOOOOOOOOOOOOOO.."
+   ]
+  },
+  {
+   "frames": [
+    "wait_up_0",
+    "wait_up_1"
+   ],
+   "x": 0,
+   "y": 15,
+   "rows": [
+    "__OO",
+    "__OO",
+    "__OO",
+    "__OO",
+    "__OO",
+    "____",
+    "____",
+    "____",
+    "____"
+   ]
+  },
+  {
+   "frames": [
+    "wait_up_0"
+   ],
+   "x": 4,
+   "y": 17,
+   "rows": [
+    "OOOOOOOOOOOO",
+    "OOOOOOOOOOOO",
+    "OSttttttttSO",
+    "OOOOOOOOOOOO"
+   ]
+  },
+  {
+   "frames": [
+    "wait_up_1"
+   ],
+   "x": 4,
+   "y": 19,
+   "rows": [
+    "OOOOOOOOOOOO",
+    "OSttttttttSO",
+    "OOOOOOOOOOOO"
+   ]
+  },
+  {
+   "frames": [
+    "wait_up_1"
+   ],
+   "x": 4,
+   "y": 24,
+   "rows": [
+    "ODDDDOOOOOOO",
+    "OOOOOO______"
+   ]
+  },
+  {
+   "frames": [
+    "wait_side_right_1"
+   ],
+   "x": 4,
+   "y": 15,
+   "_note": "T-166 결재판 1px 내려감(맨 윗줄은 원래 몸통 OPPP 복원)",
+   "rows": [
+    "OPPPP",
+    "OPPPP",
+    "OOOOO",
+    "OOOOO",
+    "OWttO",
+    "OWttO",
+    "OWttO",
+    "OOOOO",
+    "OOOOO"
+   ]
+  },
+  {
+   "frames": [
+    "wait_side_right_1"
+   ],
+   "x": 5,
+   "y": 24,
+   "_note": "T-166 앞발 끝 까딱(발끝 1px 들림)",
+   "rows": [
+    "ODDDDDDOOO",
+    "OOOOOOO___"
+   ]
+  },
+  {
+   "dir": "right",
+   "x": 0,
+   "y": 5,
+   "over": [
+    "H"
+   ],
+   "slot": "hair_detail",
+   "rows": [
+    "......D.............",
+    ".....D..............",
+    ".....D..D...........",
+    "....D..D............",
+    "....D..D............",
+    "......D............."
+   ]
+  },
+  {
+   "dir": "up",
+   "x": 0,
+   "y": 5,
+   "over": [
+    "H"
+   ],
+   "slot": "hair_detail",
+   "rows": [
+    "..........D.........",
+    ".........D..........",
+    "......D...DD..D.....",
+    ".....D.........D....",
+    ".....D.........D...."
+   ]
+  },
+  {
+   "frames": [
+    "found_down"
+   ],
+   "x": 0,
+   "y": 14,
+   "slot": "found_arm",
+   "rows": [
+    ".OOOO...............",
+    "OSSPPP..............",
+    ".OSOOp..............",
+    "____O...............",
+    "____O...............",
+    "____O...............",
+    "____O..............."
+   ]
+  },
+  {
+   "frames": [
+    "found_down"
+   ],
+   "x": 2,
+   "y": 7,
+   "slot": "found_face",
+   "rows": [
+    "...HHH....HHH...",
+    "...SSS....SSS...",
+    "...SWWSSSSWWS...",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOsOOsOOO..."
+   ]
+  }
+ ],
+ "frames": [
+  {
+   "name": "sit_up",
+   "from": "idle_up",
+   "bob": [
+    2,
+    21
+   ]
+  },
+  {
+   "name": "rise_up_0",
+   "from": "idle_up",
+   "bob": [
+    1,
+    21
+   ]
+  },
+  {
+   "name": "rise_up_1",
+   "from": "idle_up"
+  },
+  {
+   "name": "sit_down",
+   "from": "idle_down",
+   "bob": [
+    2,
+    21
+   ]
+  },
+  {
+   "name": "rise_down_0",
+   "from": "idle_down",
+   "bob": [
+    2,
+    21
+   ]
+  },
+  {
+   "name": "rise_down_1",
+   "from": "idle_down",
+   "bob": [
+    1,
+    21
+   ]
+  },
+  {
+   "name": "wait_up_0",
+   "from": "idle_up"
+  },
+  {
+   "name": "wait_up_1",
+   "from": "idle_up"
+  },
+  {
+   "name": "wait_side_right_1",
+   "from": "idle_right"
+  },
+  {
+   "name": "wait_side_left_1",
+   "flip": "wait_side_right_1"
+  },
+  {
+   "name": "lean_right",
+   "from": "idle_right",
+   "bob": [
+    2,
+    21,
+    4
+   ]
+  },
+  {
+   "name": "found_down",
+   "from": "idle_down"
+  }
+ ],
+ "anims": [
+  {
+   "key": "sit_up",
+   "frames": [
+    "sit_up"
+   ],
+   "frameRate": 1,
+   "repeat": -1
+  },
+  {
+   "key": "rise_up",
+   "frames": [
+    "rise_up_0",
+    "rise_up_0",
+    "rise_up_1"
+   ],
+   "frameRate": 4,
+   "repeat": 0
+  },
+  {
+   "key": "sit_down",
+   "frames": [
+    "sit_down"
+   ],
+   "frameRate": 1,
+   "repeat": -1
+  },
+  {
+   "key": "rise_down",
+   "frames": [
+    "rise_down_0",
+    "rise_down_0",
+    "rise_down_1"
+   ],
+   "frameRate": 4,
+   "repeat": 0
+  },
+  {
+   "key": "wait_up",
+   "frames": [
+    "wait_up_0",
+    "wait_up_0",
+    "wait_up_1",
+    "wait_up_0",
+    "wait_up_1"
+   ],
+   "frameRate": 3,
+   "repeat": -1
+  },
+  {
+   "key": "wait_side_right",
+   "frames": [
+    "idle_right",
+    "idle_right",
+    "wait_side_right_1",
+    "idle_right",
+    "wait_side_right_1"
+   ],
+   "frameRate": 3,
+   "repeat": -1
+  },
+  {
+   "key": "wait_side_left",
+   "frames": [
+    "idle_left",
+    "idle_left",
+    "wait_side_left_1",
+    "idle_left",
+    "wait_side_left_1"
+   ],
+   "frameRate": 3,
+   "repeat": -1
+  },
+  {
+   "key": "lean_right",
+   "frames": [
+    "lean_right"
+   ],
+   "frameRate": 1,
+   "repeat": -1
+  },
+  {
+   "key": "found",
+   "frames": [
+    "found_down"
+   ],
+   "frameRate": 1,
+   "repeat": -1
+  }
+ ],
+ "post": [
+  "thin"
+ ]
+}

@@ -1,0 +1,59 @@
+{
+ "name": "t381-glint",
+ "group": "ui",
+ "lean": true,
+ "size": [
+  5,
+  5
+ ],
+ "origin": [
+  0.5,
+  0.5
+ ],
+ "note": "T-381(REQ-049, D-245). 원본 생성: art/tools/t381_src.py. 빨강·글자·로고·반투명 없음.",
+ "frames": [
+  {
+   "name": "fx_mat_glint_0",
+   "rows": [
+    ".....",
+    "..c..",
+    ".cWc.",
+    "..c..",
+    "....."
+   ]
+  },
+  {
+   "name": "fx_mat_glint_1",
+   "rows": [
+    "..c..",
+    "..C..",
+    "cCWCc",
+    "..C..",
+    "..c.."
+   ]
+  },
+  {
+   "name": "fx_mat_glint_2",
+   "rows": [
+    "c...c",
+    ".C.C.",
+    "..W..",
+    ".C.C.",
+    "c...c"
+   ]
+  }
+ ],
+ "flat": true,
+ "anims": [
+  {
+   "key": "fx_mat_glint",
+   "frames": [
+    "fx_mat_glint_0",
+    "fx_mat_glint_1",
+    "fx_mat_glint_2"
+   ],
+   "frameRate": 8,
+   "repeat": 0
+  }
+ ]
+}

@@ -1,0 +1,97 @@
+{
+ "name": "t178-icon16",
+ "flat": true,
+ "group": "ui",
+ "lean": true,
+ "size": [
+  16,
+  16
+ ],
+ "note": "T-178(design/features-v4.md §13-1, D-140~D-146). 원본 생성: art/tools/t178_src.py. 빨강·글자·로고·반투명 없음. 아이템 아이콘 16(HUD·토스트)과 야식 아이콘. 이어폰 = 줄 달린 둥근 이어폰 + 노랑 번개, 운동화 = 하늘색(옆줄·로고 없음) + 속도선, 망토 = 흰 망토 + 점선 외곽(하늘색 교대), 야식 = 하늘색 보자기(흰 점) 도시락 + 김 + 초승달(술·배달 오토바이·앱 색 없음, D-141)",
+ "frames": [
+  {
+   "name": "icon_item_mission_boost",
+   "rows": [
+    "................",
+    "................",
+    ".OOOO......OOOO.",
+    "OWCCCO....OWCCCO",
+    "OCCCCOO..OOCCCCO",
+    "OCCCcOLOOLOCCCcO",
+    "OCCccOO..OOCCccO",
+    ".OccO......OccO.",
+    "..OO........OO..",
+    "...D........D...",
+    "....D......D....",
+    ".....D....D.....",
+    "......D..D......",
+    ".......DD.......",
+    ".......D........",
+    ".......D........"
+   ]
+  },
+  {
+   "name": "icon_item_move_boost",
+   "rows": [
+    "................",
+    "................",
+    "................",
+    ".....OOOO.......",
+    "....OYCCWO......",
+    "CC..OYCCOWO.....",
+    "....OCCCCWOO....",
+    ".CCCOCCCCCWOOO..",
+    "....OCCCCCCCWWO.",
+    "CC..OcCCCCCCCWWO",
+    "....OccccccccWWO",
+    "...OWWWWWWWWWWWO",
+    "...OLLLLLLLLLLO.",
+    "....OOOOOOOOOO..",
+    "................",
+    "................"
+   ]
+  },
+  {
+   "name": "icon_item_cloak",
+   "rows": [
+    "................",
+    "...OO......OO...",
+    "..OWCc....OCWc..",
+    "..OWWCOccOCWWO..",
+    "...cWWOYYOWWO...",
+    "...OWWLOOLWWO...",
+    "..OWWWLWWLWWWc..",
+    "..OWWWLWWLWWWO..",
+    ".OWWWLWWWWLWWWc.",
+    ".cWWWLWWWWLWWWc.",
+    ".cWWLWWWWWWLWWO.",
+    "cWWWLWWWWWWLWWWc",
+    "OWWLWWWWWWWWLWWc",
+    "OLWLWWWLLWWWLWLO",
+    "cOLOOLLOOLLOcLOO",
+    ".O..c..cc..c..O."
+   ]
+  },
+  {
+   "name": "icon_night_snack",
+   "rows": [
+    "............OOO.",
+    "..M..M.....OYYO.",
+    ".M..M......OYO..",
+    "..M..M.....OYYO.",
+    "....O.....O.OOO.",
+    "...OCO...OCO....",
+    "...OCCO.OCCO....",
+    "....OcCOCcO.....",
+    "...OOOOCCOOOO...",
+    ".OOCCCCCCCCCCOO.",
+    ".OCWCCCcCCCWCCO.",
+    ".OCCCWCCCWCCCcO.",
+    ".OTTTTTTTTTTTTO.",
+    ".OtTTTTTTTTTTtO.",
+    ".OttttttttttttO.",
+    "..OOOOOOOOOOOO.."
+   ]
+  }
+ ]
+}

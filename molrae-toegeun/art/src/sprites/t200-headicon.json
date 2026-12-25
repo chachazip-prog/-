@@ -1,0 +1,26 @@
+{
+ "name": "t200-headicon",
+ "prefix": "fx/head_icon",
+ "group": "ui",
+ "lean": true,
+ "size": [
+  8,
+  8
+ ],
+ "note": "T-200(D-168, design/fun-review.md §4). 원본 생성: art/tools/t200_src.py. 빨강·글자·로고·반투명 없음. F3 '슬쩍 퇴근' 머리 위 8px(fx/head_icon/<name> 규칙). 16px 과 같은 그림 축소(직접 손질)",
+ "frames": [
+  {
+   "name": "sneak_out",
+   "rows": [
+    "....OO..",
+    "...O..O.",
+    "..OOOOOO",
+    "GGOTTTTO",
+    "..OtYYtO",
+    "GGOTTTTO",
+    "..OOOOOO",
+    "........"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,885 @@
+/**
+ * T-168 하루 전체 QA 하네스(T-141 사본 + 방향 패드 입력). 봇 입력은 DaySim.setPad(PadDriver, §7-5 노이즈)·pressAction/tapAction·tapChip·
+ * acceptOffer(말풍선)뿐이다. 옛 moveTo·tapWorld·tapMission 이동은 쓰지 않는다. 패드 지표(η·범프·코너 보정·정지 좌표·첫 칸 보장 노출·얼음 오출발)를 함께 잰다.
+ * 아래는 T-141 원래 설명.
+ * T-141 하루 전체 QA 하네스(T-131 하네스 사본 + 갱신). 변경점: ① 미리보기 빌드 조립(생성 맵·미션 v3·성별 시설·순회, lib/t141content)
+ * ② 새 미션 행동(fetch·remote_start·grab·queue) 봇 조작 추가 ③ 플레이 시간 보정 제거(결과 timeSec에 인트로 포함됨, BUG-013 수정)
+ * ④ 인사팀 우회 측정 없음 ⑤ 순회 자리 비움 중 의심 상승 비율(gdd-v3 §3-4) 계측.
+ * 원래 설명: 하루 전체 QA 하네스 (헤드리스). buildDayContent + DaySim을 봇으로 끝까지 돌리고
+ * 공정성(화면 밖·전조·페이크)·말걸기·배경 동료·인원·퇴근 방해 지연을 매 틱 관찰한다.
+ * 제품 코드(src/)는 읽기만 한다. 봇이 쓰는 입력은 사람과 같은 공개 API(tapWorld·tapMission)뿐이고,
+ * 봇이 '보는' 정보는 화면에 그려지는 것(콘·전조 '!'·말풍선·가장자리 화살표·미니게임 게이지)으로 한정한다.
+ */
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  DaySim, createRng, canSee, inCone, angleDiff, hasLineOfSight, findPath,
+  type PatrolNpc, type Rng, type DayContent, type DayEvent, type SimEvent, type Threat, type NpcMode, type MissionRuntime,
+} from '../../src/core';
+import { PadDriver, PAD_NOISE, gauss, scaleNoise, type PadNoise, type PadDriverStats } from './padDriver';
+import { type Tables } from '../../src/content/buildDay';
+import { CAMERA_VIEW } from '../../src/config/display';
+import { contentV3 } from './t141content';
+
+export const VIEW = CAMERA_VIEW;
+
+export function loadTables(dir: string): Tables {
+  const t: Record<string, unknown> = {};
+  for (const f of readdirSync(dir)) if (f.endsWith('.json')) t[f.replace(/\.json$/, '')] = JSON.parse(readFileSync(join(dir, f), 'utf8'));
+  return t;
+}
+
+export function contentFor(tables: Tables, day: number): DayContent {
+  return contentV3(tables, day);
+}
+
+// ── 봇 ─────────────────────────────────────────────────
+
+export interface BotParams {
+  readonly name: string;
+  /** 위험 신호에 탭 정지(위장)로 반응 */
+  readonly disguise: boolean;
+  readonly reactMu: number;
+  readonly reactSd: number;
+  /** 위험 신호를 놓칠 확률(반응 안 함) */
+  readonly missRate: number;
+  /** 미니게임·게이트 타이밍 오차 σ(초) */
+  readonly timingSd: number;
+  /** 위험이 사라진 뒤 다시 출발까지(초) */
+  readonly resumeDelay: number;
+  /** 필수 외 미션 추가 확률 */
+  readonly extraMissionProb: number;
+  /** 화장실 보너스 욕심(초) */
+  readonly restroomBonusSec: number;
+  /** 말걸기 말풍선에 반응: none = 무시, stop = 탭(위장), evade = 반대쪽으로 피함 */
+  readonly talkReact: 'none' | 'stop' | 'evade';
+  /** 말걸기 반응 지연을 고정(초). 없으면 reactMu/Sd */
+  readonly talkReactSec?: number;
+  /** 인사 QTE 반응(단순 반응시간, '!' 표시 후) */
+  readonly qteMu: number;
+  readonly qteSd: number;
+  /** QTE '?' 단계에서 성급히 누를 확률 */
+  readonly qteEarly: number;
+  /** 공범 제안 수락 확률 */
+  readonly acceptOffer: number;
+  /** 패드 노이즈(§7-5) */
+  readonly noise: PadNoise;
+  /** 시작 칸 도착 뒤 행동 버튼까지 N(useMu, useSd)초 */
+  readonly useMu: number;
+  readonly useSd: number;
+  /** 미션 출발 때 칩을 톡해 길 안내를 켤 확률 */
+  readonly chipGuideProb: number;
+}
+
+/**
+ * η 보정 결과(T-168): §7-5 표 그대로는 캐주얼 η ≈ 0.89라 목표(0.83~0.87)보다 높아, 모든 노이즈 크기를 PAD_SCALE배 했다.
+ * 직진 봇 = 욕심, 위장(캐주얼 기준) = 캐주얼, 초보 = 신중 노이즈. 환경 변수 QA_PAD_SCALE로 바꿀 수 있음
+ */
+export const PAD_SCALE = Number(process.env['QA_PAD_SCALE'] ?? 1.3);
+const PAD_K = (n: string): PadNoise => scaleNoise(PAD_NOISE[n]!, PAD_SCALE, `${n}x${PAD_SCALE}`);
+
+export const BOTS: Record<string, BotParams> = {
+  straight: { name: '직진', disguise: false, reactMu: 0, reactSd: 0, missRate: 1, timingSd: 0.10, resumeDelay: 0, extraMissionProb: 1, restroomBonusSec: 2, talkReact: 'none', qteMu: 0.38, qteSd: 0.10, qteEarly: 0.02, acceptOffer: 1, noise: PAD_K('greedy'), useMu: 0.25, useSd: 0.08, chipGuideProb: 0 },
+  disguise: { name: '위장(캐주얼 기준)', disguise: true, reactMu: 0.38, reactSd: 0.10, missRate: 0.05, timingSd: 0.10, resumeDelay: 0.2, extraMissionProb: 0.5, restroomBonusSec: 2, talkReact: 'stop', qteMu: 0.38, qteSd: 0.10, qteEarly: 0.02, acceptOffer: 0.6, noise: PAD_K('casual'), useMu: 0.30, useSd: 0.10, chipGuideProb: 0.3 },
+  novice: { name: '초보(반응 느림)', disguise: true, reactMu: 0.65, reactSd: 0.15, missRate: 0.2, timingSd: 0.15, resumeDelay: 0.1, extraMissionProb: 0, restroomBonusSec: 0, talkReact: 'stop', qteMu: 0.55, qteSd: 0.15, qteEarly: 0.06, acceptOffer: 0.3, noise: PAD_K('careful'), useMu: 0.35, useSd: 0.10, chipGuideProb: 0.7 },
+};
+
+const ACTION_EST: Record<string, number> = { fetch_carry: 2, remote_start_fetch: 3.5, queue_wait_tap: 4, pour_tap_stop: 2.5, trip_safe_zone: 5.5, nap_tap_toggle: 6, screen_swap_tap: 8.5, rhythm_tap: 6 };
+
+
+/** 화면에 화살표가 그려지는 사원증 줄(GameScene edgeArrowKey와 같은 규칙: boss/guard/snitch/hr) */
+export function lanyardOf(sim: DaySim, n: PatrolNpc): string {
+  const a = n.def.actorId ?? '';
+  if (a.startsWith('background:')) return 'background';
+  return sim.content.actors[a]?.lanyard ?? 'background';
+}
+export const ARROW_LANYARDS = new Set(['boss', 'guard', 'snitch', 'hr']);
+
+export class Bot {
+  private r: Rng;
+  readonly drv: PadDriver;
+  private wasDanger = new Map<PatrolNpc, boolean>();
+  private reactAt = Infinity;
+  private reactTalkAt = Infinity;
+  private aware = false;
+  private clearSince = 0;
+  private stoppedAt = -1;
+  private ignoreUntil = new Map<PatrolNpc, number>();
+  private gateTapAt = Infinity;
+  private gateNext = 0;
+  private prevMarker = -1;
+  private coffeeTarget = -1;
+  private napThr = -1;
+  private biteTarget = 0;
+  private queueTapAt = -1;
+  private zoneWaitFrom = -1;
+  private pathLen = new Map<string, number>();
+  private doExtra: boolean;
+  private lastRetarget = -1;
+  private evadeTarget: { x: number; y: number } | null = null;
+  private freezeAt = Infinity;
+  private qteObj: unknown = null;
+  private qteAt = Infinity;
+  private qteEarlyAt = Infinity;
+  private offerSeen: unknown = null;
+  private offerAcceptAt = Infinity;
+  /** 지금 가려는 미션(원정) */
+  private target: string | null = null;
+  /** 시작 칸 도착 뒤 버튼 누를 시각 */
+  private useAt = Infinity;
+  private useKey = '';
+  private restroomExitByPad = false;
+  /** 말걸기 반응 로그: 전조 시작마다 반응했는가 */
+  readonly talkReactions: { npc: string; t: number }[] = [];
+  /** 사용 버튼 지연 표본·1칸 보정 사용 수 */
+  readonly useStats = { presses: 0, delaySum: 0, assist1: 0, chipStarts: 0, chipGuides: 0, restroomPadExit: 0, restroomButtonExit: 0 };
+
+  constructor(readonly p: BotParams, readonly sim: DaySim, seed: string) {
+    this.r = createRng(`bot-${p.name}-${seed}`);
+    this.doExtra = this.r.chance(p.extraMissionProb);
+    this.drv = new PadDriver(sim, p.noise, createRng(`pad-${p.name}-${seed}`));
+  }
+
+  private delay(): number { return Math.max(0.1, this.p.reactMu + this.p.reactSd * gauss(this.r)); }
+
+  /** 화면에 보이는 위험 신호 */
+  private dangerOf(n: PatrolNpc, th: Threat): 'gaze' | 'talk' | null {
+    const f = this.sim.floor;
+    if (n.gazeMultiplier <= 0 || lanyardOf(this.sim, n) === 'background') return null;
+    if ((this.ignoreUntil.get(n) ?? -1) > f.time && th !== 'seeing' && th !== 'turning') return null;
+    const on = f.isOnScreen(n);
+    if (n.mode === 'tell' && n.tellKind === 'talk') return on ? 'talk' : null;
+    if (n.ignoresPlayer) return null;
+    if (on) {
+      if (th === 'seeing' || th === 'turning') return 'gaze';
+      if (n.coneActive) {
+        const c = n.cone;
+        const p = f.player.pos;
+        if (inCone(n.pos, n.facing, { range: c.range + 1.5, halfAngleDeg: c.halfAngleDeg + 10 }, p) && hasLineOfSight(f.map, n.pos, p)) return 'gaze';
+      }
+      return null;
+    }
+    if (!ARROW_LANYARDS.has(lanyardOf(this.sim, n))) return null;
+    if (th === 'turning') return 'gaze';
+    if (th === 'approaching' && f.camera) {
+      const above = n.y < f.camera.visibleTop;
+      const edge = above ? f.camera.visibleTop - n.y : n.y - f.camera.visibleBottom;
+      if (edge < 3) return 'gaze';
+    }
+    return null;
+  }
+
+  /** 매 스텝 sim.step() 전에 호출. 입력은 setPad(드라이버)·pressAction·tapChip·acceptOffer(말풍선)뿐 */
+  act(): void {
+    this.decide();
+    this.drv.drive();
+  }
+
+  private decide(): void {
+    const sim = this.sim, f = sim.floor, p = f.player, now = f.time, P = this.p;
+    if (sim.phase === 'intro' || sim.phase === 'ended') return;
+    let dangerGaze = false, dangerTalk = false;
+    for (const n of f.npcs) {
+      const d = this.dangerOf(n, f.threatOfNpc(n));
+      const was = this.wasDanger.get(n) === true;
+      this.wasDanger.set(n, d !== null);
+      if (d === 'gaze') dangerGaze = true;
+      if (d === 'talk') dangerTalk = true;
+      if (d && !was) {
+        if (d === 'talk' && P.talkReact !== 'none') {
+          const dl = P.talkReactSec ?? this.delay();
+          if (P.talkReactSec !== undefined || !this.r.chance(P.missRate)) this.reactTalkAt = Math.min(this.reactTalkAt, now + dl);
+        } else if (d === 'gaze' && P.disguise && !this.r.chance(P.missRate)) this.reactAt = Math.min(this.reactAt, now + this.delay());
+      }
+    }
+    const danger = dangerGaze || (dangerTalk && P.talkReact === 'stop');
+    if (!dangerGaze && !dangerTalk) { this.aware = false; this.reactAt = Infinity; this.reactTalkAt = Infinity; }
+    if (danger) this.clearSince = now;
+    if (now >= this.reactAt) { this.reactAt = Infinity; if (dangerGaze) this.aware = true; }
+    const talkFire = now >= this.reactTalkAt;
+    if (talkFire) this.reactTalkAt = Infinity;
+    const clearFor = now - this.clearSince;
+
+    // 인사 QTE: 행동 버튼(집중 상황)
+    if (sim.qteActive && sim.qte) {
+      const q = sim.qte;
+      if (this.qteObj !== q) {
+        this.qteObj = q; this.qteAt = Infinity;
+        this.qteEarlyAt = this.r.chance(P.qteEarly) ? now + this.r.range(0, q.preCueSec) : Infinity;
+      }
+      this.drv.pause();
+      if (q.phase === 'precue' && now >= this.qteEarlyAt) { sim.tapAction(0.1); this.qteEarlyAt = Infinity; return; }
+      if (q.phase === 'window' && this.qteAt === Infinity) this.qteAt = now + Math.max(0.12, P.qteMu + P.qteSd * gauss(this.r));
+      if (q.phase === 'window' && now >= this.qteAt) sim.tapAction(0.1);
+      return;
+    }
+    // 대표님 얼음: 반응 지연 뒤 손 뗌, 얼음 동안 새 출발 안 함
+    if (sim.frozen) { if (this.freezeAt === Infinity) this.freezeAt = now + this.delay(); } else this.freezeAt = Infinity;
+    if (sim.frozen && now >= this.freezeAt) {
+      if (this.drv.held) this.drv.pause();
+      if (sim.activity) this.playActivity(true);
+      return;
+    }
+    if (sim.frozen) { this.plan(); return; }
+    if (this.drv.paused && !sim.frozen && sim.ceoState !== 'none' && this.stoppedAt < 0) this.drv.resume();
+    // 공범 제안: 반응 지연 뒤 행동 버튼(수락) 또는 말풍선
+    if (sim.offer && this.offerSeen !== sim.offer) { this.offerSeen = sim.offer; this.offerAcceptAt = this.r.chance(P.acceptOffer) ? now + this.delay() : Infinity; }
+    if (sim.offer && now >= this.offerAcceptAt) {
+      this.offerAcceptAt = Infinity;
+      if (sim.actionState().kind === 'accept') sim.tapAction(); else sim.acceptOffer();
+    }
+
+    if (sim.phase === 'leave' && sim.leaveStage === 'gate') { this.gate(); return; }
+    this.prevMarker = -1; this.gateTapAt = Infinity;
+
+    if (p.mode === 'talked') return;
+
+    // 말걸기 반응(떼기)
+    if (talkFire && dangerTalk) {
+      this.talkReactions.push({ npc: 'talk', t: now });
+      if (P.talkReact === 'stop' && p.mode === 'moving' && !sim.activity) { this.stop(); return; }
+      if (P.talkReact === 'evade' && !sim.activity) { this.evade(); return; }
+    }
+    if (this.evadeTarget) {
+      if (!dangerTalk || this.drv.arrived) this.evadeTarget = null; else return;
+    }
+
+    if (sim.activity) { this.useAt = Infinity; this.playActivity(this.aware && dangerGaze); return; }
+
+    const inPack = sim.phase === 'leave' && sim.leaveStage === 'pack' && sim.playerAtSeat;
+    if (p.mode === 'moving' && !p.onPath && this.aware && dangerGaze && !sim.gateOpen && !inPack) { this.stop(); return; }
+
+    // 위장 중 → 위험이 사라지면 다시 누름(오래 막히면 조바심에 출발)
+    if (this.drv.paused) {
+      const waited = this.stoppedAt >= 0 ? now - this.stoppedAt : 0;
+      if ((!danger && clearFor >= P.resumeDelay) || waited > 4) {
+        if (waited > 4) for (const n of f.npcs) this.ignoreUntil.set(n, now + 2);
+        this.drv.resume();
+        this.stoppedAt = -1;
+      }
+      return;
+    }
+    if (danger && P.disguise && p.mode !== 'moving' && this.aware) return;
+    this.plan();
+  }
+
+  private stop(): void { this.drv.pause(); this.stoppedAt = this.sim.floor.time; }
+
+  private evade(): void {
+    const f = this.sim.floor, p = f.player;
+    const n = f.npcs.find((x) => x.mode === 'tell' && x.tellKind === 'talk');
+    if (!n) return;
+    const dx = p.x - n.x, dy = p.y - n.y, d = Math.hypot(dx, dy) || 1;
+    let best: { x: number; y: number } | null = null, bestD = -1;
+    const t = p.tile;
+    for (let yy = t.y - 3; yy <= t.y + 3; yy++) for (let xx = t.x - 3; xx <= t.x + 3; xx++) {
+      const along = ((xx + 0.5 - n.x) * dx + (yy + 0.5 - n.y) * dy) / d;
+      const path = findPath(f.map, t, { x: xx, y: yy }, f.blockedForPlayer);
+      if (!path || path.length === 0 || path.length > 4) continue;
+      if (along > bestD) { bestD = along; best = { x: xx, y: yy }; }
+    }
+    if (!best) return;
+    this.drv.goTo(best);
+    this.evadeTarget = best;
+  }
+
+  private gate(): void {
+    const sim = this.sim, now = sim.floor.time;
+    const C = sim.content.leave.gate.markerCycleSec;
+    const m = sim.gateMarker;
+    this.drv.stop();
+    if (this.prevMarker < 0) { this.prevMarker = m; this.gateNext = now + 0.3; return; }
+    const up = m >= this.prevMarker;
+    this.prevMarker = m;
+    if (now < this.gateNext) return;
+    if (this.gateTapAt === Infinity) {
+      const phase = up ? m / 2 : 1 - m / 2;
+      let target = 0.25;
+      while ((target - phase) * C < 0.25) target += 0.5;
+      this.gateTapAt = now + (target - phase) * C + this.p.timingSd * gauss(this.r);
+    }
+    if (now + 1e-9 >= this.gateTapAt) {
+      sim.tapAction(0.1);
+      this.gateTapAt = Infinity;
+      this.gateNext = now + 0.35;
+      this.prevMarker = -1;
+    }
+  }
+
+  private playActivity(aware: boolean): void {
+    const sim = this.sim, v = sim.activityView();
+    if (!v) return;
+    const P = this.p, now = sim.floor.time;
+    const tap = () => sim.tapAction(0.1);
+    const hr = sim.hrCountdown !== null;
+    switch (v.kind) {
+      case 'pour': {
+        if (this.coffeeTarget < 0) this.coffeeTarget = (v.band[0] + v.band[1]) / 2 + 0.45 * P.timingSd * gauss(this.r);
+        if (v.paused) { if (!aware && now - this.clearSince >= P.resumeDelay) tap(); return; }
+        if (aware && v.level < v.band[0] - 0.02) { tap(); return; }
+        if (v.level >= this.coffeeTarget) { tap(); this.coffeeTarget = -1; }
+        return;
+      }
+      case 'restroom':
+        if (v.restLeft <= 0 && (hr || v.bonusSec >= Math.min(v.bonusMax, P.restroomBonusSec) - 1e-6)) {
+          // 화장실 나가기: 패드(나가며 걷기) 또는 버튼
+          if (this.restroomExitByPad) {
+            this.useStats.restroomPadExit++;
+            const seat = sim.content.playerSeat;
+            this.drv.goTo(seat); this.drv.drive();
+          } else { this.useStats.restroomButtonExit++; tap(); }
+        }
+        return;
+      case 'nap': {
+        if (this.napThr < 0) this.napThr = 0.6 + 0.35 * P.timingSd * gauss(this.r);
+        if (aware) { if (!v.headUp) tap(); return; }
+        if (!v.headUp && v.head >= this.napThr) { tap(); this.napThr = -1; }
+        else if (v.headUp && v.head <= 0.08 && now - this.clearSince >= P.resumeDelay) tap();
+        return;
+      }
+      case 'shop':
+        if (aware && v.shopping) { tap(); return; }
+        if (!v.shopping && !aware && now - this.clearSince >= P.resumeDelay) tap();
+        return;
+      case 'fetch':
+        if (aware && !v.paused) { tap(); return; }
+        if (v.paused && !aware && now - this.clearSince >= P.resumeDelay) tap();
+        return;
+      case 'remote_start':
+        return;
+      case 'grab':
+        if (v.done) tap();
+        return;
+      case 'queue': {
+        if (v.stage === 'order') {
+          if (aware && !v.paused) { tap(); return; }
+          if (v.paused && !aware && now - this.clearSince >= P.resumeDelay) tap();
+          return;
+        }
+        if (v.stage === 'window') {
+          if (this.queueTapAt < 0) this.queueTapAt = now + Math.max(0, 0.12 + P.timingSd * gauss(this.r));
+          if (now >= this.queueTapAt) { tap(); this.queueTapAt = -1; }
+          return;
+        }
+        this.queueTapAt = -1;
+        return;
+      }
+      case 'snack': {
+        if (aware || sim.floor.gazeNow > 0) return;
+        if (v.bites === 0 || v.sinceLast >= this.biteTarget) {
+          tap();
+          this.biteTarget = Math.max(0.3, 0.8 + P.timingSd * gauss(this.r));
+        }
+        return;
+      }
+    }
+  }
+
+  /** 미션 하나를 향해: 시작 칸까지 걷고, 서면 N(useMu,useSd)초 뒤 버튼(또는 칩 톡). 화장실 칸은 멈추면 자동 */
+  private goMission(m: MissionRuntime): void {
+    const sim = this.sim, f = sim.floor, p = f.player, now = f.time;
+    const t = sim.missionStartTile(m);
+    const here = p.tile;
+    if (this.target !== m.def.id) {
+      this.target = m.def.id; this.useAt = Infinity; this.useKey = '';
+      this.restroomExitByPad = this.r.chance(0.5);
+      if (this.r.chance(this.p.chipGuideProb)) { if (sim.tapChip(m.def.id)) this.useStats.chipGuides++; }
+    }
+    // 1칸 앞에서 멈춰 버렸고 버튼이 '사용'이면 1칸 보정으로 시작(사람이 흔히 하는 행동, 절반)
+    const st = sim.actionState();
+    if (p.stoppedAtCenter && this.drv.held === null && st.kind === 'use' && st.missionId === m.def.id && !(here.x === t.x && here.y === t.y)) {
+      const k = `a${here.x},${here.y}`;
+      if (this.useKey !== k) { this.useKey = k; this.useAt = this.r.chance(0.5) ? now + this.useDelay() : -1; }
+      if (this.useAt > 0 && now >= this.useAt) { this.useAt = Infinity; this.useStats.assist1++; this.useStats.presses++; sim.tapAction(0.1); this.drv.stop(); return; }
+    }
+    if (!(here.x === t.x && here.y === t.y) || !p.stoppedAtCenter) { this.drv.goTo(t); return; }
+    // 시작 칸에 섬
+    this.drv.goTo(t);
+    if (t === m.def.zoneEntry || (m.def.zoneEntry && !(m as MissionRuntime & { revealed?: boolean }).revealed && t.x === m.def.zoneEntry.x && t.y === m.def.zoneEntry.y)) {
+      if (this.zoneWaitFrom < 0) this.zoneWaitFrom = now; else if (now - this.zoneWaitFrom > 0.8) this.drv.goTo(m.def.spot);
+      return;
+    }
+    this.zoneWaitFrom = -1;
+    const k = `s${t.x},${t.y}`;
+    if (this.useKey !== k) { this.useKey = k; this.useAt = now + this.useDelay(); }
+    if (now < this.useAt) return;
+    this.useAt = Infinity;
+    const d = st.kind;
+    if ((d === 'use' || d === 'start') && st.missionId === m.def.id) { this.useStats.presses++; this.useStats.delaySum += 0; sim.tapAction(0.1); }
+    else if (sim.tapChip(m.def.id)) this.useStats.chipStarts++;
+    this.useKey = '';
+  }
+
+  private useDelay(): number { return Math.max(0.05, this.p.useMu + this.p.useSd * gauss(this.r)); }
+
+  private plan(): void {
+    const sim = this.sim, f = sim.floor, c = sim.content, now = f.time;
+    if (sim.reportActive && sim.snackStock > 0 && now - this.lastRetarget > 0.3) { this.interceptReport(); return; }
+    if (sim.phase === 'day') {
+      if (sim.hrCountdown !== null) { this.target = null; this.drv.goTo(c.playerSeat); return; }
+      if (sim.reportActive) { if (sim.snackStock <= 0) this.drv.goTo(c.playerSeat); return; }
+      const carry = sim.missions.find((m) => m.state === 'carry');
+      if (carry) { this.target = null; this.drv.goTo(c.playerSeat); return; }
+      const cur = this.target ? sim.missions.find((m) => m.def.id === this.target && m.state === 'open' && !m.blocked) : undefined;
+      if (cur) { this.goMission(cur); return; }
+      this.target = null;
+      if (!sim.playerAtSeat) { this.drv.goTo(c.playerSeat); return; }
+      if (this.drv.busy) return;
+      const done = sim.missionsDone();
+      if (!this.doExtra && done >= c.missionsRequired) return;
+      const open = sim.missions.filter((m) => m.state === 'open' && !m.blocked).sort((a, b) => a.def.unlockAtSec - b.def.unlockAtSec);
+      const R = c.dayPhaseSec - sim.dayTime;
+      for (const m of open) {
+        const W = Math.max(0, c.work.quota - sim.work) / c.work.fillPerSec + 0.3;
+        let E = m.def.mechanic === 'trip_safe_zone' ? 3.3 + this.p.restroomBonusSec : (ACTION_EST[m.def.mechanic] ?? 6);
+        if (m.def.startsAt === 'arrive_spot') {
+          let len = this.pathLen.get(m.def.id);
+          if (len === undefined) { len = findPath(f.map, c.playerSeat, m.def.spot)?.length ?? 15; this.pathLen.set(m.def.id, len); }
+          // 패드 봇: 이동 예상에 η(최근 측정값, 없으면 0.85)를 반영
+          E += (len * 2) / f.rules.playerSpeedTilesPerSec / (sim.padEta ?? 0.85) + 0.5 + this.p.useMu;
+        }
+        if (E > R) continue;
+        if (sim.work >= c.work.quota || R - E >= W) { this.goMission(m); return; }
+      }
+      return;
+    }
+    if (sim.phase === 'leave') {
+      this.target = null;
+      switch (sim.leaveStage) {
+        case 'pack': if (!sim.playerAtSeat) this.drv.goTo(c.playerSeat); else this.drv.stop(); return;
+        case 'walk': this.drv.goTo(c.leave.gate.spot); return;
+        default: return;
+      }
+    }
+  }
+
+  private interceptReport(): void {
+    const f = this.sim.floor;
+    this.lastRetarget = f.time;
+    const run = f.findNpc((n) => n.def.actorId === 'snitch' && !n.def.seated);
+    if (!run) return;
+    this.drv.goTo({ x: Math.floor(run.x), y: Math.floor(run.y) });
+  }
+}
+
+// ── 관찰기 ─────────────────────────────────────────────
+
+interface Snap { mode: NpcMode; tellKind: PatrolNpc['tellKind']; tellStart: number; facing: number; x: number; y: number; lastLookFake: boolean | null }
+
+export interface Fairness {
+  gazeTicks: number;
+  offscreenGazeTicks: number;
+  cameraMismatchTicks: number;
+  unexplainedRiseTicks: number;
+  onsets: number;
+  onsetNoLead: number;
+  onsetNoLeadSamples: string[];
+  /** 선행 0.4초 미달: 인물·원인·상태별 수 */
+  onsetNoLeadBy: Record<string, number>;
+  onsetCauses: Record<string, number>;
+  looks: number;
+  lookShortTell: number;
+  lookWithoutTell: number;
+  lookSamples: string[];
+  fakes: Record<string, { tells: number; fakes: number; consecutive: number }>;
+  hudRowGazeTicks: number;
+}
+
+export function newFairness(): Fairness {
+  return { gazeTicks: 0, offscreenGazeTicks: 0, cameraMismatchTicks: 0, unexplainedRiseTicks: 0, onsets: 0, onsetNoLead: 0, onsetNoLeadSamples: [], onsetNoLeadBy: {}, onsetCauses: {}, looks: 0, lookShortTell: 0, lookWithoutTell: 0, lookSamples: [], fakes: {}, hudRowGazeTicks: 0 };
+}
+
+export interface TalkStat { warn: number; armed: number; talk: number; cancel: Record<string, number>; releaseGainTicks: number; postHoldViol: number; talkSec: number }
+
+/** QA 독립 카메라(maps.camera + display 값으로 다시 계산) — 코어 CameraModel과 비교용 */
+class QaCamera {
+  focusY: number; top: number; look = 0; private vSec = 0; private vDir = 0;
+  constructor(private c: DayContent, private mapH: number, py: number) { this.focusY = py; this.top = this.target(); }
+  private target(): number {
+    let t = this.focusY + this.look - this.c.camera.visibleAboveTiles;
+    if (this.c.camera.clampToMap) {
+      const min = -VIEW.insetTopTiles;
+      const max = Math.max(min, this.mapH - VIEW.viewHeightTiles + VIEW.insetBottomTiles);
+      t = Math.min(Math.max(min, t), max);
+    }
+    return t;
+  }
+  step(py: number, vd: number = 0): void {
+    const cr = this.c.camera as unknown as { lookAheadTiles?: number; lookAheadAfterSec?: number; lookAheadLerpPerFrame?: number };
+    const ahead = cr.lookAheadTiles ?? 0;
+    if (ahead > 0) {
+      if (vd !== 0 && vd === this.vDir) this.vSec += 1 / 60; else this.vSec = 0;
+      this.vDir = vd;
+      const want = vd !== 0 && this.vSec > (cr.lookAheadAfterSec ?? 0.3) ? vd * ahead : 0;
+      this.look += (want - this.look) * (cr.lookAheadLerpPerFrame ?? 0.06);
+      if (Math.abs(want - this.look) < 1e-3) this.look = want;
+    }
+    const dz = this.c.camera.deadZoneTiles;
+    if (py > this.focusY + dz) this.focusY = py - dz; else if (py < this.focusY - dz) this.focusY = py + dz;
+    const t = this.target();
+    this.top += (t - this.top) * this.c.camera.lerpPerFrame;
+    if (Math.abs(t - this.top) < 1e-3) this.top = t;
+  }
+  on(y: number): boolean { return y >= this.top + VIEW.insetTopTiles && y <= this.top + VIEW.viewHeightTiles - VIEW.insetBottomTiles; }
+  inHudRows(y: number): boolean { return (y >= this.top && y < this.top + VIEW.insetTopTiles) || (y > this.top + VIEW.viewHeightTiles - VIEW.insetBottomTiles && y <= this.top + VIEW.viewHeightTiles); }
+  full(y: number): boolean { return y >= this.top && y <= this.top + VIEW.viewHeightTiles; }
+}
+
+export interface RunResult {
+  day: number; bot: string; seed: string; rank: string;
+  outcome: string; stars: number; timeSec: number; peak: number; work: number; quota: number;
+  missionsDone: number; missionsTotal: number; missionsRequired: number;
+  missions: { id: string; started: boolean; state: string; reason?: string; sec?: number; goSec?: number | undefined; backSec?: number | undefined }[];
+  /** 업무 할당량·필수 미션을 처음 다 채운 근무 시각(초). 근무 여유 = dayPhaseSec − readyAt */
+  readyAt: number | null; dayPhaseSec: number;
+  caughtBy: string | null; caughtCause: string | null;
+  leaveStart: number; leaveSec: number | null; leaveIntsStarted: string[]; leaveTalkSec: number; leaveBlockedSec: number;
+  gateAttempts: number; gateFails: number; earlyBonus: boolean; slack: number;
+  closeCalls: number;
+  maxOnScreen: number; maxOnScreenFull: number; maxOnFloor: number;
+  bgGaze: number; bgArrow: number; bgBlocked: number; bgWaitTicks: number;
+  gateStageRise: number; gateStageNonStaleRise: number; gateStageSec: number;
+  int08TellRise: number; int08TellTicks: number;
+  int04BlockWaitSec: number | null;
+  ceo: { visit: string; started: boolean; eyeContact: boolean; qte: string | null; caughtDuring: boolean; gainDuring: number; freezeOtherGazeTicks: number; clockViol: number; missionClockViol: number; resumeNoTell: number; resumeOnsets: number };
+  elevCeo: { started: boolean; qte: string | null; caughtAfter: boolean };
+  acc: { joined: number; doneWithAcc: number; pointsWithAcc: number; basePointsWithAcc: number };
+  continued: boolean;
+  tourGain: number; toursPlanned: number; ceoDay: boolean;
+  suspGain: Record<string, number>;
+  talk: Record<string, TalkStat>;
+  fair: Fairness;
+  pad: PadRun;
+}
+
+export interface PadRun {
+  eta: number | null; trips: number; shortestSec: number; movingSec: number; bumps: number; cornerAssists: number;
+  drv: PadDriverStats; use: Bot['useStats'];
+  centerViol: number; centerViolSamples: string[]; stillChecks: number;
+  commitTicks: number; commitGazeTicks: number; commitOnsets: number; commitOnsetSamples: string[];
+  freezePressEpisodes: number; freezeBlocked: number; freezeMoveViol: number; freezeStartsOk: number;
+  arrowOnsets: number; playSec: number;
+  guide: Record<string, number>; guideTimeoutSecs: number[];
+  offers: { dayTime: number; missionId: string; forced: boolean; atSeat: boolean }[];
+  useAssistStarts: number; useAssistPend: number;
+  commitOnsetBy: Record<string, number>; offscreenRiseTicks: number; camMaxDiff: number; freezeViolSamples: string[];
+}
+
+export interface RunOpts {
+  /** 퇴근 방해(INT-01 제외)를 뺀 변형(퇴근 방해 지연 비교용) */
+  stripLeaveInterrupts?: boolean;
+  maxSec?: number;
+}
+
+const INSTANT_DAY_EVENTS = new Set(['missionFail', 'hrAbsent', 'gate']);
+
+export function runDay(content0: DayContent, botP: BotParams, seed: string, opts: RunOpts = {}): RunResult {
+  const content: DayContent = opts.stripLeaveInterrupts
+    ? { ...content0, interrupts: content0.interrupts.filter((i) => i.phase !== 'leave' || i.id === 'INT-01') }
+    : content0;
+  const sim = new DaySim(content, { view: VIEW }, seed);
+  const f = sim.floor;
+  const bot = new Bot(botP, sim, seed);
+  const H = content.floor.rules.fixedStepSec;
+  const qcam = new QaCamera(content, f.map.height, f.player.y);
+  const fair = newFairness();
+  const snaps = new Map<PatrolNpc, Snap>();
+  const hist = new Map<PatrolNpc, boolean[]>(); // NPC 객체 → 최근 틱 '화면 안 또는 화살표'. 교체(replaceNpc)된 객체는 같은 액터의 사라진 객체 이력을 이어받음
+  let prevNpcs: PatrolNpc[] = [];
+  const LEAD = Math.round(0.4 / H);
+  const talk: Record<string, TalkStat> = {};
+  const ts = (a: string): TalkStat => (talk[a] ??= { warn: 0, armed: 0, talk: 0, cancel: {}, releaseGainTicks: 0, postHoldViol: 0, talkSec: 0 });
+  const suspGain: Record<string, number> = {};
+  const missionStart = new Map<string, number>();
+  const mres = new Map<string, { state: string; reason?: string; sec?: number }>();
+  const leaveInts = new Set<string>();
+  let leaveStart = -1, leaveTalkSec = 0, leaveBlockedSec = 0, gateFails = 0, earlyBonus = false, closeCalls = 0;
+  let maxOn = 0, maxFull = 0, maxFloor = 0, bgGaze = 0, bgArrow = 0, bgBlocked = 0, bgWait = 0;
+  let gateRise = 0, gateNonStale = 0, gateSec = 0, int08Rise = 0, int08Ticks = 0;
+  let int04Wait: number | null = null; let int04Active = false;
+  let caughtCause: string | null = null;
+  let tourGain = 0;
+  const ceo = { visit: 'none', started: false, eyeContact: false, qte: null as string | null, caughtDuring: false, gainDuring: 0, freezeOtherGazeTicks: 0, clockViol: 0, missionClockViol: 0, resumeNoTell: 0, resumeOnsets: 0 };
+  const elevCeo = { started: false, qte: null as string | null, caughtAfter: false };
+  const acc = { joined: 0, doneWithAcc: 0, pointsWithAcc: 0, basePointsWithAcc: 0 };
+  let freezeEndAt = -1, wasFrozen = false;
+  let accJoinedMission: string | null = null;
+  const talkWarnAt = new Map<PatrolNpc, { t: number; armed: boolean }>();
+  let postTalkUntil = -1;
+  const keyOf = (n: PatrolNpc) => `${n.def.actorId ?? n.def.id}`;
+  const pad: PadRun = { eta: null, trips: 0, shortestSec: 0, movingSec: 0, bumps: 0, cornerAssists: 0, drv: bot.drv.st, use: bot.useStats,
+    centerViol: 0, centerViolSamples: [], stillChecks: 0, commitTicks: 0, commitGazeTicks: 0, commitOnsets: 0, commitOnsetSamples: [],
+    freezePressEpisodes: 0, freezeBlocked: 0, freezeMoveViol: 0, freezeStartsOk: 0, arrowOnsets: 0, playSec: 0, guide: {}, guideTimeoutSecs: [], offers: [],
+    useAssistStarts: 0, useAssistPend: 0, commitOnsetBy: {}, offscreenRiseTicks: 0, camMaxDiff: 0, freezeViolSamples: [] };
+  let padHeldFor = 0;
+  const snapMax = (f.player.manual?.releaseSnapMaxSec ?? 0.15);
+  let stillFor = 0; let freezeEp: { held: number; moved: boolean } | null = null;
+  const guideOnAt = new Map<string, number>();
+  const arrowWas = new WeakMap<PatrolNpc, boolean>();
+  let assistPendAt = -1;
+  let readyAt: number | null = null; let leftSeatT = -1; let wasSeat = true;
+  const goSec = new Map<string, number>(); const backSec = new Map<string, number>(); let backFor: { id: string; t: number } | null = null;
+  const maxSteps = Math.round((opts.maxSec ?? 200) / H);
+
+  for (let i = 0; i < maxSteps && sim.phase !== 'ended'; i++) {
+    bot.act();
+    const before = f.suspicion.value;
+    const stageBefore = sim.leaveStage, phaseBefore = sim.phase;
+    const clockPausedBefore = sim.clockPaused, dayTimeBefore = sim.dayTime;
+    const mElapsed = sim.missions.map((m) => (m.startedAt !== null ? f.time - m.startedAt : null));
+    const ceoActiveBefore = !['none', 'pending', 'skipped', 'done', 'cancelled'].includes(sim.ceoState);
+    const pl = f.player;
+    const movingBefore = pl.mode === 'moving';
+    // 얼음 중 오출발: 멈춘 채 패드를 누른 구간(에피소드)마다 0.3초 꾹 전에 움직였는가
+    padHeldFor = sim.padInput ? padHeldFor + H : 0;
+    if (sim.padFreezeGuard && sim.padInput && !movingBefore) {
+      if (!freezeEp) { freezeEp = { held: padHeldFor - H, moved: false }; pad.freezePressEpisodes++; }
+      freezeEp.held += H;
+    }
+    const assistOn = pl.onPath && sim.phase === 'day' && !!(sim as unknown as { pendingMission: unknown }).pendingMission;
+    sim.step();
+    if (freezeEp) {
+      if (f.player.mode === 'moving' && !movingBefore) {
+        if (freezeEp.held + 1e-9 < sim.controls.freezeStartHoldSec) { pad.freezeMoveViol++; if (pad.freezeViolSamples.length < 3) pad.freezeViolSamples.push(`${content.day}일 ${seed} t=${f.time.toFixed(2)} ceo=${sim.ceoState} 누름 ${freezeEp.held.toFixed(3)}초 mode=${f.player.mode}`); } else pad.freezeStartsOk++;
+        freezeEp = null;
+      } else if (!sim.padInput || !sim.padFreezeGuard) { pad.freezeBlocked++; freezeEp = null; }
+    }
+    if (assistOn && assistPendAt < 0) { assistPendAt = f.time; pad.useAssistPend++; }
+    if (clockPausedBefore && sim.clockPaused && sim.phase === 'day') {
+      if (Math.abs(sim.dayTime - dayTimeBefore) > 1e-12) ceo.clockViol++;
+      sim.missions.forEach((m, k) => { const e0 = mElapsed[k]; if (e0 !== null && e0 !== undefined && m.startedAt !== null && Math.abs((f.time - m.startedAt) - e0) > 1e-9) ceo.missionClockViol++; });
+    }
+    if (ceoActiveBefore && f.suspicion.value > before) ceo.gainDuring += f.suspicion.value - before;
+    if (ceoActiveBefore && (sim.phase as string) === 'ended' && sim.result?.outcome === 'caught') ceo.caughtDuring = true;
+    if (sim.frozen) f.npcs.forEach((n, k) => { if (f.seeing[k] && n.def.actorId !== 'ceo') ceo.freezeOtherGazeTicks++; });
+    if (wasFrozen && !sim.frozen) freezeEndAt = f.time;
+    wasFrozen = sim.frozen;
+    qcam.step(f.player.y, f.player.moveDy);
+    if (f.camera) pad.camMaxDiff = Math.max(pad.camMaxDiff, Math.abs(f.camera.top - qcam.top));
+    if (assistPendAt >= 0 && !f.player.onPath && now0(f) - assistPendAt > 1) assistPendAt = -1;
+    {
+      const pp = f.player;
+      if ((pp.mode === 'idle' || pp.mode === 'disguised') && !pp.onPath) {
+        stillFor += H;
+        if (stillFor > snapMax + 2 * H + 1e-9) {
+          pad.stillChecks++;
+          if (!pp.centered && pp.remainingPath().length === 0) { pad.centerViol++; if (pad.centerViolSamples.length < 5) pad.centerViolSamples.push(`${content.day}일 ${seed} t=${f.time.toFixed(2)} (${pp.x.toFixed(3)},${pp.y.toFixed(3)}) ${pp.mode}`); }
+        }
+      } else stillFor = 0;
+      if (pp.firstTileCommitted) { pad.commitTicks++; if (f.seeing.some(Boolean)) pad.commitGazeTicks++; }
+    }
+    if (sim.phase !== 'intro') pad.playSec += H;
+    if (readyAt === null && sim.phase === 'day' && sim.work >= content.work.quota && sim.missionsDone() >= content.missionsRequired) readyAt = sim.dayTime;
+    {
+      const at = sim.playerAtSeat;
+      if (wasSeat && !at) leftSeatT = f.time;
+      if (!wasSeat && at && backFor) { if (!backSec.has(backFor.id)) backSec.set(backFor.id, f.time - backFor.t); backFor = null; }
+      wasSeat = at;
+    }
+    const dayEv: DayEvent[] = sim.drainEvents();
+    const flEv: SimEvent[] = sim.drainFloorEvents();
+    const now = f.time;
+    const delta = f.suspicion.value - before;
+    let instant = '';
+    for (const e of dayEv) {
+      if (e.type === 'missionSuccess' && content.missions.find((m) => m.id === e.id)?.awayFromDesk && !sim.playerAtSeat) backFor = { id: e.id, t: now };
+      if (e.type === 'missionStart' && leftSeatT >= 0 && !sim.playerAtSeat && !goSec.has(e.id)) goSec.set(e.id, now - leftSeatT);
+      if (e.type === 'missionStart') { missionStart.set(e.id, now); if (assistPendAt >= 0) { pad.useAssistStarts++; assistPendAt = -1; } }
+      if (e.type === 'guide') {
+        const k = `${e.on ? 'on' : 'off'}:${e.reason}`; pad.guide[k] = (pad.guide[k] ?? 0) + 1;
+        if (e.on) guideOnAt.set(e.id, now); else { const a = guideOnAt.get(e.id); if (a !== undefined && e.reason === 'timeout') pad.guideTimeoutSecs.push(now - a); guideOnAt.delete(e.id); }
+      }
+      if (e.type === 'offer') pad.offers.push({ dayTime: sim.dayTime, missionId: e.missionId, forced: e.forced, atSeat: sim.playerAtSeat });
+      if (e.type === 'missionDone') mres.set(e.id, { state: 'done', sec: now - (missionStart.get(e.id) ?? now) });
+      if (e.type === 'missionFail') mres.set(e.id, { state: 'failed', reason: e.reason });
+      if (e.type === 'gate' && e.result === 'fail') { gateFails++; instant = 'gate_beep'; }
+      if (e.type === 'missionFail') instant = `mission_${e.reason}:${e.id}`;
+      if (e.type === 'hrAbsent') instant = 'hr_absent';
+      if (e.type === 'report' && e.result === 'arrive') instant = 'report_arrive';
+      if (e.type === 'phase' && e.phase === 'leave') leaveStart = now;
+      if (e.type === 'interrupt' && sim.phase === 'leave') leaveInts.add(e.id);
+      if (e.type === 'interrupt' && e.id === 'INT-04' && sim.phase === 'leave') int04Active = true;
+      if (e.type === 'toast' && e.key === 'event.leave.early_bonus') earlyBonus = true;
+      if (e.type === 'closeCall') closeCalls++;
+      if (e.type === 'ceo' && e.stage === 'tell') ceo.started = true;
+      if (e.type === 'qte' && e.stage === 'result') { if (e.source === 'ceo') ceo.qte = e.result ?? null; else elevCeo.qte = e.result ?? null; }
+      if (e.type === 'interrupt' && e.id === 'INT-11') elevCeo.started = true;
+      if (e.type === 'offerEnd' && e.accepted) accJoinedMission = e.missionId;
+      if (e.type === 'accomplice' && e.action === 'join') acc.joined++;
+      if (e.type === 'accomplice' && e.action === 'leave') accJoinedMission = null;
+      if (e.type === 'missionDone' && accJoinedMission === e.id) { acc.doneWithAcc++; acc.pointsWithAcc += e.points; acc.basePointsWithAcc += content.missions.find((m) => m.id === e.id)?.reward.slackPoints ?? 0; }
+      void INSTANT_DAY_EVENTS;
+    }
+    if (activitySnackNoise(flEv, dayEv)) instant ||= 'snack_noise';
+    for (const e of flEv) {
+      const n = f.findNpc((x) => x.def.id === (e as { npc?: string }).npc);
+      const a = n?.def.actorId ?? (e as { npc?: string }).npc ?? '?';
+      if (e.type === 'talkWarn') { ts(a).warn++; if (n) talkWarnAt.set(n, { t: now, armed: false }); }
+      if (e.type === 'talk') {
+        ts(a).talk++;
+        if (sim.phase === 'leave') {
+          const id = n?.def.actorId ? content.actors[n.def.actorId]?.talkEnabledBy : undefined;
+          if (id && id !== 'INT-01') leaveInts.add(id);
+        }
+      }
+      if (e.type === 'talkCancel') { const s = ts(a); s.cancel[e.reason] = (s.cancel[e.reason] ?? 0) + 1; }
+      if (e.type === 'talkEnd') postTalkUntil = now + (content.floor.rules.movement?.postTalkHoldSec ?? 0);
+      if (e.type === 'blocked') {
+        const nx = f.player.remainingPath()[0];
+        if (nx) {
+          const tx = Math.floor(nx.x), ty = Math.floor(nx.y);
+          const blocker = f.npcs.find((m) => Math.floor(m.x) === tx && Math.floor(m.y) === ty && m.mode !== 'walk' && m.mode !== 'spawn' && !m.def.passable);
+          if (blocker && lanyardOf(sim, blocker) === 'background') bgBlocked++;
+        }
+      }
+    }
+    // 말걸기 전조 중 radius 진입 기록
+    for (const [n, w] of talkWarnAt) {
+      if (n.mode === 'tell' && n.tellKind === 'talk' && n.def.talk && Math.hypot(f.player.x - n.x, f.player.y - n.y) <= n.def.talk.radius) w.armed = true;
+      if (!(n.mode === 'tell' && n.tellKind === 'talk')) { if (w.armed) ts(n.def.actorId ?? '?').armed++; talkWarnAt.delete(n); }
+    }
+    if (f.player.mode === 'talked' && f.talkingNpc) { ts(f.talkingNpc.def.actorId ?? '?').talkSec += H; if (sim.phase === 'leave') leaveTalkSec += H; }
+    if (sim.phase === 'leave' && f.player.paused) leaveBlockedSec += H;
+    if (int04Active && int04Wait === null) int04Wait = 0;
+    if (int04Active && sim.phase === 'leave' && f.player.paused && zoneTileNear(f.player.tile, 5, 23, 2)) int04Wait = (int04Wait ?? 0) + H;
+
+    // 인원
+    let on = 1, full = 1;
+    for (const n of f.npcs) { if (f.isOnScreen(n)) on++; if (qcam.full(n.y)) full++; }
+    maxOn = Math.max(maxOn, on); maxFull = Math.max(maxFull, full); maxFloor = Math.max(maxFloor, f.npcs.length + 1);
+
+    // 시선·공정성
+    let anySee = false;
+    const gone = prevNpcs.filter((n) => !f.npcs.includes(n));
+    for (const n of f.npcs) if (!hist.has(n)) {
+      const pre = gone.find((g) => g.def.actorId === n.def.actorId && Math.hypot(g.x - n.x, g.y - n.y) < 1.01);
+      hist.set(n, pre ? (hist.get(pre) ?? []).slice() : []);
+    }
+    prevNpcs = f.npcs.slice();
+    f.npcs.forEach((n, k) => {
+      const s = snaps.get(n) ?? { mode: n.mode, tellKind: n.tellKind, tellStart: n.mode === 'tell' ? now : -1, facing: n.facing, x: n.x, y: n.y, lastLookFake: null };
+      const key = keyOf(n);
+      const coreOn = f.isOnScreen(n), qaOn = qcam.on(n.y);
+      if (f.seeing[k]) {
+        anySee = true;
+        fair.gazeTicks++;
+        if (!coreOn || !qaOn) fair.offscreenGazeTicks++;
+        if (qcam.inHudRows(n.y)) fair.hudRowGazeTicks++;
+        if (lanyardOf(sim, n) === 'background') bgGaze++;
+      }
+      if (coreOn !== qaOn) fair.cameraMismatchTicks++;
+      const th = f.threatOfNpc(n);
+      const lan = lanyardOf(sim, n);
+      const arrow = !coreOn && ARROW_LANYARDS.has(lan) && (th === 'turning' || th === 'approaching');
+      if (arrow && !arrowWas.get(n)) pad.arrowOnsets++;
+      arrowWas.set(n, arrow);
+      if (lan === 'background' && !coreOn && (th === 'turning' || th === 'approaching')) bgArrow++;
+      const h = hist.get(n) ?? [];
+      // 시선 시작(onset)
+      const wasSeeing = snapsSeeing.get(n) === true;
+      if (f.seeing[k] && !wasSeeing) {
+        fair.onsets++;
+        let cause: string;
+        if (n.mode === 'look' && s.mode === 'tell') cause = 'tellLook';
+        else if (angleDiff(n.facing, s.facing) > 1e-6 && !canSee(f.map, n.pos, s.facing, n.cone, f.player.pos)) cause = `turnNoTell(${s.mode}->${n.mode})`;
+        else if (canSee(f.map, { x: s.x, y: s.y }, s.facing, n.cone, f.player.pos)) cause = 'playerEnter';
+        else cause = 'npcAdvance';
+        fair.onsetCauses[cause] = (fair.onsetCauses[cause] ?? 0) + 1;
+        if (f.player.firstTileCommitted) { pad.commitOnsetBy[cause] = (pad.commitOnsetBy[cause] ?? 0) + 1; pad.commitOnsets++; if (pad.commitOnsetSamples.length < 5) pad.commitOnsetSamples.push(`${content.day}일 ${seed} t=${now.toFixed(2)} ${key} ${cause}`); }
+        if (freezeEndAt >= 0 && now - freezeEndAt <= 3) { ceo.resumeOnsets++; if (cause !== 'tellLook' && cause !== 'playerEnter') ceo.resumeNoTell++; }
+        const window = h.slice(-LEAD);
+        const ok = window.length >= LEAD && window.every(Boolean);
+        if (!ok) {
+          fair.onsetNoLead++;
+          { const k = `${key}|${cause}|${s.mode}->${n.mode}|${n.stopId ?? '-'}|${sim.phase}`; fair.onsetNoLeadBy[k] = (fair.onsetNoLeadBy[k] ?? 0) + 1; }
+          if (fair.onsetNoLeadSamples.length < 8) fair.onsetNoLeadSamples.push(`${content.day}일 ${seed} t=${now.toFixed(2)} ${key} 창 ${window.filter(Boolean).length}/${LEAD}틱 ${cause}`);
+        }
+      }
+      h.push(coreOn || arrow);
+      if (h.length > LEAD + 2) h.shift();
+      // 전조·페이크
+      if (n.mode === 'tell' && s.mode !== 'tell') { s.tellStart = now - H; s.tellKind = n.tellKind; }
+      if (n.mode === 'look' && s.mode !== 'look') {
+        fair.looks++;
+        if (s.mode !== 'tell') { fair.lookWithoutTell++; if (fair.lookSamples.length < 8) fair.lookSamples.push(`${key} ${s.mode}->look t=${now.toFixed(2)}`); }
+        else {
+          const dur = now - s.tellStart;
+          const req = s.tellKind === 'talk' ? 0.5 : 0.4;
+          if (dur < req - 1e-6) { fair.lookShortTell++; if (fair.lookSamples.length < 8) fair.lookSamples.push(`${key} tell(${s.tellKind}) ${dur.toFixed(3)}s`); }
+        }
+      }
+      if (s.mode === 'tell' && s.tellKind === 'look' && n.mode !== 'tell') {
+        const fk = (fair.fakes[key] ??= { tells: 0, fakes: 0, consecutive: 0 });
+        const isFake = n.mode === 'fake';
+        fk.tells++;
+        if (isFake) { fk.fakes++; if (s.lastLookFake === true) fk.consecutive++; }
+        s.lastLookFake = isFake;
+      }
+      // releaseSec: 보내 준 직후 그 NPC로 인한 상승 없음(ignoresPlayer면 seeing false여야 함)
+      if (n.releaseLeft > 0 && f.seeing[k]) ts(n.def.actorId ?? '?').releaseGainTicks++;
+      // INT-08 퇴근 전조(회의 끝 '수고하셨습니다~' 대기) 중 상승
+      if (sim.phase === 'leave' && n.def.patrolId && /meeting/.test(n.def.patrolId) && n.stopId === 'stop_in_meeting' && (n.mode === 'wait' || n.mode === 'hold')) {
+        int08Ticks++;
+        if (delta > 1e-12 && f.seeing[k]) int08Rise += delta;
+      }
+      s.mode = n.mode; s.facing = n.facing; s.x = n.x; s.y = n.y; if (n.mode !== 'tell') s.tellKind = n.tellKind;
+      snaps.set(n, s);
+      snapsSeeing.set(n, f.seeing[k] === true);
+    });
+    if (postTalkUntil >= now && delta > 1e-12 && !instant) {
+      const tn = [...talkWarnAt.keys()][0]; void tn;
+      ts('postTalk').postHoldViol++;
+    }
+    if (delta > 1e-12) {
+      if (!instant && !anySee) {
+        if (ceoActiveBefore || sim.frozen) instant = 'ceo_freeze_rule';
+        else if (sim.follower) instant = 'accomplice_seen';
+        else if (dayEv.some((e) => e.type === 'qte' && e.stage === 'result')) instant = 'qte_penalty';
+      }
+      if (!anySee && !instant) fair.unexplainedRiseTicks++;
+      if (anySee && !instant && f.npcs.every((n, k) => !f.seeing[k] || !f.isOnScreen(n))) pad.offscreenRiseTicks++;
+      const cat = instant ? instant.split(':')[0]! : `gaze_${sim.posture}`;
+      if (!instant && f.npcs.some((n, k) => f.seeing[k] && /_tour/.test(n.def.id))) tourGain += delta;
+      suspGain[cat] = (suspGain[cat] ?? 0) + delta;
+    }
+    if (phaseBefore === 'leave' && stageBefore === 'gate' && sim.leaveStage === 'gate') {
+      gateSec += H;
+      if (delta > 1e-12 && instant !== 'gate_beep') gateRise += delta;
+      if (delta > 1e-12 && instant !== 'gate_beep' && delta / H > (content.floor.rules.suspicion.disguiseStalePerSec ?? 0) * 2.0 + 1e-9) gateNonStale += delta;
+    }
+    if ((sim.phase as string) === 'ended' && sim.result?.outcome === 'caught') caughtCause = instant || `gaze:${sim.result.caughtBy ?? '?'}:${lastPostureSee(sim)}`;
+  }
+  Object.assign(pad, { eta: sim.padEta, trips: sim.padMetrics.trips, shortestSec: sim.padMetrics.shortestSec, movingSec: sim.padMetrics.movingSec, bumps: f.padStats.bumps, cornerAssists: f.padStats.cornerAssists });
+  const r = sim.result;
+  const snapsMissions = sim.missions.map((m) => ({ id: m.def.id, started: missionStart.has(m.def.id), ...(mres.get(m.def.id) ?? { state: m.state }), ...(goSec.has(m.def.id) ? { goSec: goSec.get(m.def.id) } : {}), ...(backSec.has(m.def.id) ? { backSec: backSec.get(m.def.id) } : {}) }));
+  const leaveEnd = r && (r.outcome === 'leave' || r.outcome === 'leave_short') ? r.timeSec : null;
+  // 게이트 단계 상승 중 정체 규칙 외(위장 정체 0.03×배율이 아닌 상승) — 단계 내 상승률로 판정
+  return {
+    day: content.day, bot: botP.name, seed, rank: content.rankId,
+    outcome: r?.outcome ?? 'timeout', stars: r?.stars ?? -1, timeSec: r?.timeSec ?? (f.time + content.introSec), peak: f.suspicion.peak,
+    work: sim.work, quota: content.work.quota, missionsDone: sim.missionsDone(), missionsTotal: sim.missions.length, missionsRequired: content.missionsRequired,
+    missions: snapsMissions, caughtBy: r?.caughtBy ?? null, caughtCause,
+    leaveStart, leaveSec: leaveEnd !== null && leaveStart >= 0 ? leaveEnd - leaveStart : null,
+    leaveIntsStarted: [...leaveInts].filter((x) => x !== 'INT-01'), leaveTalkSec, leaveBlockedSec,
+    gateAttempts: sim.gateAttempts, gateFails, earlyBonus, slack: r?.slackPoints ?? 0, closeCalls,
+    maxOnScreen: maxOn, maxOnScreenFull: maxFull, maxOnFloor: maxFloor,
+    bgGaze, bgArrow, bgBlocked, bgWaitTicks: bgWait,
+    gateStageRise: gateRise, gateStageNonStaleRise: gateNonStale, gateStageSec: gateSec,
+    int08TellRise: int08Rise, int08TellTicks: int08Ticks, int04BlockWaitSec: int04Wait,
+    suspGain, talk, fair, pad, readyAt, dayPhaseSec: content.dayPhaseSec,
+    ceo: { ...ceo, visit: r?.ceoVisit ?? 'none', eyeContact: r?.eyeContact ?? false },
+    elevCeo: { ...elevCeo, caughtAfter: elevCeo.started && r?.outcome === 'caught' },
+    acc, continued: r?.continued ?? false, tourGain, toursPlanned: content.bossTours?.[0]?.atSec.length ?? 0, ceoDay: !!(content as unknown as { ceoVisit?: unknown }).ceoVisit,
+  };
+}
+
+const snapsSeeing = new WeakMap<PatrolNpc, boolean>();
+
+function activitySnackNoise(_f: SimEvent[], d: DayEvent[]): boolean {
+  return d.some((e) => e.type === 'toast' && e.key === 'event.snack.noise');
+}
+function zoneTileNear(t: { x: number; y: number }, x: number, y: number, r: number): boolean {
+  return Math.abs(t.x - x) <= r && Math.abs(t.y - y) <= r;
+}
+function now0(f: { time: number }): number { return f.time; }
+function lastPostureSee(sim: DaySim): string { return sim.posture; }

@@ -1,0 +1,114 @@
+{
+ "name": "zz-t434-hop-player_f",
+ "prefix": "player_f",
+ "group": "character",
+ "lean": true,
+ "size": [
+  28,
+  36
+ ],
+ "origin": [
+  0.5,
+  1
+ ],
+ "note": "T-434(REQ-054). 원본 생성: art/tools/t434_src.py(손으로 고치지 말 것). 글자·로고·상표·반투명 없음. #6 칼퇴 폴짝. 0 웅크림(예비·착지), 1 공중",
+ "frames": [
+  {
+   "name": "hop_0",
+   "rows": [
+    "............................",
+    "............................",
+    "............................",
+    "............................",
+    "............................",
+    "............................",
+    "............................",
+    "............................",
+    "............................",
+    "............................",
+    "............................",
+    "............................",
+    "............................",
+    "............O..OOOO.........",
+    "............O..OHHO.........",
+    "..........OOOOOHHHO.........",
+    "........OOHHHHHHHHHO........",
+    "......OOHHHHDDHHHHHHOO......",
+    "....OHHHHHDDHHHHHHHHHHO.....",
+    ".....OHHHHHHHHHHHHHHHHO.....",
+    ".....OHHHHHHHHHHHHHHHHO.....",
+    ".....OHHHSSSSHSSSSSHHHO.....",
+    ".....OHHHSSSSHSSSSSHHHO.....",
+    ".....OHHHOSSOSSOSSOHHHO.....",
+    ".....OHHHSOOSSSSOOSHHHO.....",
+    ".....OHHHSSSSssSSSSHHHO.....",
+    ".....OHHHOOOssssOOOHHHO.....",
+    "....OHHHOPPPPCCPPPPOHHHO....",
+    ".....OHHPOPPPWWPPPOPHHO.....",
+    "....OOSSOOPPPWWPPPOOSSOO....",
+    ".....OSSO.OppppppO.OSSO.....",
+    "......OO.ODDDDDDDDO.OO......",
+    "........ODDDDDDDDDDO........",
+    "........ODDDDOODDDDO........",
+    "........ODDDO..ODDDO........",
+    "........OOOOO..OOOOO........"
+   ]
+  },
+  {
+   "name": "hop_1",
+   "rows": [
+    ".OOOO..................OOOO.",
+    "OSSSSO................OSSSSO",
+    "OSSSSO................OSSSSO",
+    "OSSSO..................OSSSO",
+    ".OPPO..................OPPO.",
+    ".OPPO.......O..OOOO....OPPO.",
+    ".OPPO.......O..OHHO....OPPO.",
+    ".OPPO.....OOOOOHHHO....OPPO.",
+    ".OPPO...OOHHHHHHHHHO...OPPO.",
+    ".OPPO.OOHHHHDDHHHHHHOO.OPPO.",
+    ".OPPOHHHHHDDHHHHHHHHHHOOPPO.",
+    ".OPPOOHHHHHHHHHHHHHHHHOOPPO.",
+    ".OPPOOHHHHHHHHHHHHHHHHOOPPO.",
+    ".OPPOOHHHSSSSHSSSSSHHHOOPPO.",
+    ".OPPOOHHHSSSSHSSSSSHHHOOPPO.",
+    ".OPPOOHHHSOOSSSSOOSHHHOOPPO.",
+    ".OPPOOHHHOSSOSSOSSOHHHOOPPO.",
+    ".OPPOOHHHSSOOOOOOSSHHHOOPPO.",
+    ".OPPPOOOHOOOWWWWOOOHOOOPPPO.",
+    "..OPPPP..OPPOOOOPPO..PPPPO..",
+    "...OOPP.OPPPPCCPPPPO.PPOO...",
+    ".....OO..OPPPWWPPPO..OO.....",
+    ".........OPPPWWPPPO.........",
+    ".........OPPPWWPPPO.........",
+    ".........OppppppppO.........",
+    ".........ODDDDDDDDO.........",
+    "........ODDDDOODDDDO........",
+    "........ODDDOOOODDDO........",
+    ".........OODDOODDOO.........",
+    "..........OOOOOOOO..........",
+    "............................",
+    "............................",
+    "............................",
+    "............................",
+    ".....MM..............MM.....",
+    ".......MMM........MMM......."
+   ]
+  }
+ ],
+ "anims": [
+  {
+   "key": "hop",
+   "frames": [
+    "hop_0",
+    "hop_0",
+    "hop_1",
+    "hop_1",
+    "hop_1",
+    "hop_0"
+   ],
+   "frameRate": 10,
+   "repeat": 0
+  }
+ ]
+}

@@ -1,0 +1,47 @@
+{
+ "name": "t381-dot",
+ "group": "ui",
+ "lean": true,
+ "size": [
+  5,
+  5
+ ],
+ "origin": [
+  0.5,
+  0.5
+ ],
+ "note": "T-381(REQ-049, D-245). 원본 생성: art/tools/t381_src.py. 빨강·글자·로고·반투명 없음.",
+ "frames": [
+  {
+   "name": "dot_mission",
+   "rows": [
+    "OOOOO",
+    "OPPPO",
+    "OPPPO",
+    "OPPPO",
+    "OOOOO"
+   ]
+  },
+  {
+   "name": "dot_safe",
+   "rows": [
+    "..O..",
+    ".OGO.",
+    "OGGGO",
+    ".OGO.",
+    "..O.."
+   ]
+  },
+  {
+   "name": "dot_score",
+   "rows": [
+    "..O..",
+    ".OYO.",
+    ".OYO.",
+    "OYYYO",
+    "OOOOO"
+   ]
+  }
+ ],
+ "prefix": "craft/ui"
+}

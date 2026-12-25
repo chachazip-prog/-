@@ -1,0 +1,187 @@
+{
+ "name": "bg_buddy",
+ "group": "npc",
+ "base": "body-b",
+ "note": "T-146 옆 팀 동기(수다 미션 chat 상대, layout buddy_seat/chat_use). 바디 B + 하늘색 맨투맨(cool) + 사원증 줄 황갈색(wood, 새 역할 색) + 머리 키트 kit-head-buddy + 친근한 소품 = 과자 봉지(정면 손). 앉아서 일하기 sit_type_0/1(뒷모습), 돌아앉아 수다 sit_turn_0(정면) / sit_turn_1(웃음). 걷기 4방향은 바디 B 그대로. 줄 색만 바꾸고 머리 키트를 갈아 끼우면 변형을 늘릴 수 있음 | T-375: 20x26 이전(행 0·5·6·12·13·17, 열 2·5·10·13 복제) 후 손보정",
+ "swap": {
+  "shirt": "cool",
+  "shirt_sh": "cool_sh",
+  "$lanyard": "wood"
+ },
+ "kits": [
+  "kit-head-buddy"
+ ],
+ "frames": [
+  {
+   "name": "sit_type_0",
+   "from": "idle_up",
+   "bob": [
+    2,
+    21
+   ]
+  },
+  {
+   "name": "sit_type_1",
+   "from": "idle_up",
+   "bob": [
+    2,
+    21
+   ]
+  },
+  {
+   "name": "sit_turn_0",
+   "from": "idle_down",
+   "bob": [
+    2,
+    21
+   ]
+  },
+  {
+   "name": "sit_turn_1",
+   "from": "idle_down",
+   "bob": [
+    2,
+    21
+   ]
+  }
+ ],
+ "stamps": [
+  {
+   "frames": [
+    "sit_type_0"
+   ],
+   "x": 1,
+   "y": 17,
+   "rows": [
+    "Opp",
+    "Opp"
+   ]
+  },
+  {
+   "frames": [
+    "sit_type_1"
+   ],
+   "x": 16,
+   "y": 17,
+   "rows": [
+    "ppO",
+    "ppO"
+   ]
+  },
+  {
+   "frames": [
+    "sit_type_0",
+    "sit_type_1"
+   ],
+   "x": 4,
+   "y": 19,
+   "rows": [
+    "p..........p"
+   ]
+  },
+  {
+   "dir": "down",
+   "match": [
+    "sit_turn_*"
+   ],
+   "x": 15,
+   "y": 15,
+   "rows": [
+    "OOOOO",
+    "OOOOO",
+    "OWWYO",
+    "OWWYO",
+    "SWWWO",
+    "OOOOO"
+   ],
+   "_note": "과자 봉지(흰 봉지 + 노랑 띠, 상표 없음)"
+  },
+  {
+   "match": [
+    "sit_turn_1"
+   ],
+   "x": 2,
+   "y": 14,
+   "rows": [
+    "SS",
+    "pp",
+    "pp"
+   ],
+   "_note": "웃으며 손 들기"
+  },
+  {
+   "dir": "right",
+   "x": 0,
+   "y": 3,
+   "over": [
+    "H"
+   ],
+   "slot": "hair_detail",
+   "rows": [
+    "......D.............",
+    ".....D..............",
+    ".....D..D...........",
+    "....D..D............",
+    "....D..D............",
+    "......D............."
+   ]
+  },
+  {
+   "dir": "up",
+   "x": 0,
+   "y": 3,
+   "over": [
+    "H"
+   ],
+   "slot": "hair_detail",
+   "rows": [
+    "..........D.........",
+    ".........D..........",
+    "......D...DD..D.....",
+    ".....D.........D....",
+    ".....D.........D...."
+   ]
+  }
+ ],
+ "anims": [
+  {
+   "key": "sit_type",
+   "frames": [
+    "sit_type_0",
+    "sit_type_1"
+   ],
+   "frameRate": 4,
+   "repeat": -1
+  },
+  {
+   "key": "sit_idle",
+   "frames": [
+    "sit_type_0"
+   ],
+   "frameRate": 1,
+   "repeat": -1
+  },
+  {
+   "key": "sit_chat",
+   "frames": [
+    "sit_turn_0",
+    "sit_turn_0",
+    "sit_turn_1",
+    "sit_turn_0"
+   ],
+   "frameRate": 4,
+   "repeat": -1
+  },
+  {
+   "key": "sit_laugh",
+   "frames": [
+    "sit_turn_1"
+   ],
+   "frameRate": 1,
+   "repeat": 0
+  }
+ ],
+ "post": [
+  "thin"
+ ]
+}
