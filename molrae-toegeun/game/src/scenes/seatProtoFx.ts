@@ -14,6 +14,8 @@ import { spriteLift } from '../render/charMetrics';
 import { TILE } from '../render/tilemap';
 import { HUD_TOP_PX, LOGICAL_WIDTH, LOGICAL_HEIGHT, deckBottomPx } from '../config/display';
 import { addPixelText, fitPanel, placeText, setPixelText, type UIText } from '../ui/pixelText';
+import { prologueOf } from '../content/prologue';
+import { getDataTables } from '../data/loader';
 import { protoHooks } from '../core/day/protoHooks';
 
 export interface SeatFxHost {
@@ -88,7 +90,8 @@ export class SeatProtoFx {
   onEvent(e: DayEvent): void {
     if (e.type === 'phase' && e.phase === 'day' && !this.hintShown) {
       this.hintShown = true;
-      if (getStrings().has('proto.seat.intro')) this.h.hint('proto.seat.intro');
+      // T-438: 재킷 설명은 지도 프롤로그 설명 줄(prol.jacket)이 대신함
+      if (!prologueOf(getDataTables()) && getStrings().has('proto.seat.intro')) this.h.hint('proto.seat.intro');
       // T-428 '내 자리' 칩 안내
       if (this.sim.floor.tm?.seatChip) this.h.hint('tap.seat_chip');
       return;

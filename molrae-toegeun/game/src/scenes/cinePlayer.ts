@@ -36,6 +36,8 @@ export interface CineHost {
   readonly sky: string;
   /** T-343 목표 보드(없으면 card = 글자 카드) */
   readonly board?: BoardView | null;
+  /** T-438: 컷만 재생(카드 없음, 뒤에 지도 프롤로그). 톡 = 바로 끝 */
+  readonly cutsOnly?: boolean;
 }
 
 /** T-343 보드 내용(cineFlow가 목표 모듈 결과로 만듦). done null = 인트로(체크 없음) */
@@ -119,7 +121,7 @@ export class CinePlayer {
   tap(): boolean {
     if (this.done) return false;
     if (this.t < this.ignoreFirstSec) return true;
-    if (this.idx >= this.cardIdx) { this.finish(); return true; }
+    if (this.host.cutsOnly || this.idx >= this.cardIdx) { this.finish(); return true; }
     this.t = this.cuts[this.cardIdx]!.atSec;
     this.sync();
     return true;

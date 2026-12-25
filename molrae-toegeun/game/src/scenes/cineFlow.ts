@@ -13,6 +13,8 @@ import { getDataTables } from '../data/loader';
 import { getPlatform } from '../platform';
 import { cineSettingNow, loadSeen, markSeen, swapLastIntroDay } from '../state/cine';
 import { CinePlayer, type BoardProgress, type BoardView, type CineHost } from './cinePlayer';
+import { prologuePlay, type ProPlay, type PrologueDef } from '../content/prologue';
+import type { ProloguePlayer } from './prologueFx';
 import { progressUiOf, stageBarModel, type StageBarModel } from '../meta/stageBar';
 import { loadProgress } from '../state/progress';
 import { v4 } from '../state/v4';
@@ -94,6 +96,44 @@ export async function startCine(slot: CineSlot, day: number, host: CineHost, onD
   const jingle = !outro ? undefined : outro.outcome === 'caught' ? 'caught' as const : outro.stars >= 2 ? 'win' as const : undefined;
   return new CinePlayer(g ? { ...host, board: { ...boardView(g, slot, slot === 'outro' ? goalRes ?? null : null), ...(jingle ? { jingle } : {}), ...(progress ? { progress } : {}) } } : host, cuts, sec, def.ignoreFirstSec, onDone);
 }
+
+/**
+ * T-438 근무 시작: 특별한 날 컷(처음 볼 때만, 카드 없음) → 지도 프롤로그. 요일 컷은 introWeekday가 켜져 있을 때만.
+ * makePro(재생 판) = 프롤로그 만들기, set = 지금 재생기를 씬에 넘김(끝나면 null)
+ */
+export async function startIntro(day: number, host: CineHost, def: PrologueDef, makePro: (play: ProPlay, holdHint: boolean, done: () => void) => ProloguePlayer, set: (p: CinePlayer | ProloguePlayer | null) => void, o: { practice?: boolean; crackdown?: boolean } = {}): Promise<void> {
+  const T = getDataTables(), cd = cinematicsOf(T), st = getPlatform().storage;
+  const retry = o.practice ? true : (await swapLastIntroDay(st, day)) === day;
+  const setting = cineSettingNow(cd?.settingDefault ?? 'full');
+  let cut = false;
+  const pro = async (): Promise<void> => {
+    if (!host.scene.scene.isActive()) { set(null); return; }
+    const n = Number(await st.getItem(HOLD_KEY).catch(() => null)) || 0;
+    if (!host.scene.scene.isActive()) { set(null); return; }
+    const play = retry || setting === 'off' ? 'retry' : o.crackdown ? 'crackdown' : prologuePlay(def, day, { retry: false, cut });
+    if (import.meta.env.DEV) console.info(`[prologue] ${day}일차 ${play}`);
+    if (!o.practice && n < def.holdHintPlays) void st.setItem(HOLD_KEY, String(n + 1)).catch(() => undefined);
+    set(makePro(play, play !== 'retry' && n < def.holdHintPlays, () => set(null)));
+  };
+  if (cd && !o.practice) {
+    const seen = await loadSeen(st, cd.storageKey);
+    const v = pickVariant(cd, 'intro', day, (d) => introFacts(T, d, (x) => scenarioModeOf(T, x), (x) => ceoScheduledDay(T, x)));
+    const weekday = !!v && v.when.length > 0 && v.when.every((w) => w.stat === 'weekday');
+    if (v && (cd.introWeekday || !weekday) && playModeFor(setting, seen.has(v.bit), retry) === 'full') {
+      const cuts = v.cuts.filter((c) => c.scene !== 'card');
+      if (cuts.length && host.scene.scene.isActive()) {
+        cut = true;
+        await markSeen(st, cd.storageKey, v.bit);
+        if (import.meta.env.DEV) console.info(`[cine] intro ${day}일차 ${v.id} full(컷만)`);
+        const p = new CinePlayer({ ...host, cutsOnly: true }, cuts, Math.max(...cuts.map((c) => c.atSec + c.durSec)), cd.ignoreFirstSec, () => { void pro(); });
+        if (p.active) set(p);
+        return;
+      }
+    }
+  }
+  await pro();
+}
+const HOLD_KEY = 'mt.prol.hold.v1';
 
 /**
  * T-353 보드 진행 표시(days.stages.progressUi 꺼짐 = null). 인트로 = 'n/64일차' 칩, 결과 = ★1 이상(다음 날 열림)이면 한 칸 전진,

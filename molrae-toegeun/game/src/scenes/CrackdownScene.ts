@@ -37,10 +37,13 @@ import { TapBar } from '../ui/tapBar';
 import { onPlayfield, tapTile } from '../input/tapTile';
 import { addPixelText, fitPanel, placeText, setPixelText, setWrap, textBox, type UIText } from '../ui/pixelText';
 import type { CinePlayer, CineHost } from './cinePlayer';
-import { cineOn, goalMarks, goalsToday, logGoals, startCine, resultStage } from './cineFlow';
+import { cineOn, goalMarks, goalsToday, logGoals, startCine, startIntro, resultStage } from './cineFlow';
 import { drawGoalRow, GOAL_ROW, goalRowInPanel } from './goalRow';
 import { applyPlayerPalette } from '../render/playerPalette';
 import { EvoOverlay, evoNow } from '../render/evoSprite';
+import { crackdownMarks, exitPath, prologueOf } from '../content/prologue';
+import { stageBarModel } from '../meta/stageBar';
+import { ProloguePlayer } from './prologueFx';
 import { STAGE_ROW, stageRowInPanel } from '../ui/stageBar';
 import { goalBoardOf, type GoalResult } from '../content/goals';
 import { SceneKey } from './keys';
@@ -49,7 +52,7 @@ import type { StageSelectData } from './StageSelectScene';
 import { scenarioDisplay } from './scenarioUi';
 import { debugParam } from '../config/debugQuery';
 import { spriteLift } from '../render/charMetrics';
-import { vibrate } from '../state/fxSettings';
+import { reduceFxNow, vibrate } from '../state/fxSettings';
 
 export interface CrackdownSceneData { day: number; playerVariant?: PlayerVariant | null }
 
@@ -97,7 +100,7 @@ export class CrackdownScene extends Phaser.Scene {
   private destMark: Phaser.GameObjects.Sprite | null = null;
   private actPressed = 0;
   private t = 0;
-  private cine: CinePlayer | 'wait' | null = null;
+  private cine: CinePlayer | ProloguePlayer | 'wait' | null = null;
   private ended = false;
   private ovObjects: Phaser.GameObjects.GameObject[] = [];
   private buttons: { b: UiButton; act: () => void }[] = [];
@@ -137,7 +140,10 @@ export class CrackdownScene extends Phaser.Scene {
   create(): void {
     const str = getStrings();
     this.hasAtlas = this.textures.exists(ATLAS_KEY);
+    // T-438 지도 프롤로그: 근무 시작까지 introAfterSec만
+    const pdef = prologueOf(getDataTables());
     this.content = loadDayContent(this.day, this.variant);
+    if (pdef) this.content = { ...this.content, introSec: pdef.introAfterSec };
     const warn: string[] = [];
     const cc = buildCrackdown(getDataTables(), this.content, warn);
     for (const w of warn) console.warn(`[crackdown] ${w}`);
@@ -211,7 +217,7 @@ export class CrackdownScene extends Phaser.Scene {
     placeText(this.banner, LOGICAL_WIDTH / 2, LOGICAL_HEIGHT * 0.42, 0.5, 0.5);
     fitPanel(this.bannerBg, this.banner, 10, 7);
     // T-343 배너 아래 목표 아이콘 줄
-    const gl = (goalBoardOf(getDataTables())?.bannerRow ?? false) !== false ? goalsToday(this.content) : null;
+    const gl = !pdef && (goalBoardOf(getDataTables())?.bannerRow ?? false) !== false ? goalsToday(this.content) : null;
     this.bannerRow = gl && gl.lines.length ? drawGoalRow(this, LOGICAL_WIDTH / 2, this.bannerBg.y + this.bannerBg.height + 14, gl, 11000, null, true) : [];
 
     this.input.on(Phaser.Input.Events.POINTER_DOWN, this.onDown, this);
@@ -227,7 +233,18 @@ export class CrackdownScene extends Phaser.Scene {
     }
     if (import.meta.env.DEV) (window as unknown as { __mtCrack?: CrackdownSim }).__mtCrack = this.sim;
     this.cine = null; this.cut = null; this.strip = null; this.rateT = -1; this.freeze = 0; this.pHop = 0; this.snackArrow = 0;
-    if (cineOn()) {
+    this.input.on(Phaser.Input.Events.POINTER_UP, this.onUp, this);
+    this.input.on(Phaser.Input.Events.POINTER_UP_OUTSIDE, this.onUp, this);
+    if (pdef) {
+      this.cine = 'wait';
+      const sim0 = this.sim, V = v4(), m = V.flags.stages ? stageBarModel(V.stages, this.day) : null;
+      const title = str.t('prol.title', { n: this.day, weekday: str.t(`day.weekday.${this.content.weekday}`) });
+      void startIntro(this.day, this.cineHost('intro'), pdef, (play, holdHint, done) => new ProloguePlayer(pdef, {
+        scene: this, map: sim0.map, marks: crackdownMarks(this.content, sim0.members.map((x) => x.seat), this.playerKey), play, path: exitPath({ floor: { map: sim0.map } }, this.content.playerSeat, this.content.leave.gate.spot),
+        title: m && !m.endless ? `${title} · ${m.day}/${m.total}` : title, goals: goalsToday(this.content), need: 0, jacketSec: null, note: '', sub: mo?.raw.nameKey ? mk(mo.label) : scenarioDisplay.modeLine(str, this.day) ?? '', holdHint, reduceFx: reduceFxNow(),
+        target: () => ({ x: this.player.x - this.cameras.main.scrollX, y: this.player.y - this.cameras.main.scrollY - 10 }),
+      }, done), (p) => { if (this.sim !== sim0) return; this.cine = p; if (!p) this.player.setVisible(true); }, { crackdown: true });
+    } else if (cineOn()) {
       this.cine = 'wait';
       void startCine('intro', this.day, this.cineHost('intro'), () => { this.cine = null; this.player.setVisible(true); }, undefined, this.content)
         .then((p) => { if (p && p.active) this.cine = p; else if ((this.cine as unknown) === 'wait') this.cine = null; });
@@ -272,6 +289,7 @@ export class CrackdownScene extends Phaser.Scene {
 
   // ── 입력 ──
 
+  private onUp(): void { if (this.cine instanceof ProloguePlayer) this.cine.release(); }
   private onDown(p: Phaser.Input.Pointer): void {
     if (this.cine) { if (this.cine !== 'wait') this.cine.tap(); return; }
     if (this.cut) { this.cut(); return; }
@@ -317,7 +335,7 @@ export class CrackdownScene extends Phaser.Scene {
     const cp = this.cine;
     if (cp && cp !== 'wait') { cp.update(dt); this.player.setVisible(cp.active ? !cp.floorScene : true); }
     // 인트로 배너는 연출이 끝난 뒤(판 시작 전)에만
-    if (this.sim.phase === 'intro') { const bv = this.cine === null; this.banner.setVisible(bv); this.bannerBg.setVisible(bv); this.showBannerRow(bv); }
+    if (this.sim.phase === 'intro') { const bv = this.cine === null && !prologueOf(getDataTables()); this.banner.setVisible(bv); this.bannerBg.setVisible(bv); this.showBannerRow(bv); }
   }
 
   private say(v: Bub, key: string | null, sec: number, setLeft: (s: number) => void, variant = 0): void {

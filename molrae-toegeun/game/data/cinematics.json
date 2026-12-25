@@ -2,6 +2,8 @@
   "schemaVersion": 3,
   "_comment": "T-311(REQ-043, D-218·D-219) 스테이지 인트로·결과 연출. 사양 design/stage-cinematics-spec.md(§6 초안 필드 그대로). 🔧 개발 구현 중. 판정·시계와 무관한 연출만. 동영상 파일 없음, 장면은 기존 층·스프라이트 + 사양 §5 새 그림 | T-342(REQ-046): schemaVersion 3 = 인트로 마지막 card가 오늘의 목표 보드(board goals), 결과 마지막 card가 목표 결과 보드(board result), 짧은 판 = still 컷 1장 + 보드. 새 필드는 모두 선택(v2 재생기는 무시하고 기존대로 동작). 사양 design/stage-goal-outro-spec.md",
   "enabled": true,
+  "introWeekday": false,
+  "_introWeekdayRule": "T-438: 지도 프롤로그(rules.prologue)가 켜져 있으면 인트로의 card 컷은 쓰지 않고 프롤로그로 이어짐. introWeekday false = 요일 컷 10종도 시작할 때 쓰지 않음(그림은 그대로 둠). 특별한 날 컷은 처음 볼 때만",
   "skip": {
     "tapAnywhere": true,
     "ignoreFirstSec": 0.2

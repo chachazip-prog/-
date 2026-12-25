@@ -372,9 +372,3 @@ export class CraftFx {
     this.closeStrip();
   }
 }
-
-/** 첫 시드 배치 날 인트로 카드 한 줄(craft.notice) */
-export function craftNoticeLine(sim: DaySim): string {
-  const d = sim.craft?.def;
-  return d && d.mode === 'seed' && d.day === d.noticeDay ? getStrings().t('craft.notice') : '';
-}

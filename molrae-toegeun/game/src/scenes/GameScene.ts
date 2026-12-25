@@ -5,7 +5,7 @@ import { buildSoundCues, tellSfxFor, type SoundCues } from '../audio/cues';
 import { DangerStageTracker, stageThresholdsFromCues, type DangerStage } from '../audio/dangerStage';
 import { HUD_TOP_PX, LOGICAL_HEIGHT, LOGICAL_WIDTH, cameraViewNow, deckBottomPx, deckLiftPx, topLinePx, topSafePx } from '../config/display';
 import { HEAD_COMMENT_WRAP_PX, placeHeadComment } from '../ui/headCaption';
-import { CraftFx, craftNoticeLine } from './craftFx';
+import { CraftFx } from './craftFx';
 import { FunXFx, stampFx, stampToday } from './funXFx';
 import type { SeatProtoFx, SeatFxHost } from './seatProtoFx';
 import { protoHooks } from '../core/day/protoHooks';
@@ -61,17 +61,20 @@ import { buildResultShare } from '../meta/resultShare';
 import type { SocialFx } from '../social/fx';
 import { tk } from '../ui/v4ui';
 import type { CinePlayer, CineHost } from './cinePlayer';
-import { cineOn, goalMarks, goalsToday, logGoals, resultStage, startCine } from './cineFlow';
+import { cineOn, goalMarks, goalsToday, logGoals, resultStage, startCine, startIntro } from './cineFlow';
 import { drawGoalRow, GOAL_ROW, goalRowInPanel } from './goalRow';
 import { STAGE_ROW, stageRowInPanel } from '../ui/stageBar';
+import { stageBarModel } from '../meta/stageBar';
 import { goalBoardOf, type DayGoals } from '../content/goals';
 import { scenarioDisplay } from './scenarioUi';
 import { debugParam } from '../config/debugQuery';
 import { MomentFx } from './momentFx';
 import { caughtFull, momentsOf, startFull, winFull } from '../content/momentsRules';
-import { bumpFatigue, fatigueNow } from '../state/fxSettings';
+import { bumpFatigue, fatigueNow, reduceFxNow } from '../state/fxSettings';
 import { cinematicsOf, endlessStartDay, rankFirstDays } from '../content/cinematics';
 import { cineSettingNow } from '../state/cine';
+import { exitPath, prologueMarks, prologueOf, type ProPlay, type PrologueDef } from '../content/prologue';
+import { MapRecall, ProloguePlayer } from './prologueFx';
 
 /** v4 결과 화면을 쓰는가(출근부·랭킹·회사 이름·아이템·동료 중 하나라도 켜짐). 모두 꺼져 있으면 지금 결과 화면 그대로 */
 function v4ResultOn(): boolean { const f = v4().flags; return f.stages || f.leaderboard || f.company || f.items || f.helper; }
@@ -326,7 +329,11 @@ export class GameScene extends Phaser.Scene {
     const content0 = this.raceRun ? loadRaceContent(this.day, this.raceRun.seed, this.variant, this.dailyVariant) : loadDayContent(this.day, this.variant, this.dailyVariant);
     // T-282: 친구 고자질 동료 판 = 앉은 기본 동료 대신 친구가 들른 곳을 도는 순찰(없으면 기본 동료 그대로)
     const sr = this.ghostRun?.snitch?.route;
-    const content = sr ? withSnitchRoute(content0, sr) : content0;
+    // T-438 지도 프롤로그가 켜진 판(레이스 제외)은 근무 시작까지 introAfterSec만(지도 시간은 판 길이에 넣지 않음)
+    const pdef = this.raceRun ? null : prologueOf(getDataTables());
+    this.prologue = pdef;
+    const content1 = sr ? withSnitchRoute(content0, sr) : content0;
+    const content = pdef ? { ...content1, introSec: pdef.introAfterSec } : content1;
     this.socialFx?.destroy();
     this.socialFx = null;
     this.socialCounted = false;
@@ -472,15 +479,12 @@ export class GameScene extends Phaser.Scene {
     const title = str.variants(content.titleKey) > 1 ? str.t(content.titleKey, undefined, content.day) : str.t(content.titleKey);
     const practiceLine = this.raceRun ? '' : this.practice ? `\n${tk(str, social().ghost.practiceLabelKey)}\n${tk(str, social().ghost.practiceNoteKey)}` : '';
     // T-274 레이스: 가상 일차 번호 대신 '오늘의 사무실 퇴근 경주' + 반영 안내(진행·별 미반영, 기록 2일 노출)
-    const craftLine = craftNoticeLine(this.sim);
-    setPixelText(this.banner, this.raceRun ? `${tk(str, 'live.race.title')}\n${tk(str, 'live.race.note')}` : `${str.t('day.intro', { n: content.day, weekday })}\n${title}${practiceLine}${craftLine ? `\n${craftLine}` : ''}`);
-    // T-212: 층 안내도가 뜨면 날짜 배너는 안내도 아래로
-    const gb = this.v5fx?.guideBottom ?? null;
-    placeText(this.banner, LOGICAL_WIDTH / 2, gb !== null ? Math.max(LOGICAL_HEIGHT * 0.42, gb + 24) : LOGICAL_HEIGHT * 0.42, 0.5, 0.5);
+    setPixelText(this.banner, this.raceRun ? `${tk(str, 'live.race.title')}\n${tk(str, 'live.race.note')}` : `${str.t('day.intro', { n: content.day, weekday })}\n${title}${practiceLine}`);
+    placeText(this.banner, LOGICAL_WIDTH / 2, LOGICAL_HEIGHT * 0.42, 0.5, 0.5);
     fitPanel(this.bannerBg, this.banner, 10, 7);
     // T-343 근무 시작 배너 아래 목표 아이콘 줄(글자 없음, 추가 시간 0). 근무 시작 도장(배너 자리)과 겹치지 않게 아래
     this.bannerRow = [];
-    if (!this.practice && !this.raceRun && (goalBoardOf(getDataTables())?.bannerRow ?? false) !== false) {
+    if (!pdef && !this.practice && !this.raceRun && (goalBoardOf(getDataTables())?.bannerRow ?? false) !== false) {
       const g = goalsToday(content);
       if (g && g.lines.length) this.bannerRow = drawGoalRow(this, LOGICAL_WIDTH / 2, this.bannerBg.y + this.bannerBg.height + 14, g, 11000, null, true);
     }
@@ -494,7 +498,7 @@ export class GameScene extends Phaser.Scene {
     this.input.on(Phaser.Input.Events.POINTER_UP, this.onPointerUp, this);
     this.input.on(Phaser.Input.Events.POINTER_UP_OUTSIDE, this.onPointerUp, this);
     this.bindDomInput();
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { audio.stopBgm(); this.domCleanup?.(); this.domCleanup = null; this.momentFx?.destroy(); this.momentFx = null; });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { audio.stopBgm(); this.domCleanup?.(); this.domCleanup = null; this.momentFx?.destroy(); this.momentFx = null; this.closeRecall(); });
     if (import.meta.env.DEV) this.debugText = addPixelText(this, 2, HUD_TOP_PX + 1, '', { role: 'label', color: color('outline') }).setScrollFactor(0).setDepth(9700);
     audio.startBgm();
     // 개발 빌드 전용: 자동화(스크린샷·수동 디버그) 훅. 프로덕션 번들에서는 제거됨
@@ -507,11 +511,52 @@ export class GameScene extends Phaser.Scene {
     // T-312 인트로 연출(체험·레이스 판 제외). 끝나면 기존 introSec 흐름
     this.cine = null;
     this.outroDone = false;
-    if (!this.practice && !this.raceRun && cineOn()) {
+    this.closeRecall();
+    if (pdef) {
+      this.cine = 'wait';
+      const sim = this.sim;
+      void startIntro(this.day, this.cineHost('intro'), pdef, (play, hold, done) => this.makePrologue(pdef, play, hold, done),
+        (p) => { if (this.sim !== sim) return; this.cine = p; if (!p) this.player.setVisible(true); }, { practice: this.practice });
+    } else if (!this.practice && !this.raceRun && cineOn()) {
       this.cine = 'wait';
       void startCine('intro', this.day, this.cineHost('intro'), () => { this.cine = null; this.player.setVisible(true); }, undefined, this.sim.content).then((p) => { if (p && p.active) this.cine = p; else if ((this.cine as unknown) === 'wait') this.cine = null; });
     }
   }
+
+  private prologue: PrologueDef | null = null;
+  private recall: MapRecall | null = null;
+
+  private makePrologue(def: PrologueDef, play: ProPlay, holdHint: boolean, done: () => void): ProloguePlayer {
+    const c = this.sim.content, str = getStrings();
+    const practice = this.practice;
+    return new ProloguePlayer(def, {
+      scene: this, map: this.sim.floor.map, marks: prologueMarks(this.sim, def, this.playerKey), play, path: exitPath(this.sim, c.playerSeat, c.leave.gate.spot),
+      title: practice ? tk(str, social().ghost.practiceLabelKey) : this.dayTitle(), goals: practice ? null : goalsToday(c), need: c.missionsRequired,
+      jacketSec: c.protoSeat ? c.protoSeat.barSec : null, note: practice ? tk(str, social().ghost.practiceNoteKey) : '', holdHint, reduceFx: reduceFxNow(),
+      target: () => ({ x: this.player.x - this.cameraLeft(), y: this.player.y - this.cameraTop() - 10 }),
+    }, done);
+  }
+  private dayTitle(): string {
+    const str = getStrings(), c = this.sim.content, V = v4();
+    const t = str.t('prol.title', { n: c.day, weekday: str.t(`day.weekday.${c.weekday}`) }), m = V.flags.stages ? stageBarModel(V.stages, c.day) : null;
+    return m && !m.endless ? `${t} · ${m.day}/${m.total}` : t;
+  }
+
+  /** 미니맵 톡: 다시 보기. 시계는 멈추지 않음 */
+  private tapMini(): void {
+    const def = this.prologue, sim = this.sim;
+    if (!def?.recall) return;
+    if (sim.floor.player.mode === 'moving') { this.showToast(getStrings().t('prol.recall_moving'), 1.2); return; }
+    if (this.recallBlocked()) return;
+    this.recall = new MapRecall(this, def, sim.floor.map, prologueMarks(sim, def, this.playerKey, true));
+  }
+  /** 다시 보기를 열 수 없거나 바로 닫을 상태(말걸기·인사·게이트·대표님·할 일 중·팀장 전조·이동) */
+  private recallBlocked(): boolean {
+    const s = this.sim, f = s.floor;
+    return (s.phase !== 'day' && s.phase !== 'leave') || this.overlay !== 'none' || this.cine !== null || f.player.mode === 'moving' || f.player.mode === 'talked' || s.frozen || s.clockPaused
+      || s.qteActive || !!s.excuse || s.playfieldFocus || s.posture === 'activity' || f.npcs.some((n) => n.def.actorId === 'team_lead' && n.mode === 'tell');
+  }
+  private closeRecall(): void { this.recall?.destroy(); this.recall = null; }
 
   /** T-312 연출 호스트: 초점(스팟·플레이어·데뷔 상사), 그림 키(성별 변형 그대로), 문구(키만) */
   private cineHost(slot: 'intro' | 'outro', outcome?: string): CineHost {
@@ -638,8 +683,8 @@ export class GameScene extends Phaser.Scene {
     // T-312 연출 중: 아무 곳 1탭 = 건너뛰기(시작 0.2초 안 탭은 무시). 판 입력 없음
     if (this.cine) { if (this.cine !== 'wait') this.cine.tap(); return; }
     if (this.modal) { this.modal.hit(pointer.x, pointer.y); return; }
-    // T-212 층 안내도: 톡 = 건너뛰기
-    if (this.v5fx?.guideHit()) return;
+    // T-438 지도 다시 보기: 아무 데나 톡 = 닫힘
+    if (this.recall) { this.closeRecall(); return; }
     if (this.socialFx?.hit(pointer.x, pointer.y)) return;
     if (this.overlay === 'moment') { this.momentFx?.skipWin(); return; }
     if (this.overlay !== 'none') {
@@ -664,6 +709,7 @@ export class GameScene extends Phaser.Scene {
     }
     // T-175 망토 버튼(HUD 오른쪽 끝). HUD 톡은 이동을 멈추지 않음(hudTapDoesNotStop)
     if (this.v4x.hitCloak(x, y)) return;
+    if (this.prologue?.recall && this.v5fx?.hitMini(x, y)) { this.tapMini(); return; }
     // T-376 가방·조합 띠(HUD 탭: 정지로 치지 않음). 띠 밖 탭은 띠만 닫고 평소대로 처리
     if (this.craftFx?.hit(x, y)) return;
     // ③ HUD(칩·제안 말풍선·안내 상자)
@@ -705,6 +751,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private onPointerUp(pointer: Phaser.Input.Pointer): void {
+    if (this.cine instanceof ProloguePlayer) this.cine.release();
     if (this.fieldPtr?.id === pointer.id) this.releaseAllInput();
   }
 
@@ -774,7 +821,8 @@ export class GameScene extends Phaser.Scene {
       this.player.setVisible(cp.active ? !cp.floorScene : true);
     }
     // 인트로 날짜 배너·층 안내도는 연출이 끝난 뒤에(겹침 방지). 연출이 없으면 그대로
-    if (this.sim.phase === 'intro') { const on = this.cine === null; this.banner.setVisible(on); this.bannerBg.setVisible(on); this.showBannerRow(on); this.v5fx?.holdGuide(!on); }
+    if (this.sim.phase === 'intro') { const on = this.cine === null && !this.prologue; this.banner.setVisible(on); this.bannerBg.setVisible(on); this.showBannerRow(on); }
+    if (this.recall && (!this.recall.update(dt) || this.recallBlocked())) this.closeRecall();
     this.updateMoments(dt);
   }
 
@@ -998,7 +1046,7 @@ export class GameScene extends Phaser.Scene {
 
   private sayLeft = new Map<PatrolNpc, number>();
   /** T-312 연출(인트로·결과). 'wait' = 변형 고르는 중(판 진행 멈춤) */
-  private cine: CinePlayer | 'wait' | null = null;
+  private cine: CinePlayer | ProloguePlayer | 'wait' | null = null;
   private outroDone = false;
   private playerKey = 'player';
   private followerSay = 0;

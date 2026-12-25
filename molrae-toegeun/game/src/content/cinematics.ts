@@ -72,6 +72,8 @@ export interface CineDef {
   readonly intro: readonly CineVariant[];
   readonly outro: readonly CineVariant[];
   /** v3 짧은 판·끄기 길이(goalBoard.shortSec·offSec, 없으면 shortSec·OFF_SEC) */
+  /** T-438: 평소 날 요일 컷을 인트로에 쓰는가(지도 프롤로그가 켜져 있을 때만 봄, 기본 true) */
+  readonly introWeekday: boolean;
   readonly boardSec: { readonly intro: number; readonly outro: number; readonly off: number } | null;
 }
 
@@ -134,6 +136,7 @@ export function cinematicsOf(tables: Tables): CineDef | null {
     const gb = obj(raw['goalBoard']), gs = obj(gb['shortSec']);
     parsed.set(raw, {
       enabled: raw['enabled'] === true,
+      introWeekday: raw['introWeekday'] !== false,
       ignoreFirstSec: num(obj(raw['skip'])['ignoreFirstSec'], 0.2),
       storageKey: str(fat['storageKey'], 'cine.seen'),
       shortSec: num(fat['shortSec'], 1.2),

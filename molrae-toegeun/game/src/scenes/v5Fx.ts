@@ -10,12 +10,11 @@ import { color } from '../render/palette';
 import { perkValue } from '../core/day/growth';
 import { ATLAS_KEY } from '../render/sprites';
 import { TILE } from '../render/tilemap';
-import { addPixelText, placeText } from '../ui/pixelText';
 import { spriteLift, spriteWiden } from '../render/charMetrics';
 
 /**
  * T-212 v5 1단계 연출(D-180, v5-spec §1-1·§1-2·§1-4). 새 그림 없이 도형·글자·기존 소리만.
- * - ④ 길 찾기: 층 안내도(인트로), HUD 미니맵(구조·나·목적지·출구만, 상사·NPC 미표시 D-180), 목적지 점선, 구역 이름 토스트
+ * - ④ 길 찾기: HUD 미니맵(층 안내도는 T-438 지도 프롤로그 prologueFx로 옮김)(구조·나·목적지·출구만, 상사·NPC 미표시 D-180), 목적지 점선, 구역 이름 토스트
  * - ⑥ 팀장 모니터 깜빡임(idle = 안전 신호), 길게 보기 '기지개'·시계 보기 전조 표시, 전조 소리
  * - ② 걷는 동료 힐끔 소리, 자리 뒤 접근 예고(발소리·그림자)
  * 판정과 무관(표시 전용). 길 찾기 표시는 rules.wayfinding(선택)으로 조정, 없으면 사양 기본값.
@@ -23,9 +22,6 @@ import { spriteLift, spriteWiden } from '../render/charMetrics';
 
 interface WayCfg {
   readonly enabled: boolean;
-  readonly floorGuideSec: number;
-  readonly floorGuideRepeatSec: number;
-  readonly guidePxPerTile: number;
   readonly minimap: boolean;
   readonly zoneToastSec: number;
 }
@@ -37,22 +33,16 @@ function wayCfg(): WayCfg {
   const n = (k: string, d: number) => (typeof o[k] === 'number' ? o[k] as number : d);
   return {
     enabled: o['enabled'] !== false,
-    floorGuideSec: n('floorGuideSec', 1.5), floorGuideRepeatSec: n('floorGuideRepeatSec', 0.8),
-    guidePxPerTile: n('guidePxPerTile', 2), minimap: o['minimap'] !== false,
+    minimap: o['minimap'] !== false,
     zoneToastSec: n('zoneToastSec', 0.8),
   };
 }
-
-/** 이번 실행에서 안내도를 본 층(같은 층을 다시 하면 짧게, 저장 안 함) */
-const seenFloors = new Set<string>();
 
 const DEPTH_UI = 9500;
 const MINI_MARGIN = 2;
 
 export class V5Fx {
   private readonly cfg = wayCfg();
-  private guideObjs: Phaser.GameObjects.GameObject[] = [];
-  private guideLeft = 0;
   private miniStatic: Phaser.GameObjects.Graphics | null = null;
   private miniDyn: Phaser.GameObjects.Graphics | null = null;
   private miniX = 0;
@@ -70,74 +60,6 @@ export class V5Fx {
     this.world = scene.add.graphics().setDepth(4).setVisible(true);
     if (!this.cfg.enabled) return;
     if (this.cfg.minimap) this.buildMinimap();
-    if (sim.phase === 'intro') this.openFloorGuide();
-  }
-
-  // ── ④ 층 안내도 ──
-
-  private openFloorGuide(): void {
-    const c = this.sim.content, map = this.sim.floor.map, str = getStrings();
-    const id = c.floor.level.id;
-    const sec = Math.min(c.introSec, seenFloors.has(id) ? this.cfg.floorGuideRepeatSec : this.cfg.floorGuideSec);
-    seenFloors.add(id);
-    if (sec <= 0) return;
-    // 최대 128px 높이(가로 층은 폭 기준 축소)
-    const k = Math.max(1, Math.min(this.cfg.guidePxPerTile, Math.floor(128 / map.height), Math.floor((LOGICAL_WIDTH - 40) / map.width)));
-    const w = map.width * k, h = map.height * k;
-    const lines = [str.t('floorguide.title')];
-    // 화면 위쪽(HUD 아래)에 둠: 인트로 날짜 배너는 씬이 안내도 아래로 내림(guideBottom)
-    const cy = topLinePx() + 4 + Math.round((h + 34) / 2);
-    const x0 = Math.round(LOGICAL_WIDTH / 2 - w / 2 - 34), y0 = Math.round(cy - h / 2);
-    this.guideBot = cy + Math.round((h + 34) / 2);
-    const bg = this.scene.add.rectangle(LOGICAL_WIDTH / 2, cy, Math.min(LOGICAL_WIDTH - 8, w + 96), h + 34, color('white'), 0.95)
-      .setStrokeStyle(1, color('dark')).setScrollFactor(0).setDepth(DEPTH_UI);
-    const g = this.scene.add.graphics().setScrollFactor(0).setDepth(DEPTH_UI + 1);
-    this.drawMap(g, x0, y0, k);
-    const mark = (t: Tile, col: number, s: number) => g.fillStyle(col, 1).fillRect(x0 + t.x * k - (s - k) / 2, y0 + t.y * k - (s - k) / 2, s, s);
-    for (const m of this.sim.missions) mark(this.sim.missionStartTile(m), color('point2'), k + 2);
-    mark(c.leave.gate.spot, color('green'), k + 3);
-    mark(c.playerSeat, color('cool'), k + 3);
-    const title = addPixelText(this.scene, 0, 0, lines[0]!, { role: 'label', color: color('outline'), align: 'center' }).setScrollFactor(0).setDepth(DEPTH_UI + 2);
-    placeText(title, LOGICAL_WIDTH / 2, y0 - 9, 0.5, 0.5);
-    this.guideObjs.push(bg, g, title);
-    // 범례: 색 네모 + 글자
-    const lx = x0 + w + 8;
-    const legend: [number, string][] = [[color('cool'), 'floorguide.seat'], [color('green'), 'floorguide.exit'], [color('point2'), 'floorguide.missions']];
-    legend.forEach(([col, key], i) => {
-      const y = y0 + 6 + i * 14;
-      g.fillStyle(col, 1).fillRect(lx, y - 2, 5, 5);
-      const t = addPixelText(this.scene, 0, 0, str.t(key), { role: 'label', color: color('outline') }).setScrollFactor(0).setDepth(DEPTH_UI + 2);
-      placeText(t, lx + 8, y, 0, 0.5);
-      this.guideObjs.push(t);
-    });
-    const skip = addPixelText(this.scene, 0, 0, str.t('floorguide.skip'), { role: 'label', color: color('mid'), align: 'center' }).setScrollFactor(0).setDepth(DEPTH_UI + 2);
-    placeText(skip, LOGICAL_WIDTH / 2, y0 + h + 9, 0.5, 0.5);
-    this.guideObjs.push(skip);
-    this.guideLeft = sec;
-  }
-
-  private guideBot = 0;
-  private guideHeld = false;
-  /** T-312: 인트로 연출 동안 안내도를 숨기고 시간도 멈춤(연출이 끝나면 원래대로) */
-  holdGuide(on: boolean): void {
-    if (this.guideHeld === on) return;
-    this.guideHeld = on;
-    for (const o of this.guideObjs) (o as unknown as { setVisible(v: boolean): unknown }).setVisible(!on);
-  }
-  /** 안내도 패널 아래 y(없으면 null) — 인트로 배너 배치용 */
-  get guideBottom(): number | null { return this.guideObjs.length > 0 ? this.guideBot : null; }
-
-  /** 안내도가 떠 있으면 닫고 true(탭 = 건너뛰기) */
-  guideHit(): boolean {
-    if (this.guideObjs.length === 0) return false;
-    this.closeGuide();
-    return true;
-  }
-
-  private closeGuide(): void {
-    for (const o of this.guideObjs) o.destroy();
-    this.guideObjs = [];
-    this.guideLeft = 0;
   }
 
   // ── ④ 미니맵 ──
@@ -159,6 +81,13 @@ export class V5Fx {
     this.miniStatic.fillStyle(color('white'), 1).fillRect(this.miniX - 1, this.miniY - 1, w + 2, h + 2);
     this.drawMap(this.miniStatic, this.miniX, this.miniY, 1);
     this.miniDyn = this.scene.add.graphics().setScrollFactor(0).setDepth(DEPTH_UI - 1).setVisible(false);
+  }
+
+  /** T-438 미니맵 톡(다시 보기). 손가락 여유 4px */
+  hitMini(x: number, y: number): boolean {
+    if (!this.miniStatic?.visible) return false;
+    const map = this.sim.floor.map;
+    return x >= this.miniX - 4 && y >= this.miniY - 2 && y <= this.miniY + Math.min(map.height, 64) + 4;
   }
 
   private miniDot(t: { x: number; y: number }, col: number, s: number): void {
@@ -206,11 +135,10 @@ export class V5Fx {
   sync(dt: number, overlayOn: boolean, npcSprite: (npc: PatrolNpc) => Phaser.GameObjects.Sprite | undefined): void {
     this.t += dt;
     const sim = this.sim, floor = sim.floor, c = sim.content;
-    if (this.guideLeft > 0 && !this.guideHeld) { this.guideLeft -= dt; if (this.guideLeft <= 0) this.closeGuide(); }
     const playing = sim.phase === 'day' || sim.phase === 'leave';
     // 미니맵
     if (this.miniDyn && this.miniStatic) {
-      const on = playing && !overlayOn && this.guideObjs.length === 0;
+      const on = playing && !overlayOn;
       this.miniStatic.setVisible(on);
       this.miniDyn.setVisible(on).clear();
       if (on) {
@@ -322,7 +250,6 @@ export class V5Fx {
   }
 
   destroy(): void {
-    this.closeGuide();
     for (const im of this.giftIcons.values()) im.destroy();
     this.giftIcons.clear();
     this.miniStatic?.destroy(); this.miniDyn?.destroy(); this.world.destroy();
