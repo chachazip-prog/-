@@ -144,8 +144,8 @@
         "evo": {
           "outfit": "shirt",
           "palette": {
-            "shirt": "#3f8fd9",
-            "shirt_sh": "#2b67a6"
+            "shirt": "#f2f4f8",
+            "shirt_sh": "#a9b5c9"
           },
           "hair": 0,
           "neck": null,
@@ -295,12 +295,12 @@
         "evo": {
           "outfit": "vest",
           "palette": {
-            "shirt": "#dfe6ee",
-            "shirt_sh": "#5a7fa3"
+            "shirt": "#cf9a56",
+            "shirt_sh": "#f2f4f8"
           },
           "hair": 1,
           "neck": "scarf",
-          "hand": "pen",
+          "hand": null,
           "promoKey": "evo.promo.assistant_manager"
         }
       },
@@ -457,8 +457,8 @@
         "evo": {
           "outfit": "jacket",
           "palette": {
-            "shirt": "#e3e8ee",
-            "shirt_sh": "#44546a"
+            "shirt": "#2f4a7d",
+            "shirt_sh": "#1e3158"
           },
           "hair": 1,
           "neck": "tie",
@@ -621,8 +621,8 @@
         "evo": {
           "outfit": "jacket",
           "palette": {
-            "shirt": "#e3e8ee",
-            "shirt_sh": "#6b5d52"
+            "shirt": "#7b5a43",
+            "shirt_sh": "#54392a"
           },
           "hair": 2,
           "neck": "tie",
@@ -783,8 +783,8 @@
         "evo": {
           "outfit": "jacket",
           "palette": {
-            "shirt": "#e3e8ee",
-            "shirt_sh": "#7a8b99"
+            "shirt": "#a3adba",
+            "shirt_sh": "#6d7887"
           },
           "hair": 2,
           "neck": "scarf",
@@ -945,8 +945,8 @@
         "evo": {
           "outfit": "suit",
           "palette": {
-            "shirt": "#e3e8ee",
-            "shirt_sh": "#2e3440"
+            "shirt": "#2e3440",
+            "shirt_sh": "#1d212b"
           },
           "hair": 2,
           "neck": "pin",
