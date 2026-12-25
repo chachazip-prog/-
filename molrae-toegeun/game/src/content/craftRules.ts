@@ -152,3 +152,35 @@ export function craftPhVars(view: CraftView, r: CraftRecipe): Record<string, str
   }
   return out;
 }
+
+// ── T-429(REQ-053 ②) 판 전 조합 안내 ──
+
+export interface CraftGuide {
+  /** 출근 준비 탭 */
+  readonly prep: { readonly autoOpen: boolean; readonly maxRecipes: number; readonly showMats: boolean; readonly footerKey: string; readonly footerFirstN: number };
+  /** 판 중 '?' 띠(일시정지 없음) */
+  readonly inPlay: { readonly button: boolean; readonly stripSec: number; readonly matTapHint: boolean };
+  readonly seenKey: string;
+  readonly tutAutoOpen: boolean;
+}
+
+/** 켜짐이면 정의(craft.guide), 아니면 null */
+export function craftGuideOf(tables: Tables): CraftGuide | null {
+  const g = obj(obj(tables['craft'])['guide']);
+  if (g['enabled'] !== true) return null;
+  const p = obj(g['prep']), i = obj(g['inPlay']);
+  return {
+    prep: {
+      autoOpen: p['autoOpen'] === 'new_recipe', maxRecipes: num(p['maxRecipes'], 4), showMats: p['showMats'] !== false,
+      footerKey: typeof p['footerKey'] === 'string' ? p['footerKey'] : 'craft.guide.foot', footerFirstN: num(p['footerFirstN'], 3),
+    },
+    inPlay: { button: i['button'] === true, stripSec: num(i['stripSec'], 3), matTapHint: i['matTapHint'] === true },
+    seenKey: typeof g['seenStorage'] === 'string' ? g['seenStorage'] : 'mt.craft.seen',
+    tutAutoOpen: obj(g['tutDay'])['autoOpen'] === true,
+  };
+}
+
+/** 그날 재료(배치와 같은 정의)로 만들 수 있는 레시피 */
+export function craftableToday(def: CraftDayDef): readonly CraftRecipe[] {
+  return def.recipes.filter((r) => r.in.every((m) => def.kit.includes(m)));
+}

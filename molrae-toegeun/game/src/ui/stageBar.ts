@@ -8,6 +8,7 @@ import { cellX, type StageBarModel } from '../meta/stageBar';
 import { LOGICAL_WIDTH } from '../config/display';
 import { color } from '../render/palette';
 import { ATLAS_KEY } from '../render/sprites';
+import { evoNow, evoTexture } from '../render/evoSprite';
 import { REF_CHAR_H } from '../render/charMetrics';
 import { addPixelText, placeText, setWrap, textBox, type UIText } from './pixelText';
 
@@ -50,10 +51,10 @@ const firstFrame = (scene: Phaser.Scene, ...fs: string[]): string | undefined =>
 type Box = { x: number; y: number; w: number; h: number };
 /** 프레임 안 실제 칠한 영역(알파 > 0). 한 번 계산해 캐시. 읽을 수 없으면 프레임 전체 */
 const bboxCache = new Map<string, Box>();
-function frameBBox(scene: Phaser.Scene, frame: string): Box {
-  const hit = bboxCache.get(frame);
+function frameBBox(scene: Phaser.Scene, frame: string, tk = ATLAS_KEY): Box {
+  const hit = bboxCache.get(tk + frame);
   if (hit) return hit;
-  const tex = scene.textures.get(ATLAS_KEY), f = tex.get(frame), W = f.width, H = f.height;
+  const tex = scene.textures.get(tk), f = tex.get(frame), W = f.width, H = f.height;
   let out: Box = { x: 0, y: 0, w: W, h: H };
   try {
     const cx = Object.assign(document.createElement('canvas'), { width: W, height: H }).getContext('2d', { willReadFrequently: true })!;
@@ -63,7 +64,7 @@ function frameBBox(scene: Phaser.Scene, frame: string): Box {
     for (let i = 0; i < W * H; i++) if (d[i * 4 + 3]) { const x = i % W, y = (i - x) / W; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = y; }
     if (x1 >= 0) out = { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
   } catch { /* 읽기 실패 = 프레임 전체 */ }
-  bboxCache.set(frame, out);
+  bboxCache.set(tk + frame, out);
   return out;
 }
 
@@ -78,13 +79,15 @@ function addCropped(scene: Phaser.Scene, frame: string, cx: number, bottom: numb
  * 키 큰 그림(20×26)은 정수리 3줄(삐침머리 아래 둥근 윤곽) + 눈·턱 줄을 이어 붙여 같은 높이로(위 글자 줄에 안 겹치고 눈이 보임, BUG-078)
  */
 export function addHeadMarker(scene: Phaser.Scene, key: string, cx: number, bottom: number, headPx = 9, depth = 0): void {
-  const fr = firstFrame(scene, `${key}/idle_down`, 'player/idle_down');
+  // T-429 진화가 켜지면 지금 외형(합친 그림)의 머리
+  const evo = evoNow(), et = evo ? evoTexture(scene, key, evo.def, evo.look) : null, tk = et ?? ATLAS_KEY;
+  const fr = et ? '__BASE' : firstFrame(scene, `${key}/idle_down`, 'player/idle_down');
   if (!fr) return;
-  const h = scene.textures.get(ATLAS_KEY).get(fr).height;
+  const h = scene.textures.get(tk).get(fr).height;
   if (h <= REF_CHAR_H) { addCropped(scene, fr, cx, bottom, headPx, depth, true); return; }
-  const bb = frameBBox(scene, fr), x = Math.round(cx - bb.w / 2) - bb.x, crown = h - 22, chin = h - 12, face = headPx - HAIR_PX;
+  const bb = frameBBox(scene, fr, tk), x = Math.round(cx - bb.w / 2) - bb.x, crown = h - 22, chin = h - 12, face = headPx - HAIR_PX;
   for (const [from, rows, at] of [[crown, HAIR_PX, bottom - headPx], [chin - face, face, bottom - face]] as const) {
-    scene.add.image(x, at - from, ATLAS_KEY, fr).setOrigin(0, 0).setScrollFactor(0).setDepth(depth).setCrop(bb.x, from, bb.w, rows);
+    scene.add.image(x, at - from, tk, fr).setOrigin(0, 0).setScrollFactor(0).setDepth(depth).setCrop(bb.x, from, bb.w, rows);
   }
 }
 

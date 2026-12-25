@@ -167,6 +167,7 @@
         "tutorial.tut_hand_setting": "tap.tut_button_side",
         "hud.map_tap_hint": "tap.tut_move",
         "hud.pad_frozen": "tap.freeze",
+        "tutorial.tut_cover": "tap.tut_cover",
         "settings.control_hand": "settings.button_side"
       },
       "_stringSwapNote": "켜면 왼쪽 키 대신 오른쪽 키를 씀(패드 전제 문구 교체). hud.pad_locked_hint·tutorial.tut_sit은 쓰지 않음",
@@ -555,7 +556,7 @@
       "_comment": "T-148(D-087·D-088). 고정(fixed) = 기억해야 하는 인물: 날마다 같은 사람·같은 변형. 회전(rotate) = 교대·여러 명이 있는 역할: 일차 시드로 플레이어 기준 같은/다른 성별. 성별에 따라 달라지는 메카닉은 회전 인물(본부장)과 '내 쪽' 시설에만 걸고, 고정 인물의 성별은 그림에만 씀"
     },
     "evolution": {
-      "enabled": false,
+      "enabled": true,
       "basis": "max_reached_rank",
       "_basisNote": "외형 = 지금까지 오른 가장 높은 직급(progress.unlockedDay가 속한 직급). 지난 날 다시 하기에서도 유지. 능력(perk)은 그대로 그날 직급 기준(랭킹 공정성, D-180)",
       "perkBasis": "played_day_rank",
@@ -568,17 +569,62 @@
         "left"
       ],
       "hairStage0Overlay": false,
-      "hairDyFrom": "art_head_dy",
-      "hairHideIn": [
-        "caught",
-        "hide",
-        "pose_nap_on_sofa",
-        "stretch",
-        "slump",
-        "wave",
-        "high5"
-      ],
-      "_hairNote": "머리 겹침(20×12, 원점 (0.5,1)을 몸과 같은 자리). 0단계는 원래 그림(겹침 없음). 프레임별 머리 위치 차(dy)는 아트가 내 주는 표(hairDyFrom). 머리 모양이 다른 특수 포즈(hairHideIn)는 겹침을 숨기고 원래 머리. 바깥 윤곽은 기존 머리 윤곽 안(실루엣·20×26·판정 불변)",
+      "overlay": {
+        "_note": "T-429: art/data/t426-overlay-table.json 사본(아트가 표를 바꾸면 같이 갱신, smoke:evo가 일치 검사). hideHair = 머리 겹침 숨김, gearShow = 소품을 그리는 포즈 접두어, headDy = 머리·소품을 내릴 px",
+        "hideHair": [
+          "hide",
+          "pose_read_document_left",
+          "pose_read_document_right",
+          "slump",
+          "stretch_1"
+        ],
+        "gearShow": {
+          "hand": [
+            "idle",
+            "walk",
+            "pose_breath"
+          ],
+          "neck": [
+            "idle",
+            "walk",
+            "pose_breath",
+            "caught",
+            "pose_nap_on_sofa"
+          ]
+        },
+        "headDy": {
+          "carry_box_down_0": 1,
+          "carry_box_down_1": 1,
+          "carry_box_up_0": 1,
+          "carry_box_up_1": 1,
+          "carry_cup_down_0": 1,
+          "carry_cup_down_1": 1,
+          "carry_cup_up_0": 1,
+          "carry_cup_up_1": 1,
+          "carry_paper_down_0": 1,
+          "carry_paper_down_1": 1,
+          "carry_paper_up_0": 1,
+          "carry_paper_up_1": 1,
+          "disguise_step_back_down_0": 1,
+          "disguise_step_back_left_0": 1,
+          "disguise_step_back_right_0": 1,
+          "disguise_step_back_up_0": 1,
+          "pose_breath_left_1": 1,
+          "pose_breath_right_1": 1,
+          "pose_nap_on_sofa_down_0": 2,
+          "pose_nap_on_sofa_down_1": 2,
+          "pose_nod_up_1": 1,
+          "walk_down_1": 1,
+          "walk_down_3": 1,
+          "walk_left_1": 1,
+          "walk_left_3": 1,
+          "walk_right_1": 1,
+          "walk_right_3": 1,
+          "walk_up_1": 1,
+          "walk_up_3": 1
+        }
+      },
+      "_hairNote": "머리 겹침(20×12, 원점 (0.5,1)을 몸과 같은 자리). 0단계는 원래 그림(겹침 없음). 프레임별 머리 위치 차·숨김 포즈는 overlay 표(T-426 아트). 바깥 윤곽은 기존 머리 윤곽 안(실루엣·20×26·판정 불변)",
       "propSlots": [
         "neck",
         "hand"

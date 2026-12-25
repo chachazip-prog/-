@@ -31,7 +31,17 @@ async function readJson(s: StorageAdapter, key: string): Promise<unknown> {
   return raw ? JSON.parse(raw) as unknown : null;
 }
 
+/** T-429 지금까지 열린 가장 높은 일차(진화 외형 기준, 표시 전용). 진행을 읽거나 쓸 때마다 갱신 → 판 씬이 동기로 읽음 */
+let reached = 1;
+export function reachedDay(): number { return reached; }
+
 export async function loadProgress(s: StorageAdapter): Promise<Progress> {
+  const p = await readProgress(s);
+  reached = p.unlockedDay;
+  return p;
+}
+
+async function readProgress(s: StorageAdapter): Promise<Progress> {
   try {
     const v2 = await readJson(s, PROGRESS_V2);
     if (v2) return normalizeProgress(v2);
@@ -45,6 +55,7 @@ export async function loadProgress(s: StorageAdapter): Promise<Progress> {
 }
 
 export async function saveProgress(s: StorageAdapter, p: Progress): Promise<void> {
+  reached = p.unlockedDay;
   try {
     await s.setItem(PROGRESS_V2, JSON.stringify({ ...p, v: 2 }));
     await s.setItem(PROGRESS_V1, JSON.stringify(toV1(p)));

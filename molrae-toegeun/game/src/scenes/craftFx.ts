@@ -4,12 +4,13 @@
  * - 가방 4칸 HUD: craft/ui/bag 66×18(칸 x = 2 + 16i, y = 2). 조작대 바로 위, 패드 쪽 끝(상단 HUD·하단 조작대와 겹침 없음).
  *   하단 진행 패널이 보이는 동안은 패널 위로 올림(T-385 BUG-081)
  * - 탭 1번 조합(일시정지 없음), 짝이 둘이면 '어느 걸 만들까?' 띠 2초(띠 밖 탭 = 띠 닫고 평소 처리)
+ * - T-429 '?' 버튼(가방 옆) = 오늘 레시피 띠(아이콘만, 판은 계속 흐름). 띠 밖 탭 = 닫고 평소 처리. 짝 없는 재료 칸 탭 = 짝 이름 안내
  * - 완성 토스트(첫 완성만 설명 2줄, 한 줄 18자), 사용 대사, 지속 효과 남은 시간 막대·끝 2초 전 깜빡임
  */
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
 import { getStrings } from '../content';
-import { craftPhVars, craftViewOf, type CraftView } from '../content/craftRules';
+import { craftGuideOf, craftPhVars, craftViewOf, craftableToday, type CraftGuide, type CraftView } from '../content/craftRules';
 import { craftGroupOf, type CraftRun } from '../core/day/craft';
 import type { DayEvent, DaySim } from '../core';
 import { LOGICAL_WIDTH } from '../config/display';
@@ -21,7 +22,7 @@ import type { DeckLayout } from '../ui/deckLayout';
 import { addPixelText, placeText, type UIText } from '../ui/pixelText';
 
 const DEPTH = 10040;
-const BAG_W = 66, BAG_H = 18, SLOT = 14;
+const BAG_W = 66, BAG_H = 18, SLOT = 14, HELP = 12;
 const GLINT_EVERY = 2;
 const BAND_SEC = 2;
 const MADE_SEC = 1.2;
@@ -60,6 +61,11 @@ export class CraftFx {
   private band: { slot: number; options: readonly string[]; left: number; objs: Phaser.GameObjects.GameObject[]; hits: { x: number; y: number; w: number; h: number; recipe: string }[] } | null = null;
   private made: { obj: Img | Phaser.GameObjects.Rectangle; left: number } | null = null;
   private t = 0;
+  private readonly guide: CraftGuide | null;
+  /** '?' 버튼(가방의 빈 쪽 옆) */
+  private readonly help: Img | null = null;
+  private readonly helpX: number = 0;
+  private strip: { left: number; objs: Phaser.GameObjects.GameObject[]; box: { x: number; y: number; w: number; h: number } } | null = null;
 
   constructor(private readonly scene: Phaser.Scene, private readonly sim: DaySim, deck: DeckLayout, private readonly offsetX: () => number, private readonly toast: (t: string, sec?: number) => void,
     private readonly panelTop: () => number | null = () => null) {
@@ -84,6 +90,12 @@ export class CraftFx {
     this.plus = this.has('craft/ui/plus') ? fixed(scene.add.image(this.bagX + BAG_W / 2, this.bagY - 5, ATLAS_KEY, 'craft/ui/plus'), 3)
       : fixed(scene.add.rectangle(this.bagX + BAG_W / 2, this.bagY - 5, 7, 7, color('point')), 3);
     this.plus.setVisible(false);
+    this.guide = craftGuideOf(getDataTables());
+    if (this.guide?.inPlay.button && this.has('craft/ui/help') && craftableToday(this.run.def).length > 0) {
+      // 가방이 왼쪽 끝이면 오른쪽 옆, 오른쪽 끝이면 왼쪽 옆
+      this.helpX = this.bagX > HELP + 4 ? this.bagX - HELP - 3 : this.bagX + BAG_W + 3;
+      this.help = fixed(scene.add.image(this.helpX, this.bagY + 3, ATLAS_KEY, 'craft/ui/help').setOrigin(0, 0));
+    }
   }
 
   private has(k: string): boolean { return !!this.tex && this.tex.has(k); }
@@ -112,6 +124,7 @@ export class CraftFx {
     this.placeBag();
     this.syncBag();
     if (this.band) { this.band.left -= dt; if (this.band.left <= 0) this.closeBand(); }
+    if (this.strip && ((this.strip.left -= dt) <= 0 || this.sim.craftBlocked)) this.closeStrip();
     if (this.made) { this.made.left -= dt; if (this.made.left <= 0) { this.made.obj.destroy(); this.made = null; } }
   }
 
@@ -156,6 +169,8 @@ export class CraftFx {
     this.bagBg.setY(y);
     this.slots.forEach((sv) => { sv.frame.setY(y + 2); sv.sel.setY(y + 2); sv.key = '\u0000'; });
     this.plus.setY(y - 5);
+    this.help?.setY(y + 3);
+    this.closeStrip();
     if (this.made) this.made.obj.setY(this.made.obj.y + dy);
     this.closeBand();
   }
@@ -209,6 +224,7 @@ export class CraftFx {
    * 처리되는 입력도 사양 §2-3 '띠 밖 탭 = 띠 닫힘'을 지키도록 입력 맨 앞에서 부름
    */
   dismissBandOutside(x: number, y: number): void {
+    if (this.strip && !this.onHelp(x, y) && !this.inStrip(x, y)) this.closeStrip();
     if (!this.band) return;
     if (this.band.hits.some((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h)) return;
     this.closeBand();
@@ -216,6 +232,13 @@ export class CraftFx {
 
   /** 가방·띠 탭. 처리했으면 true(HUD 탭 = 화면 탭·정지로 치지 않음). 띠 밖 탭은 띠만 닫고 false */
   hit(x: number, y: number): boolean {
+    if (this.onHelp(x, y)) {
+      if (this.strip) this.closeStrip();
+      else if (this.sim.craftBlocked) this.toast(getStrings().t('craft.blocked'), 1);
+      else this.openStrip();
+      return true;
+    }
+    if (this.inStrip(x, y)) return true;
     if (this.band) {
       const h = this.band.hits.find((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
       if (h) { const slot = this.band.slot; this.closeBand(); this.afterTap(this.sim.craftChoose(slot, h.recipe)); return true; }
@@ -224,8 +247,56 @@ export class CraftFx {
     if (x < this.bagX || x >= this.bagX + BAG_W || y < this.bagY - 2 || y >= this.bagY + BAG_H + 1) return false;
     const i = Math.floor((x - this.bagX - 1) / 16);
     if (i < 0 || i >= this.run.def.bag) return true;
-    this.afterTap(this.sim.craftTap(i));
+    const r = this.sim.craftTap(i);
+    this.afterTap(r);
+    if (r.kind === 'none') this.needHint(i);
     return true;
+  }
+
+  /** '?' 누르는 영역: 그림보다 넓게(가방 쪽은 가방 칸이 우선) */
+  private onHelp(x: number, y: number): boolean {
+    if (!this.help) return false;
+    const right = this.helpX > this.bagX;
+    return x >= this.helpX - (right ? 2 : 6) && x < this.helpX + HELP + (right ? 6 : 2) && y >= this.bagY - 4 && y < this.bagY + BAG_H + 2;
+  }
+
+  private inStrip(x: number, y: number): boolean {
+    const b = this.strip?.box;
+    return !!b && x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h;
+  }
+
+  /** 짝 없는 재료 칸 탭: 오늘 재료 중 짝 이름(짝이 둘이면 앞 레시피) */
+  private needHint(i: number): void {
+    const s = this.run.bag[i];
+    if (!this.guide?.inPlay.matTapHint || s?.k !== 'mat') return;
+    const r = craftableToday(this.run.def).find((x) => x.in.includes(s.id));
+    if (r) this.toast(getStrings().t('craft.guide.need', { a: this.matName(s.id), b: this.matName(r.in[0] === s.id ? r.in[1] : r.in[0]) }), 1);
+  }
+
+  /** 오늘 레시피 띠(재료 + 재료 → 결과, 아이콘만) */
+  private openStrip(): void {
+    this.closeBand();
+    this.closeStrip();
+    const list = craftableToday(this.run.def), ROW = 15, w = 66, h = list.length * ROW + 5;
+    const x = Math.max(2, Math.min(LOGICAL_WIDTH - w - 2, this.bagX)), y = this.bagY - h - 3;
+    const s = this.scene, objs: Phaser.GameObjects.GameObject[] = [];
+    objs.push(s.add.rectangle(x, y, w, h, 0xffffff, 0.96).setOrigin(0, 0).setStrokeStyle(1, color('dark')).setScrollFactor(0).setDepth(DEPTH + 10));
+    const g = s.add.graphics().setScrollFactor(0).setDepth(DEPTH + 11).fillStyle(color('dark'), 1);
+    objs.push(g);
+    list.forEach((r, k) => {
+      const cy = y + 3 + ROW * k + 7;
+      for (const ic of [this.icon('mat', r.in[0], x + 10, cy, DEPTH + 12, false), this.icon('mat', r.in[1], x + 31, cy, DEPTH + 12, false), this.icon('item', r.id, x + 55, cy, DEPTH + 12, false)]) {
+        for (const o of [ic.img, ic.box, ic.label]) if (o) objs.push(o);
+      }
+      g.fillRect(x + 19, cy, 3, 1).fillRect(x + 20, cy - 1, 1, 3).fillRect(x + 40, cy, 3, 1).fillTriangle(x + 43, cy - 2, x + 43, cy + 3, x + 46, cy + 0.5);
+    });
+    this.strip = { left: this.guide?.inPlay.stripSec ?? 3, objs, box: { x, y, w, h } };
+  }
+
+  private closeStrip(): void {
+    if (!this.strip) return;
+    for (const o of this.strip.objs) o.destroy();
+    this.strip = null;
   }
 
   private afterTap(r: ReturnType<DaySim['craftTap']>): void {
@@ -234,6 +305,7 @@ export class CraftFx {
 
   private openBand(slot: number, options: readonly string[]): void {
     this.closeBand();
+    this.closeStrip();
     const str = getStrings();
     const objs: Phaser.GameObjects.GameObject[] = [];
     const w = 84, h = 34;
@@ -297,6 +369,7 @@ export class CraftFx {
 
   destroy(): void {
     this.closeBand();
+    this.closeStrip();
   }
 }
 
