@@ -5,6 +5,7 @@
  * - 몰래 퇴근하는 날(M5): 팀장 → 본부장 그림·이름, 팀원 2명 = 걷는 동료(같은 약한 콘, 배율 데이터)
  * 렌더링 무관 순수 TS. 수치는 모두 데이터. 데이터가 없거나 enabled false면 모두 'normal'(기존 판 그대로).
  */
+import { tapMoveOf, type TapMoveDef } from '../core/tapMove';
 import type { CameraRules } from '../core/camera';
 import type { DayContent, RenderSkins } from '../core/day/types';
 import { buildGridMap, isGateOnly, isWalkable, type GridMap, type Tile } from '../core/grid';
@@ -263,6 +264,8 @@ export interface CrackdownContent {
   readonly coffee: Tile | null;
   readonly camera: CameraRules;
   readonly manual: ManualMoveRules;
+  /** T-428 위치 탭 이동(rules.input.tapMove.enabled일 때만, 아니면 null = 패드) */
+  readonly tap: TapMoveDef | null;
   readonly def: CrackdownDef;
   /** T-406(REQ-050) A 막판 스퍼트 / B 본부장 점검 / C 팀 분위기·업무 스타일. enabled false = null(기존 판 그대로, 주 시드 소비 불변) */
   readonly fin: CrackFin | null;
@@ -444,6 +447,7 @@ export function buildCrackdown(tables: Tables, c: DayContent, warn: { push(m: st
     introSec: c.introSec, dayPhaseSec: c.dayPhaseSec,
     playerStart: pStart, playerFacing: pLook,
     members, lobby, coffee, camera: c.camera,
+    tap: tapMoveOf(r.input?.tapMove),
     manual: {
       speedTilesPerSec: r.playerSpeedTilesPerSec, firstTileCommit: d.firstTileCommit !== false,
       releaseSnapMaxSec: d.releaseSnapMaxSec ?? r.suspicion.disguiseSettleSec ?? 0.15,

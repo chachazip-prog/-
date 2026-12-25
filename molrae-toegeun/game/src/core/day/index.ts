@@ -6,6 +6,7 @@ export * from './qte';
 export { Follower } from './follower';
 export * from './modifiers';
 export { PadPilot, dirBetween } from './padPilot';
+export { TapPilot, createPilot, normal, type MovePilot } from './tapPilot';
 export type { ActionKind, ActionState, GuideView } from './daySim';
 export type { SeatProto, SeatProtoDef, SeatView, SeatStats, SeatEvent, SeatStage } from './seatProto';
 export { protoHooks } from './protoHooks';

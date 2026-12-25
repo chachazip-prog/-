@@ -89,6 +89,8 @@ export class SeatProtoFx {
     if (e.type === 'phase' && e.phase === 'day' && !this.hintShown) {
       this.hintShown = true;
       if (getStrings().has('proto.seat.intro')) this.h.hint('proto.seat.intro');
+      // T-428 '내 자리' 칩 안내
+      if (this.sim.floor.tm?.seatChip) this.h.hint('tap.seat_chip');
       return;
     }
     if (e.type !== 'seat') return;

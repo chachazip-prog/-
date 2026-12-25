@@ -4,6 +4,8 @@
  * - {name} {n} {total} {time} {rank} {weekday} 치환
  * - 없는 키는 키 자체를 돌려주고 개발 빌드에서 한 번 경고
  */
+import { tapMoveOf } from '../core/tapMove';
+
 export interface StringsTable {
   readonly strings: Readonly<Record<string, string | readonly string[]>>;
   readonly uiIcons?: Readonly<Record<string, string>>;
@@ -48,8 +50,30 @@ export class Strings {
  * 빌드에서는 vite 플러그인이 stringsKo를 strings.ko.json으로 옮기고 원래 자리에서 지우므로(용량) 이 함수는 개발·헤드리스용 보조이자 안전망이다.
  */
 const mergedCache = new WeakMap<object, StringsTable>();
+const tapCache = new WeakMap<object, StringsTable>();
+
+/**
+ * T-428 탭 이동이 켜지면 패드를 말하는 문구 키의 값을 탭 문구로 바꿔 끼움(rules.input.tapMove.stringSwap).
+ * 표에 없는 튜토리얼도 같은 이름의 새 문구(tutorial.X → tap.X)가 있으면 그 문구를 씀(예: tut_cover)
+ */
+function withTapStrings(t: StringsTable, swap: Readonly<Record<string, string>>): StringsTable {
+  const s: Record<string, string | readonly string[]> = { ...t.strings };
+  for (const k of Object.keys(t.strings)) { const v = k.startsWith('tutorial.') ? t.strings[k.replace('tutorial.', 'tap.')] : undefined; if (v) s[k] = v; }
+  for (const [a, b] of Object.entries(swap)) { const v = t.strings[b]; if (v) s[a] = v; }
+  return { ...t, strings: s };
+}
 export function mergedStrings(tables: Readonly<Record<string, unknown>>): StringsTable {
   const base = (tables['strings.ko'] ?? { strings: {} }) as StringsTable;
+  const tm = tapMoveOf((tables['rules'] as { input?: { tapMove?: unknown } } | undefined)?.input?.tapMove);
+  if (tm) {
+    let v = tapCache.get(base);
+    if (!v) tapCache.set(base, v = withTapStrings(mergedBase(tables, base), tm.stringSwap));
+    return v;
+  }
+  return mergedBase(tables, base);
+}
+
+function mergedBase(tables: Readonly<Record<string, unknown>>, base: StringsTable): StringsTable {
   const hit = mergedCache.get(base);
   if (hit) return hit;
   const extra: Record<string, string | readonly string[]> = {};

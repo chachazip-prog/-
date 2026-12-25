@@ -11,7 +11,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CAMERA_VIEW } from '../src/config/display';
-import { PadBot } from '../src/dev/padBot';
+import { TapBot } from '../src/dev/tapBot';
 import { DaySim } from '../src/core';
 import { buildDayContent, type Tables } from '../src/content/buildDay';
 import { chalFor, rumorDay } from '../src/content/funX';
@@ -41,7 +41,7 @@ type Hook = (sim: DaySim, i: number) => void;
 function play(T: Tables, day: number, seed?: string, hook?: Hook): { sim: DaySim; log: string } {
   const c = buildDayContent(T, day);
   const sim = new DaySim(c, { view: CAMERA_VIEW }, seed ?? c.seed);
-  const bot = new PadBot(sim, { workBeforeMission: 0.5 });
+  const bot = new TapBot(sim, { workBeforeMission: 0.5 });
   let log = '';
   for (let i = 0; i < 60 * 260 && sim.phase !== 'ended'; i++) {
     bot.beforeStep(); sim.step();
@@ -159,7 +159,7 @@ function play(T: Tables, day: number, seed?: string, hook?: Hook): { sim: DaySim
     check(`P3 ${day}일 다른 인물 위치 = 끔(플레이어가 같은 동안, 0스텝 = 실패)`, divergeOk && compared > 0, `비교 ${compared}스텝`);
     // T-420(BUG-097): tell 뒤 의심이 문턱에 닿으면 추궁자는 불금 팀장이 아님(다른 인물이 묻거나 추궁 없이 적발). 기록 actor = 묻는 인물
     {
-      const sim = new DaySim(c0, { view: CAMERA_VIEW, excuseAuto: 'wrong' }, used === 'base' ? c0.seed : used), bot = new PadBot(sim, { workBeforeMission: 0.5 });
+      const sim = new DaySim(c0, { view: CAMERA_VIEW, excuseAuto: 'wrong' }, used === 'base' ? c0.seed : used), bot = new TapBot(sim, { workBeforeMission: 0.5 });
       let forced = false, ask: { npc: string | null; actor: string } | null = null;
       for (let i = 0; i < 60 * 260 && sim.phase !== 'ended'; i++) {
         bot.beforeStep();
@@ -177,7 +177,7 @@ function play(T: Tables, day: number, seed?: string, hook?: Hook): { sim: DaySim
   // D1: 퇴근 단계가 17:48 전에 시작돼도(슬쩍 퇴근 16:30 등) 불금은 leaveStartMin 전에 시작하지 않음 — 기준 시각을 뒤로 민 판으로 확인
   {
     const c0 = buildDayContent(FR, 10), late = c0.clock.leaveStartMin + 6, c = { ...c0, clock: { ...c0.clock, leaveStartMin: late } };
-    const sim = new DaySim(c, { view: CAMERA_VIEW }), bot = new PadBot(sim, { workBeforeMission: 0.5 });
+    const sim = new DaySim(c, { view: CAMERA_VIEW }), bot = new TapBot(sim, { workBeforeMission: 0.5 });
     let early = 0, told = -1;
     for (let i = 0; i < 60 * 260 && sim.phase !== 'ended'; i++) {
       bot.beforeStep(); sim.step(); sim.drainEvents(); sim.drainFloorEvents(); bot.afterStep(i);

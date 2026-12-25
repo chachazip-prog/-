@@ -14,4 +14,5 @@ export {
 } from './floorSim';
 export * from './camera';
 export type { FloorHooks, FloorOptions } from './floorSim';
+export { tapMoveOf, type TapMoveDef } from './tapMove';
 export * from './day';

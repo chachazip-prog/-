@@ -11,7 +11,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CAMERA_VIEW } from '../src/config/display';
-import { PadBot } from '../src/dev/padBot';
+import { TapBot } from '../src/dev/tapBot';
 import { DaySim, DIR_VEC } from '../src/core';
 import { buildGridMap } from '../src/core/grid';
 import { PatrolNpc } from '../src/core/patrol';
@@ -47,7 +47,7 @@ function play(c: DayContent): string[] {
   const sim = new DaySim(c, { view: VIEW });
   const f = sim.floor;
   const log: string[] = [];
-  const bot = new PadBot(sim, { workBeforeMission: 0.3, preferFacility: true });
+  const bot = new TapBot(sim, { workBeforeMission: 0.3, preferFacility: true });
   for (let i = 0; i < 60 * 260 && sim.phase !== 'ended'; i++) {
     bot.beforeStep();
     sim.step();
@@ -94,18 +94,17 @@ for (let day = from; day <= to; day++) {
       check(`${day}일차(${pv}) 다른 쪽 문은 플레이어 경로에서 벽`, sim.floor.pathTo(od) === null && sim.floor.pathTo(fac.restroom.other!.stall) === null);
       check(`${day}일차(${pv}) 내 쪽 문·칸은 갈 수 있음`, sim.floor.pathTo(md) !== null && sim.floor.pathTo(fac.restroom.mine.stall) !== null);
       for (let i = 0; i < 200; i++) sim.step();
-      // T-170 M9: 다른 쪽 시설 문 옆 칸에서 그 문 쪽으로 패드를 밀면 범프(못 들어감) + 안내 토스트
+      // T-428: 다른 쪽 시설 문 옆 칸에서 그 문을 톡해도 못 들어감 + 안내 토스트
       sim.drainEvents();
       const side = (['up', 'down', 'left', 'right'] as const).map((d) => ({ d, t: { x: od.x - DIR_VEC[d][0], y: od.y - DIR_VEC[d][1] } }))
         .find((q) => sim.floor.playerCanEnter(q.t.x, q.t.y) && sim.floor.pathTo(q.t) !== null);
       if (side) {
         sim.floor.player.teleport(side.t);
-        sim.setPad(side.d);
-        for (let i = 0; i < 20; i++) sim.step();
-        sim.setPad(null);
+        sim.tapWorld(od.x, od.y);
+        for (let i = 0; i < 60; i++) sim.step();
         const ev = sim.drainEvents();
         const pt = sim.floor.player.tile;
-        check(`${day}일차(${pv}) 다른 쪽 문 밀기 = 범프 + 안내만`, pt.x === side.t.x && pt.y === side.t.y && ev.some((e) => e.type === 'toast' && e.key === fac.otherDoorHintKey), `${pt.x},${pt.y}`);
+        check(`${day}일차(${pv}) 다른 쪽 문 톡 = 못 들어감 + 안내`, !(pt.x === od.x && pt.y === od.y) && !(pt.x === fac.restroom.other!.stall.x && pt.y === fac.restroom.other!.stall.y) && ev.some((e) => e.type === 'toast' && e.key === fac.otherDoorHintKey), `${pt.x},${pt.y}`);
       } else check(`${day}일차(${pv}) 다른 쪽 문 옆 칸 있음`, false);
     }
   }

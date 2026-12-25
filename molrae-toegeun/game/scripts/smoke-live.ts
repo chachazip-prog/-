@@ -9,7 +9,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CAMERA_VIEW } from '../src/config/display';
-import { PadBot } from '../src/dev/padBot';
+import { TapBot } from '../src/dev/tapBot';
 import { DaySim } from '../src/core';
 import { buildDayContent, type Tables } from '../src/content/buildDay';
 import { createLevelProvider } from '../src/content/levelProvider';
@@ -160,7 +160,7 @@ if (detail.length) console.log(detail.slice(0, 20).join('\n'));
   const run = () => {
     const c = build(12, dv);
     const sim = new DaySim(c, { view: CAMERA_VIEW }, '12-live');
-    const bot = new PadBot(sim, { workBeforeMission: 0.5 });
+    const bot = new TapBot(sim, { workBeforeMission: 0.5 });
     for (let i = 0; i < 60 * 260 && sim.phase !== 'ended'; i++) { bot.beforeStep(); sim.step(); sim.drainEvents(); sim.drainFloorEvents(); bot.afterStep(i); }
     return JSON.stringify(sim.result);
   };
@@ -185,7 +185,7 @@ if (detail.length) console.log(detail.slice(0, 20).join('\n'));
     const y = raceYmd(Date.parse('2027-01-15T03:00:00Z') + k * 86400_000), d = raceVirtualDay(cfg, y);
     const c = mk(y, d);
     const s1 = new DaySim(c, { view: CAMERA_VIEW }, raceSeed(cfg, y));
-    const bot = new PadBot(s1, { workBeforeMission: 1.5 });
+    const bot = new TapBot(s1, { workBeforeMission: 1.5 });
     const r1 = new GhostRecorder(rec);
     for (let i = 0; i < 60 * 260 && s1.phase !== 'ended'; i++) {
       bot.beforeStep(); s1.step(); s1.drainEvents(); s1.drainFloorEvents(); bot.afterStep(i);
@@ -374,7 +374,7 @@ if (detail.length) console.log(detail.slice(0, 20).join('\n'));
     for (const seed of ['a', 'b', 'c']) {
       for (const [k, content] of [['base', c], ['friend', c2]] as const) {
         const sim = new DaySim(content, { view: CAMERA_VIEW }, `${day}-${seed}`);
-        const bot = new PadBot(sim, { workBeforeMission: 0.5 });
+        const bot = new TapBot(sim, { workBeforeMission: 0.5 });
         let tt = 0;
         for (let i = 0; i < 60 * 260 && sim.phase !== 'ended'; i++) { bot.beforeStep(); sim.step(); for (const e of sim.drainEvents()) if (e.type === 'tattle' && e.stage === 'run') tt++; sim.drainFloorEvents(); bot.afterStep(i); }
         tattle[k] += tt;

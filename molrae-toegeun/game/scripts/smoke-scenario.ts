@@ -17,7 +17,7 @@ import { cinematicsOf, forceCinematics, introFacts, pickVariant, type CineFacts 
 import { runCrackdown } from '../src/dev/crackdownRun';
 import { crackShareKey } from '../src/meta/resultShare';
 import { DaySim } from '../src/core';
-import { PadBot } from '../src/dev/padBot';
+import { TapBot } from '../src/dev/tapBot';
 import { CAMERA_VIEW } from '../src/config/display';
 import { buildCrackdown, crackClock, crackdownDefOf, crackdownRawFor, crackTitlesEarned } from '../src/content/scenarioRules';
 import { buildFun } from '../src/content/funRules';
@@ -142,7 +142,7 @@ check('③ 데이터 그대로(끔) 28일 콘텐츠에 scenario 없음', (T['sce
       const seed = k === 0 ? undefined : `fg-${d}#${k}`;
       const run = () => {
         const sim = new DaySim(buildDayContent(T, d, []), { view: CAMERA_VIEW }, seed);
-        const bot = new PadBot(sim, { workBeforeMission: 0.5 });
+        const bot = new TapBot(sim, { workBeforeMission: 0.5 });
         const log: string[] = [];
         for (let i = 0; i < 60 * 260 && sim.phase !== 'ended'; i++) {
           bot.beforeStep(); sim.step();

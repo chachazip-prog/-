@@ -3,7 +3,6 @@ import { audio } from '../audio/audio';
 import { getStrings } from '../content';
 import { getDataTables } from '../data/loader';
 import type { DayEvent, DaySim, PatrolNpc, SimEvent } from '../core';
-import { findPath } from '../core/pathfinding';
 import type { Tile } from '../core/grid';
 import { DIR_ANGLE } from '../core/vision';
 import { LOGICAL_WIDTH, topLinePx } from '../config/display';
@@ -28,7 +27,6 @@ interface WayCfg {
   readonly floorGuideRepeatSec: number;
   readonly guidePxPerTile: number;
   readonly minimap: boolean;
-  readonly pathPreviewSec: number;
   readonly zoneToastSec: number;
 }
 
@@ -41,7 +39,7 @@ function wayCfg(): WayCfg {
     enabled: o['enabled'] !== false,
     floorGuideSec: n('floorGuideSec', 1.5), floorGuideRepeatSec: n('floorGuideRepeatSec', 0.8),
     guidePxPerTile: n('guidePxPerTile', 2), minimap: o['minimap'] !== false,
-    pathPreviewSec: n('pathPreviewSec', 1.5), zoneToastSec: n('zoneToastSec', 0.8),
+    zoneToastSec: n('zoneToastSec', 0.8),
   };
 }
 
@@ -60,7 +58,6 @@ export class V5Fx {
   private miniX = 0;
   private miniY = 0;
   private world: Phaser.GameObjects.Graphics;
-  private path: { tiles: Tile[]; left: number } | null = null;
   private zone: string | null | undefined = undefined;
   private zoneAt = new Map<string, number>();
   private peek = new Map<string, number>();
@@ -175,13 +172,7 @@ export class V5Fx {
 
   onDayEvent(e: DayEvent): void {
     const v5 = this.sim.content.v5;
-    if (e.type === 'guide' && e.on && (e.reason === 'chip') && this.cfg.enabled && this.cfg.pathPreviewSec > 0) {
-      const g = this.sim.guide;
-      if (g) {
-        const p = findPath(this.sim.floor.map, this.sim.floor.player.tile, g.goal);
-        this.path = p ? { tiles: p, left: this.cfg.pathPreviewSec } : null;
-      }
-    } else if (e.type === 'gift') {
+    if (e.type === 'gift') {
       const gd = this.sim.content.v5?.gifts;
       const item = gd?.offers.find((o) => o.item.id === e.id)?.item;
       const str = getStrings();
@@ -223,9 +214,7 @@ export class V5Fx {
       this.miniStatic.setVisible(on);
       this.miniDyn.setVisible(on).clear();
       if (on) {
-        const g = sim.guide;
-        if (g) this.miniDot(g.goal, color('point2'), 3);
-        else if (sim.phase === 'day') {
+        if (sim.phase === 'day') {
           // T-225 직급 능력(정보형): 미션 목적지를 테두리 있는 칸으로(그 전에는 점만)
           const icons = perkValue(c.growth, 'minimapMissionIcons') !== null;
           for (const m of sim.missions) if (m.state === 'open') {
@@ -247,20 +236,10 @@ export class V5Fx {
         if (z && str.has(`zone.${z}`) && this.t - (this.zoneAt.get(z) ?? -99) > 4) { this.zoneAt.set(z, this.t); this.toast(str.t(`zone.${z}`), this.cfg.zoneToastSec); }
       }
     }
-    // 월드 그림: 목적지 점선, 팀장 모니터 깜빡임, 길게 보기·시계 전조, 엿보기 그림자
+    // 월드 그림: 팀장 모니터 깜빡임, 길게 보기·시계 전조, 엿보기 그림자
     const w = this.world;
     w.clear();
     const ox = this.offsetX();
-    if (this.path) {
-      this.path.left -= dt;
-      if (this.path.left <= 0) this.path = null;
-      else {
-        const a = Math.min(1, this.path.left / 0.3);
-        w.fillStyle(color('point2'), 0.9 * a);
-        this.path.tiles.forEach((p, i) => { if (i > 0) w.fillRect(ox + p.x * TILE + 7, p.y * TILE + 7, 2, 2); });
-        this.path.tiles.forEach((p, i) => { if (i > 0 && i < this.path!.tiles.length - 1) { const q = this.path!.tiles[i + 1]!; w.fillRect(ox + ((p.x + q.x) / 2) * TILE + 7, ((p.y + q.y) / 2) * TILE + 7, 1, 1); } });
-      }
-    }
     const v5 = c.v5;
     if (v5?.longLook || v5?.clockRush) {
       for (const npc of floor.npcs) {

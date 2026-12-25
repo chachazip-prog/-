@@ -3,6 +3,7 @@
  * 결정성: 고정 스텝(rules.fixedStepSec) 적분 + 시드 RNG + 고정된 NPC 갱신 순서.
  * 같은 시드 + 같은 스텝 시점의 같은 입력 → 같은 결과.
  */
+import { tapMoveOf, type TapMoveDef } from './tapMove';
 import {
   buildGridMap, isWalkable, kindAt, nearCover, nearestWalkable, tileOf, zoneAt,
   type GridMap, type LegendEntry, type Tile,
@@ -51,6 +52,8 @@ export interface FloorRules {
     readonly tapOnSelfWhileStopped?: string;
     /** T-170: 'dpad'(방향 패드 직접 조작) | 'tap_to_move'(T-123 프로토). 데이터에 없으면 FloorSim은 패드를 처음 쓸 때 켠다 */
     readonly inputScheme?: string;
+    /** T-428(D-275) 위치 탭 이동(rules.input.tapMove). enabled일 때만 탭 모드(core/tapMove.ts) */
+    readonly tapMove?: unknown;
     /** T-170 rules.input.dpad(design/data-schema.md §12-1). 없으면 control-dpad.md 기본값 */
     readonly dpad?: {
       readonly firstTileCommit?: boolean;
@@ -173,6 +176,8 @@ export type SimEvent =
   /** T-199 F2: 하루 점수 상한(closeCallMaxPerDay)을 넘은 아슬아슬. 점수·카운터 변화 없음(연출·통계 전용) */
   | { t: number; type: 'closeCallOver' }
   | { t: number; type: 'blocked' }
+  /** T-428: 길막 대기(tapMove.blocked.waitSec)가 끝나도 막혀 있어 멈춤(목적지는 resumeDestination에 남음) */
+  | { t: number; type: 'blockedStop' }
   /** T-170 M6: 막힌 쪽으로 누름(그 칸 중심에 서서 그쪽을 봄 = 위장) */
   | { t: number; type: 'bump'; dir: Dir; x: number; y: number }
   /** T-170 M5: 코너 보정 발동(back = 뒤 칸 중심으로 붙어 꺾음, ahead = 앞 1칸 더 가서 꺾음) */
@@ -202,6 +207,8 @@ export class FloorSim {
   playerSpeedMul = 1;
   /** T-288 ② 돌파 달리기 배율(1 = 없음). playerSpeedMul과 곱함 */
   extraSpeedMul = 1;
+  /** T-428 종종걸음 배율(1 = 없음) */
+  dashMul = 1;
   /** 경과 시간(초, 고정 스텝 누적) */
   time = 0;
   steps = 0;
@@ -231,6 +238,10 @@ export class FloorSim {
   private distFieldStep = -1;
   /** T-170 패드 통계(디버그 오버레이·QA): 범프 수, 코너 보정 수 */
   readonly padStats = { bumps: 0, cornerAssists: 0 };
+  /** T-428 탭 이동 규칙(rules.input.tapMove.enabled일 때만). null = 패드·프로토 동작 */
+  readonly tm: TapMoveDef | null;
+  /** 탭 정지 통계(QA): 탭 정지 수, 길막 정지 수 */
+  readonly tapStats = { moves: 0, stops: 0, resumes: 0, blockedStops: 0 };
   /** T-257: 인물별 '경고된(화면 안 또는 화면 밖 화살표)' 연속 시간(초). rules.gazeGrace 판정용 */
   private warnedSec = new Map<PatrolNpc, number>();
   /** T-257: 이번 스텝 직전에 빠진 인물(같은 인물이 제거 후 다시 추가될 때 경고 시간 이어받기) */
@@ -278,7 +289,9 @@ export class FloorSim {
     this.seeing = this.npcs.map(() => false);
     this.camera = opts.camera ? new CameraModel(opts.camera.rules, opts.camera.view, this.map.height, this.player.y, this.map.width, this.player.x) : null;
     this.player.canEnter = (x, y) => this.playerCanEnter(x, y);
-    if (this.rules.input?.inputScheme === 'dpad') this.enableManual();
+    this.tm = tapMoveOf(this.rules.input?.tapMove);
+    if (this.tm) this.player.tapSnapSec = this.tm.releaseSnapMaxSec;
+    else if (this.rules.input?.inputScheme === 'dpad') this.enableManual();
   }
 
   // ── 방향 패드(T-170, design/control-dpad.md §1-3) ──
@@ -320,6 +333,7 @@ export class FloorSim {
    * 정지 시각 = 이 호출 시각(아슬아슬 판정 기준, control-dpad §3-1)
    */
   setPad(dir: Dir | null): void {
+    if (this.tm) return; // T-428: 탭 모드에는 패드 입력이 없음
     this.enableManual();
     if (this.outcome !== 'playing') { this.player.heldDir = null; return; }
     const stopped = this.player.setHeldDir(dir);
@@ -419,12 +433,33 @@ export class FloorSim {
     if (this.outcome !== 'playing' || this.player.mode === 'talked') return false;
     const path = this.pathTo(goal);
     if (!path) return false;
-    if (path.length === 0 && this.player.centered) { this.destination = null; return true; }
+    if (this.tm) this.blockTimer = -1;
+    if (path.length === 0 && this.player.centered) { if (this.tm) this.player.stop(); this.destination = null; return true; }
     if (!this.player.move(path)) return false;
     this.destination = goal;
     this.resumeDestination = null;
     return true;
   }
+
+  /** 이동 중(길막·말걸기 뒤 대기 포함)이면 정지 = 위장. 목적지는 resumeDestination에 남김. 아슬아슬 기준 시각 = 이 호출 */
+  tapStop(): boolean {
+    const p = this.player;
+    if (p.mode !== 'moving' && !p.paused) return false;
+    const dest = this.destination;
+    p.stop();
+    this.lastStopAt = this.time;
+    this.checkCloseCallOnStop();
+    this.resumeDestination = dest;
+    this.destination = null;
+    this.blockTimer = -1;
+    return true;
+  }
+
+  /** 탭 모드에서도 자동 연출 이동(게이트 통과 → 엘리베이터)은 기존처럼 대기·우회(멈춰서 갇히지 않게). DaySim이 켬 */
+  autoWalk = false;
+
+  /** 길막 대기 중인가(목적지가 남아 있음) */
+  get blockWaiting(): boolean { return this.blockTimer >= 0 && this.player.paused; }
 
   /**
    * 화면 탭(타일 좌표). D-033: 이동 중이면 정지·위장, 아니면 그 타일로 경로 이동.
@@ -436,13 +471,7 @@ export class FloorSim {
     if (this.outcome !== 'playing') result = 'ignored';
     else if (p.mode === 'talked') result = this.nod() ? 'nod' : 'ignored';
     else if (p.mode === 'moving' || p.paused) {
-      const dest = this.destination;
-      p.stop();
-      this.lastStopAt = this.time;
-      this.checkCloseCallOnStop();
-      this.resumeDestination = dest;
-      this.destination = null;
-      this.blockTimer = -1;
+      this.tapStop();
       result = 'stopped';
     } else {
       const goal = nearestWalkable(this.map, tx, ty, this.rules.tapSnapRadius, this.blockedForPlayer);
@@ -506,7 +535,7 @@ export class FloorSim {
     const p = this.player;
     const wasTalked = p.mode === 'talked';
     this.handleBlocking(dt);
-    const spMul = this.playerSpeedMul * this.extraSpeedMul;
+    const spMul = this.playerSpeedMul * this.extraSpeedMul * this.dashMul;
     p.step(dt, spMul === 1 ? this.rules.playerSpeedTilesPerSec : this.rules.playerSpeedTilesPerSec * spMul);
     this.drainManual();
     // 말걸기 중에는 목적지를 지우지 않는다(D-039: 종료 후 같은 목적지로 자동 재개)
@@ -715,7 +744,7 @@ export class FloorSim {
       const nx = nextOf();
       if (nx && this.blockedForPlayer(nx.x, nx.y)) {
         p.pauseFor(Infinity);
-        this.blockTimer = mv.blockedWaitSec;
+        this.blockTimer = this.tm?.blocked.waitSec ?? mv.blockedWaitSec;
         this.events.push({ t: this.time, type: 'blocked' });
       }
       return;
@@ -727,8 +756,17 @@ export class FloorSim {
     if (this.blockTimer > 0) return;
     const dest = this.destination;
     const remaining = p.remainingPath().length;
-    const alt = dest ? this.pathTo(dest) : null;
-    if (alt && alt.length > 0 && alt.length <= remaining + (mv.rerouteMaxExtraTiles ?? 0)) {
+    // T-428: 탭 모드는 자동 우회 칸 수가 0이면 우회하지 않고 멈춤(길 고르기는 플레이어 몫)
+    const tm = this.autoWalk ? null : this.tm;
+    const extra = tm ? tm.blocked.autoRerouteExtraTiles : (mv.rerouteMaxExtraTiles ?? 0);
+    const alt = dest && !(tm && extra <= 0) ? this.pathTo(dest) : null;
+    if (tm && !(alt && alt.length > 0 && alt.length <= remaining + extra)) {
+      this.tapStop();
+      this.tapStats.blockedStops++;
+      this.events.push({ t: this.time, type: 'blockedStop' });
+      return;
+    }
+    if (alt && alt.length > 0 && alt.length <= remaining + extra) {
       p.replacePausedPath(alt);
       this.blockTimer = -1;
       p.resumePaused();

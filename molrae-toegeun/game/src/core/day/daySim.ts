@@ -13,7 +13,7 @@
  *  - tapWorld·tapMission: 옛 API 호환(화면 톡·칩 톡으로 연결, 이동하지 않음)
  */
 import { FloorSim, type SimEvent } from '../floorSim';
-import { tileCenter, tileOf, zoneAt, type Tile } from '../grid';
+import { isWalkable, kindAt, nearestWalkable, tileCenter, tileOf, zoneAt, type Tile } from '../grid';
 import { DIR_ANGLE, canSee, hasLineOfSight, type Dir } from '../vision';
 import { DIR_VEC } from '../player';
 import { Follower } from './follower';
@@ -404,6 +404,19 @@ export class DaySim {
   private padRaw: Dir | null = null;
   /** 지금 방향을 누르고 있는 시간(얼음 중 꾹 판정) */
   private padHeldSec = 0;
+  // ── T-428 위치 탭 이동(rules.input.tapMove) ──
+  /** 정지할 때 기억한 미션(나를 톡 = 이어 가기 → 도착하면 시작) */
+  private resumeMission: MissionRuntime | null = null;
+  /** 얼음 중 첫 톡 시각(두 번 톡 확인) */
+  private freezeTapAt = -Infinity;
+  /** 엘리베이터 상사: 예고 중 화면 톡 = 걸어 들어감(다시 톡 = 그대로 섬) */
+  private elevWalk = false;
+  /** 숨기·대화 잠금으로 걷기를 잠깐 멈춘 상태 */
+  private lockPaused = false;
+  /** 종종걸음(dash.enabled일 때만): 켜짐, 마지막 출발 시각·칸, 미끄러짐 남은 시간 */
+  private dashOn = false;
+  private dashSlide = 0;
+  private lastMove: { t: number; x: number; y: number } | null = null;
   /** 1~3일차 '지금은 버튼을 톡!'(하루 1번) */
   private padLockedHinted = false;
   /** 1~3일차 '이동은 아래 패드로 해요'(하루 mapTapHintMaxPerDay번) */
@@ -443,6 +456,8 @@ export class DaySim {
   private sneakBonusGot = 0;
   private sneakHinted = false;
   private readonly seedStr: string;
+  /** 판 시드(봇·QA) */
+  get seed(): string { return this.seedStr; }
   /** 상사별 시선 구간(F1 버팀 판정): 시작 시각, 구간 내내 위장, 의심 상승 있었음, 직전 의심 */
   private gazeRuns = new Map<PatrolNpc, { at: number; still: boolean; gained: boolean; last: number }>();
   private shrugBy = new Map<string, number>();
@@ -822,7 +837,7 @@ export class DaySim {
         if (!hd || f.outcome !== 'playing' || this.gateOpen) return false;
         if (!(this.phase === 'day' || (this.phase === 'leave' && (this.leaveStage === 'pack' || this.leaveStage === 'walk')))) return false;
         if (hd.noEnterWhileActivity && this.activity) return false;
-        if (this.qteActive || this.frozenAll || this.excuseRun !== null || this.offer || f.player.onPath) return false;
+        if (this.qteActive || this.frozenAll || this.excuseRun !== null || this.offer || (f.player.onPath && !f.tm)) return false;
         if (f.player.mode === 'talked' || f.talkingNpc !== null || f.npcs.some((n) => n.mode === 'tell' && n.tellKind === 'talk')) return false;
         return !this.lt?.waitView;
       },
@@ -832,7 +847,7 @@ export class DaySim {
       push: (e) => this.push(e as DayEvent),
       hint: (k) => this.hint(k),
       baseSpeed: () => this.content.floor.rules.playerSpeedTilesPerSec / (this.itemsOn?.moveMul ?? 1),
-      padHeld: () => this.padRaw !== null,
+      padHeld: () => (f.tm ? this.elevWalk : this.padRaw !== null),
       setElevatorLeft: (sec) => { this.elevatorLeft = sec; },
       companionBusy: () => this.offer !== null || this.follower !== null,
     });
@@ -1005,6 +1020,7 @@ export class DaySim {
     this.floor.camera?.snap(this.floor.player.y, this.floor.player.x);
     for (const n of this.floor.npcs) if (n.mode === 'talk' || n.mode === 'tell' || n.mode === 'look') n.interruptLook(this.floor.rngOf(n));
     this.guideState = null; this.trip = null; this.actionDown = null;
+    this.resumeMission = null; this.freezeTapAt = -Infinity; this.elevWalk = false; this.lockPaused = false; this.dashOff(); this.floor.autoWalk = false;
     if (this.activeMission) { this.activeMission.state = 'open'; this.activeMission.startedAt = null; delete this.activeMission.run; }
     for (const m of this.missions) if (m.state === 'carry' || m.state === 'active') { m.state = 'open'; m.startedAt = null; delete m.run; }
     this.activity = null; this.activeMission = null; this.pendingMission = null;
@@ -1043,7 +1059,7 @@ export class DaySim {
 
   /** 얼음 중 꾹 누름 진행(0~1, 표시용). 얼음이 아니면 null */
   get padFreezeProgress(): number | null {
-    if (!this.padFreezeGuard) return null;
+    if (!this.padFreezeGuard || this.floor.tm) return null;
     const h = this.controls.freezeStartHoldSec;
     return this.padRaw ? Math.min(1, h > 0 ? this.padHeldSec / h : 1) : 0;
   }
@@ -1053,7 +1069,7 @@ export class DaySim {
     if (this.phase === 'intro' || this.phase === 'ended') return true;
     if (this.lt?.padLocked || this.lt?.hideBusy) return true;
     if (this.phase === 'leave' && (this.gateOpen || this.leaveStage === 'lobby' || this.leaveStage === 'elevator' || this.leaveStage === 'done')) return true;
-    if (this.floor.player.onPath) return true;
+    if (this.floor.player.onPath && !this.floor.tm) return true;
     if (this.activity && this.controls.lockedDuringActivity && !this.restroomPadExit()) return true;
     return false;
   }
@@ -1074,6 +1090,7 @@ export class DaySim {
    * 화장실 행동 중 누르면 나가기 + 그 방향으로 걷기, 다른 행동 중에는 잠김(1~3일차 첫 1회 안내)
    */
   setPad(dir: Dir | null): void {
+    if (this.floor.tm) return; // T-428: 탭 모드에는 패드 없음
     const prev = this.padRaw;
     this.padRaw = dir;
     if (dir !== prev) this.padHeldSec = 0;
@@ -1124,6 +1141,190 @@ export class DaySim {
     // T-185: 안내 토스트(events.restroom.params.leftEarlyToastKey가 있으면 그 키, 없으면 strings event.restroom.left_early)
     const lk = m.def.params['leftEarlyToastKey'];
     this.push({ t: this.time, type: 'toast', key: typeof lk === 'string' ? lk : 'event.restroom.left_early' });
+  }
+
+  // ── T-428(REQ-053 ③, D-275) 위치 탭 이동 ───────────────────
+
+  /** 지금 이동 톡을 받지 않는 구간(게이트 통과 뒤 자동 이동, 숨기·붙잡힌 대화) */
+  private get moveLocked(): boolean { return this.padLocked || this.floor.player.mode === 'talked'; }
+
+  /** 걷는 중(길막·말걸기 뒤 대기 포함) → 정지 = 위장. 목적지와 미션은 기억(나를 톡 = 이어 가기) */
+  private stopMove(): void {
+    const d = this.floor.tm!.dash;
+    if (this.dashOn && d && d.stopSlideSec > 0 && this.dashSlide <= 0 && this.floor.player.mode === 'moving') { this.dashSlide = d.stopSlideSec; return; }
+    if (!this.floor.tapStop()) return;
+    this.floor.tapStats.stops++;
+    this.resumeMission = this.pendingMission;
+    this.pendingMission = null;
+    this.dashOff();
+  }
+
+  private dashOff(): void {
+    this.floor.dashMul = 1;
+    this.dashOn = false; this.dashSlide = 0;
+  }
+
+  /** 이동 명령 공통(화면 톡·칩). m = 도착하면 시작할 미션 */
+  private beginMove(goal: Tile, m: MissionRuntime | null): 'moving' | 'here' | 'freeze' | 'unreachable' | 'ignored' {
+    const f = this.floor, p = f.player, tm = f.tm!;
+    if (this.moveLocked || f.outcome !== 'playing') return 'ignored';
+    // 대표님 얼음 중 멈춘 상태에서 출발: withinSec 안에 두 번 톡(스치는 터치 오조작 방지, 벌점 규칙은 그대로)
+    if (this.padFreezeGuard && p.mode !== 'moving' && tm.freeze.confirmTaps > 1 && this.time - this.freezeTapAt > tm.freeze.withinSec + 1e-9) {
+      this.freezeTapAt = this.time;
+      if (tm.freeze.hintKey) this.push({ t: this.time, type: 'toast', key: tm.freeze.hintKey });
+      return 'freeze';
+    }
+    if (!f.moveTo(goal)) return 'unreachable';
+    this.freezeTapAt = -Infinity;
+    this.resumeMission = null;
+    this.dashOff();
+    this.pendingMission = m;
+    if (p.mode !== 'moving') {
+      if (m && m.state === 'open' && !m.blocked && this.matchesSpot(m, p.tile)) this.startActivity(m);
+      return 'here';
+    }
+    f.tapStats.moves++;
+    return 'moving';
+  }
+
+  /** 톡한 칸 → 갈 칸과(사물을 톡했으면) 도착해서 시작할 미션 */
+  private tapTarget(tx: number, ty: number): { goal: Tile | null; m: MissionRuntime | null } {
+    const f = this.floor, map = f.map, tm = f.tm!;
+    const open = (x: number, y: number) => isWalkable(map, x, y) && !f.blockedForPlayer(x, y);
+    const dist = (t: Tile) => Math.abs(t.x - tx) + Math.abs(t.y - ty);
+    const here = open(tx, ty), kind = kindAt(map, tx, ty), R = tm.snapRadius;
+    const prefer: { t: Tile; rank: number }[] = [];
+    const rankOf = (k: string) => { const i = tm.snapPrefer.indexOf(k); return i < 0 ? tm.snapPrefer.length : i; };
+    let best: { goal: Tile; m: MissionRuntime; d: number } | null = null;
+    if (this.phase === 'day') for (const m of this.missions) {
+      if (m.state !== 'open' || m.blocked || this.seatMission(m) || (m.def.zoneEntry && !m.revealed) || this.cleaningDetourFor(m) === null) continue;
+      const t = this.missionStartTile(m), d = dist(t);
+      if (d > R) continue;
+      if (tm.snapPrefer.includes('mission_use')) prefer.push({ t, rank: rankOf('mission_use') });
+      // 사물 톡 = 사용 칸에 붙은 못 가는 칸, 그 사물과 같은 종류로 이어진 칸(2칸 안), 사용 칸 자체가 사물인 경우(의자·화장실 칸)
+      const thing = d === 0 ? kind === 'seat' || kind === 'restroom_stall'
+        : !here && (d === 1 || (kind !== 'wall' && [[0, 1], [0, -1], [1, 0], [-1, 0]].some(([dx, dy]) => !open(t.x + dx!, t.y + dy!) && kindAt(map, t.x + dx!, t.y + dy!) === kind)));
+      if (thing && (!best || d < best.d)) best = { goal: t, m, d };
+    }
+    if (best) return best;
+    if (here) return { goal: { x: tx, y: ty }, m: null };
+    // 내 자리 책상·모니터 = 내 자리, 게이트 기둥 = 게이트 앞
+    const seat = this.content.playerSeat, gate = this.content.leave.gate.spot;
+    if (dist(seat) === 1) return { goal: seat, m: null };
+    if (this.phase === 'leave' && dist(gate) <= R) return { goal: gate, m: null };
+    if (tm.snapPrefer.includes('hide_spot')) {
+      for (const c of this.content.coverSpots) prefer.push({ t: c, rank: rankOf('hide_spot') });
+      for (const s of this.content.localTension?.hide?.spots ?? []) prefer.push({ t: s.tile, rank: rankOf('hide_spot') });
+    }
+    let pick: { t: Tile; k: number } | null = null;
+    for (const c of prefer) {
+      const d = dist(c.t);
+      if (d > R || !open(c.t.x, c.t.y)) continue;
+      const k = d * 10 + c.rank;
+      if (!pick || k < pick.k) pick = { t: c.t, k };
+    }
+    return { goal: pick ? pick.t : nearestWalkable(map, tx, ty, R, f.blockedForPlayer), m: null };
+  }
+
+  /**
+   * 게임 화면 누름(칸 좌표). 걷는 중 = 정지·위장, 멈춤 = 그 칸으로 이동, 나를 톡 = 이어 가기, 집중 상황 = 그 행동(뗌은 releasePlayfield).
+   * 반환: 'moving' | 'stopped' | 'here' | 'freeze' | 'unreachable' | 'ignored' | 행동 종류
+   */
+  pressWorld(tx: number, ty: number): string {
+    const f = this.floor, p = f.player, tm = f.tm;
+    if (!tm) return this.pressPlayfield();
+    if (this.phase === 'intro' || this.phase === 'ended' || f.outcome !== 'playing' || this.excuseRun) return 'ignored';
+    this.actionDown = null;
+    if (this.lt?.hideView) return this.lt.exitHide() ? 'unhide' : 'ignored';
+    // 엘리베이터 상사 예고: 톡 = 걸어 들어감(다시 톡 = 멈춰 위장)
+    if (this.lt?.stairsOffered) { this.elevWalk = !this.elevWalk; return this.elevWalk ? 'walkIn' : 'stopped'; }
+    // 화장실: 나를 톡 = 나가기 버튼, 바닥 톡 = 나간 뒤 그 칸으로(tapMove.restroomExit)
+    if (this.activity && this.restroomPadExit() && !this.qteActive && p.mode !== 'talked') {
+      const g = this.tapTarget(tx, ty).goal;
+      if (!g || (g.x === p.tile.x && g.y === p.tile.y) || !(f.pathTo(g)?.length)) return this.pressAction('playfield');
+      this.restroomPadLeave();
+      return this.beginMove(g, null);
+    }
+    if (this.playfieldFocus) return this.pressAction('playfield');
+    if (p.mode === 'moving' || p.paused) {
+      if (this.gateOpen) return 'ignored';
+      const d = tm.dash, L = this.lastMove;
+      if (d && !this.dashOn && L && L.x === tx && L.y === ty && this.time - L.t <= d.withinSec + 1e-9) { this.dashOn = true; f.dashMul = d.speedMul; return 'dash'; }
+      this.stopMove();
+      return 'stopped';
+    }
+    const here = p.tile;
+    let r: string;
+    if (tx === here.x && ty === here.y && f.resumeDestination) {
+      const m = this.resumeMission;
+      r = this.beginMove(f.resumeDestination, m && m.state === 'open' ? m : null);
+      if (r === 'moving') f.tapStats.resumes++;
+    } else {
+      // 다른 쪽 시설(문·안)·청소 중인 내 화장실 톡 = 안내만, 경로 없음
+      if (this.facilityTapBlocked(tx, ty)) return 'ignored';
+      const t = this.tapTarget(tx, ty);
+      r = t.goal ? this.beginMove(t.goal, t.m) : 'unreachable';
+    }
+    if (r === 'moving') this.lastMove = { t: this.time, x: tx, y: ty };
+    return r;
+  }
+
+  /** 칩 톡(HUD라 걷는 중에도 바로 목적지 변경): 그 미션으로 이동 + 도착 시작. 'leave' = 게이트(가방 전이면 내 자리), 'seat' = 내 자리 */
+  private tapChipMove(id: string): boolean {
+    const ok = (r: string) => r !== 'unreachable' && r !== 'ignored';
+    if (id === 'seat') return !this.activity && ok(this.beginMove(this.content.playerSeat, null));
+    if (this.phase === 'leave' && id === 'leave') { const g = this.leaveGoal(); return !!g && ok(this.beginMove(g, null)); }
+    if (this.phase !== 'day' || this.activity) return false;
+    const m = this.missions.find((x) => x.def.id === id);
+    if (!m) return false;
+    if (m.state === 'carry') return ok(this.beginMove(this.content.playerSeat, null));
+    if (m.state !== 'open' || m.blocked) return false;
+    this.routeHintFor(m);
+    if (this.cleaningDetourFor(m) === null) { this.cleaningToast(); return false; }
+    const r = this.beginMove(this.missionStartTile(m), m);
+    if (ok(r)) this.tutorial('chipGuide');
+    return ok(r);
+  }
+
+  /** 상황 버튼(36px)에 띄울 행동: 숨기·나가기·계단·슬쩍 퇴근·미끼. 없으면 null */
+  contextAction(): ActionState | null {
+    if (!this.floor.tm) return null;
+    const st = this.actionState(true);
+    if (st.kind === 'decoy') return this.floor.tm.lureButton ? st : null;
+    return st.kind === 'hide' || st.kind === 'unhide' || st.kind === 'stairs' || st.kind === 'sneak' ? st : null;
+  }
+
+  /** 매 스텝 직전: 잠금(숨기·붙잡힌 대화) 동안 걷기 보류, 종종걸음 미끄러짐 */
+  private tapPreStep(dt: number): void {
+    const p = this.floor.player, lock = !!(this.lt?.padLocked || this.lt?.hideBusy);
+    if (lock && p.mode === 'moving') this.lockPaused = p.pauseFor(Infinity);
+    else if (!lock && this.lockPaused) { this.lockPaused = false; p.resumePaused(); }
+    if (this.dashSlide > 0) { this.dashSlide -= dt; if (this.dashSlide <= 0) { this.dashSlide = 1e-9; this.stopMove(); this.dashSlide = 0; } }
+    if (this.dashOn && p.mode !== 'moving') this.dashOff();
+  }
+
+  /** 1일차 탭 안내: 정지 안내 뒤 멈춰 있으면 '나를 톡 = 이어 가기' */
+  private tapHints(): void {
+    if (this.hintsShown.has('tutorial.tut_pad_release') && !this.hintsShown.has('tap.tut_resume') && this.floor.resumeDestination
+      && this.content.tutorialIds.includes('tut_pad_release') && this.floor.player.stoppedAtCenter && this.floor.gazeNow === 0 && !this.activity) this.hint('tap.tut_resume');
+  }
+
+  /**
+   * 경로 미리보기의 위험 칸(정보만, 판정 무관): 지금 화면에 보이는 인물의 콘(앉은 상사 = 돌아볼 수 있는 방향, 순찰 = 지금 방향)이 덮을 수 있는 칸.
+   * 반환: 남은 경로 칸별 여부
+   */
+  pathRisk(): boolean[] {
+    const f = this.floor, path = f.player.remainingPath();
+    if (!f.tm?.preview.riskTiles || this.frozenAll) return path.map(() => false);
+    const eyes: { n: PatrolNpc; a: number[] }[] = [];
+    for (const n of f.npcs) {
+      if (n.gazeMultiplier <= 0 || n.cone.range <= 0 || n.ignoresPlayer || n.def.coneOff || n.mode === 'spawn' || !f.isOnScreen(n) || !this.gazeAllowed(n)) continue;
+      const wp = n.def.waypoints[n.waypointIndex];
+      const a = n.def.seated ? (wp?.lookDirs?.length ? wp.lookDirs : (['up', 'right', 'down', 'left'] as const)).map((d) => DIR_ANGLE[d]) : [n.facing];
+      if (n.pendingFacing !== null) a.push(n.pendingFacing);
+      eyes.push({ n, a });
+    }
+    return path.map((c) => eyes.some((e) => e.a.some((g) => canSee(f.map, e.n.pos, g, e.n.cone, c))));
   }
 
   /** 미션 행동 입력(옛 tapWorld의 미션 분기) */
@@ -1221,7 +1422,7 @@ export class DaySim {
   }
 
   /** 행동 버튼 상태(control-dpad §4-2 우선순위 1~9). 씬이 매 프레임 그림 */
-  actionState(): ActionState {
+  actionState(skipOffer = false): ActionState {
     const none: ActionState = { kind: 'none', rank: 9, icon: 'idle', labelKey: null, focus: false, enabled: false };
     if (this.phase === 'intro' || this.phase === 'ended' || this.floor.outcome !== 'playing') return none;
     const p = this.floor.player;
@@ -1261,13 +1462,14 @@ export class DaySim {
     // T-423 시험판: 자리 확인 중(팀장 도착 전)이면 미끼(비상 버튼)를 미션 사용보다 먼저
     const sv = this.seatP?.view.check;
     if (sv && sv.stage !== 'back' && this.seatP!.lureReady()) return { kind: 'decoy', rank: 4, icon: 'switch', labelKey: 'proto.seat.lure', missionIcon: 'ui/action_icon/switch', focus: false, enabled: true };
-    if (this.offer && this.phase === 'day' && !this.frozenAll) return { kind: 'accept', rank: 6, icon: 'accept', labelKey: 'action.accept', missionId: this.offer.missionId, focus: false, enabled: true };
-    const u = this.usableMission();
+    if (this.offer && !skipOffer && this.phase === 'day' && !this.frozenAll) return { kind: 'accept', rank: 6, icon: 'accept', labelKey: 'action.accept', missionId: this.offer.missionId, focus: false, enabled: true };
+    // T-428: 탭 모드의 미션 시작은 사물·칩 톡(도착 시작) → 버튼 상태 '사용'·'시작' 없음
+    const u = this.floor.tm ? null : this.usableMission();
     if (u) {
       const a = this.useIcon(u.m);
       return { kind: 'use', rank: 7, ...a, missionIcon: u.m.def.iconSprite, missionId: u.m.def.id, focus: false, enabled: true, useTile: u.m.def.spot };
     }
-    const sm = this.seatStartMission();
+    const sm = this.floor.tm ? null : this.seatStartMission();
     if (sm) return { kind: 'start', rank: 8, icon: 'start', labelKey: 'action.start', missionIcon: sm.def.iconSprite, missionId: sm.def.id, focus: false, enabled: true };
     // T-199 F3: 할 일을 다 끝낸 뒤 자리에서 '슬쩍 퇴근'(아이콘이 없으면 가방 아이콘)
     const sd = this.content.fun?.sneakLeave;
@@ -1278,9 +1480,10 @@ export class DaySim {
   }
 
   /** 행동 버튼 누름. 반환: 실행한 행동 종류('none' = 아무 일 없음) */
-  pressAction(source: 'button' | 'playfield' = 'button'): ActionKind {
+  pressAction(source: 'button' | 'playfield' | 'context' = 'button'): ActionKind {
     if (this.excuseRun) return 'none'; // T-205 F8: 추궁 중에는 보기 고르기만
-    const st = this.actionState();
+    const st = source === 'context' ? this.contextAction() : this.actionState();
+    if (!st) return 'none';
     this.actionDown = null;
     switch (st.kind) {
       case 'greet': this.pressQte(); this.actionDown = 'qte'; break;
@@ -1306,7 +1509,7 @@ export class DaySim {
       case 'decoy': if (!this.seatP?.useLure()) return 'none'; break;
       case 'none': return 'none';
     }
-    this.push({ t: this.time, type: 'action', kind: st.kind, source });
+    this.push({ t: this.time, type: 'action', kind: st.kind, source: source === 'context' ? 'button' : source });
     return st.kind;
   }
 
@@ -1332,6 +1535,7 @@ export class DaySim {
     if (this.phase === 'intro' || this.phase === 'ended' || this.floor.outcome !== 'playing' || this.excuseRun) return 'ignored';
     if (this.playfieldFocus) return this.pressAction('playfield');
     this.actionDown = null;
+    if (this.floor.tm) return 'ignored';
     if (this.phase === 'day' && this.tutorialDay() && this.mapTapHints < this.controls.mapTapHintMaxPerDay) {
       this.mapTapHints++;
       this.push({ t: this.time, type: 'toast', key: 'hud.map_tap_hint' });
@@ -1343,8 +1547,9 @@ export class DaySim {
 
   tapPlayfield(pressSec = 0.1): ActionKind | 'ignored' { const k = this.pressPlayfield(); this.releasePlayfield(pressSec); return k; }
 
-  /** @deprecated T-170: 옛 화면 탭 API. 게임 화면 톡(tapPlayfield)으로 연결(이동 없음). pressSec가 있으면 누름·뗌 */
-  tapWorld(_tx: number, _ty: number, pressSec?: number): string {
+  /** 화면 톡(누름 + 뗌, 봇·QA용). 탭 모드 = 이동·정지·이어 가기·집중 행동(pressWorld). 패드 모드(T-170) = 게임 화면 톡(이동 없음) */
+  tapWorld(tx: number, ty: number, pressSec?: number): string {
+    if (this.floor.tm) { const r = this.pressWorld(tx, ty); this.releasePlayfield(pressSec ?? 0.1); return r; }
     if (this.phase === 'intro' || this.phase === 'ended' || this.floor.outcome !== 'playing') return 'ignored';
     const k = this.pressPlayfield();
     this.releasePlayfield(pressSec ?? 0.1);
@@ -1360,6 +1565,7 @@ export class DaySim {
    */
   tapChip(id: string): boolean {
     if (this.excuseRun) return false;
+    if (this.floor.tm) return this.tapChipMove(id);
     if (this.phase === 'leave' && id === 'leave') { const g = this.leaveGoal(); return g ? this.setGuide('leave', g, Infinity, 'chip') : false; }
     if (this.phase !== 'day' || this.activity) return false;
     const m = this.missions.find((x) => x.def.id === id);
@@ -1400,6 +1606,7 @@ export class DaySim {
 
   /** 안내 켜기. 같은 id를 다시 켜면(칩 다시 톡) 끔. 반환: 처리했는가 */
   private setGuide(id: string, goal: Tile, sec: number, reason: 'chip' | 'auto'): boolean {
+    if (this.floor.tm) return true; // T-428 tapMove.chips.guideTrail false: 발자국 안내 끔
     const cur = this.guideState;
     if (cur && cur.id === id && reason === 'chip') { this.guideOff('toggle'); return true; }
     if (cur) this.guideOff('replaced');
@@ -1445,7 +1652,7 @@ export class DaySim {
   }
 
   /** 퇴근 안내 목표: 가방 전 = 자리, 걷기 = 게이트, 게이트 통과 뒤 = 엘리베이터(로비 출구) */
-  private leaveGoal(): Tile | null {
+  leaveGoal(): Tile | null {
     if (this.phase !== 'leave') return null;
     if (this.leaveStage === 'pack') return this.playerAtSeat ? null : this.content.playerSeat;
     if (this.leaveStage === 'walk') return this.content.leave.gate.spot;
@@ -1465,7 +1672,7 @@ export class DaySim {
   private tripStep(dt: number): void {
     const p = this.floor.player;
     if (p.stoppedAtCenter && !this.trip) this.lastStillTile = p.tile;
-    if (p.mode === 'moving' && !p.onPath) {
+    if (p.mode === 'moving' && (!p.onPath || (this.floor.tm && !this.gateOpen))) {
       if (!this.trip) this.trip = { from: this.lastStillTile ?? p.tile, moving: 0 };
       this.trip.moving += dt;
     }
@@ -1554,6 +1761,7 @@ export class DaySim {
     // T-170: 패드 잠금·얼음 꾹 판정을 매 스텝 다시 적용(행동이 끝나면 누르고 있던 방향으로 출발)
     if (this.padRaw) this.padHeldSec += dt;
     this.applyPad();
+    if (this.floor.tm) this.tapPreStep(dt);
     this.facilityTalkCancel();
     if (!this.playerOnGate()) this.offGateStill = this.floor.playerStill && !this.floor.player.paused;
     if (this.content.v5) this.v5PreStep(dt);
@@ -1589,7 +1797,8 @@ export class DaySim {
     const J = this.jr;
     if (J && !J.hit && (this.phase === 'day' || this.phase === 'leave')) { const t = this.floor.player.tile; J.hit = Math.max(Math.abs(t.x - J.x), Math.abs(t.y - J.y)) <= (this.content.jr!.b['trigger']?.['radiusTiles'] ?? 1); }
     if (this.fri && this.phase === 'leave') this.friStep(dt);
-    if ((this.phase as DayPhase) !== 'ended' && this.actionState().kind === 'use') this.tutorial('useAvailable');
+    if (this.floor.tm) this.tapHints();
+    else if ((this.phase as DayPhase) !== 'ended' && this.actionState().kind === 'use') this.tutorial('useAvailable');
     // T-204 F3: 처음 슬쩍 퇴근이 가능해지면 1회 안내(hint.sneak_ready, 본 안내는 seenHints로 다시 안 나옴)
     if (!this.sneakHinted && this.phase === 'day' && this.content.fun?.sneakLeave && this.canSneakLeave()) { this.sneakHinted = true; this.hint('hint.sneak_ready'); }
     if (this.ceoState !== 'none' && this.ceoState !== 'pending' && this.ceoState !== 'skipped' && this.ceoState !== 'done' && this.ceoState !== 'cancelled') {
@@ -1652,7 +1861,9 @@ export class DaySim {
     const sn = this.sneakingInWorkHours ? (this.content.fun?.sneakLeave?.suspicionMulBeforeLeaveClock ?? 1) : 1;
     // T-214 ⑦ 빈 서류철: 걷는 중 의심 배율(유료 아이템에 같은 종류 없음)
     const gf = this.giftFolder && this.floor.player.mode === 'moving' ? this.giftFolder.mul : 1;
-    return this.postureRate(base) * k * this.carryMul() * sn * gf;
+    // T-428 종종걸음(꺼짐이 기본): 걷는 중 시선 안 상승 배율
+    const ds = this.dashOn && this.floor.player.mode === 'moving' ? this.floor.tm!.dash!.movingPerSecMul : 1;
+    return this.postureRate(base) * k * this.carryMul() * sn * gf * ds;
   }
 
   /** 들고 돌아오는 중(택배 상자·출력물·컵, carry 변형) 이동 의심 배율(params.carryMovingMul, 여럿이면 최댓값) */
@@ -1882,7 +2093,8 @@ export class DaySim {
     const g = this.content.leave.gate.spot;
     const here = p.tile;
     // T-170 직접 조작: 경로가 없으므로 지금 칸에서 게이트 사용 칸까지 최단 걸음 수(같은 스텝 안 캐시)
-    if (!p.onPath) {
+    // T-428 탭 이동도 최단 걸음 수(짧게 끊어 톡해 경비 구역 판정을 피하지 못하게, 패드와 같은 기준)
+    if (!p.onPath || this.floor.tm) {
       if (this.gateStepsCache.step !== this.floor.steps) {
         const path = this.floor.pathTo(g);
         this.gateStepsCache = { step: this.floor.steps, n: path ? path.length : null };
@@ -1919,6 +2131,8 @@ export class DaySim {
   private talkDisguisedFor(npc: PatrolNpc): boolean | undefined {
     // T-190(D-161 ③): 위장 = 손 뗀 정지. 퇴근 중 패드를 누른 채 벽·사람에 막혀 멈춘 것(bump 정지)은 위장이 아님 → 말걸기 성립 판정에서 이동 중으로 봄
     if (this.phase === 'leave' && this.padRaw !== null && !this.padLocked) return false;
+    // T-428: 퇴근 단계에서 목적지가 남은 길막 대기 = 말걸기 판정상 이동(tapMove.blocked.leaveWaitWithDestIsMoving)
+    if (this.phase === 'leave' && this.floor.tm?.blocked.leaveWaitWithDestIsMoving && this.floor.blockWaiting) return false;
     const z = npc.def.actorId ? this.content.actors[npc.def.actorId]?.talkZone : undefined;
     if (!z || this.phase !== 'leave') return undefined;
     // [해석] 길막 자동 대기(경로 보관 중 일시정지, 말을 걸려고 멈춘 경비 자신에게 막힌 경우 포함)는 '멈춤 = 위장'이 아니라 이동 중으로 봄
@@ -2049,6 +2263,7 @@ export class DaySim {
     if (this.ceoState === 'pending') { this.ceoState = 'cancelled'; this.push({ t: this.time, type: 'ceo', stage: 'cancelled' }); }
     else if (this.ceoState === 'exit' || this.ceoState === 'resume') this.endCeoVisit(true);
     this.seatP?.onLeave();
+    this.resumeMission = null;
     this.setPhase('leave');
     this.leaveStage = 'pack';
     if (this.content.fun?.elevatorRush) this.rushDepartAt = this.rushDepartFrom('pack');
@@ -2760,6 +2975,7 @@ export class DaySim {
     if (!this.firstUnlockSeen) {
       this.firstUnlockSeen = true;
       // 1일차 ③(control-dpad §6-1): 첫 미션이 열리면 패드 안내 + 길 안내 자동(도착까지)
+      if (this.floor.tm && !this.seatMission(m)) this.tutorial('useAvailable');
       if (this.content.tutorialIds.includes('tut_pad_move')) this.setGuide(m.def.id, this.missionStartTile(m), Infinity, 'auto');
     }
     if (this.offerTriggerOf(m) === 'unlock') this.maybeOffer(m);
@@ -2789,7 +3005,7 @@ export class DaySim {
     const at = this.playerAtSeat;
     if (this.wasAtSeat && !at) {
       this.leftSeatAt = this.time;
-      if (this.pendingMission && this.pendingMission.startedAt === null && this.pendingMission.def.awayFromDesk) this.pendingMission.startedAt = this.time;
+      if (!this.floor.tm && this.pendingMission && this.pendingMission.startedAt === null && this.pendingMission.def.awayFromDesk) this.pendingMission.startedAt = this.time;
       // T-170 공범 제안 시점(control-dpad §4-5): 원정 미션이 열린 뒤 자리에서 처음 일어날 때
       if (this.phase === 'day') for (const m of this.missions) if (m.state === 'open' && !m.blocked && this.offerTriggerOf(m) === 'leave_seat') { this.maybeOffer(m); break; }
     }
@@ -2818,13 +3034,13 @@ export class DaySim {
         this.applyEffects(fx);
         this.resolveActivity(st);
       }
-    } else if (p.stoppedAtCenter) {
+    } else if (p.stoppedAtCenter && !(this.floor.tm && p.paused)) {
       // T-170(control-dpad §4-3): 사용 칸 1칸 보정 도착 → 시작. 그 밖에는 '멈추면 자동'(화장실 칸)만. 위험한 행동은 버튼(pressAction)
       const here = p.tile;
       const pend = this.pendingMission;
       if (pend && this.matchesSpot(pend, here) && pend.state === 'open' && !pend.blocked) this.startActivity(pend);
       else {
-        if (pend) this.pendingMission = null;
+        if (pend) { this.pendingMission = null; if (this.floor.tm && pend.revealed && pend.state === 'open' && !pend.blocked) { this.beginMove(this.missionStartTile(pend), pend); return; } }
         const auto = this.controls.autoStartOnStop.includes('restroom_stall');
         const cand = auto ? this.missions.find((m) => m.state === 'open' && !m.blocked && !this.seatMission(m) && this.startByOf(m) === 'auto_on_stop' && this.matchesSpot(m, here)) : undefined;
         if (cand) this.startActivity(cand);
@@ -3144,6 +3360,7 @@ export class DaySim {
       this.gatePassedClockMin = this.clockMin;
       this.push({ t: this.time, type: 'gate', result: 'pass' });
       this.setLeaveStage('lobby');
+      this.floor.autoWalk = true;
       this.floor.moveTo(this.content.leave.exitSpot);
       return;
     }
@@ -4362,7 +4579,8 @@ export class DaySim {
   }
 
   private tutorial(trigger: string): void {
-    for (const id of this.content.tutorialIds) if (tutorialTrigger(id) === trigger) this.hint(`tutorial.${id}`);
+    // T-428: 탭 모드에는 '자리에서 멈추면 앉아요'(tut_sit)를 띄우지 않음(tapMove._stringSwapNote)
+    for (const id of this.content.tutorialIds) if (tutorialTrigger(id) === trigger && !(this.floor.tm && id === 'tut_sit')) this.hint(`tutorial.${id}`);
   }
 
   private hint(key: string): void {
@@ -4385,6 +4603,10 @@ export class DaySim {
         // M9: 다른 쪽 시설 문·청소 중인 내 화장실 문에 부딪히면 기존 안내 토스트
         const [vx, vy] = DIR_VEC[e.dir];
         this.facilityTapBlocked(e.x + vx, e.y + vy);
+      } else if (e.type === 'blockedStop') {
+        this.resumeMission = this.pendingMission; this.pendingMission = null; this.dashOff();
+        const k = this.floor.tm?.blocked.hintKey;
+        if (k) this.push({ t: this.time, type: 'toast', key: k });
       } else if (e.type === 'closeCall') {
         for (const m of this.missions) if (m.run && m.startedAt !== null && (m.state === 'active' || m.state === 'carry' || m.state === 'open')) m.run.closeCalls++;
         this.addPoints(this.content.scoring.closeCallBonusPoints);

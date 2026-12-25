@@ -12,6 +12,10 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DaySim, type DayEvent, applyMissionModifiers, evaluateMissionConditions, type MissionDef } from '../src/core';
 import type { LegendEntry } from '../src/core/grid';
+import { onPlayfield, tapTile } from '../src/input/tapTile';
+import { mergedStrings } from '../src/content/strings';
+import { deckLayout, inRect } from '../src/ui/deckLayout';
+import { HUD_TOP_PX, LOGICAL_HEIGHT, LOGICAL_WIDTH, integerZoomFor, setDeckLiftPx } from '../src/config/display';
 import { buildDayContent, type BuildOptions, type Tables } from '../src/content/buildDay';
 import { authoredMapBundle, createLevelProvider } from '../src/content/levelProvider';
 import {
@@ -280,5 +284,46 @@ function fmt(e: DayEvent): string {
   check('조건 판정: 충족 ×2 / 미충족 ×1', ok.rewardMul === 2 && ng.rewardMul === 1 && !ng.fail);
 }
 
+// ── T-428 탭 모드 문구: 패드를 말하는 문구가 남지 않음(쓰지 않는 hud.pad_locked_hint 제외), 바꿀 새 키가 모두 있음 ──
+{
+  const tm = (T['rules'] as { input: { tapMove: { enabled: boolean; stringSwap: Record<string, string> } } }).input.tapMove;
+  const st = mergedStrings(T).strings, raw = (T['strings.ko'] as { strings: Record<string, unknown> }).strings;
+  const left = Object.entries(st).filter(([k, v]) => k !== 'hud.pad_locked_hint' && /패드|손을 떼|꾹 눌|누르는 동안/.test(JSON.stringify(v))).map(([k]) => k);
+  const miss = Object.values(tm.stringSwap).filter((k) => !raw[k]);
+  check('T-428 탭 모드 화면 문구에 패드 언급 0 · 새 키 빠짐 0', !tm.enabled || (left.length === 0 && miss.length === 0), [...left, ...miss].join(' '));
+}
+
 console.log(failures === 0 ? 'smoke-layout OK' : `smoke-layout FAIL ${failures}`);
+// ── T-428 탭 좌표: 화면 크기별(정수 배율 + 가운데 맞춤) CSS px → 논리 px → 칸, 가로 스크롤, 하단 줄·칩 경계 ──
+{
+  let n = 0, bad = 0;
+  for (const [w, h] of [[320, 568], [360, 640], [375, 667], [390, 844], [412, 915], [430, 932], [768, 1024]] as const) {
+    const z = integerZoomFor(w, h), ox = (w - LOGICAL_WIDTH * z) / 2, oy = (h - LOGICAL_HEIGHT * z) / 2;
+    for (const v of [{ scrollX: 0, scrollY: 0, offsetX: 2 }, { scrollX: 0, scrollY: 333, offsetX: 2 }, { scrollX: 77, scrollY: 101, offsetX: 0 }]) {
+      for (let ty = 0; ty < 45; ty++) for (let tx = 0; tx < 24; tx++) for (const [fx, fy] of [[0, 0], [8, 8], [15, 15]] as const) {
+        // 그 칸의 화면 위치(카메라가 그린 자리)를 손가락 위치로
+        const lx = tx * 16 + fx + v.offsetX - v.scrollX, ly = ty * 16 + fy - v.scrollY;
+        if (lx < 0 || lx >= LOGICAL_WIDTH || ly < 0 || ly >= LOGICAL_HEIGHT) continue;
+        const cx = ox + (lx + 0.5) * z, cy = oy + (ly + 0.5) * z;
+        const got = tapTile((cx - ox) / z, (cy - oy) / z, v);
+        n++; if (got.x !== tx || got.y !== ty) bad++;
+      }
+    }
+  }
+  check('T-428 탭 좌표 → 칸(화면 7종 × 스크롤 3종)', n > 5000 && bad === 0, `${n - bad}/${n}`);
+  let leak = 0, over = 0;
+  for (const lift of [0, 12, 32]) for (const hand of ['right', 'left'] as const) for (let k = 0; k <= 6; k++) {
+    setDeckLiftPx(lift);
+    const d = deckLayout(hand, lift, k);
+    for (const c of d.chips) {
+      if (c.hit.x < 0 || c.hit.x + c.hit.w > LOGICAL_WIDTH) over++;
+      for (let y = c.hit.y; y < c.hit.y + c.hit.h; y++) if (onPlayfield(y)) leak++;
+      if (d.chips.some((o) => o !== c && inRect(o.hit, c.cx, c.cy))) over++;
+    }
+    if (onPlayfield(HUD_TOP_PX - 1) || !onPlayfield(HUD_TOP_PX) || onPlayfield(d.top) || !onPlayfield(d.top - 1)) leak++;
+  }
+  setDeckLiftPx(0);
+  check('T-428 위 HUD·하단 줄·칩은 지도 톡이 아님(새는 줄 0, 칩 겹침·넘침 0)', leak === 0 && over === 0, `샘 ${leak} · 겹침 ${over}`);
+}
+
 if (failures > 0) process.exit(1);

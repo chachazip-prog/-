@@ -75,6 +75,7 @@ function controlsOf(rules: O, tables: Tables): ControlsDef {
   const input = obj(rules['input']);
   const dp = obj(input['dpad']), ac = obj(input['action']), ch = obj(input['chips']), ly = obj(input['layout']);
   const D = CONTROL_DEFAULTS;
+  const tm = tapMoveOf(input['tapMove']); // T-428: 켜지면 집중 상황·멈추면 자동 시작 목록은 tapMove 값
   const strs = (v: unknown, d: readonly string[]): readonly string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : d);
   const rp = obj(obj(arr(obj(tables['events'])['events']).map(obj).find((e) => e['id'] === 'restroom'))['params']);
   return {
@@ -83,9 +84,9 @@ function controlsOf(rules: O, tables: Tables): ControlsDef {
     freezeStartHoldSec: num(dp['freezeStartHoldSec'], D.freezeStartHoldSec),
     lockedDuringActivity: dp['lockedDuringActivity'] !== false,
     restroomPadExits: rp['padExits'] !== false,
-    playfieldTapCountsIn: strs(ac['playfieldTapCountsIn'], D.playfieldTapCountsIn),
+    playfieldTapCountsIn: tm?.focusTapAnywhere ?? strs(ac['playfieldTapCountsIn'], D.playfieldTapCountsIn),
     useSpotAssistTiles: num(ac['useSpotAssistTiles'], D.useSpotAssistTiles),
-    autoStartOnStop: strs(ac['autoStartOnStop'], D.autoStartOnStop),
+    autoStartOnStop: tm?.autoStartOnStop ?? strs(ac['autoStartOnStop'], D.autoStartOnStop),
     mapTapHintDays: range2(ac['mapTapHintDays']) ?? [D.mapTapHintDays[0], D.mapTapHintDays[1]],
     mapTapHintMaxPerDay: num(ac['mapTapHintMaxPerDay'], D.mapTapHintMaxPerDay),
     chipTapAction: 'guide',
@@ -105,6 +106,7 @@ function accompliceEffectOf(e: O): NonNullable<MissionDef['accompliceEffect']> {
 }
 
 import { hhmm } from './time';
+import { tapMoveOf } from '../core/tapMove';
 import { buildFun } from './funRules';
 import { buildLocalTension, forceTension } from './tensionRules';
 import { applyLeadSneak, scenarioModeOf } from './scenarioRules';
@@ -742,7 +744,7 @@ function buildDayContentBase(tables: Tables, day: number, warn: BuildWarnings = 
     suspicion: obj(rules['suspicion']) as unknown as FloorRules['suspicion'],
     threat: threat as unknown as FloorRules['threat'],
     // T-170: 패드 조작이 기본(data-schema §12-1 inputScheme 'dpad'). 데이터가 없어도 dpad
-    input: { ...obj(rules['input']), inputScheme: str(obj(rules['input'])['inputScheme'], 'dpad') } as FloorRules['input'] & object,
+    input: { ...obj(rules['input']), inputScheme: tapMoveOf(obj(rules['input'])['tapMove']) ? 'tap_to_move' : str(obj(rules['input'])['inputScheme'], 'dpad') } as FloorRules['input'] & object,
     movement: obj(rules['movement']) as FloorRules['movement'] & object,
     disguise: {
       closeCallWindowSec: range2(disguise['closeCallWindowSec']) ?? [-0.3, 0.12],

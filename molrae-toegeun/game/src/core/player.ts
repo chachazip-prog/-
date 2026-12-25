@@ -93,6 +93,8 @@ export class PlayerMover {
   private lastManual = false;
   /** 세로 이동 방향(카메라 선행용): -1 위, 1 아래, 0 없음 */
   moveDy: -1 | 0 | 1 = 0;
+  /** T-428 탭 이동: 경로 이동 중 stop() 했을 때 칸 중심에 붙는 최대 시간(rules.input.tapMove.releaseSnapMaxSec). null = 붙지 않음(T-123 동작) */
+  tapSnapSec: number | null = null;
   private manualEvents: ManualEvent[] = [];
 
   constructor(start: Tile) {
@@ -133,12 +135,12 @@ export class PlayerMover {
 
   /** 지금 칸 중심이 아니면 가장 가까운 칸 중심으로 붙기 시작(직접 조작에서 멈출 때) */
   private snapToNearest(): void {
-    if (!this.lastManual || this.centered) { this.snapTo = null; return; }
+    if ((!this.lastManual && this.tapSnapSec === null) || this.centered) { this.snapTo = null; return; }
     const c = this.nearestCenter();
     const d = Math.hypot(c.x - this.x, c.y - this.y);
     const m = this.manual;
     const speed = m?.speedTilesPerSec ?? 3;
-    const maxSec = m?.releaseSnapMaxSec ?? 0.15;
+    const maxSec = m?.releaseSnapMaxSec ?? this.tapSnapSec ?? 0.15;
     this.snapTo = c;
     this.snapSpeed = Math.max(speed, maxSec > 0 ? d / maxSec : speed);
   }
@@ -200,12 +202,13 @@ export class PlayerMover {
   stop(): boolean {
     if (this.paused) {
       this.pauseLeft = 0; this.savedPath = []; this.savedIndex = 0;
+      if (this.tapSnapSec !== null) this.snapToNearest();
       return true;
     }
     if (this.mode !== 'moving') return false;
     this.path = [];
     this.pathIndex = 0;
-    if (this.mTo) { this.clearManual(); this.snapToNearest(); }
+    if (this.mTo || this.tapSnapSec !== null) { this.clearManual(); this.snapToNearest(); }
     this.setMode('disguised');
     return true;
   }
@@ -276,7 +279,7 @@ export class PlayerMover {
   /** 강제 이동 정지(미션 시작·결과 등). 경로·보관 경로 모두 버리고 idle */
   halt(): void {
     this.path = []; this.pathIndex = 0; this.savedPath = []; this.savedIndex = 0; this.pauseLeft = 0;
-    if (this.mTo) { this.clearManual(); this.snapToNearest(); }
+    if (this.mTo || (this.tapSnapSec !== null && this.mode === 'moving')) { this.clearManual(); this.snapToNearest(); }
     this.resumeDelay = 0;
     if (this.mode !== 'talked') this.setMode('idle');
   }
@@ -317,7 +320,7 @@ export class PlayerMover {
       if (this.pauseLeft <= 0) { this.pauseLeft = 0; this.restoreSaved(); }
       return;
     }
-    if (this.mode !== 'moving') { this.moveDy = 0; return; }
+    if (this.mode !== 'moving') { if (this.tapSnapSec !== null) this.stepSnap(dt); this.moveDy = 0; return; }
     let budget = speedTilesPerSec * dt;
     while (budget > 0 && this.pathIndex < this.path.length) {
       const target = this.path[this.pathIndex]!;

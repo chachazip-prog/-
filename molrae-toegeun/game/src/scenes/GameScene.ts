@@ -13,9 +13,10 @@ import { takeCraftAttempt } from '../state/craftAttempts';
 import { getStrings, lastAuthoredDay, loadDayContent, loadRaceContent } from '../content';
 import { DaySim, conePolygon, isGateOnly, withSnitchRoute, zoneAt, type DayEvent, type PatrolNpc, type SimEvent, type Threat } from '../core';
 import type { ActionKind } from '../core/day/daySim';
-import type { PadDir } from '../input/padJudge';
+import { onPlayfield, tapTile } from '../input/tapTile';
 import { controlHandOr } from '../state/controlHand';
-import { Deck } from '../ui/dpad';
+import { deckLayout, type DeckLayout } from '../ui/deckLayout';
+import { TapBar } from '../ui/tapBar';
 import { getDataTables } from '../data/loader';
 import { getPlatform } from '../platform';
 import { applyDayResult, loadProgress, saveProgress } from '../state/progress';
@@ -221,15 +222,16 @@ export class GameScene extends Phaser.Scene {
   private missionArrows: Phaser.GameObjects.Image[] = [];
   /** zone_only 장소 반짝임(fx/zone_hint, 드러난 뒤 그 미션이 끝날 때까지) */
   private zoneHints = new Map<string, Phaser.GameObjects.Sprite>();
-  // ── T-170 조작대·입력 ──
-  private deck!: Deck;
-  /** 포인터 잡기(control-dpad §1-2): 패드에서 시작한 터치 id, 행동 버튼·게임 화면 터치 id와 누른 시각 */
-  private padPtr: number | null = null;
-  private actPtr: { id: number; at: number } | null = null;
+  // ── T-428 탭 입력·하단 줄 ──
+  private deck!: DeckLayout;
+  private bar!: TapBar;
+  /** 게임 화면을 누른 터치(뗄 때 판정하는 행동용)와 누른 시각 */
   private fieldPtr: { id: number; at: number } | null = null;
-  private keyDir: PadDir | null = null;
-  private guideSteps: Phaser.GameObjects.Sprite[] = [];
-  private guidePin!: Phaser.GameObjects.Image;
+  private btnPressed = 0;
+  /** 경로 미리보기: 남은 표시 시간, 위험 칸(경로 끝에서부터 센 순서) */
+  private previewLeft = 0;
+  private previewRisk: boolean[] = [];
+  private destMark!: Phaser.GameObjects.Sprite;
   private useHint!: Phaser.GameObjects.Sprite;
   private bumpFx!: Phaser.GameObjects.Sprite;
   private headIcon!: Phaser.GameObjects.Image;
@@ -340,8 +342,8 @@ export class GameScene extends Phaser.Scene {
     if (import.meta.env.DEV && getPlatform().name === 'mock' && qb) {
       const sim = this.sim;
       this.qaBotPending = true;
-      void import('../dev/padBot').then(({ PadBot }) => {
-        const bot = new PadBot(sim, { workBeforeMission: Number(urlParam('qaBotWork') ?? '0.5'), sneakLeave: qb === 'sneak' });
+      void import('../dev/tapBot').then(({ TapBot }) => {
+        const bot = new TapBot(sim, { workBeforeMission: Number(urlParam('qaBotWork') ?? '0.5'), sneakLeave: qb === 'sneak' });
         let i = 0;
         if (this.sim === sim) { this.qaBot = { acc: 0, step: () => { bot.beforeStep(); sim.step(); bot.afterStep(i++); } }; this.qaBotPending = false; }
       }).catch(() => { if (this.sim === sim) this.qaBotPending = false; });
@@ -362,8 +364,8 @@ export class GameScene extends Phaser.Scene {
     this.zoneHints = new Map();
     this.follower = null;
     this.demo = null;
-    this.padPtr = null; this.actPtr = null; this.fieldPtr = null; this.keyDir = null;
-    this.guideSteps = []; this.headIconLeft = 0; this.lastActionIcon = ''; this.stepBackLeft = 0; this.prevPlayerMode = 'idle';
+    this.fieldPtr = null; this.btnPressed = 0; this.previewLeft = 0; this.previewRisk = [];
+    this.headIconLeft = 0; this.lastActionIcon = ''; this.stepBackLeft = 0; this.prevPlayerMode = 'idle';
     this.debugText = null;
     this.prevMode = new Map();
     this.sayLeft = new Map();
@@ -392,14 +394,10 @@ export class GameScene extends Phaser.Scene {
     this.cones = this.add.graphics().setDepth(D.cone);
     this.fx = this.add.graphics().setDepth(D.cover + 1);
     for (let i = 0; i < 64; i++) this.pathDots.push(this.img(0, 0, 'dot/path').setDepth(D.path).setVisible(false));
-    // T-170 길 안내(fx/guide_step 발자국 + fx/guide_pin), 사용 가능 표시(fx/use_hint), 범프 먼지(fx/bump), 머리 위 행동 아이콘
+    // T-428 목적지 표시(fx/dest), 사용 가능 표시(fx/use_hint), 범프 먼지(fx/bump), 머리 위 행동 아이콘
     const has = (f: string) => this.atlasHas(f);
-    for (let i = 0; i < Math.max(1, content.controls.guideTrailTiles); i++) {
-      const sp = this.add.sprite(0, 0, ATLAS_KEY, has('fx/guide_step_0') ? 'fx/guide_step_0' : 'dot/hint').setDepth(D.path + 1).setVisible(false);
-      if (this.anims.exists('fx/guide_step')) sp.play({ key: 'fx/guide_step', startFrame: i % 2 });
-      this.guideSteps.push(sp);
-    }
-    this.guidePin = this.img(0, 0, has('fx/guide_pin') ? 'fx/guide_pin' : 'fx/dest_0').setOrigin(0.5, has('fx/guide_pin') ? 1 : 0.5).setDepth(D.overhead - 1).setVisible(false);
+    this.destMark = this.add.sprite(0, 0, ATLAS_KEY, has('fx/dest_0') ? 'fx/dest_0' : 'dot/hint').setDepth(D.path + 1).setVisible(false);
+    if (this.anims.exists('fx/dest')) this.destMark.play('fx/dest');
     this.useHint = this.add.sprite(0, 0, ATLAS_KEY, has('fx/use_hint_0') ? 'fx/use_hint_0' : 'ui/suspect').setDepth(D.overhead - 1).setVisible(false);
     if (this.anims.exists('fx/use_hint')) this.useHint.play('fx/use_hint');
     this.bumpFx = this.add.sprite(0, 0, ATLAS_KEY, has('fx/bump_0') ? 'fx/bump_0' : 'ui/suspect').setDepth(D.overhead - 1).setVisible(false);
@@ -453,19 +451,17 @@ export class GameScene extends Phaser.Scene {
     }
     this.awayBadge = addPixelText(this, 0, 0, str.t('hud.tl_away'), { role: 'label', color: color('outline') }).setScrollFactor(0).setDepth(9002).setVisible(false);
 
-    // T-170 조작대(오른손·왼손 거울, 세이프 에어리어만큼 올림)
-    this.deck = new Deck(this, {
-      hand: content.controls.handSetting ? controlHandOr(content.controls.defaultHand) : content.controls.defaultHand,
-      lift: deckLiftPx(), chips: this.sim.missions.length,
-      deadZonePx: content.controls.deadZonePx, axisHysteresisDeg: content.controls.axisHysteresisDeg,
-    });
+    // T-428 하단 칩 한 줄(세이프 에어리어만큼 올림) + 상황 버튼(버튼 위치 설정 쪽). 시험판은 '내 자리' 칩 1개 추가
+    const seatChip = this.sim.seatProto && this.sim.floor.tm?.seatChip ? 1 : 0;
+    this.deck = deckLayout(content.controls.handSetting ? controlHandOr(content.controls.defaultHand) : content.controls.defaultHand, deckLiftPx(), this.sim.missions.length + seatChip);
+    this.bar = new TapBar(this, this.deck, this.sim.floor.tm?.contextSizePx ?? 36);
     this.v4x = new GameV4(this, this.sim, this.day, this.v4data);
-    this.hud = new Hud(this, this.sim, str, this.deck.layout, this.v4x.hudOptions());
+    this.hud = new Hud(this, this.sim, str, this.deck, this.v4x.hudOptions());
     this.craftFx?.destroy();
     this.fxx = this.sim.jr || this.sim.fri ? new FunXFx(this, this.sim, { practice: this.practice, wx: (x) => this.offsetX + x * TILE, sprite: (n) => this.views.get(n)?.sprite, say: (n, t, sec) => this.npcSay(n, t, sec), me: (t, sec) => { this.me = [t, sec]; }, hint: (k) => this.hud.hint(k) }) : null;
     const mkSeatFx = protoHooks.seatFx as ((s: Phaser.Scene, sim: DaySim, h: SeatFxHost) => SeatProtoFx) | undefined;
     this.seatFx = this.sim.seatProto && mkSeatFx ? mkSeatFx(this, this.sim, { offsetX: this.offsetX, sprite: (n) => this.views.get(n)?.sprite, say: (n, t, sec) => this.npcSay(n, t, sec), me: (t, sec) => { this.me = [t, sec]; }, toast: (t) => this.showToast(t), hint: (k) => this.hud.hint(k), topY: () => this.topReservedBottom() }) : null;
-    this.craftFx = this.sim.craft ? new CraftFx(this, this.sim, this.deck.layout, () => this.offsetX, (t, sec) => this.showToast(t, sec), () => this.hud.bottomPanelsTop()) : null;
+    this.craftFx = this.sim.craft ? new CraftFx(this, this.sim, this.deck, () => this.offsetX, (t, sec) => this.showToast(t, sec), () => this.hud.bottomPanelsTop()) : null;
     this.bannerBg = this.add.rectangle(0, 0, 1, 1, 0xffffff, 0.94).setScrollFactor(0).setDepth(11000).setStrokeStyle(1, color('dark'));
     this.banner = addPixelText(this, 0, 0, '', { role: 'body', color: color('outline'), align: 'center', lineSpacing: 3 }).setScrollFactor(0).setDepth(11001);
     const weekday = str.t(`day.weekday.${content.weekday}`);
@@ -491,7 +487,6 @@ export class GameScene extends Phaser.Scene {
     this.centerText = addPixelText(this, 0, 0, '', { role: 'body', color: color('point'), align: 'center', scale: 2 }).setScrollFactor(0).setDepth(9601).setVisible(false);
 
     this.input.on(Phaser.Input.Events.POINTER_DOWN, this.onPointerDown, this);
-    this.input.on(Phaser.Input.Events.POINTER_MOVE, this.onPointerMove, this);
     this.input.on(Phaser.Input.Events.POINTER_UP, this.onPointerUp, this);
     this.input.on(Phaser.Input.Events.POINTER_UP_OUTSIDE, this.onPointerUp, this);
     this.bindDomInput();
@@ -581,7 +576,7 @@ export class GameScene extends Phaser.Scene {
         return { track: g.track, look: g.entry.look, nick: g.entry.nick, tag: g.kind === 'friend' ? tk(str, 'live.race.friend_tag', { helper: nick }) : nick };
       }) } } : {};
       this.socialFx = new m.SocialFx({
-        scene: this, sim, toWorld: (x, y) => this.toWorld(x, y), textY: this.deck.layout.top - 4,
+        scene: this, sim, toWorld: (x, y) => this.toWorld(x, y), textY: this.deck.top - 4,
         overlayBusy: () => this.overlay !== 'none', toast: (t, sec) => this.showToast(t, sec),
       }, this.ghostRun, opts);
     }).catch(() => { /* 소셜 표시 없이 진행 */ });
@@ -654,17 +649,10 @@ export class GameScene extends Phaser.Scene {
     const x = pointer.x, y = pointer.y, id = pointer.id;
     // T-385(BUG-082) 고르기 띠 밖 탭(패드·행동 버튼 포함)은 띠를 먼저 닫고, 그 탭은 아래에서 평소대로 처리
     this.craftFx?.dismissBandOutside(x, y);
-    // ① 방향 패드: 이 터치는 뗄 때까지 패드 입력(포인터 잡기, 멀티터치 패드 1 + 행동 1)
-    if (this.padPtr === null && this.deck.hitPad(x, y)) {
-      this.padPtr = id;
-      this.deck.resetJudge();
-      sim.setPad(this.deck.judge(x, y));
-      return;
-    }
-    // ② 행동 버튼
-    if (this.actPtr === null && this.deck.hitAction(x, y)) {
-      this.actPtr = { id, at: this.time.now };
-      this.afterAction(sim.pressAction('button'));
+    // ① 상황 버튼(미끼·숨기·나가기·계단·슬쩍 퇴근)
+    if (this.bar.hitButton(x, y)) {
+      this.btnPressed = 0.15;
+      this.afterAction(sim.pressAction('context'));
       return;
     }
     // T-175 망토 버튼(HUD 오른쪽 끝). HUD 톡은 이동을 멈추지 않음(hudTapDoesNotStop)
@@ -675,41 +663,52 @@ export class GameScene extends Phaser.Scene {
     const hit = this.hud.hitTest(x, y);
     if (hit === 'offer') { if (sim.acceptOffer()) audio.sfx('sfx_pop'); return; }
     if (hit === 'hint') { this.hud.dismissHint(); return; }
-    if (hit?.startsWith('chip:')) {
-      const before = sim.guide?.id ?? null;
-      if (sim.tapChip(hit.slice(5))) { const on = sim.guide && sim.guide.id !== before; audio.sfx(on ? 'sfx_pop' : 'sfx_tap', on ? 0.5 : 1); }
-      return;
+    // 집중 상황(인사·네네·미션 행동·게이트·짐 싸기)은 하단 줄을 눌러도 그 행동. 아니면 칩 = 그 자리로 이동
+    const inBar = this.bar.inBar(y);
+    if (!(inBar && sim.playfieldFocus)) {
+      if (hit?.startsWith('chip:')) {
+        if (sim.tapChip(hit.slice(5))) { audio.sfx('sfx_tap', 0.6); this.showPreview(); }
+        return;
+      }
+      // ③ HUD·하단 줄은 지도로 새지 않음(이동·정지 없음)
+      if (hit === 'hud' || inBar || !onPlayfield(y)) return;
     }
-    if (hit === 'hud' || this.deck.inDeck(x, y)) return;
-    // ④ 게임 화면: 집중 상황이면 행동 버튼과 같음(누름·뗌 판정), 아니면 무시(1~3일차 안내)
-    if (this.fieldPtr === null) {
-      this.fieldPtr = { id, at: this.time.now };
-      this.afterAction(sim.pressPlayfield());
+    // ④ 게임 화면: 걷는 중 = 정지, 멈춤 = 그 칸으로, 집중 상황 = 그 행동(누름·뗌 판정). 한 손가락만 받음
+    if (this.fieldPtr !== null) return;
+    this.fieldPtr = { id, at: this.time.now };
+    const c = this.cameras.main, tt = tapTile(x, y, { scrollX: c.scrollX, scrollY: c.scrollY, offsetX: this.offsetX });
+    this.onTapResult(sim.pressWorld(tt.x, tt.y));
+  }
+
+  /** 화면 톡 결과 피드백(소리·미리보기·안내) */
+  private onTapResult(r: string): void {
+    switch (r) {
+      case 'moving': case 'walkIn': case 'dash': audio.sfx('sfx_tap', 0.6); this.showPreview(); break;
+      case 'stopped': audio.sfx('sfx_pop', 0.7); this.previewLeft = 0; break;
+      case 'unreachable': this.showToast(getStrings().t('tap.unreachable'), 0.8); break;
+      case 'here': case 'freeze': break;
+      default: this.afterAction(r as ActionKind | 'ignored');
     }
   }
 
-  private onPointerMove(pointer: Phaser.Input.Pointer): void {
-    if (this.padPtr !== pointer.id || !pointer.isDown) return;
-    this.sim.setPad(this.deck.judge(pointer.x, pointer.y));
+  /** 경로 미리보기 시작(rules.input.tapMove.pathPreview): 점선 + 시선이 닿을 수 있는 칸은 주황 */
+  private showPreview(): void {
+    this.previewLeft = this.sim.floor.tm?.preview.sec ?? 0;
+    this.previewRisk = this.sim.pathRisk().reverse();
   }
 
   private onPointerUp(pointer: Phaser.Input.Pointer): void {
-    const id = pointer.id;
-    if (this.padPtr === id) { this.padPtr = null; this.deck.resetJudge(); this.sim.setPad(this.keyDir); }
-    if (this.actPtr && this.actPtr.id === id) { const d = this.actPtr; this.actPtr = null; this.sim.releaseAction((this.time.now - d.at) / 1000); }
-    if (this.fieldPtr && this.fieldPtr.id === id) { const d = this.fieldPtr; this.fieldPtr = null; this.sim.releasePlayfield((this.time.now - d.at) / 1000); }
+    if (this.fieldPtr?.id === pointer.id) this.releaseAllInput();
   }
 
-  /** M10: 입력이 끊기면(pointercancel·앱 전환·visibilitychange·창 blur) 모두 뗀 것으로(정지 = 위장) */
+  /** 뗌 또는 입력 끊김(pointercancel·앱 전환·창 blur): 뗄 때 판정하는 행동만 마무리. 이동은 그대로(누르고 있는 입력이 아님) */
   private releaseAllInput(): void {
-    if (this.actPtr) { const d = this.actPtr; this.actPtr = null; this.sim.releaseAction((this.time.now - d.at) / 1000); }
-    if (this.fieldPtr) { const d = this.fieldPtr; this.fieldPtr = null; this.sim.releasePlayfield((this.time.now - d.at) / 1000); }
-    this.padPtr = null; this.keyDir = null;
-    this.deck.resetJudge();
-    this.sim.setPad(null);
+    const d = this.fieldPtr;
+    this.fieldPtr = null;
+    if (d) this.sim.releasePlayfield((this.time.now - d.at) / 1000);
   }
 
-  /** WebView 터치 설정(control-dpad §8-4): 끊김 = 떼기, 길게 누름 메뉴 차단. 개발 빌드는 방향키·스페이스도 받음 */
+  /** WebView 터치 설정(control-dpad §8-4): 끊김 = 떼기, 길게 누름 메뉴 차단 */
   private bindDomInput(): void {
     const canvas = this.game.canvas;
     const cancel = () => this.releaseAllInput();
@@ -720,26 +719,12 @@ export class GameScene extends Phaser.Scene {
     canvas.addEventListener('contextmenu', noMenu);
     window.addEventListener('blur', cancel);
     document.addEventListener('visibilitychange', vis);
-    const KEYS: Record<string, PadDir> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
-    const down = (e: KeyboardEvent) => {
-      const d = KEYS[e.key];
-      if (d) { e.preventDefault(); if (this.keyDir !== d) { this.keyDir = d; if (this.padPtr === null) this.sim.setPad(d); } return; }
-      if ((e.key === ' ' || e.key === 'Enter') && !e.repeat && this.overlay === 'none') { e.preventDefault(); this.actPtr = { id: -1, at: this.time.now }; this.afterAction(this.sim.pressAction('button')); }
-    };
-    const up = (e: KeyboardEvent) => {
-      const d = KEYS[e.key];
-      if (d && this.keyDir === d) { this.keyDir = null; if (this.padPtr === null) this.sim.setPad(null); }
-      if ((e.key === ' ' || e.key === 'Enter') && this.actPtr?.id === -1) { const a = this.actPtr; this.actPtr = null; this.sim.releaseAction((this.time.now - a.at) / 1000); }
-    };
-    if (import.meta.env.DEV) { window.addEventListener('keydown', down); window.addEventListener('keyup', up); }
     this.domCleanup = () => {
       canvas.removeEventListener('pointercancel', cancel);
       canvas.removeEventListener('touchcancel', cancel);
       canvas.removeEventListener('contextmenu', noMenu);
       window.removeEventListener('blur', cancel);
       document.removeEventListener('visibilitychange', vis);
-      window.removeEventListener('keydown', down);
-      window.removeEventListener('keyup', up);
     };
   }
 
@@ -1187,13 +1172,21 @@ export class GameScene extends Phaser.Scene {
 
     // ── 경로 점선·목적지 ──
     const path = p.remainingPath();
-    const showPath = (p.mode === 'moving' || p.paused) && sim.phase !== 'ended';
+    this.previewLeft = Math.max(0, this.previewLeft - dt);
+    const going = (p.mode === 'moving' || p.paused) && sim.phase !== 'ended' && path.length > 0;
+    const showPath = going && this.previewLeft > 0;
+    const dots = this.hasAtlas;
     this.pathDots.forEach((d, i) => {
       const n = path[i];
       d.setVisible(showPath && !!n && i < path.length - 1);
-      if (n) { const w = this.toWorld(n.x, n.y); d.setPosition(Math.round(w.x), Math.round(w.y)); }
+      if (!n || !showPath) return;
+      const w = this.toWorld(n.x, n.y); d.setPosition(Math.round(w.x), Math.round(w.y));
+      if (dots) d.setFrame(this.previewRisk[path.length - 1 - i] ? 'dot/caution' : 'dot/path');
     });
-    this.syncPadExtras(dt, pw);
+    const end = path[path.length - 1];
+    this.destMark.setVisible(going && !!end);
+    if (end) { const w = this.toWorld(end.x, end.y); this.destMark.setPosition(Math.round(w.x), Math.round(w.y)); }
+    this.syncTapExtras(dt, pw);
 
     // ── NPC + 시선 콘 + 그림자 ──
     this.shadows.clear();
@@ -1498,45 +1491,24 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** T-133 표시: 공범, 얼음 비네트, 중앙 문구, 경로 힌트, 화면 밖 미션 장소 화살표 */
-  /** T-170 조작대·길 안내·사용 표시·머리 위 행동 아이콘·디버그 오버레이 */
-  private syncPadExtras(dt: number, pw: { x: number; y: number }): void {
+  /** T-428 하단 줄(집중 상황 안내)·상황 버튼·머리 위 행동 아이콘·디버그 오버레이 */
+  private syncTapExtras(dt: number, pw: { x: number; y: number }): void {
     const sim = this.sim, str = getStrings();
     const playing = sim.phase !== 'ended' && this.overlay === 'none';
-    const act = sim.actionState();
-    if (this.qaBot && act.kind === 'sneak' && !this.qaSneakReady) { this.qaSneakReady = true; console.info('[qa] sneakReady'); }
-    const hk = this.hud.hintKey;
-    // T-199 F3: 슬쩍 퇴근 문구가 아직 데이터에 없으면 임시 라벨
-    const label = act.labelKey && str.has(act.labelKey) ? str.t(act.labelKey) : act.kind === 'sneak' ? '슬쩍 퇴근' : '';
-    const fz = sim.padFreezeProgress;
-    this.deck.update(this.t, {
-      padInput: playing ? sim.padInput : null,
-      locked: sim.padLocked && sim.phase !== 'intro',
-      freeze: fz,
-      action: act,
-      actionPressed: this.actPtr !== null,
-      pulseHz: this.momentFx?.nodPulseHz ?? null,
-      pulseAction: playing && ((act.kind === 'nod' && this.momentFx?.nodPulseHz != null) || hk === 'tutorial.tut_use' || hk === 'tutorial.tut_gate' || hk === 'tutorial.tut_coffee' || (act.kind === 'use' && sim.content.tutorialIds.includes('tut_use'))),
-      pulsePad: playing && hk === 'tutorial.tut_pad_move',
-      handRelease: playing && hk === 'tutorial.tut_pad_release',
-      padText: playing && fz !== null && str.has('hud.pad_frozen') ? str.t('hud.pad_frozen') : '',
-      actionLabel: label,
+    const act = sim.actionState(), ctx = playing ? sim.contextAction() : null;
+    if (this.qaBot && ctx?.kind === 'sneak' && !this.qaSneakReady) { this.qaSneakReady = true; console.info('[qa] sneakReady'); }
+    const view = (a: typeof act) => ({ icon: a.icon, missionIcon: a.missionIcon, label: a.labelKey && str.has(a.labelKey) ? str.t(a.labelKey) : '', enabled: a.enabled });
+    const hk = this.hud.hintKey, nodHz = act.kind === 'nod' ? this.momentFx?.nodPulseHz ?? 0 : 0;
+    this.btnPressed = Math.max(0, this.btnPressed - dt);
+    this.bar.update(this.t, {
+      button: ctx && view(ctx),
+      pressed: this.btnPressed > 0,
+      prompt: playing && act.focus ? view(act) : null,
+      pulseHz: nodHz || (hk === 'tutorial.tut_gate' || hk === 'tutorial.tut_coffee' ? 2 : 0),
+      panelTop: this.hud.bottomPanelsTop(),
     });
-    // 길 안내: 앞 N칸 발자국(진행 방향으로 회전) + 목적지 핀(칸 중심 4px 아래). 화면 밖 목적지는 흰 화살표(syncExtras)
-    const g = playing ? sim.guide : null;
-    const trail = g?.trail ?? [];
-    let prev = sim.floor.player.tile;
-    this.guideSteps.forEach((sp, i) => {
-      const tt = trail[i];
-      sp.setVisible(!!tt);
-      if (!tt) return;
-      const ang = tt.x > prev.x ? 90 : tt.x < prev.x ? -90 : tt.y > prev.y ? 180 : 0;
-      sp.setAngle(ang).setPosition(this.offsetX + tt.x * TILE + TILE / 2, tt.y * TILE + TILE / 2);
-      prev = tt;
-    });
-    this.guidePin.setVisible(!!g);
-    if (g) this.guidePin.setPosition(this.offsetX + g.goal.x * TILE + TILE / 2, g.goal.y * TILE + TILE / 2 + 4).setDepth(g.goal.y * TILE + TILE + 2);
-    // 사용 가능한 사물 위 작은 흰 화살표(fx/use_hint)
-    const ut = playing && act.kind === 'use' ? act.useTile : undefined;
+    // 사용 가능한 사물 위 작은 흰 화살표(fx/use_hint): 도착하면 시작할 미션
+    const ut = playing && sim.phase === 'day' && sim.pendingMission ? sim.missionTarget(sim.pendingMission) : null;
     this.useHint.setVisible(!!ut);
     if (ut) this.useHint.setPosition(this.offsetX + ut.x * TILE + TILE / 2, ut.y * TILE - 4);
     // 행동 아이콘이 바뀌면 머리 위에도 0.6초(엄지에 버튼이 가려도 알 수 있게, §8-2)
@@ -1547,11 +1519,10 @@ export class GameScene extends Phaser.Scene {
     const showHead = playing && this.headIconLeft > 0 && !!iconKey && this.atlasHas(hf) && this.player.visible;
     this.headIcon.setVisible(showHead);
     if (showHead) this.headIcon.setFrame(hf).setPosition(Math.round(pw.x), Math.round(pw.y) - 18 - this.pLift);
-    // 개발 빌드 전용: 이동 구간 η·범프·코너 보정(control-dpad §9-3 #12)
+    // 개발 빌드 전용: 탭 이동 횟수
     if (this.debugText) {
-      const eta = sim.padEta;
-      const ps = sim.floor.padStats;
-      setPixelText(this.debugText, `eta ${eta === null ? '-' : eta.toFixed(2)} trip ${sim.padMetrics.trips} bump ${ps.bumps} assist ${ps.cornerAssists}`);
+      const ts = sim.floor.tapStats;
+      setPixelText(this.debugText, `move ${ts.moves} stop ${ts.stops} resume ${ts.resumes} blocked ${ts.blockedStops}`);
     }
   }
 
@@ -1710,14 +1681,14 @@ export class GameScene extends Phaser.Scene {
     // 화면 밖 미션 장소(흰 화살표, offscreenWarning.missionMarkerArrows)
     let ai = 0;
     const cam = floor.camera;
-    if (cam && (sim.phase === 'day' || (sim.phase === 'leave' && !!sim.guide))) {
+    if (cam && (sim.phase === 'day' || (sim.phase === 'leave' && this.day <= (sim.content.controls.leaveGuideAutoUntilDay ?? 0)))) {
       const targets: { x: number; y: number }[] = [];
       for (const m of sim.missions) {
         if (m.state === 'carry') targets.push(sim.content.playerSeat);
         else if ((m.state === 'open' && !m.blocked && m.def.startsAt === 'arrive_spot') || sim.pendingMission === m) targets.push(sim.missionTarget(m));
       }
-      // T-170: 길 안내 목적지(핀)가 화면 밖이면 기존 흰 화살표
-      const gg = sim.guide?.goal;
+      // 퇴근 단계 목적지(게이트·엘리베이터)가 화면 밖이면 흰 화살표(초반 일차만)
+      const gg = sim.leaveGoal();
       if (gg && !targets.some((q) => q.x === gg.x && q.y === gg.y)) targets.unshift(gg);
       for (const tg of targets) {
         if (ai >= this.missionArrows.length) break;
@@ -2047,8 +2018,6 @@ export class GameScene extends Phaser.Scene {
       str.t('result.play_time', { n: r.timeSec.toFixed(1) }),
       challengeLine(str, this.ghostRun, r),
       r.continued ? str.t('result.leaderboard_skipped_continue') : '',
-      // T-170 §6-1 ⑩: 1일차 결과 화면 한 줄 '설정에서 조작 위치를 바꿀 수 있어요'(한 번만)
-      this.handSettingLine(),
     ].filter((l) => l !== '');
     const bottom = this.panel(lines.join('\n'), LOGICAL_HEIGHT * 0.36, 86);
     if (gm) this.placeGoalRow(lines, gm);
@@ -2154,7 +2123,7 @@ export class GameScene extends Phaser.Scene {
       const titleName = this.todayTitleName();
       const gm = this.resultGoals();
       const st = resultStage(this.day, r.stars);
-      const highlight = this.highlightLine(), sneak = this.sneakBonusLine(), hint = this.handSettingLine(), craftSc = this.craftScoreLine();
+      const highlight = this.highlightLine(), sneak = this.sneakBonusLine(), craftSc = this.craftScoreLine();
       const eye = r.eyeContact ? str.t('boss.ceo.eye_contact') : '';
       const challenge = challengeLine(str, this.ghostRun, r), skippedLine = skipped ? str.t(skipped) : '';
       const chal = stamp ? str.t('chal.done', { text: str.t(stamp) }) : '';
@@ -2178,14 +2147,13 @@ export class GameScene extends Phaser.Scene {
         chal,
         skippedLine,
         ...extra,
-        hint,
       ];
       // BUG-069: 칭호 띠(패널 위 끝에 걸침)가 화면 위로 잘리지 않게, 아래 월급·광고·버튼 2줄(RESULT_BELOW_PX, 두 줄 버튼 포함)도 화면 안에
       // BUG-076(D-241): 버튼 영역(+ 하단 세이프 에어리어로 올린 높이)을 먼저 확보하고 글자를 남은 높이에 맞춤
       const minTop = titleName ? this.ribbonOverhang() + 1 : 2;
       const below = RESULT_BELOW_PX + deckLiftPx();
       // 덜 중요한 순(넘칠 때 앞에서부터 뺌): 조작 설정 안내, 하이라이트, 몰래 보너스, 반응 대사, 도전 비교, 눈맞춤, 회사 부제
-      const optional = [hint, highlight, craftSc, sneak, reaction, challenge, eye, subtitle, chal];
+      const optional = [highlight, craftSc, sneak, reaction, challenge, eye, subtitle, chal];
       const lines = this.fitResultLines(full, LOGICAL_HEIGHT - 2 - below - minTop - 8, optional, promo ? { from: full.length - 1 - extra.length + promo.at, n: promo.n, short: promo.short } : null);
       const bottom = this.panel(lines.join('\n'), LOGICAL_HEIGHT * 0.32, 96, { minTop, below });
       const body = this.ovObjects[this.ovObjects.length - 1] as UIText;
@@ -2502,15 +2470,6 @@ export class GameScene extends Phaser.Scene {
     if (!name || !bg) return;
     const top = Math.round(bg.getBounds().top);
     this.ovObjects.push(...this.fun.titleRibbon(LOGICAL_WIDTH / 2, top + 4, name, OV + 3));
-  }
-
-  private handSettingLine(): string {
-    const key = 'tutorial.tut_hand_setting';
-    const str = getStrings();
-    if (!this.sim.content.tutorialIds.includes('tut_hand_setting') || !str.has(key) || this.seenHints.has(key)) return '';
-    this.seenHints.add(key);
-    this.saveSeenHints();
-    return str.t(key);
   }
 
   private async watchSalaryDouble(): Promise<void> {

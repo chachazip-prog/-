@@ -14,10 +14,10 @@ export function integerZoomFor(parentWidth: number, parentHeight: number): numbe
 /** 상단 HUD 높이(px): 시계·의심·업무 2줄 */
 export const HUD_TOP_PX = 24;
 /**
- * 하단 조작대 높이(px, T-170 control-dpad §2: 칩·행동 버튼·방향 패드). 28 → 72 = 4.5칸.
- * 조작대 뒤 = 화면 밖(hudCoveredRowsAreOffscreen). rules.input.layout.deckHeightPx와 같은 값(표시값이라 코드 상수)
+ * 하단 칩 줄 높이(px, T-428: 방향 패드 조작대 72px를 없애고 칩 한 줄만). 1.5칸 → 지도가 3칸 넓어짐.
+ * 줄 뒤 = 화면 밖(hudCoveredRowsAreOffscreen). 표시값이라 코드 상수
  */
-export const HUD_BOTTOM_PX = 72;
+export const HUD_BOTTOM_PX = 24;
 /** 지도 타일 크기(px) — maps.json tileSizePx와 같음 */
 export const TILE_PX = 16;
 

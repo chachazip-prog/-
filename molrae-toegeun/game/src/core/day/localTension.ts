@@ -1921,7 +1921,9 @@ export class LocalTensionRuntime {
     if (this.host.time() - lastExit < BOT_REENTER_GAP_SEC) return;
     if (this.hideOffer()) { this.enterHide(true); return; }
     const p = f.player;
-    if (p.onPath || p.mode === 'talked' || !this.host.canHideNow()) return;
+    // T-428: 탭 모드는 걷는 중이 늘 onPath → 이미 숨는 곳으로 가는 중일 때만 건너뜀
+    if (f.tm ? h.spots.some((s) => s.entries.some((e) => e.x === f.destination?.x && e.y === f.destination?.y)) : p.onPath) return;
+    if (p.mode === 'talked' || !this.host.canHideNow()) return;
     let best: { t: Tile; n: number } | null = null;
     for (const sp of h.spots) for (const e of sp.entries) {
       const path = f.pathTo(e);
