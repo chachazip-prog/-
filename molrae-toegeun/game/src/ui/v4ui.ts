@@ -53,10 +53,16 @@ export class Toast {
   private readonly bg: Phaser.GameObjects.Rectangle;
   private readonly t: UIText;
   private timer: Phaser.Time.TimerEvent | null = null;
-  constructor(private readonly scene: Phaser.Scene, private readonly y = LOGICAL_HEIGHT - 96, depth = 50) {
+  constructor(private readonly scene: Phaser.Scene, private y = LOGICAL_HEIGHT - 96, depth = 50) {
     this.bg = scene.add.rectangle(0, 0, 1, 1, 0xffffff, 0.97).setDepth(depth).setScrollFactor(0).setStrokeStyle(1, color('dark')).setVisible(false);
     this.t = addPixelText(scene, 0, 0, '', { role: 'label', color: color('outline'), align: 'center' }).setDepth(depth + 1).setScrollFactor(0).setVisible(false);
     setWrap(this.t, LOGICAL_WIDTH - 32);
+  }
+  /** 아래 끝 y를 바꿈(떠 있으면 바로 옮김) */
+  moveTo(y: number): void {
+    if (y === this.y) return;
+    this.y = y;
+    if (this.t.visible) { placeText(this.t, LOGICAL_WIDTH / 2, y, 0.5, 1); fitPanel(this.bg, this.t, 5, 4); }
   }
   show(text: string, sec = 2.2): void {
     setPixelText(this.t, text);

@@ -29,8 +29,8 @@ export function prepCraftOn(def: CraftDayDef | null | undefined): def is CraftDa
   return !!def && craftGuideOf(getDataTables()) !== null && craftableToday(def).length > 0;
 }
 
-/** bottom = [출근!] 윗변 */
-export function createPrepCraft(scene: Phaser.Scene, def: CraftDayDef, bottom: number): PrepCraft {
+/** bottom = [출근!] 윗변. onTab = 탭이 바뀜(조합 탭이면 마지막 줄 아래 끝 y, 아니면 null) */
+export function createPrepCraft(scene: Phaser.Scene, def: CraftDayDef, bottom: number, onTab: (contentEnd: number | null) => void = () => undefined): PrepCraft {
   const T = getDataTables(), guide = craftGuideOf(T)!, view = craftViewOf(T), str = getStrings(), store = getPlatform().storage;
   const recipes = craftableToday(def).slice(0, guide.prep.maxRecipes);
   const tabG = scene.add.graphics().setDepth(DEPTH - 10);
@@ -42,6 +42,7 @@ export function createPrepCraft(scene: Phaser.Scene, def: CraftDayDef, bottom: n
   });
   let sel = 0;
   let seen: CraftSeen | null = null;
+  let paneEnd = 0;
   let pane: Phaser.GameObjects.GameObject[] = [];
 
   const drawTabs = () => {
@@ -100,7 +101,8 @@ export function createPrepCraft(scene: Phaser.Scene, def: CraftDayDef, bottom: n
       const ft = text(str.t(was.opens < guide.prep.footerFirstN ? guide.prep.footerKey : 'craft.notice'), y + 4, 'dark');
       return y + 4 + textBox(ft).h;
     };
-    if (draw(true) > end) draw(false);
+    paneEnd = draw(true);
+    if (paneEnd > end) paneEnd = draw(false);
   };
 
   const select = (i: number) => {
@@ -114,6 +116,7 @@ export function createPrepCraft(scene: Phaser.Scene, def: CraftDayDef, bottom: n
       void addCraftSeen(store, guide.seenKey, seen, recipes.map((r) => r.id));
     }
     drawTabs();
+    onTab(i === 1 && pane.length > 0 ? paneEnd : null);
   };
 
   drawTabs();

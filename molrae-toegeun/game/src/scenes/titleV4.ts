@@ -86,16 +86,16 @@ export function createTitleV4(scene: Phaser.Scene, toastKey: string | undefined)
     let line2Y = 194, promo = '';
     const line2: string[] = [];
     if (pu && !bm.endless) {
-      const BX = 10, BW = LOGICAL_WIDTH - 20, BY = 186, BH = 5;
+      const BX = 10, BW = LOGICAL_WIDTH - 20, BY = 187, BH = 5;
       const nx = bm.next ? str.t(bm.next.nameKey) : '';
       const nr = !pu.title.showNextRank ? '' : bm.lastDayOfRank ? str.t('stage.next_rank_today', { rank: rankName }) : bm.next && bm.daysToNext !== null ? str.t('stage.next_rank', { rank: nx, n: bm.daysToNext }) : '';
       // 왼쪽 '과장 · 29/64일차', 오른쪽 '차장까지 12일'. 마지막 날 문구는 직급 이름을 이미 말하므로 왼쪽은 일차만(겹침 방지)
       const bl = str.t('stage.bar_label', { n: bm.day, total: bm.total });
       const lt = addPixelText(scene, 0, 0, (bm.lastDayOfRank && nr) || !rankName ? bl : `${rankName} · ${bl}`, { role: 'label', color: ink });
-      placeText(lt, BX, 173, 0, 0.5);
+      placeText(lt, BX, 172, 0, 0.5);
       if (nr) {
         const rt = addPixelText(scene, 0, 0, nr, { role: 'label', color: color('dark') });
-        placeText(rt, BX + BW, 173, 1, 0.5);
+        placeText(rt, BX + BW, 172, 1, 0.5);
         if (rt.getBounds().left < lt.getBounds().right + 4) setPixelText(lt, bl);
       }
       drawStageBar(g, BX, BY, BW, BH, bm, bm.day - 1, { today: true, frame: true });
@@ -106,7 +106,7 @@ export function createTitleV4(scene: Phaser.Scene, toastKey: string | undefined)
         const pv = rankPromoView(p, R);
         if (pv.need !== null && !pv.done && pv.have < pv.need) promo = str.t('stage.promo_need', { n: pv.need - pv.have, have: pv.have, need: pv.need });
       }
-      line2Y = 198;
+      line2Y = 199;
     } else if (pu && bm.endless) {
       const t = addPixelText(scene, 0, 0, str.t('stage.endless_lap', { n: bm.endlessDay, k: bm.lapK, size: bm.lapSize }), { role: 'label', color: ink });
       placeText(t, cx, 180, 0.5, 0.5);

@@ -110,7 +110,7 @@ export function createPrepV4(scene: Phaser.Scene, day: number, variant: PlayerVa
     });
   }
   const goY0 = plan.goY;
-  const craftGuide = craftTab ? createPrepCraft(scene, c.craft!, goY0) : null;
+  const craftGuide = craftTab ? createPrepCraft(scene, c.craft!, goY0, (end) => toast.moveTo(end !== null && end > LOGICAL_HEIGHT - 76 ? 31 : LOGICAL_HEIGHT - 44)) : null;
 
   // ── 아이템 ──
   let inv: InventoryV1 | null = null;
