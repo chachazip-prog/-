@@ -85,6 +85,10 @@ export interface BotParams {
   readonly chipGuideProb: number;
   /** T-430 미션을 자리에 돌아오지 않고 이어서 함(들고 돌아가야 하는 미션 제외, 가까운 것부터) */
   readonly chain?: boolean;
+  /** T-438 끝낼 미션 수 목표. 이 수를 끝내면 더 나가지 않음(없으면 기존 동작) */
+  readonly maxMissions?: number;
+  /** T-438 지도를 보고 고르는 사람: ① 열린 미션 중 예상 시간이 짧은 것부터 ② 근태 점검 카운트다운('자리로 복귀! n초') 숫자 안에 끝내고 앉을 수 있으면 계속(여유 2초) */
+  readonly planner?: boolean;
 }
 
 /**
@@ -612,11 +616,21 @@ export class Bot {
 
   private useDelay(): number { return Math.max(0.05, this.p.useMu + this.p.useSd * gauss(this.rs('use'))); }
 
+  /** T-438 지금 하던 것(가는 중·들고 오는 중)을 마치고 카운트다운 안에 앉을 수 있는가. 자리에 있으면 plan이 미션마다 다시 확인 */
+  private fitsCountdown(left: number): boolean {
+    const sim = this.sim, f = sim.floor, seat = sim.content.playerSeat, spd = f.rules.playerSpeedTilesPerSec * 0.85;
+    if (sim.playerAtSeat) return true;
+    const len = (a: { x: number; y: number }, b: { x: number; y: number }) => (a.x === b.x && a.y === b.y ? 0 : findPath(f.map, a, b, f.blockedForPlayer)?.length ?? 99);
+    const m = this.target ? sim.missions.find((x) => x.def.id === this.target && x.state === 'open' && !x.blocked) : undefined;
+    if (!m) return false;
+    return (len(f.player.tile, m.def.spot) + len(m.def.spot, seat)) / spd + (m.def.mechanic === 'trip_safe_zone' ? 5.3 : (ACTION_EST[m.def.mechanic] ?? 6)) + 2.8 <= left;
+  }
+
   private plan(): void {
     const sim = this.sim, f = sim.floor, c = sim.content, now = f.time;
     if (sim.reportActive && sim.snackStock > 0 && now - this.lastRetarget > 0.3) { this.interceptReport(); return; }
     if (sim.phase === 'day') {
-      if (sim.hrCountdown !== null) { this.target = null; this.drv.goTo(c.playerSeat); return; }
+      if (sim.hrCountdown !== null && !(this.p.planner && this.fitsCountdown(sim.hrCountdown))) { this.target = null; this.drv.goTo(c.playerSeat); return; }
       if (sim.reportActive) { if (sim.snackStock <= 0) this.drv.goTo(c.playerSeat); return; }
       const carry = sim.missions.find((m) => m.state === 'carry');
       if (!sim.playerAtSeat && this.p.chain) {
@@ -641,7 +655,8 @@ export class Bot {
       if (this.drv.busy) return;
       const done = sim.missionsDone();
       if (!this.doExtra && done >= c.missionsRequired) return;
-      const open = sim.missions.filter((m) => m.state === 'open' && !m.blocked).sort((a, b) => a.def.unlockAtSec - b.def.unlockAtSec);
+      if (this.p.maxMissions !== undefined && done >= this.p.maxMissions) return;
+      const open = sim.missions.filter((m) => m.state === 'open' && !m.blocked).sort((a, b) => (this.p.planner ? this.missionEst(a) - this.missionEst(b) : a.def.unlockAtSec - b.def.unlockAtSec));
       const R = c.dayPhaseSec - sim.dayTime;
       for (const m of open) {
         const W = Math.max(0, c.work.quota - sim.work) / c.work.fillPerSec + 0.3;
@@ -653,6 +668,7 @@ export class Bot {
           E += (len * 2) / f.rules.playerSpeedTilesPerSec / (sim.padEta ?? 0.85) + 0.5 + this.p.useMu;
         }
         if (E > R) continue;
+        if (this.p.planner && sim.hrCountdown !== null && m.def.startsAt === 'arrive_spot' && E + 2 > sim.hrCountdown) continue;
         if (sim.work >= c.work.quota || R - E >= W) { this.goMission(m); return; }
       }
       return;

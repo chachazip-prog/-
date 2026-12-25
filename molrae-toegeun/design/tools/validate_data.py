@@ -3221,8 +3221,23 @@ if PC_ is not None:
         if rt_ not in (0.5, 1, 1.0):
             err("days.pacing.roundTo: 0.5 또는 1")
         rk_max_ = max(r_["dayPhaseSec"] for r_ in T["ranks"]["ranks"])
-        if not (12 <= kn_[0][1]) or kn_[-1][1] > rk_max_ or dps_.get("endlessSec", 0) < kn_[-1][1] or dps_.get("endlessSec", 0) > rk_max_:
-            err(f"days.pacing: 첫 값 ≥ 12초, 마지막·endlessSec ≤ 지금 ranks 최대 {rk_max_}초(1판 최대 75초 가드), endlessSec ≥ 마지막 knot")
+        # T-438(D-281): 판 최대 90초 = 근무 + 퇴근·인트로 약 37초(대표님 날은 순시 정지 포함 약 49초)
+        DAY_CAP_, CEO_CAP_ = 52, 42
+        if not (12 <= kn_[0][1]) or dps_.get("endlessSec", 0) < kn_[-1][1] or dps_.get("endlessSec", 0) > DAY_CAP_:
+            err(f"days.pacing: 첫 값 ≥ 12초, endlessSec는 마지막 knot 이상 {DAY_CAP_}초 이하(1판 최대 90초 가드)")
+        for ck2_, cap2_ in (("ceoPhaseSec", CEO_CAP_), ("crackPhaseSec", rk_max_)):
+            c2_ = PC_.get(ck2_)
+            if c2_ is None:
+                continue
+            k2_ = c2_.get("knots") or []
+            if (c2_.get("type") != "piecewiseLinear" or len(k2_) < 2 or c2_.get("roundTo") not in (0.5, 1) or k2_[-1][0] != total_
+                    or any(b_[0] <= a_[0] or b_[1] < a_[1] for a_, b_ in zip(k2_, k2_[1:]))):
+                err(f"days.pacing.{ck2_}: piecewiseLinear, 일차 증가·근무 감소 금지, 마지막 일차 {total_}, roundTo 0.5 또는 1")
+            elif not (19 <= k2_[0][1] and k2_[-1][1] <= c2_.get("endlessSec", 0) <= cap2_):
+                err(f"days.pacing.{ck2_}: 19초 이상, endlessSec는 마지막 knot 이상 {cap2_}초 이하(1판 최대 90초 가드)")
+        umf_ = PC_.get("unlockMaxFrac")
+        if umf_ is not None and not (isinstance(umf_, (int, float)) and 0.3 <= umf_ <= 0.6):
+            err("days.pacing.unlockMaxFrac: 0.3~0.6")
 
         def pace_(d_):
             if d_ > kn_[-1][0]:
@@ -3240,7 +3255,7 @@ if PC_ is not None:
             mn_ = min(pace_(d_) for d_ in range(lo_, hi_ + 1))
             if mn_ < 22:
                 err(f"days.pacing: {r_['id']} 생성 날 근무 {mn_}초 < 22(미션 해금 간격 음수)")
-            if r_.get("ceoDayPhaseReductionSec") and mn_ - r_["ceoDayPhaseReductionSec"] < 19:
+            if not PC_.get("ceoPhaseSec") and r_.get("ceoDayPhaseReductionSec") and mn_ - r_["ceoDayPhaseReductionSec"] < 19:
                 err(f"days.pacing: {r_['id']} 대표님 날 근무 {mn_ - r_['ceoDayPhaseReductionSec']}초 < 19(순시 정지 12.5초 + 미션 여유)")
         # 수작업 날 덮어쓰기(T-358 압축 형태 pacing.ao → 펼친 날. 개발 참조 구현)
         AD_ = {a_["day"]: a_ for a_ in T["days"]["authoredDays"]}
@@ -3274,6 +3289,11 @@ if PC_ is not None:
                     out_[lk_] = o_[ck_]
             if "m" in o_:
                 out_["missions"] = [{"eventId": e_, "unlockAtSec": u_} for e_, u_ in o_["m"]]
+            if PC_.get("unlockMaxFrac") is not None:  # T-438 capUnlocks(1초 단위 내림)
+                cap_ = max(3, math.floor(ph_ * PC_["unlockMaxFrac"] + 1e-6))
+                top_ = max([0] + [m_["unlockAtSec"] for m_ in out_["missions"]])
+                if top_ > cap_:
+                    out_["missions"] = [{**m_, "unlockAtSec": math.floor(3 + (m_["unlockAtSec"] - 3) * (cap_ - 3) / (top_ - 3) + 1e-6)} if m_["unlockAtSec"] > 3 else m_ for m_ in out_["missions"]]
             if "g" in o_:
                 out_["scripted"] = [s_ for s_ in out_["scripted"] if s_["type"] != "gate_window_scale"] + [{"type": "gate_window_scale", "scale": o_["g"][0], "attempts": o_["g"][1]}]
             return out_
@@ -3387,6 +3407,35 @@ if PU_ is not None:
     PACE_REPORT.append(f"진행 막대 {'켬' if PU_.get('enabled') else '끔'}")
 if PC_ is not None:
     PACE_REPORT.insert(0, f"판 길이 곡선 {'켬' if PC_.get('enabled') else '끔'}")
+
+# ── T-438(REQ-055) 지도 프롤로그 rules.prologue ──
+PRO_ = rules.get("prologue")
+if PRO_ is not None:
+    if not isinstance(PRO_.get("enabled"), bool):
+        err("rules.prologue.enabled: bool")
+    for pk_, cap_, need_ in (("slow", 4.4, {"open", "seat", "exit", "need", "extra", "mats", "close"}), ("normal", 2.8, {"open", "seat", "exit", "need", "extra", "mats", "close"}),
+                             ("retry", 1.0, {"all", "close"}), ("crackdown", 2.0, {"open", "seat", "team", "exit", "close"})):
+        b_ = PRO_.get(pk_) or {}
+        if set(b_) != need_ or not all(isinstance(v_, (int, float)) and v_ >= 0 for v_ in b_.values()):
+            err(f"rules.prologue.{pk_}: 장면 키 {sorted(need_)}와 0 이상 초")
+        elif sum(b_.values()) > cap_ + 1e-6:
+            err(f"rules.prologue.{pk_}: 합 {sum(b_.values()):.2f}초 > {cap_}초(지금보다 길어지면 안 됨)")
+    if not (0.2 <= PRO_.get("introAfterSec", 0.4) <= 1.0) or PRO_.get("skipCloseSec", 0.4) > 0.5 or PRO_.get("ignoreFirstSec", 0.2) > 0.3:
+        err("rules.prologue: introAfterSec 0.2~1.0, skipCloseSec ≤ 0.5, ignoreFirstSec ≤ 0.3")
+    sh_ = PRO_.get("show") or {}
+    if sh_.get("leadTour") is not False or sh_.get("gifts") is not False:
+        err("rules.prologue.show: leadTour·gifts는 false(순회·선물 위치를 알려 주지 않음)")
+    rc_ = PRO_.get("recall") or {}
+    if rc_.get("pause") is not False or not (0 < rc_.get("maxSec", 3) <= 3):
+        err("rules.prologue.recall: pause false(시계 정지 꼼수 방지), maxSec ≤ 3")
+    mp_ = PRO_.get("map") or {}
+    if mp_.get("iconPitch", 0) < 13 or mp_.get("maxPxPerTile", 0) > 6:
+        err("rules.prologue.map: iconPitch ≥ 13(아이콘 12px 안 겹침), maxPxPerTile ≤ 6")
+    for k_ in ("title", "seat", "exit", "need", "extra", "mats", "skip", "hold", "crack_team", "crack_exit", "jacket", "recall_moving"):
+        if "prol." + k_ not in S:
+            err(f"strings: prol.{k_} 없음(지도 프롤로그)")
+        elif not font_ok(S["prol." + k_]):
+            err(f"strings: prol.{k_} 글꼴 밖 글자")
 
 # T-356 생성 날 일차별 덮어쓰기 days.generator.dayOverrides
 GDO_ = (T["days"].get("generator") or {}).get("dayOverrides")
@@ -3752,12 +3801,13 @@ if SCN_ is not None and any(k_ in SCN_.get("crackdown", {}) for k_ in ("finale",
         print("T-410 마감 날 A·B·C 켬 ★ 기준(s2/s3) " + " ".join(_fd_))
     # 근무 길이 D(일차) = days.pacing 곡선(켬일 때) 또는 직급 dayPhaseSec
     _pc_ = T["days"].get("pacing") or {}
-    _kn_ = (_pc_.get("dayPhaseSec") or {}).get("knots") or []
-    _rt_ = (_pc_.get("dayPhaseSec") or {}).get("roundTo", 0.5)
+    _pcv_ = _pc_.get("crackPhaseSec") or _pc_.get("dayPhaseSec") or {}  # T-438: 마감 챙기는 날 전용 곡선
+    _kn_ = _pcv_.get("knots") or []
+    _rt_ = _pcv_.get("roundTo", 0.5)
     def _t402_D(d_):
         if _pc_.get("enabled") and _kn_:
             if d_ > _kn_[-1][0]:
-                return _pc_["dayPhaseSec"].get("endlessSec", _kn_[-1][1])
+                return _pcv_.get("endlessSec", _kn_[-1][1])
             for a_, b_ in zip(_kn_, _kn_[1:]):
                 if a_[0] <= d_ <= b_[0]:
                     return round((a_[1] + (b_[1] - a_[1]) * (d_ - a_[0]) / (b_[0] - a_[0])) / _rt_) * _rt_

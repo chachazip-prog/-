@@ -25,9 +25,13 @@ export function pacingOn(tables: Tables, force: boolean | null | undefined = for
   return pacingTable(tables)?.['enabled'] === true;
 }
 
+/** T-438 곡선 종류: dayPhaseSec = 보통 날, ceoPhaseSec = 대표님 날, crackPhaseSec = 마감 챙기는 날(없으면 보통 날 곡선) */
+export type PaceCurve = 'dayPhaseSec' | 'ceoPhaseSec' | 'crackPhaseSec';
+export function hasPaceCurve(tables: Tables, key: PaceCurve): boolean { return Array.isArray(obj(pacingTable(tables)?.[key])['knots']); }
+
 /** 곡선 값(초). 구간 선형 보간 → roundTo 단위 반올림, 마지막 knot 뒤는 endlessSec. 곡선이 없으면 null */
-export function pacingSec(tables: Tables, day: number): number | null {
-  const c = obj(pacingTable(tables)?.['dayPhaseSec']);
+export function pacingSec(tables: Tables, day: number, key: PaceCurve = 'dayPhaseSec'): number | null {
+  const c = obj(pacingTable(tables)?.[hasPaceCurve(tables, key) ? key : 'dayPhaseSec']);
   const knots = (Array.isArray(c['knots']) ? c['knots'] : [])
     .filter((k): k is [number, number] => Array.isArray(k) && isNum(k[0]) && isNum(k[1]))
     .slice().sort((a, b) => a[0] - b[0]);
@@ -48,6 +52,21 @@ export function pacingSec(tables: Tables, day: number): number | null {
   const q = Math.round(v / round * 1e6) / 1e6, f = Math.floor(q);
   const n = q - f === 0.5 ? (f % 2 === 0 ? f : f + 1) : Math.round(q);
   return n * round;
+}
+
+export function hasUnlockCap(tables: Tables): boolean { return isNum(pacingTable(tables)?.['unlockMaxFrac']); }
+/**
+ * T-438 pacing.unlockMaxFrac: 마지막 미션이 근무의 이 비율 안에 열리도록 해금 간격을 같은 비율로 좁힘(첫 해금 3초 기준, 순서 유지, 늦추지 않음).
+ * 키가 없거나 곡선이 꺼져 있으면 그대로. unit = 내림 단위(생성 날 0.1초, 수작업 날 1초). 반환 = 상한 시각(초, 없으면 null)
+ */
+export function capUnlocks(tables: Tables, missions: O[], daySec: number, unit: number): number | null {
+  const f = pacingTable(tables)?.['unlockMaxFrac'];
+  if (!isNum(f)) return null;
+  const n = Math.round(1 / unit), dn = (x: number) => Math.floor(x * n + 1e-6) / n;
+  const cap = Math.max(3, dn(daySec * f));
+  const max = Math.max(0, ...missions.map((m) => (isNum(m['unlockAtSec']) ? m['unlockAtSec'] : 0)));
+  if (max > cap) for (const m of missions) { const u = m['unlockAtSec'] as number; if (u > 3) m['unlockAtSec'] = dn(3 + (u - 3) * (cap - 3) / (max - 3)); }
+  return cap;
 }
 
 /** 원본에서 복사하지 않는 키 */
@@ -80,9 +99,10 @@ export function paceAuthored(tables: Tables, day: number, authored: readonly O[]
   });
   for (const [ck, lk] of [['q', 'workQuotaOverride'], ['rq', 'missionsRequired'], ['t', 'titleKey']] as const) if (o[ck] !== undefined) out[lk] = o[ck];
   if (Array.isArray(o['m'])) out['missions'] = (o['m'] as [string, number][]).map(([eventId, unlockAtSec]) => ({ eventId, unlockAtSec }));
+  capUnlocks(tables, list('missions'), ph, 1);
   if (Array.isArray(o['g'])) out['scripted'] = [...list('scripted').filter((x) => x['type'] !== 'gate_window_scale'), { type: 'gate_window_scale', scale: o['g'][0], attempts: o['g'][1] }];
   return { ...own, ...out };
 }
 
-/** T-359 pacing.ceoRank: 대표님 날(마감 날 제외)은 곡선 대신 끔과 같은 근무(k = 1), 인물별 RNG도 끔 */
-export function pacingCeoRank(tables: Tables): boolean { return pacingTable(tables)?.['ceoRank'] === true; }
+/** T-359 pacing.ceoRank: 대표님 날(마감 날 제외)은 곡선 대신 끔과 같은 근무(k = 1), 인물별 RNG도 끔. ceoPhaseSec 곡선이 있으면 쓰지 않음(T-438) */
+export function pacingCeoRank(tables: Tables): boolean { return pacingTable(tables)?.['ceoRank'] === true && !hasPaceCurve(tables, 'ceoPhaseSec'); }

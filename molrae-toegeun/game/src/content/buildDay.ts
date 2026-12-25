@@ -113,7 +113,7 @@ import { applyLeadSneak, scenarioModeOf } from './scenarioRules';
 import { craftDayOf, journalDef } from './craftRules';
 import { friDay, fx, jrDay } from './funX';
 import { protoHooks } from '../core/day/protoHooks';
-import { paceAuthored, pacingCeoRank, pacingOn, pacingSec } from './pacing';
+import { capUnlocks, hasPaceCurve, hasUnlockCap, paceAuthored, pacingCeoRank, pacingOn, pacingSec } from './pacing';
 import { applyGrowth, growthOf } from './growthRules';
 import { applyWalkers, clockRushOf, giftsOf, longLookOf } from './v5Rules';
 import { applyLeadVariant, applyRoamingVariant, lookEnvelope, roamingChanges, variantAppliesTo, type DailyVariant } from '../live/daily';
@@ -492,8 +492,11 @@ export function generateDay(tables: Tables, day: number, opts: PlanOptions = {})
   const refSec = rankSec - (ceoDay && !crackDay ? num(rank['ceoDayPhaseReductionSec'], 0) : 0);
   // T-359 pacing.ceoRank: 대표님 날(마감 날 제외)은 끔과 같은 근무(k = 1)
   const ceoK1 = ceoDay && !crackDay && pacingCeoRank(tables);
-  const curve = pacingOn(tables, opts.pacing) && !ceoK1 ? pacingSec(tables, day) : null;
-  const k = curve === null ? 1 : curve / rankSec;
+  // T-438: 대표님 날은 ceoPhaseSec(감소를 이미 뺀 근무라 refSec 기준 환산), 마감 챙기는 날은 crackPhaseSec. 계획 기준(refSec)은 그대로라 방해 구성·필수 수가 바뀌지 않음
+  const pace = pacingOn(tables, opts.pacing);
+  const ceoCurve = ceoDay && !crackDay && hasPaceCurve(tables, 'ceoPhaseSec');
+  const curve = pace && !ceoK1 ? pacingSec(tables, day, crackDay ? 'crackPhaseSec' : ceoCurve ? 'ceoPhaseSec' : 'dayPhaseSec') : null;
+  const k = curve === null ? 1 : curve / (ceoCurve ? refSec : rankSec);
   const dayPhaseSec = k === 1 ? refSec : Math.round(refSec * k * 10) / 10;
   const half = t < 0.5 ? 0 : 1;
   // 대표님 날: 미션 −1, 필수 −1 (최소 2) — days.generator.missions
@@ -576,9 +579,12 @@ export function generateDay(tables: Tables, day: number, opts: PlanOptions = {})
   // T-357: 기준 근무로 뽑은 시각을 그날 근무로 환산(0초 = 근접형 방해는 그대로). 회의·낮잠 겹침은 환산 뒤 한 번 더 정리(RNG 없음)
   if (k !== 1) {
     const sc = (x: unknown) => Math.round(num(x, 0) * k * 10) / 10;
-    for (const m of missions) m['unlockAtSec'] = Math.max(3, sc(m['unlockAtSec']));
+    // T-438: 일찍 열기(unlockMaxFrac)가 켜진 날은 첫 해금 3초를 유지하고 간격만 환산(수작업 날과 같은 식)
+    const early = pace && !crackDay && hasUnlockCap(tables);
+    for (const m of missions) m['unlockAtSec'] = Math.max(3, early ? sc(3 / k + num(m['unlockAtSec'], 0) - 3) : sc(m['unlockAtSec']));
     for (const d of dayInts) if (num(d['atSec'], 0) > 0) d['atSec'] = Math.max(8, sc(d['atSec']));
-    adjustNapForMeeting(tables, dayInts, missions, dayPhaseSec);
+    const cap = early ? capUnlocks(tables, missions, dayPhaseSec, 0.1) : null;
+    adjustNapForMeeting(tables, dayInts, missions, dayPhaseSec, cap ?? Infinity);
   }
   return {
     day, rankId: rank['id'], weekday: (day - 1) % 5, seed: `day-${day}`, mapId: 'office_floor_1',
@@ -596,7 +602,7 @@ export function generateDay(tables: Tables, day: number, opts: PlanOptions = {})
 }
 
 /** 회의(INT-08) 근무판과 낮잠 해금 시각 조정(T-145, D-079). 결정적(RNG 없음) */
-function adjustNapForMeeting(tables: Tables, dayInts: O[], missions: O[], dayPhaseSec: number): void {
+function adjustNapForMeeting(tables: Tables, dayInts: O[], missions: O[], dayPhaseSec: number, maxUnlock = Infinity): void {
   const i08 = arr(obj(tables['interrupts'])['interrupts']).map(obj).find((x) => x['id'] === 'INT-08');
   if (!i08) return;
   const eff = obj(i08['effect']);
@@ -613,7 +619,7 @@ function adjustNapForMeeting(tables: Tables, dayInts: O[], missions: O[], dayPha
       const exp = baseExpectedSec(tables, id);
       if (u + exp <= at || u >= end) continue;
       const pushed = Math.ceil(end);
-      if (pushed <= dayPhaseSec - 22) { m['unlockAtSec'] = pushed; continue; }
+      if (pushed <= dayPhaseSec - 22 && pushed <= maxUnlock) { m['unlockAtSec'] = pushed; continue; }
       const moved = Math.round((u + exp) * 10) / 10;
       if (moved <= dayPhaseSec - 10) d['atSec'] = Math.max(8, moved);
     }
