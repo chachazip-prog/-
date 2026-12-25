@@ -11573,26 +11573,6 @@
   },
   {
    "defaultTextureKey": "sprites",
-   "frameRate": 4,
-   "frames": [
-    {
-     "frame": "tutorial/hand_release_0"
-    },
-    {
-     "frame": "tutorial/hand_release_0"
-    },
-    {
-     "frame": "tutorial/hand_release_1"
-    },
-    {
-     "frame": "tutorial/hand_release_1"
-    }
-   ],
-   "key": "tutorial/hand_release",
-   "repeat": -1
-  },
-  {
-   "defaultTextureKey": "sprites",
    "frameRate": 2,
    "frames": [
     {

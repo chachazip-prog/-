@@ -1,0 +1,68 @@
+{
+ "name": "zz-t436-icon",
+ "flat": true,
+ "lean": true,
+ "group": "ui",
+ "size": [
+  12,
+  12
+ ],
+ "origin": [
+  0.5,
+  0.5
+ ],
+ "note": "T-436(REQ-055). 원본 생성: art/tools/t436_src.py(손으로 고치지 말 것). 글자·로고·상표·반투명 없음. 지도 프롤로그: 내 얼굴(남·여), 물음표.",
+ "frames": [
+  {
+   "name": "icon_face_player_m",
+   "rows": [
+    ".....OO.....",
+    "....OHO.....",
+    "..OOHHHOOO..",
+    ".OHHDDHHHHO.",
+    ".OHHHHHHHHO.",
+    ".OHSSSSSSHO.",
+    ".OSOSSSSOSO.",
+    ".OSOSSSSOSO.",
+    "..OSSSSSSO..",
+    "...OOOOOO...",
+    "..OPWCCWPO..",
+    ".OPPPCCPPPO."
+   ]
+  },
+  {
+   "name": "icon_face_player_f",
+   "rows": [
+    ".....OO.....",
+    "....OHO.....",
+    "..OOHHHOOO..",
+    ".OHHDDHHHHO.",
+    "OHHHHHHHHHHO",
+    "OHHSSSSSSHHO",
+    "OHSOSSSSOSHO",
+    "OHSOSSSSOSHO",
+    "OHHSSSSSSHHO",
+    "OHHOOOOOOHHO",
+    "OHHOWCCWOHHO",
+    "OOOPPCCPPOOO"
+   ]
+  },
+  {
+   "name": "icon_unknown",
+   "rows": [
+    "...OOOOOO...",
+    "..OYYYYYYO..",
+    ".OYYOOOOYYO.",
+    "OYYOOYYOOYYO",
+    "OYYYYYYOOYYO",
+    "OYYYYYOOYYYO",
+    "OYYYYOOYYYYO",
+    "OYYYYOOYYYYO",
+    "OYYYYYYYYYYO",
+    ".OYYYOOYYYO.",
+    "..OYYOOYYO..",
+    "...OOOOOO..."
+   ]
+  }
+ ]
+}

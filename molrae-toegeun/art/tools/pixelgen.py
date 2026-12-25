@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""몰래퇴근 픽셀 생성기 (pixelgen) v2.8 (T-375: 캐릭터 20x26, post:["thin"] 이중 외곽선 정리, 스탬프 over 덮기 제한, 시트 폭 512. T-290: bob 3번째 값 = 기울이기 dx. T-154: 색 256개 이하 PNG 는 무손실 팔레트 PNG. T-149: variantOf 변형 상속 + headKit 머리 키트 교체, 같은 그림 프레임은 시트 영역 공유).
+"""몰래퇴근 픽셀 생성기 (pixelgen) v2.9 (T-436: 시트 폭 1024, 2048 초과 시 오류. T-375: 캐릭터 20x26, post:["thin"] 이중 외곽선 정리, 스탬프 over 덮기 제한, 시트 폭 512. T-290: bob 3번째 값 = 기울이기 dx. T-154: 색 256개 이하 PNG 는 무손실 팔레트 PNG. T-149: variantOf 변형 상속 + headKit 머리 키트 교체, 같은 그림 프레임은 시트 영역 공유).
 (v2.4 T-146: prefix 키 접두어, kits 공용 키트, 스탬프 match 패턴)
 (v2.3 T-143: 장면 labels 이름표)
 (v2.2 T-130: from 프레임 복사, flat 키, 배경 동료 그룹)
@@ -60,6 +60,9 @@ import zlib
 
 ART = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PREVIEW_SCALE = 4
+# T-436: 시트 폭. 512 폭에서는 높이가 2,048(저사양 WebGL 텍스처 한계)을 넘었다
+SHEET_W = 1024
+SHEET_MAX = 2048
 POINT_ROLE = "point"
 # point(빨강) 을 쓸 수 있는 스프라이트 그룹. D-025, D-037
 POINT_GROUPS = ("boss", "warning-ui")
@@ -567,7 +570,7 @@ def check_scene(name, sc, by_key, colors):
 # ---------------------------------------------------------------- 시트·애니메이션
 
 
-def pack(frames, max_w=512, pad=1, same=None):
+def pack(frames, max_w=SHEET_W, pad=1, same=None):
     """선반(shelf) 패킹. 입력 순서를 그대로 지켜 결정적이다.
     same: {프레임 인덱스: 앞선 같은 그림 인덱스} → 그 프레임은 앞선 영역을 공유(v2.5)."""
     x = y = shelf_h = 0
@@ -598,6 +601,8 @@ def build_sheet(frames, legend, colors, out_dir, png_dir=None):
         else:
             first[sig] = i
     placed, sw, sh = pack(frames, same=same)
+    if sw > SHEET_MAX or sh > SHEET_MAX:
+        raise SystemExit("ERROR 시트 %dx%d 가 %dpx 를 넘음" % (sw, sh, SHEET_MAX))
     sheet = Canvas(sw, sh)
     atlas = {"frames": {}, "meta": {"image": "sheet.png", "size": {"w": sw, "h": sh},
                                     "format": "RGBA8888", "scale": "1",
