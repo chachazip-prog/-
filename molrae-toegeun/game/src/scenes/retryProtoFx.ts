@@ -11,6 +11,7 @@ import { audio } from '../audio/audio';
 import { LOGICAL_WIDTH } from '../config/display';
 import { getStrings } from '../content';
 import { applyAssist, applyRhythm, protoRetryDef, rhythmFor, type RetryDef, type RhythmDef } from '../content/protoRetry';
+import type { PrologueDef } from '../content/prologue';
 import type { DayEvent, DaySim, PatrolNpc } from '../core';
 import { findPath } from '../core/pathfinding';
 import { protoHooks } from '../core/day/protoHooks';
@@ -78,6 +79,7 @@ export class RetryProto {
   private closed = false;
   private settled = false;
   private why: 'seat' | 'gaze' | 'excuse' | null = null;
+  private seenBy = '';
   private lastSusp = 0;
   private started = false;
 
@@ -95,6 +97,9 @@ export class RetryProto {
     mark(`round day=${this.day} k=${k} rhythm=${rh?.r.id ?? '-'} seed=${c.seed} caughtRun=${n} assist=${this.assistOn ? 1 : 0}`);
     return { ...c, caughtCutinSec: d.cutinSec, ...(this.quick ? { introSec: d.introAfterSec } : {}) };
   }
+
+  /** 바로 다시 = 다시 하기용 지도를 조금 더 짧게 */
+  prologue(p: PrologueDef): PrologueDef { return this.quick ? { ...p, sec: { ...p.sec, retry: { ...p.sec.retry, all: this.def.mapAllSec } } } : p; }
 
   /** 지도 설명 줄(첫 도전에는 없음) */
   get note(): string {
@@ -154,10 +159,15 @@ export class RetryProto {
     const s = this.h!.scene, str = getStrings();
     const bg = s.add.rectangle(6, 28, 100, 14, 0xffffff, 0.94).setOrigin(0, 0).setScrollFactor(0).setDepth(9000).setStrokeStyle(1, color('dark'));
     const tx = addPixelText(s, 0, 0, str.t('proto.retry.chip', { name: str.t(`proto.retry.r_${this.rh.r.id}`) }), { role: 'label', color: color('outline') }).setScrollFactor(0).setDepth(9001);
-    placeText(tx, 56, 35, 0.5, 0.5);
-    this.chip = [bg, tx]; this.chipLeft = this.def.rhythm.chipSec;
+    this.placeChip(bg, tx);
+    this.chip = [bg, tx] as const; this.chipLeft = this.def.rhythm.chipSec;
   }
-  private chip: Phaser.GameObjects.GameObject[] | null = null;
+  private chip: readonly [Phaser.GameObjects.Rectangle, UIText] | null = null;
+  /** 기본 (6, 28). 안내 상자가 떠 있으면 그 아래로 */
+  private placeChip(bg: Phaser.GameObjects.Rectangle, tx: UIText): void {
+    const y = Math.max(28, Math.ceil(this.h!.topY() ?? 0) + 3);
+    bg.setY(y); placeText(tx, 56, y + 7, 0.5, 0.5);
+  }
   private chipLeft = 0;
 
   // ── 매 프레임(씬 syncView 뒤) ──
@@ -179,8 +189,9 @@ export class RetryProto {
     this.t += dt;
     this.stepRewind(dt);
     const sim = h.sim, sus = sim.suspicion;
-    if (sus > this.lastSusp + 1e-9 && sim.floor.gazeNow > 0 && sim.phase !== 'ended') this.why = 'gaze';
+    if (sus > this.lastSusp + 1e-9 && sim.floor.gazeNow > 0 && sim.phase !== 'ended') { this.why = 'gaze'; this.seenBy = this.watcherName(); }
     this.lastSusp = sus;
+    if (this.chip) this.placeChip(...this.chip);
     if (this.chip && (this.chipLeft -= dt) <= 0) { this.chip.forEach((o) => o.destroy()); this.chip = null; }
     const dx = h.player.x - this.lastX;
     if (Math.abs(dx) >= 1) this.dir = dx > 0 ? 1 : -1;
@@ -221,7 +232,10 @@ export class RetryProto {
     const w = n.def.waypoints[1];
     if (!w) return Infinity;
     const p = findPath(this.h!.sim.floor.map, { x: Math.floor(n.x), y: Math.floor(n.y) }, { x: w.x, y: w.y });
-    return p ? p.length / n.def.speedTilesPerSec : Infinity;
+    if (!p) return Infinity;
+    const nx = p[0];
+    // 첫 칸은 지금 위치에서 칸 가운데까지 실제 거리
+    return (nx ? p.length - 1 + Math.hypot(nx.x + 0.5 - n.x, nx.y + 0.5 - n.y) : Math.hypot(w.x + 0.5 - n.x, w.y + 0.5 - n.y)) / n.def.speedTilesPerSec;
   }
 
   // ── #1 간발의 차로 앉음 ──
@@ -289,7 +303,7 @@ export class RetryProto {
     const npc = npcId ? sim.floor.findNpc((n) => n.def.id === npcId) : undefined;
     this.closeWindow();
     if (!npc || sim.playerAtSeat || this.seatOnScreen()) return;
-    const [x, y0, w, hh] = this.def.feel.windowRect, s = h.scene, y = Math.max(y0, Math.ceil((h.topY() ?? 0) + 3));
+    const [x, y0, w, hh] = this.def.feel.windowRect, s = h.scene, y = Math.max(y0, Math.ceil((h.topY() ?? 0) + 3), this.chip ? this.chip[0].y + 17 : 0);
     const tex = s.textures.get(ATLAS_KEY);
     const skin = sim.content.skins?.byActor['team_lead'] ?? 'teamlead_m', key = tex.has(`${skin}/peek_seat_0`) ? skin : 'teamlead_m';
     const D = 9010;
@@ -384,8 +398,8 @@ export class RetryProto {
 
   private rw: { t: number; face: Phaser.GameObjects.Image; hand: Phaser.GameObjects.Graphics; me: Phaser.GameObjects.Image } | null = null;
   private startRewind(): void {
-    const s = this.h!.scene, x = LOGICAL_WIDTH / 2, y = 290;
-    const face = s.add.image(x - 12, y - 8, ATLAS_KEY, 'tile/wall_clock').setScrollFactor(0).setDepth(OVER_MAP);
+    const s = this.h!.scene, x = LOGICAL_WIDTH / 2, y = 300;
+    const face = s.add.image(x - 12, y - 12, ATLAS_KEY, 'tile/wall_clock').setScrollFactor(0).setDepth(OVER_MAP);
     const hand = s.add.graphics().setScrollFactor(0).setDepth(OVER_MAP + 1);
     const me = s.add.image(x + 12, y, ATLAS_KEY, `${this.h!.playerKey}/stretch_0`).setOrigin(0.5, 1).setScrollFactor(0).setDepth(OVER_MAP);
     this.rw = { t: 0, face, hand, me };
@@ -417,11 +431,21 @@ export class RetryProto {
     endCaughtRun(this.day, r.outcome === 'caught');
   }
 
+  /** 지금 나를 보는 사람 이름(여럿이면 가장 센 시선). 이름이 없는 동료면 '' */
+  private watcherName(): string {
+    const f = this.h!.sim.floor;
+    let b: PatrolNpc | null = null;
+    f.npcs.forEach((n, i) => { if (f.seeing[i] && (!b || n.gazeMultiplier > b.gazeMultiplier)) b = n; });
+    const d = (b as PatrolNpc | null)?.def, nk = d?.actorId ? this.h!.sim.content.actors[d.actorId]?.nameKey : undefined, s = getStrings();
+    return nk && s.has(nk) ? s.t(nk) : d && /[가-힣]/.test(d.name) ? d.name : '';
+  }
+
   private whyText(): string {
     const h = this.h!, r = h.sim.result!, s = getStrings();
     if (r.outcome === 'caught') {
       if (this.why === 'seat') return s.t('proto.retry.why_seat');
       if (this.why === 'excuse') return s.t('proto.retry.why_excuse');
+      if (this.why === 'gaze' && this.seenBy) return s.t('proto.retry.why_gaze', { name: this.seenBy });
       const nk = r.caughtBy ? h.sim.content.actors[r.caughtBy]?.nameKey : undefined;
       return nk && s.has(nk) ? s.t('proto.retry.why_gaze', { name: s.t(nk) }) : s.t('proto.retry.why_gaze_any');
     }
@@ -456,7 +480,7 @@ export class RetryProto {
       fitPanel(bg, t, 5, 3);
     }
     let adOk = false, gone = false;
-    const go = (target: FailTarget) => { gone = true; if (target === 'quick') { mark('press'); sfx('sfx_rewind', 0.3); } this.closed = true; this.settle(); h.finish(target, adOk); };
+    const go = (target: FailTarget) => { gone = true; if (target === 'quick') { mark('press'); sfx('sfx_rewind', 0.3); } this.closed = true; this.settle(); h.finish(target, adOk && (target === 'quick' || target === 'replay')); };
     const btn = (x: number, y: number, w: number, hh: number, label: string, act: () => void) => h.button(new UiButton(sc, x, y, w, hh, label, { depth: OV + 2, style: 'normal', role: 'label' }), act);
     btn(18, 210, 144, 30, s.t('proto.retry.again'), () => go('quick'));
     if (can) btn(18, 244, 144, 30, s.t(free ? 'continue.free' : h.ads.placement('continue')?.labelKey ?? 'ad.continue'), () => { gone = true; h.continueAd(free); });
@@ -466,7 +490,7 @@ export class RetryProto {
     if (V.flags.stages && open > V.stages.selectUnlockAfterDay) btn(68, 278, 44, 26, s.t('proto.retry.select'), () => go('select'));
     btn(118, 278, 44, 26, s.t('proto.retry.detail'), () => { gone = true; this.closed = true; this.settle(); h.detail(); });
     h.ready();
-    mark(`fail outcome=${r.outcome} stars=${r.stars}`);
+    mark(`fail outcome=${r.outcome} stars=${r.stars} why=${this.why ?? '-'} by=${r.caughtBy ?? this.seenBy}`);
     // §4-3: 지금 조건을 계산하고 미리 불러옴. 불러온 뒤에만 예고를 띄우고, 예고가 없으면 눌러도 광고 없음
     const ok = await h.ads.prepareInterstitial(h.rewarded(), await removeAdsEntitled(), r.timeSec);
     if (!ok || gone || !sc.scene.isActive() || h.sim.result !== r) return;

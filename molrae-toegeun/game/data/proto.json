@@ -84,8 +84,9 @@
     "_note": "T-441(REQ-054·D-277) 첫 번째 재도전 시험판: 바로 다시(R1)·다른 팀장(R2)·3연속 들킴 보조·손맛 1단계. 개발·미리보기 빌드의 ?proto=retry에서만 enabled가 켜짐(src/content/protoRetry.ts). seat 시험판(11·25일차) 위에 얹음. 사양 design/replay-spec.md §1·§2, rules-polish-spec.md §4·§6 1단계",
     "quick": {
       "cutinSec": 0.8,
-      "introAfterSec": 0.05,
-      "_quickNote": "들킴 컷인 길이(rules.caughtCutin 대신), 바로 다시 때 지도가 닫힌 뒤 근무 시작까지(rules.prologue.introAfterSec 대신). 지도는 rules.prologue.retry 1.0초 그대로"
+      "introAfterSec": 0,
+      "mapAllSec": 0.5,
+      "_quickNote": "들킴 컷인 길이(rules.caughtCutin 대신), 바로 다시 때 지도가 닫힌 뒤 근무 시작까지(rules.prologue.introAfterSec 대신). 지도는 rules.prologue.retry의 전체 보기 0.6초 대신 mapAllSec, 오므라드는 0.4초는 그대로(누른 뒤 1.5초 안 목표)"
     },
     "assist": true,
     "_assistNote": "rules.assist 값(3연속·×0.85)을 실제로 적용할지. 저장 mt.caughtrun.v1",

@@ -528,7 +528,7 @@ export class GameScene extends Phaser.Scene {
     if (pdef) {
       this.cine = 'wait';
       const sim = this.sim;
-      void startIntro(this.day, this.cineHost('intro'), pdef, (play, hold, done) => this.makePrologue(pdef, play, hold, done),
+      void startIntro(this.day, this.cineHost('intro'), pdef, (play, hold, done) => this.makePrologue(this.rp ? this.rp.prologue(pdef) : pdef, play, hold, done),
         (p) => { if (this.sim !== sim) return; this.cine = p; if (!p) this.player.setVisible(true); }, { practice: this.practice });
     } else if (!this.practice && !this.raceRun && cineOn()) {
       this.cine = 'wait';
@@ -894,7 +894,7 @@ export class GameScene extends Phaser.Scene {
       rewarded: () => this.rewardedThisGame,
       hideFace: () => { this.playerFace?.hide(); this.growthFx?.sync(this.player, this.sim.floor.player.facing); },
       topY: () => this.topReservedBottom(),
-      open: () => { this.overlay = 'busy'; this.result = this.result ?? addPixelText(this, -100, -100, '', { role: 'label' }).setVisible(false); },
+      open: () => { this.overlay = 'busy'; this.sayLeft.clear(); this.toastLeft = 0; this.result = this.result ?? addPixelText(this, -100, -100, '', { role: 'label' }).setVisible(false); },
       ready: () => { this.overlay = 'offer'; this.overlayAge = 0; },
       own: (o) => this.ovObjects.push(o),
       button: (b, act) => this.buttons.push({ b, act }),

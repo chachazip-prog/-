@@ -25,6 +25,8 @@ export interface RhythmDef {
 export interface RetryDef {
   readonly cutinSec: number;
   readonly introAfterSec: number;
+  /** 바로 다시 지도의 전체 보기 길이(초) */
+  readonly mapAllSec: number;
   /** null = 보조 끔 */
   readonly assist: { readonly threshold: number; readonly mul: number; readonly showHint: boolean } | null;
   readonly rhythm: { readonly leadActorId: string; readonly lookClamp: readonly [number, number]; readonly barMinSec: number; readonly chipSec: number; readonly list: readonly RhythmDef[] };
@@ -49,7 +51,7 @@ export function protoRetryDef(t: T): RetryDef | null {
   const as = ((t['rules'] as O | undefined)?.['assist'] ?? null) as O | null;
   const lc = Array.isArray(r['lookClampSec']) ? r['lookClampSec'] as unknown[] : [], w = Array.isArray(f['windowRect']) ? f['windowRect'] as unknown[] : [];
   return {
-    cutinSec: Math.max(0, num(q['cutinSec'], 0.8)), introAfterSec: Math.max(0, num(q['introAfterSec'], 0.05)),
+    cutinSec: Math.max(0, num(q['cutinSec'], 0.8)), introAfterSec: Math.max(0, num(q['introAfterSec'], 0)), mapAllSec: Math.max(0.4, num(q['mapAllSec'], 0.6)),
     assist: b['assist'] === true && as ? { threshold: Math.max(1, num(as['consecutiveCaughtThreshold'], 3)), mul: Math.min(1, Math.max(0, num(as['suspicionGainMultiplier'], 1))), showHint: as['showHint'] !== false } : null,
     rhythm: {
       leadActorId: typeof r['leadActorId'] === 'string' ? r['leadActorId'] : 'team_lead',
