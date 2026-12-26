@@ -1,6 +1,6 @@
 /**
  * T-438(REQ-055) 지도 프롤로그 재생기·판 중 다시 보기. CinePlayer와 같은 자리(씬의 cine)에 끼워 판 진행을 멈춘 채 재생한다.
- * - 짧은 톡 = 오므라드는 장면으로, 누르고 있으면 멈춤, 시작 ignoreFirstSec 안의 톡은 무시
+ * - T-444: 저절로 넘어가지 않음. 쪽마다 톡을 기다리고 마지막 쪽에서 톡 하면 오므라듦(쪽이 바뀐 직후 PAGE_GUARD초 톡은 무시)
  * - 커스텀 Phaser 빌드(컨테이너·트윈 없음) → 매 프레임 직접 계산. 흔들림·확대 없음(오므라듦 = 흰 판 네모 줄이기)
  */
 import Phaser from 'phaser';
@@ -8,7 +8,7 @@ import { audio } from '../audio/audio';
 import { deckLiftPx, LOGICAL_HEIGHT, LOGICAL_WIDTH, topLiftPx } from '../config/display';
 import { getStrings } from '../content';
 import type { DayGoals } from '../content/goals';
-import { prologueBeats, prologueLayout, type ProBeat, type ProKind, type ProLayout, type ProMark, type ProPlay, type ProSpot, type ProStep, type PrologueDef } from '../content/prologue';
+import { prologueBeats, prologueLayout, prologuePages, type ProBeat, type ProKind, type ProLayout, type ProMark, type ProPlay, type ProSpot, type ProStep, type PrologueDef } from '../content/prologue';
 import type { GridMap, Tile } from '../core/grid';
 import { color } from '../render/palette';
 import { ATLAS_KEY } from '../render/sprites';
@@ -16,6 +16,7 @@ import { addPixelText, placeText, setPixelText, setWrap, type UIText } from '../
 import { drawGoalRow, goalIcon } from './goalRow';
 
 const DEPTH = 12500;
+const PAGE_GUARD = 0.35;
 type Obj = Phaser.GameObjects.GameObject & { setVisible(v: boolean): unknown };
 type Img = Phaser.GameObjects.Image;
 interface MarkView { readonly spot: ProSpot; readonly objs: Obj[]; readonly icon: Img | null }
@@ -125,7 +126,10 @@ export interface ProHost {
   readonly note: string;
   /** 목표 줄 아래 작은 글자(마감 날 팀 분위기) */
   readonly sub?: string;
-  readonly holdHint: boolean;
+  /** 꼭 할 일 이름(없으면 개수 문구) */
+  readonly needNames?: readonly string[];
+  /** QA 자동 플레이: 톡 없이 넘김 */
+  readonly auto?: boolean;
   readonly reduceFx: boolean;
   /** 오므라드는 곳(화면 px) */
   readonly target: () => { x: number; y: number };
@@ -135,10 +139,12 @@ export class ProloguePlayer {
   private t = 0;
   private done = false;
   private readonly beats: readonly ProBeat[];
-  private readonly total: number;
-  private readonly closeAt: number;
   private closing = -1;
-  private pressed = -1;
+  private pressed = false;
+  private readonly pages: readonly number[];
+  private page = 0;
+  private pageAge = 0;
+  private readonly hint: UIText;
   private beat = -1;
   private readonly sheet: Phaser.GameObjects.Graphics;
   private readonly view: MapView;
@@ -151,11 +157,10 @@ export class ProloguePlayer {
 
   constructor(private readonly def: PrologueDef, h: ProHost, private readonly onDone: () => void) {
     this.h = h;
-    const s = h.scene, str = getStrings(), top = topLiftPx(), low = deckLiftPx();
-    const { beats, sec } = prologueBeats(def, h.play, h.marks);
-    this.beats = beats; this.total = sec;
+    const s = h.scene, top = topLiftPx(), low = deckLiftPx();
+    const { beats } = prologueBeats(def, h.play, h.marks);
+    this.beats = beats; this.pages = prologuePages(beats);
     const cl = beats[beats.length - 1];
-    this.closeAt = cl?.step === 'close' ? cl.at : sec;
     this.closeSec = h.reduceFx ? def.reduceCloseSec : cl?.step === 'close' ? cl.sec : def.skipCloseSec;
     this.sheet = s.add.graphics().setScrollFactor(0).setDepth(DEPTH);
     const b = def.map.box;
@@ -173,23 +178,31 @@ export class ProloguePlayer {
     if (h.sub) text(h.sub, 46 + top, 'label', 'dark');
     this.line = text('', 261 - low, 'body', 'outline');
     const H = LOGICAL_HEIGHT - low;
-    text(str.t('prol.skip'), h.holdHint ? H - 19 : H - 13, 'label', 'dark');
-    if (h.holdHint) text(str.t('prol.hold'), H - 8, 'label', 'dark');
+    this.hint = text('', H - 13, 'body', 'outline');
+    this.setHint();
     for (const o of this.fixed) o.setVisible(false);
     this.draw();
   }
 
   get active(): boolean { return !this.done; }
-  /** 전체 길이(초) */
-  get sec(): number { return this.total; }
 
-  /** 누름. 뗄 때(release) 짧은 톡이면 건너뜀 */
-  tap(): boolean { if (this.done) return false; this.pressed = 0; return true; }
+  private setHint(): void {
+    const n = this.pages.length, last = this.page >= n - 1;
+    setPixelText(this.hint, getStrings().t(last ? 'prol.start' : 'prol.next', { n: this.page + 1, total: n }));
+    placeText(this.hint, LOGICAL_WIDTH / 2, LOGICAL_HEIGHT - deckLiftPx() - 13, 0.5, 0.5);
+  }
+  tap(): boolean { if (this.done) return false; this.pressed = true; return true; }
+  /** 뗄 때 다음 쪽(마지막 쪽이면 시작) */
   release(): void {
-    if (this.done || this.pressed < 0) return;
-    const quick = this.pressed <= this.def.tapMaxSec;
-    this.pressed = -1;
-    if (quick && this.closing < 0 && this.t >= this.def.ignoreFirstSec) this.startClose(Math.min(this.closeSec, this.def.skipCloseSec));
+    if (this.done || !this.pressed) return;
+    this.pressed = false;
+    if (this.closing < 0 && this.pageAge >= PAGE_GUARD) this.nextPage();
+  }
+  private nextPage(): void {
+    if (this.page >= this.pages.length - 1) { this.startClose(Math.min(this.closeSec, this.def.skipCloseSec)); return; }
+    this.t = this.beats[this.pages[this.page]! + 1]!.at;
+    this.page++; this.pageAge = 0;
+    this.setHint();
   }
 
   private closeLen = 0;
@@ -197,15 +210,16 @@ export class ProloguePlayer {
 
   update(dt: number): void {
     if (this.done) return;
-    // 누르고 있으면 그 장면에서 멈춤(톡 판정 시간이 지난 뒤부터). 오므라드는 중에는 멈추지 않음
-    if (this.pressed >= 0) {
-      this.pressed += dt;
-      if (this.closing < 0 && this.def.holdToPause && this.t >= this.def.ignoreFirstSec) { this.draw(); return; }
+    this.pageAge += dt;
+    if (this.closing < 0) {
+      // 이 쪽의 마지막 장면 끝에서 톡을 기다림
+      const hold = this.beats[this.pages[this.page]!]!, end = hold.at + hold.sec;
+      this.t = Math.min(this.t + dt, end - 1e-3);
+      if (this.h.auto && this.t >= end - 1e-2) this.nextPage();
     }
-    this.t += dt;
-    if (this.closing < 0 && this.t >= this.closeAt - 1e-9) this.startClose(this.closeSec);
     if (this.closing >= 0) { this.closing += dt; if (this.closing >= this.closeLen) { this.finish(); return; } }
     this.draw();
+    if (this.closing < 0) this.hint.setAlpha(this.h.reduceFx || Math.floor(this.pageAge / 0.5) % 2 === 0 ? 1 : 0.6);
   }
 
   private hideAll(): void {
@@ -259,7 +273,7 @@ export class ProloguePlayer {
       case 'seat': return this.h.jacketSec !== null ? s.t('prol.jacket', { n: this.h.jacketSec }) : s.t('prol.seat');
       case 'exit': return s.t(crack ? 'prol.crack_exit' : 'prol.exit');
       case 'team': return s.t('prol.crack_team');
-      case 'need': return s.t('prol.need', { n: this.h.need });
+      case 'all': case 'need': if (this.h.needNames?.length) return s.t('prol.need_names', { names: this.h.needNames.join(' + ') }); return step === 'all' ? '' : s.t('prol.need', { n: this.h.need });
       case 'extra': return s.t('prol.extra');
       case 'mats': return s.t('prol.mats');
       default: return '';

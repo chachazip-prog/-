@@ -19,6 +19,10 @@ export interface ProtoHooks {
   moreDef?: (tables: Readonly<Record<string, unknown>>, day: number) => MoreDef | null;
   moreMake?: (def: MoreDef, host: MoreHost) => MoreRun;
   moreFx?: (...a: never[]) => unknown;
+  /** T-445 '지금 할 일' 한 줄 */
+  guideFx?: (...a: never[]) => unknown;
+  /** T-445 '쉬운 판' 시험판(?proto=simple): 그날 표 바꿔치기(대상 아닌 날 = null) */
+  dayTables?: (tables: Readonly<Record<string, unknown>>, day: number) => Readonly<Record<string, unknown>> | null;
 }
 
 export const protoHooks: ProtoHooks = {};

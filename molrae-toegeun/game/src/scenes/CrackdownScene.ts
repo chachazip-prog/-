@@ -239,9 +239,9 @@ export class CrackdownScene extends Phaser.Scene {
       this.cine = 'wait';
       const sim0 = this.sim, V = v4(), m = V.flags.stages ? stageBarModel(V.stages, this.day) : null;
       const title = str.t('prol.title', { n: this.day, weekday: str.t(`day.weekday.${this.content.weekday}`) });
-      void startIntro(this.day, this.cineHost('intro'), pdef, (play, holdHint, done) => new ProloguePlayer(pdef, {
+      void startIntro(this.day, this.cineHost('intro'), pdef, (play, done) => new ProloguePlayer(pdef, {
         scene: this, map: sim0.map, marks: crackdownMarks(this.content, sim0.members.map((x) => x.seat), this.playerKey), play, path: exitPath({ floor: { map: sim0.map } }, this.content.playerSeat, this.content.leave.gate.spot),
-        title: m && !m.endless ? `${title} · ${m.day}/${m.total}` : title, goals: goalsToday(this.content), need: 0, jacketSec: null, note: '', sub: mo?.raw.nameKey ? mk(mo.label) : scenarioDisplay.modeLine(str, this.day) ?? '', holdHint, reduceFx: reduceFxNow(),
+        title: m && !m.endless ? `${title} · ${m.day}/${m.total}` : title, goals: goalsToday(this.content), need: 0, jacketSec: null, note: '', sub: mo?.raw.nameKey ? mk(mo.label) : scenarioDisplay.modeLine(str, this.day) ?? '', reduceFx: reduceFxNow(),
         target: () => ({ x: this.player.x - this.cameras.main.scrollX, y: this.player.y - this.cameras.main.scrollY - 10 }),
       }, done), (p) => { if (this.sim !== sim0) return; this.cine = p; if (!p) this.player.setVisible(true); }, { crackdown: true });
     } else if (cineOn()) {

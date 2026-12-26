@@ -4,7 +4,7 @@ import { AdFlow } from '../ads/adFlow';
 import { audio, bgmHysteresisSec } from '../audio/audio';
 import { buildSoundCues, tellSfxFor, type SoundCues } from '../audio/cues';
 import { DangerStageTracker, stageThresholdsFromCues, type DangerStage } from '../audio/dangerStage';
-import { HUD_TOP_PX, LOGICAL_HEIGHT, LOGICAL_WIDTH, cameraViewNow, deckBottomPx, deckLiftPx, topLinePx, topSafePx } from '../config/display';
+import { HUD_TOP_PX, LOGICAL_HEIGHT, LOGICAL_WIDTH, cameraViewNow, deckBottomPx, deckLiftPx, topLiftPx, topLinePx, topSafePx } from '../config/display';
 import { HEAD_COMMENT_WRAP_PX, placeHeadComment } from '../ui/headCaption';
 import { CraftFx } from './craftFx';
 import { FunXFx, stampFx, stampToday } from './funXFx';
@@ -76,7 +76,7 @@ import { caughtFull, momentsOf, startFull, winFull } from '../content/momentsRul
 import { bumpFatigue, fatigueNow, reduceFxNow } from '../state/fxSettings';
 import { cinematicsOf, endlessStartDay, rankFirstDays } from '../content/cinematics';
 import { cineSettingNow } from '../state/cine';
-import { exitPath, prologueMarks, prologueOf, type ProPlay, type PrologueDef } from '../content/prologue';
+import { exitPath, prologueMarks, prologueOf, type ProMark, type ProPlay, type PrologueDef } from '../content/prologue';
 import { MapRecall, ProloguePlayer } from './prologueFx';
 
 /** v4 결과 화면을 쓰는가(출근부·랭킹·회사 이름·아이템·동료 중 하나라도 켜짐). 모두 꺼져 있으면 지금 결과 화면 그대로 */
@@ -217,6 +217,7 @@ export class GameScene extends Phaser.Scene {
   private rewardedThisGame = false;
   private salaryDoubled = false;
   private moreFx: MoreProtoFx | null = null;
+  private guideFx: { update(): void } | null = null;
   private overlay: Overlay = 'none';
   private overlayAge = 0;
   private cutinLeft = 0;
@@ -488,6 +489,9 @@ export class GameScene extends Phaser.Scene {
     const mkSeatFx = protoHooks.seatFx as ((s: Phaser.Scene, sim: DaySim, h: SeatFxHost) => SeatProtoFx) | undefined;
     this.seatFx = this.sim.seatProto && mkSeatFx ? mkSeatFx(this, this.sim, { offsetX: this.offsetX, sprite: (n) => this.views.get(n)?.sprite, say: (n, t, sec) => this.npcSay(n, t, sec), me: (t, sec) => { this.me = [t, sec]; }, toast: (t) => this.showToast(t), hint: (k) => this.hud.hint(k), topY: () => this.topReservedBottom() }) : null;
     this.craftFx = this.sim.craft ? new CraftFx(this, this.sim, this.deck, () => this.offsetX, (t, sec) => this.showToast(t, sec), () => this.hud.bottomPanelsTop()) : null;
+    const mkGuide = protoHooks.guideFx as ((s: Phaser.Scene, sim: DaySim, y: number) => { update(): void }) | undefined;
+    this.guideFx = mkGuide && protoHooks.dayTables?.(getDataTables(), this.day) ? mkGuide(this, this.sim, HUD_TOP_PX + topLiftPx() + 5) : null;
+    this.hud.muteHints = this.guideFx !== null;
     const mkMore = protoHooks.moreFx as ((s: Phaser.Scene, sim: DaySim, h: MoreFxHost) => MoreProtoFx) | undefined;
     this.moreFx = this.sim.more && mkMore ? mkMore(this, this.sim, { bottomY: this.deck.top - 21, hint: (k) => this.hud.hint(k), toast: (t) => this.showToast(t), preview: () => this.showPreview(), topY: () => this.topReservedBottom() }) : null;
     this.bannerBg = this.add.rectangle(0, 0, 1, 1, 0xffffff, 0.94).setScrollFactor(0).setDepth(11000).setStrokeStyle(1, color('dark'));
@@ -533,7 +537,7 @@ export class GameScene extends Phaser.Scene {
     if (pdef) {
       this.cine = 'wait';
       const sim = this.sim;
-      void startIntro(this.day, this.cineHost('intro'), pdef, (play, hold, done) => this.makePrologue(this.rp ? this.rp.prologue(pdef) : pdef, play, hold, done),
+      void startIntro(this.day, this.cineHost('intro'), pdef, (play, done) => this.makePrologue(this.rp ? this.rp.prologue(pdef) : pdef, play, done),
         (p) => { if (this.sim !== sim) return; this.cine = p; if (!p) this.player.setVisible(true); }, { practice: this.practice });
     } else if (!this.practice && !this.raceRun && cineOn()) {
       this.cine = 'wait';
@@ -544,15 +548,21 @@ export class GameScene extends Phaser.Scene {
   private prologue: PrologueDef | null = null;
   private recall: MapRecall | null = null;
 
-  private makePrologue(def: PrologueDef, play: ProPlay, holdHint: boolean, done: () => void): ProloguePlayer {
+  private makePrologue(def: PrologueDef, play: ProPlay, done: () => void): ProloguePlayer {
     const c = this.sim.content, str = getStrings();
-    const practice = this.practice;
+    const practice = this.practice, marks = prologueMarks(this.sim, def, this.playerKey);
     return new ProloguePlayer(def, {
-      scene: this, map: this.sim.floor.map, marks: prologueMarks(this.sim, def, this.playerKey), play, path: exitPath(this.sim, c.playerSeat, c.leave.gate.spot),
+      scene: this, map: this.sim.floor.map, marks, play, path: exitPath(this.sim, c.playerSeat, c.leave.gate.spot),
       title: practice ? tk(str, social().ghost.practiceLabelKey) : this.dayTitle(), goals: practice ? null : goalsToday(c), need: c.missionsRequired,
-      jacketSec: c.protoSeat ? c.protoSeat.barSec : null, note: practice ? tk(str, social().ghost.practiceNoteKey) : this.rp?.note ?? '', ...(this.rp?.sub ? { sub: this.rp.sub } : {}), holdHint, reduceFx: reduceFxNow(),
+      jacketSec: c.protoSeat ? c.protoSeat.barSec : null, note: practice ? tk(str, social().ghost.practiceNoteKey) : this.rp?.note ?? '', ...(this.rp?.sub ? { sub: this.rp.sub } : {}), needNames: this.needNames(marks), auto: debugParam('qaBot') !== null || debugParam('qaEnd') !== null, reduceFx: reduceFxNow(),
       target: () => ({ x: this.player.x - this.cameraLeft(), y: this.player.y - this.cameraTop() - 10 }),
     }, done);
+  }
+  /** 지도에 글자로 보여 줄 꼭 할 일(숨긴 장소가 있거나 3개 이상이면 개수 문구) */
+  private needNames(marks: readonly ProMark[]): string[] {
+    const need = marks.filter((m) => m.kind === 'need');
+    if (!need.length || need.length > 2 || need.some((m) => m.icon[0] === 'icon_unknown')) return [];
+    return need.map((m) => getStrings().t(this.sim.content.missions.find((x) => x.id === m.id)!.nameKey));
   }
   private dayTitle(): string {
     const str = getStrings(), c = this.sim.content, V = v4();
@@ -847,6 +857,7 @@ export class GameScene extends Phaser.Scene {
     this.updateMoments(dt);
     this.rp?.update(dt);
     this.moreFx?.update(dt);
+    this.guideFx?.update();
   }
 
   // ── T-339 긴장 순간(그리기·소리·진동만, 판정 무관) ──

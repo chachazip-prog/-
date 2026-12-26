@@ -17,9 +17,6 @@ export type ProPlay = 'slow' | 'normal' | 'retry' | 'crackdown';
 export interface PrologueDef {
   readonly slowDays: number;
   readonly ignoreFirstSec: number;
-  readonly tapMaxSec: number;
-  readonly holdToPause: boolean;
-  readonly holdHintPlays: number;
   readonly introAfterSec: number;
   readonly skipCloseSec: number;
   readonly reduceCloseSec: number;
@@ -39,8 +36,7 @@ export function prologueOf(tables: Readonly<Record<string, unknown>>): PrologueD
   const m = obj(p['map']), b = Array.isArray(m['box']) ? m['box'] as unknown[] : [], rc = obj(p['recall']);
   const sec = (k: ProPlay) => obj(p[k]) as Partial<Record<ProStep, number>>;
   return {
-    slowDays: num(p['slowDays'], 10), ignoreFirstSec: num(p['ignoreFirstSec'], 0.2), tapMaxSec: num(p['tapMaxSec'], 0.25),
-    holdToPause: p['holdToPause'] !== false, holdHintPlays: num(p['holdHintPlays'], 3),
+    slowDays: num(p['slowDays'], 10), ignoreFirstSec: num(p['ignoreFirstSec'], 0.2),
     introAfterSec: num(p['introAfterSec'], 0.4), skipCloseSec: num(p['skipCloseSec'], 0.4), reduceCloseSec: num(p['reduceCloseSec'], 0.2),
     sec: { slow: sec('slow'), normal: sec('normal'), retry: sec('retry'), crackdown: sec('crackdown') },
     map: { box: [num(b[0], 10), num(b[1], 44), num(b[2], 170), num(b[3], 252)], maxPxPerTile: num(m['maxPxPerTile'], 6), iconPitch: num(m['iconPitch'], 15), lockBadgeFromSec: num(m['lockBadgeFromSec'], 5) },
@@ -120,6 +116,14 @@ export function prologueBeats(def: PrologueDef, play: ProPlay, marks: readonly P
     at = Math.round((at + sec) * 1000) / 1000;
   }
   return { beats, sec: at };
+}
+
+/** T-444: 톡 해야 넘어가는 쪽. 각 쪽의 마지막 장면 번호(그 장면에서 톡을 기다림) */
+const PAGE: Readonly<Partial<Record<ProStep, number>>> = { open: 0, seat: 0, team: 0, exit: 0, all: 0, need: 1, extra: 2, mats: 2 };
+export function prologuePages(beats: readonly ProBeat[]): number[] {
+  const out: number[] = [];
+  beats.forEach((b, i) => { const p = PAGE[b.step]; if (p !== undefined && PAGE[beats[i + 1]?.step ?? 'close'] !== p) out.push(i); });
+  return out;
 }
 
 /** 재생 판: 다시 하기·연습·연출 '끔' = retry, 1~slowDays일(앞에 컷 장면이 없을 때) = slow, 나머지 = normal */

@@ -978,9 +978,7 @@
     "enabled": true,
     "slowDays": 10,
     "ignoreFirstSec": 0.2,
-    "tapMaxSec": 0.25,
-    "holdToPause": true,
-    "holdHintPlays": 3,
+    "_pageRule": "T-444(오너 피드백): 저절로 넘어가지 않음. 쪽(내 자리·출구 → 꼭 할 일 → 덤·재료)마다 톡을 기다리고 마지막 쪽에서 톡 하면 시작. 아래 초는 그림이 나타나는 시간",
     "slow": {
       "open": 0.3,
       "seat": 0.6,

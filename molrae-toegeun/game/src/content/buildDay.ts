@@ -652,7 +652,8 @@ export function ceoForDay(tables: Tables, day: number, rank: O, t: number): { ki
 
 /** 하루 콘텐츠 조립 */
 /** 하루 콘텐츠. T-225: 직급 외형·능력(ranks look·perk)이 있으면 수치 능력을 적용(없으면 기존과 같음) */
-export function buildDayContent(tables: Tables, day: number, warn: BuildWarnings = { push: () => {} }, opts: BuildOptions = {}): DayContent {
+export function buildDayContent(tables0: Tables, day: number, warn: BuildWarnings = { push: () => {} }, opts: BuildOptions = {}): DayContent {
+  const tables = (protoHooks.dayTables?.(tables0, day) as Tables | null | undefined) ?? tables0;
   const c = buildDayContentBase(tables, day, warn, opts);
   const g = applyGrowth(c, growthOf(tables, c.rankId, warn));
   // T-288 로컬 긴장(REQ-041): 꺼져 있으면 키 자체가 없음(콘텐츠 불변)

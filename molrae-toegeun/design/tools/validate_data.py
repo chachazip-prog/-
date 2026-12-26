@@ -3431,7 +3431,7 @@ if PRO_ is not None:
     mp_ = PRO_.get("map") or {}
     if mp_.get("iconPitch", 0) < 13 or mp_.get("maxPxPerTile", 0) > 6:
         err("rules.prologue.map: iconPitch ≥ 13(아이콘 12px 안 겹침), maxPxPerTile ≤ 6")
-    for k_ in ("title", "seat", "exit", "need", "extra", "mats", "skip", "hold", "crack_team", "crack_exit", "jacket", "recall_moving"):
+    for k_ in ("title", "seat", "exit", "need", "extra", "mats", "next", "start", "need_names", "crack_team", "crack_exit", "jacket", "recall_moving"):
         if "prol." + k_ not in S:
             err(f"strings: prol.{k_} 없음(지도 프롤로그)")
         elif not font_ok(S["prol." + k_]):

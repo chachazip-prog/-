@@ -12,7 +12,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CAMERA_VIEW, LOGICAL_WIDTH } from '../src/config/display';
 import { buildDayContent, type Tables } from '../src/content/buildDay';
-import { crackdownMarks, exitPath, prologueBeats, prologueLayout, prologueMarks, prologueOf, prologuePlay, type ProLayout } from '../src/content/prologue';
+import { crackdownMarks, exitPath, prologueBeats, prologueLayout, prologueMarks, prologueOf, prologuePages, prologuePlay, type ProLayout } from '../src/content/prologue';
 import { buildCrackdown, scenarioModeOf } from '../src/content/scenarioRules';
 import { DaySim } from '../src/core';
 import { CrackdownSim } from '../src/core/scenario/crackdown';
@@ -117,7 +117,14 @@ check('팀장 순회·선물·나중에 오는 사람·숨긴 장소 표시 없�
 check('출구까지 점선 길 있음', path);
 check('길이 상한(4.4 / 2.8 / 1.0 / 2.0초)', len, Object.entries(secs).map(([k, v]) => `${k} ${v[0]}~${v[1]}초`).join(' · '));
 const S = (T['strings.ko'] as { strings: Record<string, string> }).strings, body = textMeasurer(ROOT, 'mt-pixel-12'), label = textMeasurer(ROOT, 'mt-pixel-10');
-const wide = Object.keys(S).filter((k) => k.startsWith('prol.')).filter((k) => (/skip|hold|recall/.test(k) ? label : body)(S[k]!.replace('{n}', '64').replace('{weekday}', '화요일') + (k === 'prol.title' ? ' · 64/64' : ''), 0).w > LOGICAL_WIDTH - 12);
+const wide = Object.keys(S).filter((k) => k.startsWith('prol.')).filter((k) => (/recall/.test(k) ? label : body)(S[k]!.replace('{n}', '64').replace('{weekday}', '화요일') + (k === 'prol.title' ? ' · 64/64' : ''), 0).w > LOGICAL_WIDTH - 12);
+// T-444: 톡으로만 넘어가는 쪽 — 닫힘 직전까지 빠짐없이 덮고 3쪽 이하
+const pg: string[] = [];
+for (let day = 1; day <= 64; day++) for (const p of ['slow', 'normal', 'retry', 'crackdown'] as const) {
+  const c = buildDayContent(T, day), { beats } = prologueBeats(def, p, prologueMarks(new DaySim(c, { view: CAMERA_VIEW }), def, 'player_m')), pages = prologuePages(beats);
+  if (!pages.length || pages.length > 3 || pages[pages.length - 1] !== beats.length - 2 || beats[beats.length - 1]!.step !== 'close') pg.push(`${day}일 ${p} ${pages.join()}`);
+}
+check('쪽마다 톡을 기다림(1~3쪽, 마지막 쪽 다음이 닫힘)', pg);
 check('문구가 한 줄에 들어감', wide);
 if (failures) { console.error(`실패 ${failures}건`); process.exit(1); }
 console.log('프롤로그 스모크 통과');

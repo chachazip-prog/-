@@ -35,6 +35,8 @@ import { getDataTables, replaceTables } from './data/loader';
 import { enableProtoSeat, protoSeatTables } from './content/protoSeat';
 import { enableSeatProtoFx } from './scenes/seatProtoFx';
 import { protoRetryTables } from './content/protoRetry';
+import { enableSimpleProtoFx } from './scenes/simpleProtoFx';
+import { enableProtoSimple } from './content/protoSimple';
 import { enableProtoMore, protoMoreTables } from './content/protoMore';
 import { enableMoreProtoFx } from './scenes/moreProtoFx';
 import { enableRetryProto } from './scenes/retryProtoFx';
@@ -64,6 +66,10 @@ async function start(): Promise<void> {
   // T-443(D-277) '한 건만 더' 시험판: seat + retry 시험판 위에 얹음(11·25일차)
   // eslint-disable-next-line dot-notation
   if ((import.meta.env.DEV || import.meta.env.VITE_DEBUG_QUERY === '1') && debugParam('proto') === 'more') { replaceTables(protoMoreTables(getDataTables())); enableProtoSeat(); enableSeatProtoFx(); enableRetryProto(); enableProtoMore(); enableMoreProtoFx(); await loadCaughtRun(platform.storage).catch(() => null); }
+
+  // T-445 '쉬운 판' 시험판(1~5일차): 작은 사무실 + 할 일 1개
+  // eslint-disable-next-line dot-notation
+  if ((import.meta.env.DEV || import.meta.env.VITE_DEBUG_QUERY === '1') && debugParam('proto') === 'simple') { enableProtoSimple(); enableSimpleProtoFx(); }
 
   const parent = document.getElementById(PARENT_ID) ?? document.body;
   // T-428 버튼 위치 설정(저장값) + 세이프 에어리어: 캔버스 아래 레터박스가 홈 표시줄보다 좁으면 그 차이만큼 하단 줄을 올림

@@ -215,7 +215,10 @@ export class Hud {
     return null;
   }
 
+  /** T-445 쉬운 판: 설명 상자 대신 '지금 할 일' 한 줄만 */
+  muteHints = false;
   hint(key: string): void {
+    if (this.muteHints) return;
     if (this.hintQueue.includes(key)) return;
     this.hintQueue.push(key);
   }
