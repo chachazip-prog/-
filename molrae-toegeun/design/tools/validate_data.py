@@ -3437,6 +3437,13 @@ if PRO_ is not None:
         elif not font_ok(S["prol." + k_]):
             err(f"strings: prol.{k_} 글꼴 밖 글자")
 
+# T-443 '한 건만 더' 시험판
+MO_ = json.load(open(os.path.join(DATA, "proto.json"), encoding="utf-8")).get("more") if "DATA" in globals() else T.get("proto", {}).get("more")
+if MO_ is not None:
+    if MO_.get("enabled") is not False: err("proto.more.enabled: 저장된 데이터에서는 꺼져 있어야 함(?proto=more에서만 켬)")
+    if not (MO_["mul"] == sorted(MO_["mul"]) and MO_["mul"][0] >= 1 and MO_["mul"][-1] <= 2.5): err("proto.more.mul: 오름차순, 1 이상 2.5 이하(랭킹 균형)")
+    if not (MO_["barSub"] == sorted(MO_["barSub"]) and MO_["minBarSec"] >= 6): err("proto.more: barSub 오름차순, minBarSec 6 이상")
+    if any(w_ in v_ for v_ in MO_["stringsKo"].values() for w_ in ("판돈", "배팅", "베팅", "올인", "한탕")): err("proto.more.stringsKo: 도박을 떠올리는 말 금지")
 # D-285 추가 업무 점수: 상한이 가장 싼 미션보다 작아야 함
 XW_ = rules["work"].get("extra")
 if XW_ is None:

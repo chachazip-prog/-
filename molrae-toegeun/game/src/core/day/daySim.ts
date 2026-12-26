@@ -22,6 +22,7 @@ import { findPath } from '../pathfinding';
 import type { NpcDef, PatrolNpc, WaypointDef } from '../patrol';
 import { addSuspicion } from '../suspicion';
 import type { SeatProto, SeatEvent } from './seatProto';
+import type { MoreEvent, MoreRun } from './moreProto';
 import { protoHooks } from './protoHooks';
 import { PrintJob, createActivity, createGrabActivity, emptyEffects, type Activity, type ActivityEffects, type ActivityView } from './missions';
 import { evaluateMissionConditions } from './modifiers';
@@ -50,6 +51,7 @@ export type DayEvent =
   | { t: number; type: 'missionStart'; id: string }
   | { t: number; type: 'missionSuccess'; id: string }
   | { t: number; type: 'missionDone'; id: string; points: number; bonus?: readonly string[] }
+  | ({ t: number; type: 'more' } & MoreEvent)
   | { t: number; type: 'extraWork'; points: number; total: number; done: boolean }
   | { t: number; type: 'missionFail'; id: string; reason: 'fail' | 'timeout' }
   | { t: number; type: 'interrupt'; id: string; textKey?: string }
@@ -534,6 +536,8 @@ export class DaySim {
   /** T-423 시험판(?proto=seat 판만). 없으면 기존 판과 완전히 같음 */
   private seatP: SeatProto | null = null;
   get seatProto(): SeatProto | null { return this.seatP; }
+  /** T-443 '한 건만 더' 시험판(없으면 null) */
+  more: MoreRun | null = null;
   private coWalkBot = false;
 
   // ── T-376 주섬주섬(켜진 판만, 없으면 null = 기존 판과 완전히 같음) ──
@@ -608,6 +612,42 @@ export class DaySim {
     if (content.jr) this.setupJr();
     if (content.fri) { this.fri = { st: 'wait', t: 0, n: null, pts: [], i: 0, skip: 0 }; this.stats.friMeet = 0; }
     if (content.protoSeat && protoHooks.seatMake) this.setupSeatProto(content.protoSeat, protoHooks.seatMake);
+    if (content.more && protoHooks.moreMake) this.setupMore(content.more, protoHooks.moreMake);
+  }
+
+  /** T-443 시험판: 필수를 끝낸 뒤 [퇴근 준비]/[한 건 더] */
+  private setupMore(def: NonNullable<DayContent['more']>, make: NonNullable<typeof protoHooks.moreMake>): void {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    const sim = this;
+    this.more = make(def, {
+      missions: sim.missions,
+      get phase() { return sim.phase; },
+      get dayLeft() { return sim.content.dayPhaseSec - sim.dayTime; },
+      missionsDone: () => sim.missionsDone(),
+      required: sim.content.missionsRequired,
+      baseBarSec: sim.content.protoSeat?.barSec ?? null,
+      travelSec: (m) => {
+        const map = sim.floor.map, s = sim.content.floor.rules.playerSpeedTilesPerSec, a = sim.floor.player.tile, b = sim.missionStartTile(m), home = sim.content.playerSeat;
+        const p = findPath(map, a, b), q = m.def.completeAt === 'return_to_seat' ? findPath(map, b, home) : [];
+        return p && q ? (p.length + q.length) / s : Infinity;
+      },
+      otherBlocked: (id) => sim.missionBlocked(id, true),
+      setBar: (sec) => sim.seatP?.setBarSec(sec),
+      push: (e) => sim.push({ t: sim.time, type: 'more', ...e }),
+    });
+  }
+  /** [한 건 더]: 고른 미션을 열고 바로 걸어감 */
+  moreGo(): boolean {
+    const m = this.more?.pick();
+    if (!m) return false;
+    m.blocked = this.missionBlocked(m.def.id);
+    this.tapChip(m.def.id);
+    return true;
+  }
+  /** [퇴근 준비] 뒤 자리에서 조용히 기다리는 중(씬이 빨리 감음). 말걸기·인사·대표님·추궁이 걸리면 false */
+  get moreFastOk(): boolean {
+    return this.more?.state === 'prep' && this.seatedWorking && !this.qteActive && !this.offer && !this.frozenAll && !this.excuseRun && !this.clockPaused
+      && this.ceoState !== 'tell' && this.ceoState !== 'talk' && !this.floor.npcs.some((n) => n.mode === 'talk' || (n.mode === 'tell' && n.tellKind === 'talk'));
   }
 
   /** T-423 시험판: 막대·자리 확인 규칙(seatProto.ts). 판 RNG 미사용 */
@@ -1006,7 +1046,7 @@ export class DaySim {
 
   /** 이어하기 가능 상태(적발로 끝났고 이 판에서 아직 안 씀). 광고 가능 여부·하루 횟수는 광고 계층이 판단 */
   get canContinue(): boolean {
-    return this.phase === 'ended' && this.result?.outcome === 'caught' && !this.continued && !!this.endedFrom;
+    return this.phase === 'ended' && this.result?.outcome === 'caught' && !this.continued && !!this.endedFrom && !this.more?.picked;
   }
 
   /**
@@ -1284,7 +1324,7 @@ export class DaySim {
     const m = this.missions.find((x) => x.def.id === id);
     if (!m) return false;
     if (m.state === 'carry') return ok(this.beginMove(this.content.playerSeat, null));
-    if (m.state !== 'open' || m.blocked) return false;
+    if (m.state !== 'open' || m.blocked) { if (this.more?.blocks(m)) this.more.want_(id); return false; }
     this.routeHintFor(m);
     if (this.cleaningDetourFor(m) === null) { this.cleaningToast(); return false; }
     const r = this.beginMove(this.missionStartTile(m), m);
@@ -2079,7 +2119,7 @@ export class DaySim {
 
   /** 남은 미션 중 제한 시간이 가장 긴 것(퇴근 제외, 지금 하는 중·들고 오는 중 제외). 열린 미션 우선 [추정: 예상 시간 대신 제한 시간 사용] */
   private helperPickMission(): MissionRuntime | null {
-    const cand = this.missions.filter((m) => m !== this.activeMission && (m.state === 'open' || m.state === 'locked'));
+    const cand = this.missions.filter((m) => m !== this.activeMission && (m.state === 'open' || m.state === 'locked') && !this.more?.blocks(m));
     const open = cand.filter((m) => m.state === 'open');
     const pool = open.length > 0 ? open : cand;
     let best: MissionRuntime | null = null;
@@ -2330,6 +2370,8 @@ export class DaySim {
       else if (done < c.missionsRequired) { outc = 'leave_short'; stars = 1; titleKey = 'result.title_leave_short'; }
       else { stars = peak < c.scoring.star3PeakBelow ? 3 : 2; titleKey = 'result.title_leave'; }
     } else if (outcome === 'overtime') { stars = 1; titleKey = 'result.title_overtime'; }
+    const mr = this.more?.resolve(outc, stars) ?? null;
+    if (mr) { stars = mr.stars; if (!mr.result.lost) this.points += mr.result.points; }
     if (outcome === 'caught') this.floor.finish('caught');
     else this.floor.finish('escaped');
     const mul = c.scoring.starMultiplier[stars] ?? 0;
@@ -2361,6 +2403,7 @@ export class DaySim {
       ...(this.couponStamps > 0 ? { couponStamps: this.couponStamps } : {}),
       ...(this.craft && this.craft.scoreGot > 0 ? { craftScore: this.craft.scoreGot } : {}),
       ...(this.extraWorkPoints > 0 ? { extraWork: this.extraWorkPoints } : {}),
+      ...(mr && mr.result.picked > 0 ? { more: mr.result } : {}),
       ...this.itemResultFields(),
       ...this.funResultFields({ outcome: outc, stars, peakSuspicion: peak, clockMin: this.clockMin, slackPoints: points, timeSec: this.content.introSec + this.time, eyeContact: this.eyeContact, day: c.day }),
     };
@@ -2967,6 +3010,7 @@ export class DaySim {
   // ── 근무 구간 ─────────────────────────────────────────
 
   private unlockMissions(): void {
+    this.more?.step();
     for (const m of this.missions) {
       if (m.state === 'locked' && this.dayTime >= m.def.unlockAtSec) this.openMission(m);
       // 회의 중 잠김(INT-08 blocksMissions)
@@ -2993,8 +3037,9 @@ export class DaySim {
     }
   }
 
-  private missionBlocked(id: string): boolean {
+  private missionBlocked(id: string, skipMore = false): boolean {
     const m = this.missions.find((x) => x.def.id === id);
+    if (!skipMore && m && this.more?.blocks(m)) return true;
     // during_tour(availability while_actor_away): 시작 전에는 그 사람이 순회 중일 때만 칩이 켜짐
     if (m && m.def.availability?.type === 'while_actor_away' && m.startedAt === null && m.state !== 'active' && !this.actorAway(m.def.availability.actorId)) return true;
     // 순회 목적지 locksMissions(회의 중 낮잠): 회의실로 가는 중~회의 끝 전조까지
@@ -3242,7 +3287,7 @@ export class DaySim {
     this.stats.missionsDone++;
     bump(this.stats.missionDoneBy, m.def.id);
     const mul = (m === this.joinedMission ? (this.content.accomplice?.rewardMultiplier ?? 1) : 1) * modMul;
-    this.addPoints(m.def.reward.slackPoints * mul);
+    if (!this.more?.onDone(m.def.id, m.def.reward.slackPoints)) this.addPoints(m.def.reward.slackPoints * mul);
     if (m.def.reward.snackStock) this.snackStock = Math.min(this.content.scoring.snackStockMax, this.snackStock + m.def.reward.snackStock);
     // 창가: 성공 시 의심 감소 / 카페: 쿠폰 도장(결정적, 성공 1회 = 1)
     if (m.def.reward.suspicionRelief) addSuspicion(this.floor.suspicion, this.content.floor.rules.suspicion, -m.def.reward.suspicionRelief);
@@ -3256,6 +3301,7 @@ export class DaySim {
   }
 
   private failMission(m: MissionRuntime, reason: 'fail' | 'timeout'): void {
+    this.more?.onFail(m.def.id);
     if (this.activeMission === m) { this.activity = null; this.activeMission = null; }
     if (this.pendingMission === m) this.pendingMission = null;
     m.state = 'failed';

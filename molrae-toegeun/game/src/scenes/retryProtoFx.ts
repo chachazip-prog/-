@@ -471,7 +471,8 @@ export class RetryProto {
     text(this.whyText(), 174, color('dark'));
     const best = prog.bestRankedSlack[String(this.day)] ?? 0, cur = r.slackPoints;
     const gap = cur < best ? s.t('proto.retry.gap', { n: best - cur }) : cur > 0 && !r.continued ? s.t('proto.retry.best') : '';
-    if (gap) text(gap, 188, color('outline'));
+    const mr = r.more?.lost ? s.t(r.more.points > 0 ? 'proto.more.lost' : 'proto.more.lost0', { n: r.more.points }) : '';
+    if (mr || gap) text(mr || gap, 188, color('outline'));
     // 잡은 사람의 한마디: 컷인에서 못 다 읽은 말을 패널 위에 이어서
     const react = r.reactionKey ? s.t(r.reactionKey, { name: s.t('ui.player_default_name') }, Math.floor(r.timeSec)) : '';
     if (react) {

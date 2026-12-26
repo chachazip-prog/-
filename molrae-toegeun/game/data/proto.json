@@ -164,5 +164,57 @@
       "proto.retry.near": "{n}초 전!",
       "proto.retry.safe": "세이프!"
     }
+  },
+  "more": {
+    "enabled": false,
+    "_note": "T-443(REQ-054·D-277) 두 번째 재도전 시험판 '한 건만 더'(design/replay-spec.md §3). 개발·미리보기 빌드의 ?proto=more에서만 켜짐(src/content/protoMore.ts). seat + retry 시험판(11·25일차) 위에 얹음",
+    "mul": [
+      1.5,
+      2,
+      2.5
+    ],
+    "barSub": [
+      1.5,
+      3,
+      4
+    ],
+    "minBarSec": 6,
+    "marginSec": 1.5,
+    "fastForward": 4,
+    "_mulNote": "mul = 끝낸 추가 업무 1·2·3건 이상일 때 추가분 전체 배율. barSub = 1·2·3번째로 고를 때 재킷 막대에서 빼는 초(누적 아님, 최소 minBarSec). marginSec = 남은 근무가 예상 시간 + 이 값 이상일 때만 [한 건 더] 표시",
+    "actSec": {
+      "fetch_carry": 2,
+      "remote_start_fetch": 3.5,
+      "queue_wait_tap": 4,
+      "pour_tap_stop": 2.5,
+      "trip_safe_zone": 5.5,
+      "nap_tap_toggle": 6,
+      "screen_swap_tap": 8.5,
+      "rhythm_tap": 6
+    },
+    "actDefaultSec": 6,
+    "_actNote": "행동 예상 시간(QA 봇 추정값과 같음). 이동 시간은 지금 위치에서 길 찾기로 계산",
+    "off": {
+      "fun": [
+        "combo",
+        "backPass",
+        "sneakLeave"
+      ]
+    },
+    "stringsKo": {
+      "proto.more.prep": "퇴근 준비",
+      "proto.more.prep_n": "+{n}점 챙기기",
+      "proto.more.more": "한 건 더",
+      "proto.more.cond": "×{m} 막대-{s}초",
+      "proto.more.cond0": "×{m}",
+      "proto.more.fast": "빨리 감기",
+      "proto.more.fast_on": "빨리 감는 중",
+      "proto.more.pending": "추가 +{n}",
+      "proto.more.hint": "더 하면 점수가 커져요. 들키면 추가분은 사라져요",
+      "proto.more.short": "퇴근까지 시간이 모자라요",
+      "proto.more.lost": "추가 점수 {n}점이 사라졌어요",
+      "proto.more.lost0": "한 건 더 하다가 멈췄어요",
+      "proto.more.result": "한 건 더 {k}건 ×{m} = +{n}점"
+    }
   }
 }

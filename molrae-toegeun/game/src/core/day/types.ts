@@ -543,6 +543,8 @@ export interface DayContent {
   /** 무음 대응 시각 신호(rules.visualCues, 표시 전용 원본) */
   readonly visualCues: Readonly<Record<string, unknown>>;
   // ── T-133 확장(선택 필드: 손으로 만든 DayContent와 호환) ──
+  /** T-443 '한 건만 더' 시험판(?proto=more) */
+  readonly more?: import('./moreProto').MoreDef;
   /** 대표님 순시(없으면 순시 없는 날) */
   readonly ceoVisit?: CeoVisitDef;
   /** 엘리베이터 대표님(이 날 발생이 확정된 경우만) */
@@ -658,4 +660,6 @@ export interface DayResult {
   readonly craftScore?: number;
   /** D-285 추가 업무 점수(받은 판만) */
   readonly extraWork?: number;
+  /** T-443 '한 건만 더' 시험판 추가분(해당 판만) */
+  readonly more?: import('./moreProto').MoreResult;
 }

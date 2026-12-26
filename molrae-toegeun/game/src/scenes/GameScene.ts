@@ -10,6 +10,7 @@ import { CraftFx } from './craftFx';
 import { FunXFx, stampFx, stampToday } from './funXFx';
 import type { SeatProtoFx, SeatFxHost } from './seatProtoFx';
 import type { FailTarget, RetryProto } from './retryProtoFx';
+import type { MoreFxHost, MoreProtoFx } from './moreProtoFx';
 import { protoHooks } from '../core/day/protoHooks';
 import { takeCraftAttempt } from '../state/craftAttempts';
 import { getStrings, lastAuthoredDay, loadDayContent, loadRaceContent } from '../content';
@@ -215,6 +216,7 @@ export class GameScene extends Phaser.Scene {
   private ads!: AdFlow;
   private rewardedThisGame = false;
   private salaryDoubled = false;
+  private moreFx: MoreProtoFx | null = null;
   private overlay: Overlay = 'none';
   private overlayAge = 0;
   private cutinLeft = 0;
@@ -486,6 +488,8 @@ export class GameScene extends Phaser.Scene {
     const mkSeatFx = protoHooks.seatFx as ((s: Phaser.Scene, sim: DaySim, h: SeatFxHost) => SeatProtoFx) | undefined;
     this.seatFx = this.sim.seatProto && mkSeatFx ? mkSeatFx(this, this.sim, { offsetX: this.offsetX, sprite: (n) => this.views.get(n)?.sprite, say: (n, t, sec) => this.npcSay(n, t, sec), me: (t, sec) => { this.me = [t, sec]; }, toast: (t) => this.showToast(t), hint: (k) => this.hud.hint(k), topY: () => this.topReservedBottom() }) : null;
     this.craftFx = this.sim.craft ? new CraftFx(this, this.sim, this.deck, () => this.offsetX, (t, sec) => this.showToast(t, sec), () => this.hud.bottomPanelsTop()) : null;
+    const mkMore = protoHooks.moreFx as ((s: Phaser.Scene, sim: DaySim, h: MoreFxHost) => MoreProtoFx) | undefined;
+    this.moreFx = this.sim.more && mkMore ? mkMore(this, this.sim, { bottomY: this.deck.top - 21, hint: (k) => this.hud.hint(k), toast: (t) => this.showToast(t), preview: () => this.showPreview(), topY: () => this.topReservedBottom() }) : null;
     this.bannerBg = this.add.rectangle(0, 0, 1, 1, 0xffffff, 0.94).setScrollFactor(0).setDepth(11000).setStrokeStyle(1, color('dark'));
     this.banner = addPixelText(this, 0, 0, '', { role: 'body', color: color('outline'), align: 'center', lineSpacing: 3 }).setScrollFactor(0).setDepth(11001);
     const weekday = str.t(`day.weekday.${content.weekday}`);
@@ -724,6 +728,7 @@ export class GameScene extends Phaser.Scene {
     }
     // T-175 망토 버튼(HUD 오른쪽 끝). HUD 톡은 이동을 멈추지 않음(hudTapDoesNotStop)
     if (this.v4x.hitCloak(x, y)) return;
+    if (this.moreFx?.tap(x, y)) return;
     if (this.rp?.tap(x, y) === 'seat') { if (sim.tapChip('seat')) { audio.sfx('sfx_tap', 0.6); this.showPreview(); } return; }
     if (this.prologue?.recall && this.v5fx?.hitMini(x, y)) { this.tapMini(); return; }
     // T-376 가방·조합 띠(HUD 탭: 정지로 치지 않음). 띠 밖 탭은 띠만 닫고 평소대로 처리
@@ -812,7 +817,7 @@ export class GameScene extends Phaser.Scene {
     const scale = Math.min(this.sim.timeScale, this.fun.timeScale, this.ltFx?.timeScale ?? 1);
     // T-205 F8: 추궁 중에도 판은 진행 호출(판 자체가 멈추고 고르기 제한 시간만 흐름, 슬로모 없음)
     const run = (this.overlay === 'none' || this.overlay === 'excuse') && this.cine === null;
-    const sc = this.overlay === 'excuse' ? 1 : scale;
+    const sc = this.overlay === 'excuse' ? 1 : scale * (this.moreFx?.speed ?? 1);
     if (run && this.qaBot) {
       this.qaBot.acc += sc;
       while (this.qaBot.acc >= 1 - 1e-9 && this.sim.phase !== 'ended') { this.qaBot.acc -= 1; this.qaBot.step(); }
@@ -841,6 +846,7 @@ export class GameScene extends Phaser.Scene {
     if (this.recall && (!this.recall.update(dt) || this.recallBlocked())) this.closeRecall();
     this.updateMoments(dt);
     this.rp?.update(dt);
+    this.moreFx?.update(dt);
   }
 
   // ── T-339 긴장 순간(그리기·소리·진동만, 판정 무관) ──
@@ -923,6 +929,7 @@ export class GameScene extends Phaser.Scene {
     const str = getStrings();
     this.v5fx?.onDayEvent(e);
     this.tensionFx?.onDayEvent(e);
+    this.moreFx?.onEvent(e);
     if (this.rp?.onEvent(e) !== true) this.ltFx?.onDayEvent(e);
     if (this.craftFx && e.type.startsWith('craft')) this.craftFx.onEvent(e);
     this.fxx?.onEvent(e);
@@ -1612,7 +1619,7 @@ export class GameScene extends Phaser.Scene {
       pressed: this.btnPressed > 0,
       prompt: playing && act.focus ? view(act) : null,
       pulseHz: nodHz || (hk === 'tutorial.tut_gate' || hk === 'tutorial.tut_coffee' ? 2 : 0),
-      panelTop: this.hud.bottomPanelsTop(),
+      panelTop: ((p, q) => (p === null ? q : q === null ? p : Math.min(p, q)))(this.hud.bottomPanelsTop(), this.moreFx?.top ?? null),
     });
     // 사용 가능한 사물 위 작은 흰 화살표(fx/use_hint): 도착하면 시작할 미션
     const ut = playing && sim.phase === 'day' && sim.pendingMission ? sim.missionTarget(sim.pendingMission) : null;
@@ -2569,6 +2576,8 @@ export class GameScene extends Phaser.Scene {
 
   /** D-285 추가 업무 점수 한 줄(받은 판만) */
   private extraWorkLine(): string {
+    const m = this.sim.result?.more;
+    if (m) return m.lost || m.done === 0 ? '' : getStrings().t('proto.more.result', { k: m.done, m: Number.isInteger(m.mul) ? `${m.mul}.0` : m.mul, n: m.points });
     const n = this.sim.result?.extraWork ?? 0;
     return n > 0 ? getStrings().t('result.extra_work', { n }) : '';
   }

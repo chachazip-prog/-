@@ -669,6 +669,8 @@ export function buildDayContent(tables: Tables, day: number, warn: BuildWarnings
   const ps = protoHooks.seatDef?.(tables, day) ?? null;
   if (ps) {
     (out as { protoSeat?: typeof ps }).protoSeat = ps;
+    const mo = protoHooks.moreDef?.(tables, day);
+    if (mo) (out as { more?: typeof mo }).more = mo;
     if (ps.noBossTours) delete (out as { bossTours?: unknown }).bossTours;
     // 업무 할당량 조건 끔: ★ 판정·준비 화면·봇 계획 모두 할당량 0(슬쩍 퇴근은 필수 미션·시각 조건만 남음)
     if (ps.ignoreQuota) (out as { work: DayContent['work'] }).work = { ...out.work, quota: 0 };

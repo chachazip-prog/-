@@ -84,6 +84,8 @@ const STOP_ID = 'stop_seat_check';
 
 export class SeatProto {
   bar: number;
+  /** 지금 최대값(T-443 '한 건 더'를 고르면 짧아짐) */
+  barSec: number;
   private sitT = 0;
   private lowWarned = false;
   private emptyWarned = false;
@@ -92,14 +94,14 @@ export class SeatProto {
   private chk: { stage: 'notice' | 'walk' | 'back'; t: number; npc: PatrolNpc; judged: boolean; cancelled: boolean } | null = null;
   readonly stats: SeatStats = { checks: 0, safes: 0, caught: 0, lures: 0, recalls: 0, lows: 0, empties: 0, minBar: Infinity };
 
-  constructor(readonly def: SeatProtoDef, private readonly h: SeatHost) { this.bar = def.barSec; }
+  constructor(readonly def: SeatProtoDef, private readonly h: SeatHost) { this.barSec = def.barSec; this.bar = def.barSec; }
 
   get view(): SeatView {
     const d = this.def, c = this.chk;
     const away = !this.h.playerAtSeat;
     return {
-      bar: this.bar, barSec: d.barSec, ratio: this.bar / d.barSec, low: this.bar <= d.lowRatio * d.barSec + 1e-9, away,
-      lureActive: this.bar > d.barSec + 1e-9, lureLeft: Math.max(0, d.lure.perDay - this.luresUsed),
+      bar: this.bar, barSec: this.barSec, ratio: this.bar / this.barSec, low: this.bar <= d.lowRatio * this.barSec + 1e-9, away,
+      lureActive: this.bar > this.barSec + 1e-9, lureLeft: Math.max(0, d.lure.perDay - this.luresUsed),
       check: c ? { stage: c.stage, npc: c.npc, left: c.stage === 'notice' ? Math.max(0, d.check.noticeSec - c.t) : 0 } : null,
     };
   }
@@ -117,8 +119,8 @@ export class SeatProto {
     this.luresUsed++;
     this.stats.lures++;
     // 자리에서 = 가득 + addSec, 자리 밖(비상) = 남은 막대 + addSec
-    this.bar = (this.h.playerAtSeat ? Math.max(this.bar, this.def.barSec) : this.bar) + this.def.lure.addSec;
-    this.lowWarned = this.bar <= this.def.lowRatio * this.def.barSec; this.emptyWarned = false;
+    this.bar = (this.h.playerAtSeat ? Math.max(this.bar, this.barSec) : this.bar) + this.def.lure.addSec;
+    this.lowWarned = this.bar <= this.def.lowRatio * this.barSec; this.emptyWarned = false;
     const k = this.chk;
     // 자리 확인 중(도착 전)이면 팀장을 되돌려 보냄 = 확인 취소
     if (k && !k.judged && !k.cancelled && k.stage !== 'back') {
@@ -169,8 +171,8 @@ export class SeatProto {
     const at = h.playerAtSeat;
     if (at) {
       if (h.floor.playerStill) this.sitT += dt; else this.sitT = 0;
-      if (this.sitT >= d.refillSitSec - 1e-9 && this.bar < d.barSec - 1e-9) {
-        this.bar = d.barSec;
+      if (this.sitT >= d.refillSitSec - 1e-9 && this.bar < this.barSec - 1e-9) {
+        this.bar = this.barSec;
         this.lowWarned = false; this.emptyWarned = false;
         h.push({ stage: 'refill' });
       }
@@ -178,7 +180,7 @@ export class SeatProto {
       this.sitT = 0;
       if (!h.barPaused) this.bar = Math.max(0, this.bar - dt);
       if (this.bar < this.stats.minBar) this.stats.minBar = this.bar;
-      if (!this.lowWarned && this.bar <= d.lowRatio * d.barSec + 1e-9) { this.lowWarned = true; this.stats.lows++; h.push({ stage: 'low' }); }
+      if (!this.lowWarned && this.bar <= d.lowRatio * this.barSec + 1e-9) { this.lowWarned = true; this.stats.lows++; h.push({ stage: 'low' }); }
       if (!this.emptyWarned && this.bar <= 0) { this.emptyWarned = true; this.stats.empties++; h.push({ stage: 'empty' }); }
     }
     if (this.cooldown > 0 && !this.chk) this.cooldown = Math.max(0, this.cooldown - dt);
@@ -268,6 +270,9 @@ export class SeatProto {
     if (emit) this.h.push({ stage: 'cancel', npc: lead.def.id });
   }
 
+  /** T-443: 최대값을 바꾸고 남은 막대가 더 길면 잘라 냄 */
+  setBarSec(sec: number): void { this.barSec = sec; this.bar = Math.min(this.bar, sec); }
+
   /** 퇴근 시작: 막대 끝. 예고 중이면 취소, 걷는 중이면 판정 없이 돌아감 */
   onLeave(): void {
     const k = this.chk;
@@ -278,7 +283,7 @@ export class SeatProto {
 
   /** 이어하기: 막대 가득, 진행 중 확인은 판정 없이 */
   onContinue(): void {
-    this.bar = Math.max(this.bar, this.def.barSec);
+    this.bar = Math.max(this.bar, this.barSec);
     this.lowWarned = false; this.emptyWarned = false; this.sitT = 0;
     const k = this.chk;
     if (k) { if (k.stage === 'notice') this.restore(k.npc); else k.cancelled = true; }
