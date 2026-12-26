@@ -55,15 +55,15 @@ export function createTitleV4(scene: Phaser.Scene, toastKey: string | undefined)
     const day = forced > 0 ? forced : p.unlockedDay;
     // 건물 + 간판(회사 이름, 기능 켜짐일 때만)
     const g = scene.add.graphics().setScrollFactor(0);
-    const bld = addArt(scene, cx, 120, ART.building);
+    const bld = addArt(scene, cx, 115, ART.building);
     if (!bld) {
       g.fillStyle(color('light'), 1).fillRect(cx - 48, 72, 96, 98);
       g.lineStyle(1, color('mid'), 1).strokeRect(cx - 47.5, 72.5, 96, 98);
       for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) g.fillStyle(color('cool'), 1).fillRect(cx - 38 + c * 20, 104 + r * 20, 12, 12);
     }
     if (f.company) {
-      // 아트 §19: 빌딩 144×96(중심 cx,120 → 왼쪽 위 cx−72, 72), 간판 104×20을 (20, 12)에, 글자 영역 96×12 = 간판 (4, 4)
-      const sy = bld ? 72 + 12 + 10 : 88;
+      // 아트 §19: 빌딩 144×96(중심 cx,115 → 왼쪽 위 cx−72, 67), 간판 104×20을 (20, 12)에, 글자 영역 96×12 = 간판 (4, 4)
+      const sy = bld ? 67 + 12 + 10 : 88;
       const sign = addArt(scene, bld ? cx - 72 + 20 + 52 : cx, sy, ART.sign);
       if (!sign) { g.fillStyle(0xffffff, 1).fillRect(cx - 44, sy - 10, 88, 18); g.lineStyle(1, ink, 1).strokeRect(cx - 43.5, sy - 9.5, 88, 18); }
       placeText(addPixelText(scene, 0, 0, companyNameNow(), { role: 'label', color: ink }), sign ? sign.x : cx, sy, 0.5, 0.5);
@@ -125,7 +125,7 @@ export function createTitleV4(scene: Phaser.Scene, toastKey: string | undefined)
       if (!variant) scene.scene.start(SceneKey.CharSelect, { mode: 'first', day: d } satisfies CharSelectData);
       else scene.scene.start(SceneKey.Prep, { day: d, playerVariant: variant } satisfies PrepSceneData);
     };
-    const go = new UiButton(scene, 10, 204, LOGICAL_WIDTH - 20, 32, str.t('stage.go', { n: day }), { depth: 10, style: 'primary' });
+    const go = new UiButton(scene, 10, 207, LOGICAL_WIDTH - 20, 32, str.t('stage.go', { n: day }), { depth: 10, style: 'primary' });
     buttons.push({ b: go, act: () => startDay(day) });
     // 보조 버튼: 출근부(2일차를 ★1 이상으로 마친 뒤 = unlockedDay > selectUnlockAfterDay), 동료 보내기
     const sec: { label: string; act: () => void }[] = [];

@@ -38,10 +38,10 @@ let detCache = 0;
 function check(name: string, ok: boolean, detail = ''): void { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  — ${detail}` : ''}`); if (!ok) failures++; }
 
 type Hook = (sim: DaySim, i: number) => void;
-function play(T: Tables, day: number, seed?: string, hook?: Hook): { sim: DaySim; log: string } {
+function play(T: Tables, day: number, seed?: string, hook?: Hook, wbm = 0.5): { sim: DaySim; log: string } {
   const c = buildDayContent(T, day);
   const sim = new DaySim(c, { view: CAMERA_VIEW }, seed ?? c.seed);
-  const bot = new TapBot(sim, { workBeforeMission: 0.5 });
+  const bot = new TapBot(sim, { workBeforeMission: wbm });
   let log = '';
   for (let i = 0; i < 60 * 260 && sim.phase !== 'ended'; i++) {
     bot.beforeStep(); sim.step();
@@ -127,10 +127,10 @@ function play(T: Tables, day: number, seed?: string, hook?: Hook): { sim: DaySim
   // T-420: 불금 비교가 0스텝(봇이 퇴근 단계 전에 들킴 등)이면 PASS가 아님. 기본 시드에서 퇴근 단계·tell까지 못 가면 '|friN' 시드로 바꿔 실제로 비교
   const lead = (s: DaySim) => s.floor.findNpc((x) => x.def.actorId === 'team_lead');
   const pos = (s: DaySim, skipLead: boolean) => s.floor.npcs.filter((x) => !(skipLead && x.def.actorId === 'team_lead')).map((x) => `${x.def.id}:${x.x.toFixed(3)},${x.y.toFixed(3)}:${x.mode}`).join('|') + `#${s.floor.player.x.toFixed(3)},${s.floor.player.y.toFixed(3)},${s.floor.player.mode}`;
-  const runP3 = (day: number, seed: string | undefined) => {
+  const runP3 = (day: number, seed: string | undefined, wbm = 0.5) => {
     // 끔 판의 인물·플레이어 위치 기록(BUG-088류 비교)
     const offPos: string[] = [];
-    play(OFF, day, seed, (s) => { offPos.push(pos(s, true)); });
+    play(OFF, day, seed, (s) => { offPos.push(pos(s, true)); }, wbm);
     let split = false, seated = true, sees = 0, talk = 0, tellClock = -1, tellAt = -1, divergeOk = true, compared = 0, leaveSeen = false;
     const r = play(FR, day, seed, (s, i) => {
       const L = lead(s), F = s.fri!;
@@ -143,13 +143,13 @@ function play(T: Tables, day: number, seed?: string, hook?: Hook): { sim: DaySim
         const a = pos(s, true), b = offPos[i];
         if (!split && b && a.split('#')[1] === b.split('#')[1]) { compared++; if (a !== b) divergeOk = false; } else split = true;
       }
-    });
+    }, wbm);
     return { r, seated, sees, talk, tellClock, tellAt, divergeOk, compared, leaveSeen };
   };
   for (const day of on) {
     const c0 = buildDayContent(FR, day);
-    let x = runP3(day, undefined), used = 'base';
-    for (let n = 1; n <= 8 && (x.tellAt < 0 || x.compared === 0); n++) { used = `${c0.seed}|fri${n}`; x = runP3(day, used); }
+    let x = runP3(day, undefined), used = 'base', wbm = 0.5;
+    for (let n = 1; n <= 8 && (x.tellAt < 0 || x.compared === 0); n++) { if (n > 4) wbm = 1; used = `${c0.seed}|fri${n}`; x = runP3(day, used, wbm); } // T-440: 5번째부터 업무를 다 하고 나가는 봇(같은 순간에 나가 늘 들키는 날)
     const { r, seated, sees, talk, tellClock, tellAt, divergeOk, compared } = x;
     const F = r.sim.fri!;
     check(`P3 ${day}일 퇴근 시작 때 팀장 착석(4초 전 착석 규칙과 충돌 없음)`, seated && x.leaveSeen, `시드 ${used}`);
@@ -159,7 +159,7 @@ function play(T: Tables, day: number, seed?: string, hook?: Hook): { sim: DaySim
     check(`P3 ${day}일 다른 인물 위치 = 끔(플레이어가 같은 동안, 0스텝 = 실패)`, divergeOk && compared > 0, `비교 ${compared}스텝`);
     // T-420(BUG-097): tell 뒤 의심이 문턱에 닿으면 추궁자는 불금 팀장이 아님(다른 인물이 묻거나 추궁 없이 적발). 기록 actor = 묻는 인물
     {
-      const sim = new DaySim(c0, { view: CAMERA_VIEW, excuseAuto: 'wrong' }, used === 'base' ? c0.seed : used), bot = new TapBot(sim, { workBeforeMission: 0.5 });
+      const sim = new DaySim(c0, { view: CAMERA_VIEW, excuseAuto: 'wrong' }, used === 'base' ? c0.seed : used), bot = new TapBot(sim, { workBeforeMission: wbm });
       let forced = false, ask: { npc: string | null; actor: string } | null = null;
       for (let i = 0; i < 60 * 260 && sim.phase !== 'ended'; i++) {
         bot.beforeStep();

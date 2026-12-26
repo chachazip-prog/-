@@ -34,6 +34,7 @@ import type { ShopSceneData } from './ShopScene';
 import { debugParam } from '../config/debugQuery';
 
 const SLOT_W = 52, SLOT_H = PREP.slotH;
+const SLOT_X = 10, SLOT_PITCH = 54; // BUG-109: 3칸이 판 안(10~170)에 들어감
 
 export function createPrepV4(scene: Phaser.Scene, day: number, variant: PlayerVariant | null): void {
   const str = getStrings();
@@ -151,7 +152,7 @@ export function createPrepV4(scene: Phaser.Scene, day: number, variant: PlayerVa
     g.clear();
     if (!inv || !itemsOn) return;
     ITEM_IDS.forEach((id, i) => {
-      const x = 12 + i * (SLOT_W + 6), sy = slotY;
+      const x = SLOT_X + i * SLOT_PITCH, sy = slotY;
       const on = equipped.includes(id);
       const stock = inv!.items[id];
       const usable = canEquip(inv!, V.items, day, id, equipped.filter((e) => e !== id));
@@ -303,9 +304,9 @@ export function createPrepV4(scene: Phaser.Scene, day: number, variant: PlayerVa
     const hit = buttons.find((x) => x.b.contains(ptr.x, ptr.y));
     if (hit) { hit.act(); return; }
     if (!itemsOn || !inv) return;
-    const i = Math.floor((ptr.x - 12) / (SLOT_W + 6));
+    const i = Math.floor((ptr.x - SLOT_X) / SLOT_PITCH);
     const id = ITEM_IDS[i];
-    if (!id || ptr.y < slotY || ptr.y >= slotY + SLOT_H || ptr.x - 12 - i * (SLOT_W + 6) >= SLOT_W) return;
+    if (!id || ptr.y < slotY || ptr.y >= slotY + SLOT_H || ptr.x - SLOT_X - i * SLOT_PITCH >= SLOT_W) return;
     selected = id;
     if (equipped.includes(id)) equipped = equipped.filter((e) => e !== id);
     else if (canEquip(inv, V.items, day, id, equipped)) equipped = [...equipped, id];
