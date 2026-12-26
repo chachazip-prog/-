@@ -37,7 +37,7 @@ for (let day = a; day <= b; day++) {
   for (let i = 0; i < Number(nS); i++) for (const bn of bots.split(',')) {
     const seed = `${head}-${day}-${i}`, bp = XB[bn] as { human?: object; name: string }, nov = bn.endsWith('N');
     let ready2: number | null = null, readyReq: number | null = null, workAt: number | null = null, pv = 0, t3: number | null = null;
-    const doneAt: number[] = [], rise: Record<string, number> = {}; let r3: string | null = null, hrAt: number | null = null;
+    const doneAt: number[] = [], rise: Record<string, number> = {}; let peek = 0, peekBad = 0, r3: string | null = null, hrAt: number | null = null;
     const ex = bp.human ? (createRng(`ex-${seed}-${bn}`).chance(nov ? 0.7 : 0.85) ? 'correct' : 'wrong') : 'correct';
     try {
       const r = runDay(c, bp as never, seed, { maxSec: 400, hideBot: 'disguise', coWalkBot: !nov, departHold: true, excuseAuto: ex, tap: { fingerSec: 0.05, nextMu: 0.45, nextSd: 0.15 },
@@ -45,6 +45,9 @@ for (let day = a; day <= b; day++) {
           const f = sim.floor, v = f.suspicion.value;
           if (v > pv + 1e-12) { // 의심이 오른 순간의 단계·보는 사람
             const who = f.npcs.filter((n, j) => f.seeing[j]).map((n) => n.def.actorId ?? n.def.id).sort().join('+') || (sim.activity ? 'act' : 'other');
+            // 걷는 동료의 엿보기: 0.4초 이상 먼저 알리고, 알린 사람이 화면 안에 있었는가
+            const sm = sim as unknown as { peekGaze(): number; peekWarn: Map<(typeof f.npcs)[number], number> };
+            if (who === 'other' || who === 'act') if (sm.peekGaze() > 0) { peek++; if (![...sm.peekWarn].some(([n, sec]) => sec >= 0.4 - 1e-9 && f.isOnScreen(n))) peekBad++; }
             const k = `${sim.phase}:${who}`; rise[k] = (rise[k] ?? 0) + v - pv;
             if (v >= th && t3 === null) { t3 = sim.dayTime; r3 = `${sim.phase}/${sim.leaveStage ?? ''}/m${sim.missionsDone()}/${who}/${sim.playerAtSeat ? 'seat' : sim.activity ? 'act' : 'walk'}`; }
           }
@@ -60,7 +63,7 @@ for (let day = a; day <= b; day++) {
       const f = r.fair;
       appendFileSync(out, JSON.stringify({ day, i, bot: bn, L: c.dayPhaseSec, ceo: !!c.ceoVisit, req: c.missionsRequired, tot: c.missions.length, goal, unlock: c.missions.map((m) => m.unlockAtSec), ids: c.missions.map((m) => m.id), hid: c.missions.filter((m) => m.zoneEntry).map((m) => m.id), ints: c.interrupts.map((x) => x.id), ready2, readyReq, workAt, doneAt, hrAt,
         o: r.outcome, s: r.stars, sec: r.timeSec, leave: r.leaveSec, ms: r.missionsDone, by: r.caughtBy, cause: r.caughtCause, ph3: r3, t3, peak: r.peak, rise, leaveStart: r.leaveStart, ex, fails: r.missions.filter((m) => m.state === 'failed').map((m) => `${m.id}:${m.reason ?? '?'}`), done: r.missions.filter((m) => m.state === 'done').map((m) => m.id),
-        fair: { off: f.offscreenGazeTicks, short: f.lookShortTell, noTell: f.lookWithoutTell, noLead: f.onsetNoLeadArrowLanyard, unexplained: f.unexplainedRiseTicks }, uby: f.unexplainedBy, ssam: f.lookSamples.slice(0, 2), aud: { stopRise: r.t430.aud['stopRise'] } }) + '\n');
+        fair: { off: f.offscreenGazeTicks, short: f.lookShortTell, noTell: f.lookWithoutTell, noLead: f.onsetNoLeadArrowLanyard, unexplained: f.unexplainedRiseTicks }, peek, peekBad, uby: f.unexplainedBy, ssam: f.lookSamples.slice(0, 2), aud: { stopRise: r.t430.aud['stopRise'] } }) + '\n');
     } catch (e) { appendFileSync(out, JSON.stringify({ day, i, bot: bn, err: String((e as Error).stack).slice(0, 400) }) + '\n'); }
   }
 }
