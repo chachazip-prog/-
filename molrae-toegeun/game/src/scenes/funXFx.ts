@@ -7,6 +7,7 @@ import { audio } from '../audio/audio';
 import { getStrings } from '../content';
 import type { DaySim, DayEvent, PatrolNpc } from '../core';
 import { getPlatform } from '../platform';
+import { animate } from '../render/animate';
 import { color } from '../render/palette';
 import { ATLAS_KEY } from '../render/sprites';
 import { addIds, loadIds, loadProgress } from '../state/progress';
@@ -85,7 +86,7 @@ export class FunXFx {
       if (J.hit) {
         // 지나감: 마커 0.2초 페이드, 혼잣말 + 작은 소리, 로컬 기록(결과와 무관)
         this.mk = null;
-        this.s.tweens.add({ targets: mk, alpha: 0, duration: 200, onComplete: () => mk.destroy() });
+        animate(this.s, mk, 200, (k) => mk.setAlpha(1 - k), () => mk.destroy());
         const B = b['bubble'];
         sfx(B['sfx'], B['sfxVol']);
         this.h.me(getStrings().t(`jr.${J.id}`), B['sec']);
@@ -118,7 +119,7 @@ export function stampFx(s: Phaser.Scene, bg: Phaser.GameObjects.Rectangle, depth
   const S = fx(getDataTables(), 'challenge')!['stamp'], r = bg.getBounds(), k = S['resultScale'];
   s.time.delayedCall(800, () => {
     const im = stampImg(s, r.right - 24 + 5 * k, r.top - 6 + 5 * k, S['frame']).setScrollFactor(0).setDepth(depth).setScale(k * 1.3);
-    s.tweens.add({ targets: im, scale: k, duration: 120 });
+    animate(s, im, 120, (p) => im.setScale(k * (1.3 - 0.3 * p)));
     sfx(S['sfx'], S['sfxVol']);
     keep(im);
   });

@@ -799,7 +799,7 @@ class QaCamera {
 
 export interface RunResult {
   day: number; bot: string; seed: string; rank: string;
-  outcome: string; stars: number; timeSec: number; peak: number; work: number; quota: number;
+  extraWork?: number; outcome: string; stars: number; timeSec: number; peak: number; work: number; quota: number;
   missionsDone: number; missionsTotal: number; missionsRequired: number;
   missions: { id: string; started: boolean; state: string; reason?: string; sec?: number; goSec?: number | undefined; backSec?: number | undefined }[];
   /** 업무 할당량·필수 미션을 처음 다 채운 근무 시각(초). 근무 여유 = dayPhaseSec − readyAt */
@@ -1261,7 +1261,7 @@ export function runDay(content0: DayContent, botP: BotParams, seed: string, opts
   opts.onEnd?.(sim);
   return {
     day: content.day, bot: botP.name, seed, rank: content.rankId,
-    outcome: r?.outcome ?? 'timeout', stars: r?.stars ?? -1, timeSec: r?.timeSec ?? (f.time + content.introSec), peak: f.suspicion.peak,
+    extraWork: r?.extraWork ?? 0, outcome: r?.outcome ?? 'timeout', stars: r?.stars ?? -1, timeSec: r?.timeSec ?? (f.time + content.introSec), peak: f.suspicion.peak,
     work: sim.work, quota: content.work.quota, missionsDone: sim.missionsDone(), missionsTotal: sim.missions.length, missionsRequired: content.missionsRequired,
     missions: snapsMissions, caughtBy: r?.caughtBy ?? null, caughtCause,
     leaveStart, leaveTalks, facilitySeen, leaveSec: leaveEnd !== null && leaveStart >= 0 ? leaveEnd - leaveStart : null,

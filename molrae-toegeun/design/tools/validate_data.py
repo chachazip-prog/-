@@ -3437,6 +3437,14 @@ if PRO_ is not None:
         elif not font_ok(S["prol." + k_]):
             err(f"strings: prol.{k_} 글꼴 밖 글자")
 
+# D-285 추가 업무 점수: 상한이 가장 싼 미션보다 작아야 함
+XW_ = rules["work"].get("extra")
+if XW_ is None:
+    warns.append("rules.work.extra 없음(D-285 추가 업무 점수 꺼짐)")
+else:
+    MP_ = min((e_["reward"]["slackPoints"] for e_ in T["events"]["events"] if e_["id"] != "leave" and e_.get("reward")), default=0)
+    if not (XW_.get("everySec", 0) >= 0.5 and 0 < XW_.get("points", 0) <= XW_.get("maxPoints", 0) < MP_):
+        err(f"rules.work.extra: everySec ≥ 0.5, 0 < points ≤ maxPoints < 가장 싼 미션 {MP_}점")
 # T-356 생성 날 일차별 덮어쓰기 days.generator.dayOverrides
 GDO_ = (T["days"].get("generator") or {}).get("dayOverrides")
 if GDO_ is not None:

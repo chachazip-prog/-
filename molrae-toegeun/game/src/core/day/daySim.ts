@@ -50,6 +50,7 @@ export type DayEvent =
   | { t: number; type: 'missionStart'; id: string }
   | { t: number; type: 'missionSuccess'; id: string }
   | { t: number; type: 'missionDone'; id: string; points: number; bonus?: readonly string[] }
+  | { t: number; type: 'extraWork'; points: number; total: number; done: boolean }
   | { t: number; type: 'missionFail'; id: string; reason: 'fail' | 'timeout' }
   | { t: number; type: 'interrupt'; id: string; textKey?: string }
   | { t: number; type: 'leaveStage'; stage: LeaveStage }
@@ -305,6 +306,8 @@ export class DaySim {
   leaveStage: LeaveStage = 'pack';
   packProgress = 0;
   packPaused = false;
+  private extraWorkSec = 0;
+  private extraWorkPoints = 0;
   gateAttempts = 0;
   /** 게이트 막대 위치(0~1) */
   gateMarker = 0;
@@ -2357,6 +2360,7 @@ export class DaySim {
       continued: this.continued, eyeContact: this.eyeContact, ceoVisit,
       ...(this.couponStamps > 0 ? { couponStamps: this.couponStamps } : {}),
       ...(this.craft && this.craft.scoreGot > 0 ? { craftScore: this.craft.scoreGot } : {}),
+      ...(this.extraWorkPoints > 0 ? { extraWork: this.extraWorkPoints } : {}),
       ...this.itemResultFields(),
       ...this.funResultFields({ outcome: outc, stars, peakSuspicion: peak, clockMin: this.clockMin, slackPoints: points, timeSec: this.content.introSec + this.time, eyeContact: this.eyeContact, day: c.day }),
     };
@@ -3019,10 +3023,24 @@ export class DaySim {
     this.wasAtSeat = at;
   }
 
+  /** D-285 추가 업무: 할당량을 채운 뒤 자리에서 일한 시간만큼 점수(상한 있음, 배율 없음). 할당량이 없는 시험판은 제외 */
+  private extraWorkStep(dt: number): void {
+    const x = this.content.work.extra;
+    if (!x || this.content.protoSeat?.ignoreQuota || this.extraWorkPoints >= x.maxPoints) return;
+    this.extraWorkSec += dt;
+    if (this.extraWorkSec < x.everySec - 1e-9) return;
+    this.extraWorkSec -= x.everySec;
+    const pts = Math.min(x.points, x.maxPoints - this.extraWorkPoints);
+    this.extraWorkPoints += pts;
+    this.points += pts;
+    this.push({ t: this.time, type: 'extraWork', points: pts, total: this.extraWorkPoints, done: this.extraWorkPoints >= x.maxPoints });
+  }
+
   private dayAfterStep(dt: number): void {
     const c = this.content;
     // 업무 게이지
     if (this.seatedWorking) {
+      if (this.work >= c.work.quota) this.extraWorkStep(dt);
       this.work = Math.min(c.work.max, this.work + c.work.fillPerSec * dt);
       if (!this.seatedWorkSeen && this.dayTime > 1) { this.seatedWorkSeen = true; this.tutorial('firstSeatedWork'); }
     }

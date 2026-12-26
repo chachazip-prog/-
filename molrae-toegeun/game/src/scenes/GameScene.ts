@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { animate } from '../render/animate';
 import { AdFlow } from '../ads/adFlow';
 import { audio, bgmHysteresisSec } from '../audio/audio';
 import { buildSoundCues, tellSfxFor, type SoundCues } from '../audio/cues';
@@ -945,6 +946,7 @@ export class GameScene extends Phaser.Scene {
       case 'combo': this.fun.onCombo(e, (t) => this.showToast(t)); break;
       case 'backPass': this.fun.onBackPass(e, (t) => this.showToast(t)); break;
       case 'excuse': this.onExcuse(e); break;
+      case 'extraWork': this.extraWorkPop(e.points, e.total, e.done); break;
       case 'missionDone':
         this.showToast(str.t('hud.mission_done')); audio.sfx('sfx_mission_complete');
         // T-379: 수다 성공 = 옆 팀 동기 기뻐함, 커피 성공 + 공범 동행 = 공범 기뻐함
@@ -2120,6 +2122,7 @@ export class GameScene extends Phaser.Scene {
       this.highlightLine(),
       this.sneakBonusLine(),
       this.craftScoreLine(),
+      this.extraWorkLine(),
       str.t('result.stars', { n: r.stars }),
       reaction,
       r.eyeContact ? str.t('boss.ceo.eye_contact') : '',
@@ -2246,7 +2249,7 @@ export class GameScene extends Phaser.Scene {
       const titleName = this.todayTitleName();
       const gm = this.resultGoals();
       const st = resultStage(this.day, r.stars);
-      const highlight = this.highlightLine(), sneak = this.sneakBonusLine(), craftSc = this.craftScoreLine();
+      const highlight = this.highlightLine(), sneak = this.sneakBonusLine(), craftSc = this.craftScoreLine(), extraW = this.extraWorkLine();
       const eye = r.eyeContact ? str.t('boss.ceo.eye_contact') : '';
       const challenge = challengeLine(str, this.ghostRun, r), skippedLine = skipped ? str.t(skipped) : '';
       const chal = stamp ? str.t('chal.done', { text: str.t(stamp) }) : '';
@@ -2260,6 +2263,7 @@ export class GameScene extends Phaser.Scene {
         highlight,
         sneak,
         craftSc,
+        extraW,
         str.t('result.stars', { n: r.stars }),
         reaction,
         eye,
@@ -2276,7 +2280,7 @@ export class GameScene extends Phaser.Scene {
       const minTop = titleName ? this.ribbonOverhang() + 1 : 2;
       const below = RESULT_BELOW_PX + deckLiftPx();
       // 덜 중요한 순(넘칠 때 앞에서부터 뺌): 조작 설정 안내, 하이라이트, 몰래 보너스, 반응 대사, 도전 비교, 눈맞춤, 회사 부제
-      const optional = [highlight, craftSc, sneak, reaction, challenge, eye, subtitle, chal];
+      const optional = [highlight, craftSc, extraW, sneak, reaction, challenge, eye, subtitle, chal];
       const lines = this.fitResultLines(full, LOGICAL_HEIGHT - 2 - below - minTop - 8, optional, promo ? { from: full.length - 1 - extra.length + promo.at, n: promo.n, short: promo.short } : null);
       const bottom = this.panel(lines.join('\n'), LOGICAL_HEIGHT * 0.32, 96, { minTop, below });
       const body = this.ovObjects[this.ovObjects.length - 1] as UIText;
@@ -2561,6 +2565,22 @@ export class GameScene extends Phaser.Scene {
     const tx = (h.sprite.x - this.offsetX) / TILE, ty = (h.sprite.y - FOOT_PX) / TILE;
     if (this.lastPlayerExpr === 'tense' && this.nearPlayer(tx, ty)) this.coExpr.tenseNow('helper');
     this.helperFace.face.sync(h.sprite, this.coExpr.get('helper', this.sim.frozen));
+  }
+
+  /** D-285 추가 업무 점수 한 줄(받은 판만) */
+  private extraWorkLine(): string {
+    const n = this.sim.result?.extraWork ?? 0;
+    return n > 0 ? getStrings().t('result.extra_work', { n }) : '';
+  }
+
+  /** D-285 머리 위로 떠오르는 작은 점수. 처음에는 이름을, 상한에 닿으면 끝났음을 알림 */
+  private extraWorkPop(points: number, total: number, done: boolean): void {
+    const str = getStrings();
+    const text = done ? str.t('hud.extra_work_done', { n: total }) : total <= points ? str.t('hud.extra_work', { n: points }) : `+${points}`;
+    const t = placeText(addPixelText(this, 0, 0, text, { role: 'label', color: color('green_sh') }), Phaser.Math.Clamp(this.player.x, 44, this.scale.gameSize.width - 44), this.player.y - 40, 0.5, 0.5);
+    t.setDepth(5006);
+    const y0 = t.y;
+    animate(this, t, done ? 1600 : 1000, (k) => t.setY(Math.round(y0 - 10 * k)).setAlpha(Math.min(1, 2 * (1 - k))), () => t.destroy());
   }
 
   /** T-376 칼퇴 결재판 점수 한 줄(쓴 판만). 전용 문구 키(result.craft_report)가 없으면 '{이름} +n' */

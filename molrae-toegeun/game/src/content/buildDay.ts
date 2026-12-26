@@ -1523,6 +1523,9 @@ function buildDayContentBase(tables: Tables, day: number, warn: BuildWarnings = 
     work: {
       fillPerSec: num(obj(rules['work'])['fillPerSec'], 0.04), max: num(obj(rules['work'])['max'], 1),
       quota: num(plan['workQuotaOverride'], num(rank['workQuota'], 0.4)),
+      ...(num(obj(obj(rules['work'])['extra'])['points'], 0) > 0 ? { extra: {
+        everySec: Math.max(0.5, num(obj(obj(rules['work'])['extra'])['everySec'], 2)), points: num(obj(obj(rules['work'])['extra'])['points'], 0), maxPoints: num(obj(obj(rules['work'])['extra'])['maxPoints'], 0),
+      } } : {}),
     },
     missions,
     missionsRequired: budget ? budget.required : num(plan['missionsRequired'], missions.length),

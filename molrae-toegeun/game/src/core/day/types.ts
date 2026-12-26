@@ -511,7 +511,11 @@ export interface DayContent {
     readonly startMin: number; readonly dayEndMin: number; readonly leaveStartMin: number;
     readonly leaveMinPerSec: number; readonly earlyLeaveBeforeMin: number; readonly overtimeAtMin: number;
   };
-  readonly work: { readonly fillPerSec: number; readonly max: number; readonly quota: number };
+  readonly work: {
+    readonly fillPerSec: number; readonly max: number; readonly quota: number;
+    /** D-285 할당량을 채운 뒤 자리에서 일하면 everySec마다 points점, 하루 maxPoints까지(없으면 꺼짐) */
+    readonly extra?: { readonly everySec: number; readonly points: number; readonly maxPoints: number };
+  };
   readonly missions: readonly MissionDef[];
   readonly missionsRequired: number;
   readonly leave: LeaveDef;
@@ -652,4 +656,6 @@ export interface DayResult {
   readonly sneakLeave?: { readonly startClockMin: number; readonly bonus: number };
   /** T-376 칼퇴 결재판 점수(주섬주섬 켜진 판에서 썼을 때만) */
   readonly craftScore?: number;
+  /** D-285 추가 업무 점수(받은 판만) */
+  readonly extraWork?: number;
 }

@@ -62,7 +62,7 @@ for (let day = a; day <= b; day++) {
         } });
       const f = r.fair;
       appendFileSync(out, JSON.stringify({ day, i, bot: bn, L: c.dayPhaseSec, ceo: !!c.ceoVisit, req: c.missionsRequired, tot: c.missions.length, goal, unlock: c.missions.map((m) => m.unlockAtSec), ids: c.missions.map((m) => m.id), hid: c.missions.filter((m) => m.zoneEntry).map((m) => m.id), ints: c.interrupts.map((x) => x.id), ready2, readyReq, workAt, doneAt, hrAt,
-        o: r.outcome, s: r.stars, sec: r.timeSec, leave: r.leaveSec, ms: r.missionsDone, by: r.caughtBy, cause: r.caughtCause, ph3: r3, t3, peak: r.peak, rise, leaveStart: r.leaveStart, ex, fails: r.missions.filter((m) => m.state === 'failed').map((m) => `${m.id}:${m.reason ?? '?'}`), done: r.missions.filter((m) => m.state === 'done').map((m) => m.id),
+        o: r.outcome, s: r.stars, sec: r.timeSec, leave: r.leaveSec, ms: r.missionsDone, pts: r.slack, xw: r.extraWork, by: r.caughtBy, cause: r.caughtCause, ph3: r3, t3, peak: r.peak, rise, leaveStart: r.leaveStart, ex, fails: r.missions.filter((m) => m.state === 'failed').map((m) => `${m.id}:${m.reason ?? '?'}`), done: r.missions.filter((m) => m.state === 'done').map((m) => m.id),
         fair: { off: f.offscreenGazeTicks, short: f.lookShortTell, noTell: f.lookWithoutTell, noLead: f.onsetNoLeadArrowLanyard, unexplained: f.unexplainedRiseTicks }, peek, peekBad, uby: f.unexplainedBy, ssam: f.lookSamples.slice(0, 2), aud: { stopRise: r.t430.aud['stopRise'] } }) + '\n');
     } catch (e) { appendFileSync(out, JSON.stringify({ day, i, bot: bn, err: String((e as Error).stack).slice(0, 400) }) + '\n'); }
   }
