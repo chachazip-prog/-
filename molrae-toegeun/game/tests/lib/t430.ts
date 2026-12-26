@@ -89,6 +89,8 @@ export interface BotParams {
   readonly maxMissions?: number;
   /** T-438 지도를 보고 고르는 사람: ① 열린 미션 중 예상 시간이 짧은 것부터 ② 근태 점검 카운트다운('자리로 복귀! n초') 숫자 안에 끝내고 앉을 수 있으면 계속(여유 2초) */
   readonly planner?: boolean;
+  /** T-439 사람 오차(없으면 이전 동작 그대로): estSd = 미션별 예상 시간 오차(로그 표준편차, 판마다 고정), thinkMu·thinkSd = 자리에서 다음 할 일을 고르는 망설임(초), honestSpot = 장소가 숨은 할 일은 구역 입구까지만 알고 있음, dareSec = 예상보다 이만큼 모자라도 일단 가 봄(초), packPause = 짐 싸는 중 시선이 보이면 톡해서 멈춤(놓칠 확률·반응 시간은 걷기와 같음) */
+  readonly human?: { readonly estSd: number; readonly thinkMu: number; readonly thinkSd: number; readonly honestSpot: boolean; readonly dareSec?: number; readonly packPause?: boolean };
 }
 
 /**
@@ -333,10 +335,10 @@ export class Bot {
     let E = m.def.mechanic === 'trip_safe_zone' ? 3.3 + this.p.restroomBonusSec : (ACTION_EST[m.def.mechanic] ?? 6);
     if (m.def.startsAt === 'arrive_spot') {
       let len = this.pathLen.get(m.def.id);
-      if (len === undefined) { len = findPath(f.map, c.playerSeat, m.def.spot)?.length ?? 15; this.pathLen.set(m.def.id, len); }
+      if (len === undefined) { len = this.knownLen(m); this.pathLen.set(m.def.id, len); }
       E += (len * 2) / f.rules.playerSpeedTilesPerSec / (sim.padEta ?? 0.85) + 0.5 + this.p.useMu;
     }
-    return E;
+    return E * this.estErr(m);
   }
   cloakOnAt = -1;
   /** T-390: 출발 전 전조 확인(모든 봇·정책 공통). 서 있다가 걷기 시작할 때 보이는 시선 전조가 있으면 기다림(놓친 전조 제외, 최대 4초) */
@@ -441,6 +443,11 @@ export class Bot {
     if (sim.activity) { this.useAt = Infinity; this.playActivity(this.aware && dangerGaze); return; }
 
     const inPack = sim.phase === 'leave' && sim.leaveStage === 'pack' && sim.playerAtSeat;
+    if (inPack && P.human?.packPause) {
+      const paused = sim.actionState().labelKey === 'action.pack_resume';
+      if (!paused && this.aware && dangerGaze) { sim.tapAction(0.1); return; }
+      if (paused) { if (!dangerGaze && clearFor >= P.resumeDelay) sim.tapAction(0.1); return; }
+    }
     if (p.mode === 'moving' && this.canStop && this.aware && dangerGaze && !sim.gateOpen && !inPack) { this.stop(); return; }
 
     // 위장 중 → 위험이 사라지면 다시 누름(오래 막히면 조바심에 출발)
@@ -614,6 +621,27 @@ export class Bot {
     this.useKey = '';
   }
 
+  private estErrs = new Map<string, number>();
+  private estErr(m: MissionRuntime): number {
+    const h = this.p.human; if (!h) return 1;
+    let e = this.estErrs.get(m.def.id);
+    if (e === undefined) { e = Math.exp(h.estSd * gauss(this.rs(`est-${m.def.id}`))); this.estErrs.set(m.def.id, e); }
+    return e;
+  }
+  /** 사람이 아는 목적지: 장소가 숨은 할 일은 구역 입구(+둘러보기 4칸은 호출 쪽에서 더함) */
+  private knownLen(m: MissionRuntime): number {
+    const f = this.sim.floor, hid = this.p.human?.honestSpot && m.def.zoneEntry && !m.revealed;
+    return (findPath(f.map, this.sim.content.playerSeat, hid ? m.def.zoneEntry! : m.def.spot)?.length ?? 15) + (hid ? 4 : 0);
+  }
+  private thinkKey = -1; private thinkUntil = 0;
+  /** 자리에서 다음 할 일을 고를 수 있게 된 뒤 망설임. 한 번 고를 때마다(끝낸 수 + 실패 수가 바뀔 때마다) 새로 */
+  private thinking(openN: number): boolean {
+    const h = this.p.human; if (!h || !openN) return false;
+    const k = this.sim.missions.filter((m) => m.state === 'done' || m.state === 'failed').length;
+    if (this.thinkKey !== k) { this.thinkKey = k; this.thinkUntil = this.sim.floor.time + Math.max(0.2, h.thinkMu + h.thinkSd * gauss(this.rs('think'))); }
+    return this.sim.floor.time < this.thinkUntil;
+  }
+
   private useDelay(): number { return Math.max(0.05, this.p.useMu + this.p.useSd * gauss(this.rs('use'))); }
 
   /** T-438 지금 하던 것(가는 중·들고 오는 중)을 마치고 카운트다운 안에 앉을 수 있는가. 자리에 있으면 plan이 미션마다 다시 확인 */
@@ -658,15 +686,17 @@ export class Bot {
       if (this.p.maxMissions !== undefined && done >= this.p.maxMissions) return;
       const open = sim.missions.filter((m) => m.state === 'open' && !m.blocked).sort((a, b) => (this.p.planner ? this.missionEst(a) - this.missionEst(b) : a.def.unlockAtSec - b.def.unlockAtSec));
       const R = c.dayPhaseSec - sim.dayTime;
+      if (this.thinking(open.length)) return;
       for (const m of open) {
         const W = Math.max(0, c.work.quota - sim.work) / c.work.fillPerSec + 0.3;
         let E = m.def.mechanic === 'trip_safe_zone' ? 3.3 + this.p.restroomBonusSec : (ACTION_EST[m.def.mechanic] ?? 6);
         if (m.def.startsAt === 'arrive_spot') {
           let len = this.pathLen.get(m.def.id);
-          if (len === undefined) { len = findPath(f.map, c.playerSeat, m.def.spot)?.length ?? 15; this.pathLen.set(m.def.id, len); }
+          if (len === undefined) { len = this.knownLen(m); this.pathLen.set(m.def.id, len); }
           // 패드 봇: 이동 예상에 η(최근 측정값, 없으면 0.85)를 반영
           E += (len * 2) / f.rules.playerSpeedTilesPerSec / (sim.padEta ?? 0.85) + 0.5 + this.p.useMu;
         }
+        E = E * this.estErr(m) - (this.p.human?.dareSec ?? 0);
         if (E > R) continue;
         if (this.p.planner && sim.hrCountdown !== null && m.def.startsAt === 'arrive_spot' && E + 2 > sim.hrCountdown) continue;
         if (sim.work >= c.work.quota || R - E >= W) { this.goMission(m); return; }

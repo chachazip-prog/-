@@ -149,8 +149,8 @@ async function seatRun(br, sd) {
         const atSeat = s.tile.x === s.seat.x && s.tile.y === s.seat.y;
         const bar = s.view && typeof s.view.ratio === 'number' ? s.view.ratio : 1;
         if (chk && s.ctx === 'decoy' && !atSeat) { await a.tap(s.btn.cx, s.btn.cy); lureUsed++; }
-        if (!atSeat && (chk || s.ms.some((m) => m.s === 'carry') || bar < 0.35 || !s.ms.some((m) => m.s === 'open' && !m.b))) { if (!s.dest) await a.tap(seatChip.x, seatChip.y); restAt = s.t; }
-        else if (atSeat && s.t - restAt < 1.2) { /* 앉아 막대 채움 */ }
+        if (!atSeat && (chk || s.ms.some((m) => m.s === 'carry') || bar < Number(process.env.QA_SEATLOW || 0.35) || !s.ms.some((m) => m.s === 'open' && !m.b))) { if (!s.dest) await a.tap(seatChip.x, seatChip.y); restAt = s.t; }
+        else if (atSeat && (process.env.QA_SEATFULL ? bar < 0.95 || chk : s.t - restAt < 1.2)) { /* 앉아 막대 채움 */ }
         else { const i = s.ms.findIndex((m) => m.s === 'open' && !m.b); if (i >= 0 && !s.dest) await a.tap(s.chips[i].x, s.chips[i].y); }
       } else if (s.ph === 'leave' && !s.dest) { if (s.stage === 'pack') { if (!(s.tile.x === s.seat.x && s.tile.y === s.seat.y)) await goto(a, s.seat, 200); } else if (s.stage === 'walk') { await a.tap(s.chips[0].x, s.chips[0].y); await a.step(2); const q = await st(a); if (!q.dest && q.mode !== 'moving' && q.ph === 'leave' && q.stage === 'walk') await goto(a, s.gate, 40); } }
       await a.step(3); if (k % 40 === 0) await a.wait(1);
