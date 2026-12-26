@@ -2666,11 +2666,13 @@ export class GameScene extends Phaser.Scene {
     if (submit && platform.leaderboard.isSupported() && r.slackPoints > 0) void platform.leaderboard.submitScore(r.slackPoints);
     this.events.emit('day-finished', { day: this.day, result: r });
     this.game.events.emit('mt-day-finished', { day: this.day, result: r });
+    // D-276·D-277(오너): 전면광고는 실패(★2 미만) 뒤 같은 날을 다시 할 때만. 다음 날·출근부로 가거나 성공한 날을 다시 하면 없음
+    const retryAd = r.stars < 2 && target !== 'select' && (target !== 'next' || r.stars < 1);
     // ⑧: 이 판에 보상형(이어하기·월급 2배)을 봤으면 전면광고 없음(interstitial.skipIfRewardedWatchedThisGame)
     await this.ads.afterGame(this.rewardedThisGame, (key, sec) => new Promise<void>((res) => {
       this.showOverlayToast(getStrings().t(key), sec);
       this.time.delayedCall(sec * 1000, () => res());
-    }), await removeAdsEntitled(), r.timeSec, adOk);
+    }), await removeAdsEntitled(), r.timeSec, adOk && retryAd);
     if (target === 'quick') { this.scene.start(SceneKey.Game, { day: this.day, playerVariant: this.variant, seenHints: [...this.seenHints], quick: true } satisfies GameSceneData); return; }
     if (!v4on) {
       const next = r.stars >= 1 ? Math.min(this.day + 1, Math.max(lastAuthoredDay() + 50, this.day + 1)) : this.day;

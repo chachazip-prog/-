@@ -885,7 +885,7 @@ export class CrackdownScene extends Phaser.Scene {
     const prog = await loadProgress(platform.storage);
     await saveProgress(platform.storage, { ...prog, wallet: prog.wallet + this.salary * (this.salaryDoubled ? 2 : 1) });
     this.game.events.emit('mt-day-finished', { day: this.day, result: this.sim.result });
-    await this.ads.afterGame(this.rewarded, (key, sec) => this.toast(getStrings().t(key), sec), await removeAdsEntitled(), this.sim.result?.timeSec ?? 0);
+    await this.ads.afterGame(this.rewarded, (key, sec) => this.toast(getStrings().t(key), sec), await removeAdsEntitled(), this.sim.result?.timeSec ?? 0, target === 'replay' && (this.sim.result?.stars ?? 0) < 2); // D-276·D-277: 실패 뒤 다시 할 때만
     if (!this.scene.isActive()) return;
     const day = target === 'next' ? this.day + 1 : this.day;
     if (target === 'select') this.scene.start(SceneKey.StageSelect, { playerVariant: this.variant, day: this.day } satisfies StageSelectData);
