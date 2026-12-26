@@ -76,6 +76,8 @@ export class MomentFx {
   private mark: UIText | null = null;
   private hop = { left: 0, px: 0, sec: 1 };
   private brinkThreat = false;
+  /** T-441 시험판: 안도 글자·소리를 대신 처리하면 true */
+  onRelief: ((peak: number) => boolean) | null = null;
   private brinkFade = 0;
   private pop: { npc: PatrolNpc; age: number } | null = null;
   private hold: { npc: PatrolNpc; total: number; band: boolean } | null = null;
@@ -537,7 +539,7 @@ export class MomentFx {
       }
     }
     const rl = this.def.relief;
-    if (out.relief && rl) {
+    if (out.relief && rl && !this.onRelief?.(sim.suspicion)) {
       const str = getStrings(), k = pickByDay(rl.captionKeys, 'moment-relief-{day}', this.host.day * 7 + this.tr.reliefN);
       if (k && str.has(k)) this.showCap(str.t(k), rl.captionSec);
       const key = rl.sfxNew && audio.knows(rl.sfxNew) ? rl.sfxNew : rl.sfx;

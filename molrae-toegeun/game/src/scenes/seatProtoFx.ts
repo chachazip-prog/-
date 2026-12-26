@@ -50,6 +50,9 @@ export class SeatProtoFx {
   private age = 0;
   private jacketLow = false;
   private hintShown = false;
+  /** T-441 손맛 1단계가 켜진 판: 재킷·막대 깜빡임, 저음 경고, 들킴 소리·흔들림을 retryProtoFx가 대신함 */
+  feel = false;
+  hideJacket(): void { this.jacket.setVisible(false); }
 
   constructor(private readonly s: Phaser.Scene, private readonly sim: DaySim, private readonly h: SeatFxHost) {
     const tex = s.textures.exists(ATLAS_KEY) ? s.textures.get(ATLAS_KEY) : null;
@@ -102,8 +105,10 @@ export class SeatProtoFx {
     switch (e.stage) {
       case 'low':
         // 기존 경고음(데이터 lowSfx) 2틱
-        sfx(d.lowSfx, 0.7);
-        this.s.time.delayedCall(180, () => sfx(d.lowSfx, 0.7));
+        if (!this.feel) {
+          sfx(d.lowSfx, 0.7);
+          this.s.time.delayedCall(180, () => sfx(d.lowSfx, 0.7));
+        }
         this.h.toast(str.t('proto.seat.low'));
         break;
       case 'empty': break;
@@ -130,10 +135,10 @@ export class SeatProtoFx {
         this.s.time.delayedCall(350, () => this.h.me(str.t('proto.seat.safe'), 1.4));
         break;
       case 'caught':
-        sfx(d.check.emptySfx);
+        if (!this.feel) sfx(d.check.emptySfx);
         if (npc) this.h.say(npc, str.t('proto.seat.empty_lead'), 1.8);
         this.h.toast(str.t('proto.seat.empty', { n: Math.round((e.gain ?? 0) * 100) }));
-        this.s.cameras.main.shake(180, 0.004);
+        if (!this.feel) this.s.cameras.main.shake(180, 0.004);
         break;
       case 'cancel': case 'seated': break;
     }
@@ -159,7 +164,7 @@ export class SeatProtoFx {
     if (!sp) return;
     this.age += dt;
     const v = sp.view, day = this.sim.phase === 'day', str = getStrings();
-    const blinkOn = Math.floor(this.age * 6) % 2 === 0;
+    const blinkNow = Math.floor(this.age * 6) % 2 === 0, blinkOn = blinkNow || this.feel;
     // 의자 위 재킷: 자리를 비운 근무 구간에만. 30% 이하 = low 애니(없으면 깜빡임), 0 = 반투명
     const showJ = day && v.away;
     this.jacket.setVisible(showJ);
