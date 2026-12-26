@@ -34,6 +34,9 @@ import { debugParam } from './config/debugQuery';
 import { getDataTables, replaceTables } from './data/loader';
 import { enableProtoSeat, protoSeatTables } from './content/protoSeat';
 import { enableSeatProtoFx } from './scenes/seatProtoFx';
+import { protoRetryTables } from './content/protoRetry';
+import { enableRetryProto } from './scenes/retryProtoFx';
+import { loadCaughtRun } from './state/caughtRun';
 import { awaitFirstStorage } from './boot/stallNotice';
 
 const PARENT_ID = 'game';
@@ -52,6 +55,9 @@ async function start(): Promise<void> {
   // 점 표기 env는 빌드 때 상수로 바뀌어 출시 빌드에서 이 분기와 시험판 모듈이 통째로 빠진다(DEBUG_QUERY는 대괄호 표기라 접히지 않음)
   // eslint-disable-next-line dot-notation
   if ((import.meta.env.DEV || import.meta.env.VITE_DEBUG_QUERY === '1') && debugParam('proto') === 'seat') { replaceTables(protoSeatTables(getDataTables())); enableProtoSeat(); enableSeatProtoFx(); }
+  // T-441(D-277) 재도전 시험판: seat 시험판(11·25일차) + 바로 다시·다른 팀장·3연속 보조·손맛 1단계(모든 일차)
+  // eslint-disable-next-line dot-notation
+  if ((import.meta.env.DEV || import.meta.env.VITE_DEBUG_QUERY === '1') && debugParam('proto') === 'retry') { replaceTables(protoRetryTables(getDataTables())); enableProtoSeat(); enableSeatProtoFx(); enableRetryProto(); await loadCaughtRun(platform.storage).catch(() => null); }
 
   const parent = document.getElementById(PARENT_ID) ?? document.body;
   // T-428 버튼 위치 설정(저장값) + 세이프 에어리어: 캔버스 아래 레터박스가 홈 표시줄보다 좁으면 그 차이만큼 하단 줄을 올림

@@ -12,6 +12,8 @@ export interface ProtoHooks {
   seatMake?: (def: SeatProtoDef, host: SeatHost) => SeatProto;
   /** 씬 표시(Phaser 객체, 타입은 씬 쪽에서 좁힘) */
   seatFx?: (...a: never[]) => unknown;
+  /** T-441 재도전 시험판(?proto=retry). (일차, 바로 다시로 시작했는가) → 씬 도우미 또는 null */
+  retry?: (...a: never[]) => unknown;
 }
 
 export const protoHooks: ProtoHooks = {};

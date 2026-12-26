@@ -8,6 +8,7 @@ import { HEAD_COMMENT_WRAP_PX, placeHeadComment } from '../ui/headCaption';
 import { CraftFx } from './craftFx';
 import { FunXFx, stampFx, stampToday } from './funXFx';
 import type { SeatProtoFx, SeatFxHost } from './seatProtoFx';
+import type { FailTarget, RetryProto } from './retryProtoFx';
 import { protoHooks } from '../core/day/protoHooks';
 import { takeCraftAttempt } from '../state/craftAttempts';
 import { getStrings, lastAuthoredDay, loadDayContent, loadRaceContent } from '../content';
@@ -120,6 +121,8 @@ export interface GameSceneData {
   helper?: { code: HelperCode; effect: HelperEffect };
   /** 출근 준비에서 보상형(아이템 광고·CEO 패스)을 봤음 → 이 판 뒤 전면광고 건너뜀(D-031 ⑧, features-v4 §7-2) */
   rewardedBefore?: boolean;
+  /** T-441 실패 화면 [바로 다시]로 시작한 판(시험판만) */
+  quick?: boolean;
 }
 
 type Overlay = 'none' | 'cutin' | 'offer' | 'result' | 'busy' | 'excuse' | 'cine' | 'moment';
@@ -283,6 +286,9 @@ export class GameScene extends Phaser.Scene {
   private fxx: FunXFx | null = null;
   /** T-423 시험판(?proto=seat 판만) */
   private seatFx: SeatProtoFx | null = null;
+  /** T-441 재도전 시험판(?proto=retry 판만). null이면 기존 흐름 그대로 */
+  private rp: RetryProto | null = null;
+  private seatChair: Phaser.GameObjects.Image | null = null;
   private me: [string, number] = ['', 0];
   /** T-271 이 판에 고정된 오늘의 변형(없으면 null) */
   private dailyVariant: DailyVariant | null = null;
@@ -333,7 +339,12 @@ export class GameScene extends Phaser.Scene {
     const pdef = this.raceRun ? null : prologueOf(getDataTables());
     this.prologue = pdef;
     const content1 = sr ? withSnitchRoute(content0, sr) : content0;
-    const content = pdef ? { ...content1, introSec: pdef.introAfterSec } : content1;
+    const content2 = pdef ? { ...content1, introSec: pdef.introAfterSec } : content1;
+    // T-441 재도전 시험판(출시 빌드에는 등록 없음 = null). 도전 횟수는 주섬주섬과 함께 한 판에 한 번만 셈
+    this.rp?.destroy();
+    this.rp = this.practice || this.raceRun ? null : (protoHooks.retry as ((day: number, quick: boolean) => RetryProto | null) | undefined)?.(this.day, this.v4data.quick === true) ?? null;
+    const attempt = this.raceRun || !(content2.craft || this.rp) ? 0 : takeCraftAttempt(this.day);
+    const content = this.rp ? this.rp.content(content2, attempt) : content2;
     this.socialFx?.destroy();
     this.socialFx = null;
     this.socialCounted = false;
@@ -341,7 +352,7 @@ export class GameScene extends Phaser.Scene {
     const qe = urlParam('qaEnd');
     this.qaEnd = getPlatform().name === 'mock' && (qe === 'overtime' || qe === 'caught' || qe === 'leave') ? { outcome: qe, sec: Number(urlParam('qaEndSec')) || 2 } : null;
     // T-376 주섬주섬: 켜진 판만 도전 횟수 k(일차별 기기 저장, 이 판 시작 때 +1. 이어하기는 같은 씬이라 증가 없음). 레이스 판은 race 시드 a0 고정
-    const craftOpts = content.craft ? { craftK: this.raceRun ? 0 : takeCraftAttempt(this.day), ...(this.raceRun ? { craftRaceSeed: this.raceRun.seed } : {}) } : {};
+    const craftOpts = content.craft ? { craftK: attempt, ...(this.raceRun ? { craftRaceSeed: this.raceRun.seed } : {}) } : {};
     this.sim = new DaySim(content, { view: cameraViewNow(), skipCeoVisit: this.skipCeo, seenHints: this.seenHints, ...v4opts, ...craftOpts }, urlParam('seed') ?? (this.raceRun ? this.raceRun.seed : content.seed));
     this.qaBot = null;
     this.qaBotPending = false;
@@ -385,6 +396,7 @@ export class GameScene extends Phaser.Scene {
     this.pathDots = [];
     this.arrows = [];
     this.stalls = [];
+    this.seatChair = null;
     this.occluders = [];
     this.busyDoors = [];
     this.memoProps = [];
@@ -491,6 +503,7 @@ export class GameScene extends Phaser.Scene {
 
     this.vignette = this.add.graphics().setScrollFactor(0).setDepth(9500);
     this.setupMoments();
+    this.attachRetry();
     this.centerBg = this.add.rectangle(0, 0, 1, 1, 0xffffff, 0.92).setScrollFactor(0).setDepth(9600).setStrokeStyle(1, color('point')).setVisible(false);
     this.centerText = addPixelText(this, 0, 0, '', { role: 'body', color: color('point'), align: 'center', scale: 2 }).setScrollFactor(0).setDepth(9601).setVisible(false);
 
@@ -515,7 +528,7 @@ export class GameScene extends Phaser.Scene {
     if (pdef) {
       this.cine = 'wait';
       const sim = this.sim;
-      void startIntro(this.day, this.cineHost('intro'), pdef, (play, hold, done) => this.makePrologue(pdef, play, hold, done),
+      void startIntro(this.day, this.cineHost('intro'), pdef, (play, hold, done) => this.makePrologue(this.rp ? this.rp.prologue(pdef) : pdef, play, hold, done),
         (p) => { if (this.sim !== sim) return; this.cine = p; if (!p) this.player.setVisible(true); }, { practice: this.practice });
     } else if (!this.practice && !this.raceRun && cineOn()) {
       this.cine = 'wait';
@@ -532,7 +545,7 @@ export class GameScene extends Phaser.Scene {
     return new ProloguePlayer(def, {
       scene: this, map: this.sim.floor.map, marks: prologueMarks(this.sim, def, this.playerKey), play, path: exitPath(this.sim, c.playerSeat, c.leave.gate.spot),
       title: practice ? tk(str, social().ghost.practiceLabelKey) : this.dayTitle(), goals: practice ? null : goalsToday(c), need: c.missionsRequired,
-      jacketSec: c.protoSeat ? c.protoSeat.barSec : null, note: practice ? tk(str, social().ghost.practiceNoteKey) : '', holdHint, reduceFx: reduceFxNow(),
+      jacketSec: c.protoSeat ? c.protoSeat.barSec : null, note: practice ? tk(str, social().ghost.practiceNoteKey) : this.rp?.note ?? '', ...(this.rp?.sub ? { sub: this.rp.sub } : {}), holdHint, reduceFx: reduceFxNow(),
       target: () => ({ x: this.player.x - this.cameraLeft(), y: this.player.y - this.cameraTop() - 10 }),
     }, done);
   }
@@ -660,6 +673,7 @@ export class GameScene extends Phaser.Scene {
         while (ry > 0 && (ry - 1) * TILE + TILE / 2 + FOOT_PX - OCCLUDE_MIN_PX > o.y - im.height && (ry - 1) * TILE + TILE / 2 + FOOT_PX < o.y) { ry--; rh++; }
         this.occluders.push({ img: im, rect: [rx, ry, rw, rh] as const });
       }
+      if (this.rp && o.frame === 'furn/chair' && o.x === c.playerSeat.x * TILE + TILE / 2 && o.y === (c.playerSeat.y + 1) * TILE) this.seatChair = im;
       if (o.memo) { im.setVisible(false); this.memoProps.push(im); }
       if (o.meetingDoor && tex?.has('tall2/glass_door_busy')) {
         this.busyDoors.push(this.img(this.offsetX + o.x, o.y, 'tall2/glass_door_busy').setOrigin(0.5, 1).setDepth(o.y + 0.5).setVisible(false));
@@ -709,6 +723,7 @@ export class GameScene extends Phaser.Scene {
     }
     // T-175 망토 버튼(HUD 오른쪽 끝). HUD 톡은 이동을 멈추지 않음(hudTapDoesNotStop)
     if (this.v4x.hitCloak(x, y)) return;
+    if (this.rp?.tap(x, y) === 'seat') { if (sim.tapChip('seat')) { audio.sfx('sfx_tap', 0.6); this.showPreview(); } return; }
     if (this.prologue?.recall && this.v5fx?.hitMini(x, y)) { this.tapMini(); return; }
     // T-376 가방·조합 띠(HUD 탭: 정지로 치지 않음). 띠 밖 탭은 띠만 닫고 평소대로 처리
     if (this.craftFx?.hit(x, y)) return;
@@ -824,6 +839,7 @@ export class GameScene extends Phaser.Scene {
     if (this.sim.phase === 'intro') { const on = this.cine === null && !this.prologue; this.banner.setVisible(on); this.bannerBg.setVisible(on); this.showBannerRow(on); }
     if (this.recall && (!this.recall.update(dt) || this.recallBlocked())) this.closeRecall();
     this.updateMoments(dt);
+    this.rp?.update(dt);
   }
 
   // ── T-339 긴장 순간(그리기·소리·진동만, 판정 무관) ──
@@ -868,11 +884,45 @@ export class GameScene extends Phaser.Scene {
   }
   private nodHintShown = false;
 
+  /** T-441 재도전 시험판 연결. 실패 화면 버튼은 기존 오버레이 버튼 목록(0.6초 보호·'busy' 잠금)을 그대로 씀 */
+  private attachRetry(): void {
+    const rp = this.rp;
+    if (!rp) return;
+    if (this.momentFx) this.momentFx.onRelief = (peak) => rp.onRelief(peak);
+    rp.attach({
+      scene: this, sim: this.sim, day: this.day, offsetX: this.offsetX, playerKey: this.playerKey, player: this.player, seatFx: this.seatFx, chair: this.seatChair, ads: this.ads,
+      rewarded: () => this.rewardedThisGame,
+      hideFace: () => { this.playerFace?.hide(); this.growthFx?.sync(this.player, this.sim.floor.player.facing); },
+      topY: () => this.topReservedBottom(),
+      open: () => { this.overlay = 'busy'; this.sayLeft.clear(); this.toastLeft = 0; this.result = this.result ?? addPixelText(this, -100, -100, '', { role: 'label' }).setVisible(false); },
+      ready: () => { this.overlay = 'offer'; this.overlayAge = 0; },
+      own: (o) => this.ovObjects.push(o),
+      button: (b, act) => this.buttons.push({ b, act }),
+      continueAd: (free) => { void (free ? this.freeContinue() : this.watchContinue()); },
+      detail: () => { this.clearOverlay(); this.outroDone = true; this.showResult(); },
+      finish: (target, adOk) => { void this.finishFail(target, adOk); },
+    });
+  }
+
+  /** 실패 화면에서 나가기: 결과 저장(한 번) → 월급·광고 판정 → 다음 화면. 칭호·오늘의 도장 기록도 결과 화면과 같이 남김 */
+  private async finishFail(target: FailTarget, adOk: boolean): Promise<void> {
+    const r = this.sim.result;
+    if (!r || this.overlay === 'busy') return;
+    this.overlay = 'busy';
+    for (const b of this.buttons) b.b.setEnabled(false);
+    this.todayTitleName();
+    if (v4ResultOn()) {
+      await stampToday(this.day, 'sneak', this.sim.content, r.stats, { ...r, eyeContact: !!r.eyeContact, day: this.day }, { continued: r.continued });
+      await this.v4x.commitResult(r);
+    }
+    await this.finishDay(target, adOk);
+  }
+
   private onDayEvent(e: DayEvent): void {
     const str = getStrings();
     this.v5fx?.onDayEvent(e);
     this.tensionFx?.onDayEvent(e);
-    this.ltFx?.onDayEvent(e);
+    if (this.rp?.onEvent(e) !== true) this.ltFx?.onDayEvent(e);
     if (this.craftFx && e.type.startsWith('craft')) this.craftFx.onEvent(e);
     this.fxx?.onEvent(e);
     this.seatFx?.onEvent(e);
@@ -1202,7 +1252,7 @@ export class GameScene extends Phaser.Scene {
       const pe: PlayerExpr | null = this.playerExpr.update(dt, {
         caught: sim.phase === 'ended' && sim.result?.outcome === 'caught',
         suspicionRising: susp > this.prevSusp + 1e-9,
-        gazeNear: this.lastTurnSee || [...threats.entries()].some(([n, th]) => th === 'approaching' && n.gazeMultiplier > 0),
+        gazeNear: this.lastTurnSee || this.rp?.tense === true || [...threats.entries()].some(([n, th]) => th === 'approaching' && n.gazeMultiplier > 0),
       });
       this.prevSusp = susp;
       this.playerFace?.sync(this.player, pe ?? 'normal');
@@ -1844,13 +1894,18 @@ export class GameScene extends Phaser.Scene {
       const pt = this.ovObjects[this.ovObjects.length - 1];
       if (fx && cd && pt && (pt instanceof Phaser.GameObjects.BitmapText || pt instanceof Phaser.GameObjects.Text)) {
         const f = fatigueNow();
-        const full = caughtFull(fx.def, f, this.day);
+        const full = !this.rp && caughtFull(fx.def, f, this.day);
         bumpFatigue((x) => ({ ...x, caught: x.caught + 1, caughtDay: this.day, caughtToday: x.caughtDay === this.day ? x.caughtToday + 1 : 1 }));
         const by = r.caughtBy;
         const catcher = by ? this.sim.floor.findNpc((n) => n.def.actorId === by && this.sim.floor.isOnScreen(n)) ?? null : null;
         fx.startCaught({ full, pt, title: str.t('result.title_caught'), react, catcher, own: (o) => this.ovObjects.push(o) });
       }
       return;
+    }
+    if (this.rp) {
+      this.rp.settle();
+      // 실패(★1 이하): 성공 연출·팡파르·결과 연출 없이 바로 실패 화면
+      if (this.rp.wantsFail()) { void this.rp.showFail(false, false); return; }
     }
     // T-339 ②: 결과 확정 뒤 성공 연출(최대 1.2초, 짧은 판 0.5초) → 결과 연출·결과 화면. 탭 = 건너뛰기
     const fx = this.momentFx, wd = fx?.def.win;
@@ -1878,7 +1933,8 @@ export class GameScene extends Phaser.Scene {
     const can = !this.practice && sim.canContinue && (free ? await this.ads.canFreeContinue() : await this.ads.canOffer('continue'));
     if (!this.scene.isActive()) return;
     this.clearOverlay();
-    if (can) this.showContinueOffer(free); else this.showResult();
+    if (this.rp) void this.rp.showFail(can, free);
+    else if (can) this.showContinueOffer(free); else this.showResult();
   }
 
   /**
@@ -2034,6 +2090,7 @@ export class GameScene extends Phaser.Scene {
   private showResult(): void {
     if (this.raceRun) { this.showRaceResult(this.raceRun); return; }
     if (this.practice) { this.showPracticeResult(); return; }
+    if (this.rp?.wantsFail()) { void this.rp.showFail(false, false); return; }
     // T-312 결과 연출: 컷인·이어하기 제안 뒤, 결과 화면 앞에 한 번(입력 보호 0.6초는 결과 화면에서 그대로)
     const r0 = this.sim.result;
     if (r0 && !this.outroDone && cineOn()) {
@@ -2594,7 +2651,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** 다음 날(또는 다시): 진행·월급 저장 → 리더보드(이어간 판 제외, D-056) → 전면광고 판정·예고 → 출근 준비 */
-  private async finishDay(target: 'next' | 'replay' | 'select' = 'next'): Promise<void> {
+  private async finishDay(target: FailTarget = 'next', adOk = true): Promise<void> {
     const r = this.sim.result;
     if (!r) return;
     this.overlay = 'busy';
@@ -2613,7 +2670,8 @@ export class GameScene extends Phaser.Scene {
     await this.ads.afterGame(this.rewardedThisGame, (key, sec) => new Promise<void>((res) => {
       this.showOverlayToast(getStrings().t(key), sec);
       this.time.delayedCall(sec * 1000, () => res());
-    }), await removeAdsEntitled(), r.timeSec);
+    }), await removeAdsEntitled(), r.timeSec, adOk);
+    if (target === 'quick') { this.scene.start(SceneKey.Game, { day: this.day, playerVariant: this.variant, seenHints: [...this.seenHints], quick: true } satisfies GameSceneData); return; }
     if (!v4on) {
       const next = r.stars >= 1 ? Math.min(this.day + 1, Math.max(lastAuthoredDay() + 50, this.day + 1)) : this.day;
       this.scene.start(SceneKey.Prep, { day: next, playerVariant: this.variant });

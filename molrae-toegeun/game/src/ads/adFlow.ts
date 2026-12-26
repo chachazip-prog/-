@@ -105,15 +105,26 @@ export class AdFlow {
   }
 
   /**
-   * 한 판 종료 처리 + 결과 → 다음 날 전환의 전면광고. notice는 예고 표시(초) 후 resolve되는 콜백.
-   * 광고 미지원 환경에서는 판정하지 않음.
+   * T-441(replay-spec §4-3) 실패 화면이 뜰 때: 이번 판까지 넣어 전면광고 조건을 미리 계산하고, 맞으면 불러 둔다(저장·횟수 변화 없음).
+   * true = 조건이 맞고 이미 불러왔음(예고를 보여 줄 수 있음)
    */
-  async afterGame(rewardedWatchedThisGame: boolean, notice: (key: string, sec: number) => Promise<void>, iapRemoveAds = false, playSec = 0): Promise<void> {
+  async prepareInterstitial(rewardedWatchedThisGame: boolean, iapRemoveAds: boolean, playSec: number): Promise<boolean> {
+    if (!this.platform.ads.isSupported()) return false;
+    const now = Date.now(), c = onGameFinished(await loadAdCounters(this.platform.storage, now), now, playSec);
+    const d = decideInterstitial(this.interstitial, c, now, { iapRemoveAds, duringPlay: false, rewardedWatchedThisGame, sessionPlaySec: AdFlow.sessionPlaySec + Math.max(0, playSec) });
+    return d.show && await this.ensureLoaded('interstitial');
+  }
+
+  /**
+   * 한 판 종료 처리 + 결과 → 다음 날 전환의 전면광고. notice는 예고 표시(초) 후 resolve되는 콜백.
+   * 광고 미지원 환경에서는 판정하지 않음. allow = false면 판 수·시간만 세고 광고는 내지 않음(재도전 시험판)
+   */
+  async afterGame(rewardedWatchedThisGame: boolean, notice: (key: string, sec: number) => Promise<void>, iapRemoveAds = false, playSec = 0, allow = true): Promise<void> {
     const now = Date.now();
     // T-237: 판 플레이 시간 누적(시간 기준 빈도용). 이번 실행 누적은 메모리(첫 진입 면제)
     AdFlow.sessionPlaySec += Math.max(0, playSec);
     let c = onGameFinished(await loadAdCounters(this.platform.storage, now), now, playSec);
-    if (this.platform.ads.isSupported()) {
+    if (allow && this.platform.ads.isSupported()) {
       const d = decideInterstitial(this.interstitial, c, now, { iapRemoveAds, duringPlay: false, rewardedWatchedThisGame, sessionPlaySec: AdFlow.sessionPlaySec });
       if (d.show) {
         const loaded = await this.ensureLoaded('interstitial');

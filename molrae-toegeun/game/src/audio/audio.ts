@@ -79,7 +79,7 @@ class AudioController {
 
   private has(key: string): boolean { return !!this.game && this.loaded && this.game.cache.audio.exists(key); }
 
-  sfx(key: string | undefined, volume = 1, pan = 0): void {
+  sfx(key: string | undefined, volume = 1, pan = 0, rate = 1): void {
     if (!key) return;
     const alias = ALIASES.get(key);
     const src = alias ? alias.of : key;
@@ -90,7 +90,7 @@ class AudioController {
     this.lastPlay.set(key, now);
     // T-228: 좌우 패닝(발소리). 0이면 기존과 같은 설정
     const pn = pan !== 0 ? { pan: Math.max(-1, Math.min(1, pan)) } : {};
-    this.game!.sound.play(src, alias ? { rate: alias.rate ?? 1, volume: (alias.volume ?? 1) * volume, ...pn } : { volume, ...pn });
+    this.game!.sound.play(src, alias ? { rate: alias.rate ?? 1, volume: (alias.volume ?? 1) * volume, ...pn } : { volume, ...pn, ...(rate !== 1 ? { rate } : {}) });
   }
 
   /**

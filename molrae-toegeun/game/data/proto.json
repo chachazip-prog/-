@@ -78,5 +78,91 @@
       "proto.seat.recall_lead": "아, 일하고 있었네.",
       "proto.seat.recall": "미끼 성공! 팀장님이 돌아가요"
     }
+  },
+  "retry": {
+    "enabled": false,
+    "_note": "T-441(REQ-054·D-277) 첫 번째 재도전 시험판: 바로 다시(R1)·다른 팀장(R2)·3연속 들킴 보조·손맛 1단계. 개발·미리보기 빌드의 ?proto=retry에서만 enabled가 켜짐(src/content/protoRetry.ts). seat 시험판(11·25일차) 위에 얹음. 사양 design/replay-spec.md §1·§2, rules-polish-spec.md §4·§6 1단계",
+    "quick": {
+      "cutinSec": 0.8,
+      "introAfterSec": 0,
+      "mapAllSec": 0.5,
+      "_quickNote": "들킴 컷인 길이(rules.caughtCutin 대신), 바로 다시 때 지도가 닫힌 뒤 근무 시작까지(rules.prologue.introAfterSec 대신). 지도는 rules.prologue.retry의 전체 보기 0.6초 대신 mapAllSec, 오므라드는 0.4초는 그대로(누른 뒤 1.5초 안 목표)"
+    },
+    "assist": true,
+    "_assistNote": "rules.assist 값(3연속·×0.85)을 실제로 적용할지. 저장 mt.caughtrun.v1",
+    "rhythm": {
+      "leadActorId": "team_lead",
+      "lookClampSec": [
+        1.0,
+        2.0
+      ],
+      "barMinSec": 6,
+      "chipSec": 4,
+      "list": [
+        {
+          "id": "usual"
+        },
+        {
+          "id": "slow",
+          "idleMul": 1.35,
+          "lookAddSec": 0.4,
+          "barAddSec": 2,
+          "doubleChance": 0
+        },
+        {
+          "id": "busy",
+          "idleMul": 0.7,
+          "lookAddSec": -0.3,
+          "barAddSec": -1,
+          "doubleChance": 0
+        },
+        {
+          "id": "twice",
+          "doubleChance": 0.5,
+          "secondTellAddSec": 0.1
+        }
+      ],
+      "_rhythmNote": "j = 도전 횟수 k mod 4. 값이 없으면 지금 값 그대로. 두리번(twice) 0.5는 시험판에만 허용(D-277, 정식 상한 0.25). 전조를 줄이는 값은 없음"
+    },
+    "feel": {
+      "nearSitSec": 0.7,
+      "nearBarRatio": 0.1,
+      "fullPerRound": 2,
+      "windowRect": [
+        6,
+        46,
+        48,
+        34
+      ],
+      "_feelNote": "손맛 1단계(#1 간발의 차, #2 내 자리 창, #4 들킬 뻔, #7 재킷 흘러내림, #10 되감기). 표시 전용, 판정 불변"
+    },
+    "stringsKo": {
+      "proto.retry.again": "바로 다시",
+      "proto.retry.prep": "준비",
+      "proto.retry.select": "출근부",
+      "proto.retry.detail": "자세히",
+      "proto.retry.ad_notice": "다시 하기 전에 광고가 나와요",
+      "proto.retry.gap": "내 최고까지 {n}점",
+      "proto.retry.best": "내 최고 기록!",
+      "proto.retry.why_seat": "빈자리를 들켰어요",
+      "proto.retry.why_gaze": "{name} 눈에 띄었어요",
+      "proto.retry.why_gaze_any": "눈에 띄었어요",
+      "proto.retry.why_excuse": "변명이 안 통했어요",
+      "proto.retry.why_missions": "할 일이 {n}개 남았어요",
+      "proto.retry.why_quota": "업무가 {n}% 모자랐어요",
+      "proto.retry.why_late": "퇴근 시간을 놓쳤어요",
+      "proto.retry.assist": "오늘은 의심이 조금 덜 올라요",
+      "proto.retry.r_usual": "평소",
+      "proto.retry.r_usual_line": "평소의 팀장님",
+      "proto.retry.r_slow": "느긋",
+      "proto.retry.r_slow_line": "드물게, 길게 봐요",
+      "proto.retry.r_busy": "바쁨",
+      "proto.retry.r_busy_line": "자주, 짧게 봐요",
+      "proto.retry.r_twice": "두리번",
+      "proto.retry.r_twice_line": "두 번 볼 때가 많아요",
+      "proto.retry.chip": "오늘 팀장님: {name}",
+      "proto.retry.near": "{n}초 전!",
+      "proto.retry.safe": "세이프!"
+    }
   }
 }
