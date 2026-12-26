@@ -128,6 +128,8 @@ export interface ProHost {
   readonly sub?: string;
   /** 꼭 할 일 이름(없으면 개수 문구) */
   readonly needNames?: readonly string[];
+  /** 할 일이 하나씩 차례로 열리는 판 */
+  readonly chain?: boolean;
   /** QA 자동 플레이: 톡 없이 넘김 */
   readonly auto?: boolean;
   readonly reduceFx: boolean;
@@ -273,7 +275,7 @@ export class ProloguePlayer {
       case 'seat': return this.h.jacketSec !== null ? s.t('prol.jacket', { n: this.h.jacketSec }) : s.t('prol.seat');
       case 'exit': return s.t(crack ? 'prol.crack_exit' : 'prol.exit');
       case 'team': return s.t('prol.crack_team');
-      case 'all': case 'need': if (this.h.needNames?.length) return s.t('prol.need_names', { names: this.h.needNames.join(' + ') }); return step === 'all' ? '' : s.t('prol.need', { n: this.h.need });
+      case 'all': case 'need': if (this.h.chain) return s.t('prol.need_chain', { n: this.h.need }); if (this.h.needNames?.length) return s.t('prol.need_names', { names: this.h.needNames.join(' + ') }); return step === 'all' ? '' : s.t('prol.need', { n: this.h.need });
       case 'extra': return s.t('prol.extra');
       case 'mats': return s.t('prol.mats');
       default: return '';

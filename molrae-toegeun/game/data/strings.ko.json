@@ -747,6 +747,7 @@
     "prol.mats": "떨어진 물건도 있어요",
     "prol.next": "톡 하면 다음 ({n}/{total})",
     "prol.start": "톡 하면 시작!",
+    "prol.need_chain": "할 일 {n}개를 하나씩 해요",
     "prol.need_names": "오늘 할 일: {names}",
     "prol.crack_team": "우리 팀 자리예요",
     "prol.crack_exit": "여기로 슬쩍 나가요",

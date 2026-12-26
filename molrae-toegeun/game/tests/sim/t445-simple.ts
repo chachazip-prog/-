@@ -9,7 +9,7 @@ import { protoHooks } from '../../src/core/day/protoHooks';
 import { buildDayContent, type Tables } from '../../src/content/buildDay';
 import { protoSimpleTables } from '../../src/content/protoSimple';
 const n = Number(process.argv[2] ?? 40), T = loadTables('data') as Tables;
-for (const on of [false, true]) {
+for (const on of process.argv[3] === "new" ? [true] : [false, true]) {
   if (on) protoHooks.dayTables = protoSimpleTables; else delete protoHooks.dayTables;
   for (let day = 1; day <= 5; day++) {
     const warns: unknown[] = [], c = buildDayContent(T, day, { push: (w: unknown) => { warns.push(w); return 0; } } as never);

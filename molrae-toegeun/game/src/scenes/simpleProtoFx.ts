@@ -1,55 +1,55 @@
 /**
- * T-445 '쉬운 판' 시험판: 화면 위에 '지금 할 일' 한 줄을 늘 띄움. 긴 설명 상자는 끔(표시만, 판에 영향 없음). 출시 빌드에는 등록되지 않아 빠진다.
+ * T-445·T-446 '쉬운 판' 시험판: 맨 아래 줄 빈자리에 '지금 할 일' 한 줄을 늘 띄움(사무실 화면 밖이라 말풍선과 겹치지 않음). 긴 설명 상자는 끔.
+ * 표시만, 판에 영향 없음. 출시 빌드에는 등록되지 않아 빠진다.
  */
 import type Phaser from 'phaser';
 import { protoHooks } from '../core/day/protoHooks';
 import type { DaySim } from '../core';
 import { color } from '../render/palette';
-import { addPixelText, fitPanel, placeText, setPixelText, setWrap, type UIText } from '../ui/pixelText';
+import type { DeckLayout } from '../ui/deckLayout';
+import { addPixelText, placeText, setPixelText, type UIText } from '../ui/pixelText';
 
 const DO: Readonly<Record<string, string>> = {
-  coffee: '커피 아이콘을 톡!\n탕비실로 걸어가요', snack: '과자 아이콘을 톡!\n자리에서 몰래 먹어요', restroom: '변기 아이콘을 톡!\n화장실로 걸어가요',
-  nap: '낮잠 아이콘을 톡!\n회의실로 걸어가요', shopping: '쇼핑 아이콘을 톡!\n자리에서 몰래 사요',
+  coffee: '커피 아이콘을 톡!', snack: '과자 아이콘을 톡!', restroom: '변기 아이콘을 톡!', nap: '낮잠 아이콘을 톡!', shopping: '쇼핑 아이콘을 톡!',
 };
 
 export function guideLine(sim: DaySim): string {
-  if (sim.phase === 'leave') {
-    if (sim.leaveStage === 'pack') return sim.playerAtSeat ? '퇴근 시간!\n가방 싸는 중' : '퇴근 시간! 자리에서\n가방을 챙겨요';
-    if (sim.leaveStage === 'walk') return '위쪽 출구로 가요!';
-    return sim.leaveStage === 'gate' ? '초록 칸에서 톡!' : '칼퇴까지 조금만!';
-  }
+  // 가방 싸기·게이트는 이 자리에 원래 조작 안내가 나옴
+  if (sim.phase === 'leave') return sim.leaveStage === 'walk' ? '위쪽 출구로!' : '';
   if (sim.phase !== 'day') return '';
-  if (sim.floor.npcs.some((n) => n.gazeMultiplier > 0 && ['seeing', 'turning'].includes(sim.floor.threatOfNpc(n) as string)) && !sim.playerAtSeat) return '돌아본다!\n톡 해서 멈춰요';
-  const left = sim.missions.find((m) => m.state !== 'done' && m.state !== 'failed');
+  const n = sim.missions.length, k = sim.missions.filter((m) => m.state === 'done' || m.state === 'failed').length, left = sim.missions[k] && sim.missions.find((m) => m.state !== 'done' && m.state !== 'failed');
   if (left) {
-    if (left.state === 'locked') return '곧 할 일이 열려요';
-    if (left.state === 'open' && sim.floor.player.mode !== 'moving') return DO[left.def.id] ?? '할 일 아이콘을 톡!';
-    return '들키지 않게 끝내요';
+    const head = `할 일 ${k + 1}/${n}\n`;
+    if (left.state === 'locked') return `${head}곧 열려요`;
+    if (left.state === 'open' && sim.floor.player.mode !== 'moving') return head + (DO[left.def.id] ?? '아이콘을 톡!');
+    return `${head}${left.state === 'carry' ? '자리로 돌아가요' : '돌아보면 톡! 멈춤'}`;
   }
-  if (!sim.playerAtSeat) return '잘했어요!\n이제 내 자리로 돌아가요';
-  return '자리에서 일하며\n퇴근 시간을 기다려요';
+  if (!sim.playerAtSeat) return '할 일 끝!\n내 자리로 가요';
+  return sim.chainRushing ? '할 일 끝!\n퇴근까지 빨리 감기' : '업무 막대를\n마저 채워요';
 }
 
 export class SimpleProtoFx {
   private readonly text: UIText;
-  private readonly bg: Phaser.GameObjects.Rectangle;
+  private readonly head: UIText;
   private last = '';
-  constructor(s: Phaser.Scene, private readonly sim: DaySim, private readonly y: number) {
-    this.text = addPixelText(s, 0, 0, '', { role: 'body', color: color('outline') }).setScrollFactor(0).setDepth(9986);
-    this.bg = s.add.rectangle(0, 0, 1, 1, 0xffffff, 0.96).setScrollFactor(0).setDepth(9985).setStrokeStyle(1, color('cool')).setVisible(false);
-    setWrap(this.text, 138);
+  constructor(s: Phaser.Scene, private readonly sim: DaySim, private readonly deck: DeckLayout) {
+    const mk = (c: string) => addPixelText(s, 0, 0, '', { role: 'label', color: color(c) }).setScrollFactor(0).setDepth(10001);
+    this.head = mk('cool_sh'); this.text = mk('outline');
   }
-  update(): void {
-    const t = guideLine(this.sim);
+  /** busy = 같은 자리에 조작 안내가 떠 있음 */
+  update(busy: boolean): void {
+    const t = guideLine(this.sim), { status } = this.deck;
+    this.text.setVisible(t !== '' && !busy); this.head.setVisible(t.includes('\n') && !busy);
     if (t === this.last) return;
     this.last = t;
-    setPixelText(this.text, t);
-    this.text.setVisible(t !== '');
-    placeText(this.text, 10, this.y + 3, 0, 0);
-    fitPanel(this.bg, this.text, 5, 3);
+    const two = t.split('\n'), x = this.sim.phase === 'leave' ? 102 : status.x + 3;
+    setPixelText(this.text, two[1] ?? two[0]!);
+    setPixelText(this.head, two[1] ? two[0]! : '');
+    placeText(this.text, x, two[1] ? status.cy + 2 : status.cy, 0, two[1] ? 0 : 0.5);
+    if (two[1]) placeText(this.head, x, status.cy, 0, 1);
   }
 }
 
 export function enableSimpleProtoFx(): void {
-  protoHooks.guideFx = (s: Phaser.Scene, sim: DaySim, y: number) => new SimpleProtoFx(s, sim, y);
+  protoHooks.guideFx = (s: Phaser.Scene, sim: DaySim, deck: DeckLayout) => new SimpleProtoFx(s, sim, deck);
 }

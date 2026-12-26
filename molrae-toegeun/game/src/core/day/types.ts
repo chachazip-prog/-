@@ -527,6 +527,8 @@ export interface DayContent {
   readonly ambientActors: readonly string[];
   readonly background: readonly BackgroundDef[];
   readonly scripted: readonly ScriptedBeat[];
+  /** T-446 쉬운 판 시험판: 할 일을 하나씩 차례로 열고, 다 끝나면 시계를 rush배로. 없으면 기존(시각대로 열림) */
+  readonly chain?: { readonly gapSec: number; readonly rush: number };
   readonly tutorialIds: readonly string[];
   readonly scoring: {
     readonly closeCallBonusPoints: number;

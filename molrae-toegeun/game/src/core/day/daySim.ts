@@ -1783,7 +1783,7 @@ export class DaySim {
     if (this.phase === 'day') {
       this.ceoPreStep();
       if (!this.clockPaused) {
-        this.dayTime += dt;
+        this.dayTime += dt * (this.chainRushing ? this.content.chain!.rush : 1);
         this.unlockMissions();
         this.runScheduledInterrupts();
         this.runScripted();
@@ -3011,11 +3011,20 @@ export class DaySim {
 
   private unlockMissions(): void {
     this.more?.step();
+    const chain = this.content.chain, next = chain ? this.missions.find((m) => m.state !== 'done' && m.state !== 'failed') : null;
+    if (chain && next?.state !== 'locked') this.chainAt = this.dayTime;
     for (const m of this.missions) {
-      if (m.state === 'locked' && this.dayTime >= m.def.unlockAtSec) this.openMission(m);
+      if (m.state === 'locked' && (chain ? m === next && this.dayTime >= this.chainAt + chain.gapSec : this.dayTime >= m.def.unlockAtSec)) this.openMission(m);
       // 회의 중 잠김(INT-08 blocksMissions)
       m.blocked = this.missionBlocked(m.def.id);
     }
+  }
+
+  private chainAt = 0;
+  /** T-446 차례대로 하기: 할 일을 다 끝내고 할당량도 채운 뒤 자리에 앉아 있으면 시계가 빨리 돎(기다림 없음) */
+  get chainRushing(): boolean {
+    return !!this.content.chain && this.phase === 'day' && this.playerAtSeat && this.floor.playerStill && this.work >= this.content.work.quota
+      && this.missions.every((m) => m.state === 'done' || m.state === 'failed');
   }
 
   /** 미션 열기(시각 도달 또는 T-376 오늘 일정표) */

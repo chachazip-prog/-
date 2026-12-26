@@ -4,7 +4,7 @@ import { AdFlow } from '../ads/adFlow';
 import { audio, bgmHysteresisSec } from '../audio/audio';
 import { buildSoundCues, tellSfxFor, type SoundCues } from '../audio/cues';
 import { DangerStageTracker, stageThresholdsFromCues, type DangerStage } from '../audio/dangerStage';
-import { HUD_TOP_PX, LOGICAL_HEIGHT, LOGICAL_WIDTH, cameraViewNow, deckBottomPx, deckLiftPx, topLiftPx, topLinePx, topSafePx } from '../config/display';
+import { HUD_TOP_PX, LOGICAL_HEIGHT, LOGICAL_WIDTH, cameraViewNow, deckBottomPx, deckLiftPx, topLinePx, topSafePx } from '../config/display';
 import { HEAD_COMMENT_WRAP_PX, placeHeadComment } from '../ui/headCaption';
 import { CraftFx } from './craftFx';
 import { FunXFx, stampFx, stampToday } from './funXFx';
@@ -217,7 +217,7 @@ export class GameScene extends Phaser.Scene {
   private rewardedThisGame = false;
   private salaryDoubled = false;
   private moreFx: MoreProtoFx | null = null;
-  private guideFx: { update(): void } | null = null;
+  private guideFx: { update(busy: boolean): void } | null = null;
   private overlay: Overlay = 'none';
   private overlayAge = 0;
   private cutinLeft = 0;
@@ -489,8 +489,8 @@ export class GameScene extends Phaser.Scene {
     const mkSeatFx = protoHooks.seatFx as ((s: Phaser.Scene, sim: DaySim, h: SeatFxHost) => SeatProtoFx) | undefined;
     this.seatFx = this.sim.seatProto && mkSeatFx ? mkSeatFx(this, this.sim, { offsetX: this.offsetX, sprite: (n) => this.views.get(n)?.sprite, say: (n, t, sec) => this.npcSay(n, t, sec), me: (t, sec) => { this.me = [t, sec]; }, toast: (t) => this.showToast(t), hint: (k) => this.hud.hint(k), topY: () => this.topReservedBottom() }) : null;
     this.craftFx = this.sim.craft ? new CraftFx(this, this.sim, this.deck, () => this.offsetX, (t, sec) => this.showToast(t, sec), () => this.hud.bottomPanelsTop()) : null;
-    const mkGuide = protoHooks.guideFx as ((s: Phaser.Scene, sim: DaySim, y: number) => { update(): void }) | undefined;
-    this.guideFx = mkGuide && protoHooks.dayTables?.(getDataTables(), this.day) ? mkGuide(this, this.sim, HUD_TOP_PX + topLiftPx() + 5) : null;
+    const mkGuide = protoHooks.guideFx as ((s: Phaser.Scene, sim: DaySim, deck: DeckLayout) => { update(busy: boolean): void }) | undefined;
+    this.guideFx = mkGuide && protoHooks.dayTables?.(getDataTables(), this.day) ? mkGuide(this, this.sim, this.deck) : null;
     this.hud.muteHints = this.guideFx !== null;
     const mkMore = protoHooks.moreFx as ((s: Phaser.Scene, sim: DaySim, h: MoreFxHost) => MoreProtoFx) | undefined;
     this.moreFx = this.sim.more && mkMore ? mkMore(this, this.sim, { bottomY: this.deck.top - 21, hint: (k) => this.hud.hint(k), toast: (t) => this.showToast(t), preview: () => this.showPreview(), topY: () => this.topReservedBottom() }) : null;
@@ -553,7 +553,7 @@ export class GameScene extends Phaser.Scene {
     const practice = this.practice, marks = prologueMarks(this.sim, def, this.playerKey);
     return new ProloguePlayer(def, {
       scene: this, map: this.sim.floor.map, marks, play, path: exitPath(this.sim, c.playerSeat, c.leave.gate.spot),
-      title: practice ? tk(str, social().ghost.practiceLabelKey) : this.dayTitle(), goals: practice ? null : goalsToday(c), need: c.missionsRequired,
+      title: practice ? tk(str, social().ghost.practiceLabelKey) : this.dayTitle(), goals: practice ? null : goalsToday(c), need: c.missionsRequired, chain: !!c.chain,
       jacketSec: c.protoSeat ? c.protoSeat.barSec : null, note: practice ? tk(str, social().ghost.practiceNoteKey) : this.rp?.note ?? '', ...(this.rp?.sub ? { sub: this.rp.sub } : {}), needNames: this.needNames(marks), auto: debugParam('qaBot') !== null || debugParam('qaEnd') !== null, reduceFx: reduceFxNow(),
       target: () => ({ x: this.player.x - this.cameraLeft(), y: this.player.y - this.cameraTop() - 10 }),
     }, done);
@@ -857,7 +857,7 @@ export class GameScene extends Phaser.Scene {
     this.updateMoments(dt);
     this.rp?.update(dt);
     this.moreFx?.update(dt);
-    this.guideFx?.update();
+    this.guideFx?.update(this.bar.prompting);
   }
 
   // ── T-339 긴장 순간(그리기·소리·진동만, 판정 무관) ──
@@ -1553,7 +1553,7 @@ export class GameScene extends Phaser.Scene {
     this.v5fx?.sync(dt, this.overlay !== 'none', (n) => this.views.get(n)?.sprite);
     this.tensionFx?.sync(dt, this.overlay !== 'none', (n) => this.views.get(n)?.sprite);
     this.ltFx?.sync(dt, this.overlay !== 'none');
-    if (this.ltFx) this.declutterBubbles();
+    if (this.ltFx || this.guideFx) this.declutterBubbles();
     this.hud.update(dt, t, stage);
     this.v4x.sync(dt, pw);
   }

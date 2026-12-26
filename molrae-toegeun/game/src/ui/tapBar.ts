@@ -68,6 +68,9 @@ export class TapBar {
     return this.shown && Math.abs(x - cx) <= r && y >= this.cy - r && y < this.cy + BUTTON_DROP - 4;
   }
 
+  /** 하단 줄에 조작 안내가 떠 있나 */
+  get prompting(): boolean { return this.pText.visible; }
+
   update(t: number, v: TapBarView): void {
     const L = this.layout, g = this.g;
     g.clear().fillStyle(color('wall'), 1).fillRect(0, L.top, LOGICAL_WIDTH, LOGICAL_HEIGHT - L.top).fillStyle(color('outline'), 1).fillRect(0, L.top, LOGICAL_WIDTH, 1);
