@@ -679,6 +679,8 @@ export function buildDayContent(tables0: Tables, day: number, warn: BuildWarning
   // T-312 몰래 퇴근하는 날(28일~, scenario.json 켜짐 또는 opts.scenario): 팀장 그림·이름 → 본부장, 걷는 동료 = 팀원. 꺼져 있으면 콘텐츠 불변
   const chain = obj(tables['rules'])['chain'] as DayContent['chain'] | undefined;
   if (chain) (out as { chain?: typeof chain }).chain = chain;
+  const hideRule = obj(tables['rules'])['hideRule'] as DayContent['hideRule'] | undefined;
+  if (hideRule) (out as { hideRule?: typeof hideRule }).hideRule = hideRule;
   if (smode !== 'leadSneak') return out;
   const ls = applyLeadSneak(tables, out);
   return { ...ls.content, scenario: ls.info };

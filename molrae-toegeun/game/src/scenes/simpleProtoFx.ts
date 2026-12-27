@@ -3,6 +3,7 @@
  * 표시만, 판에 영향 없음. 출시 빌드에는 등록되지 않아 빠진다.
  */
 import type Phaser from 'phaser';
+import { danger } from '../content/protoSimple';
 import { protoHooks } from '../core/day/protoHooks';
 import type { DaySim } from '../core';
 import { color } from '../render/palette';
@@ -17,12 +18,13 @@ export function guideLine(sim: DaySim): string {
   // 가방 싸기·게이트는 이 자리에 원래 조작 안내가 나옴
   if (sim.phase === 'leave') return sim.leaveStage === 'walk' ? '위쪽 출구로!' : '';
   if (sim.phase !== 'day') return '';
+  if (!sim.playerAtSeat && !sim.activity) { const d = danger(sim); if (d) return sim.onCoverSpot && sim.floor.playerStill ? '쉿!\n지나갈 때까지 기다려요' : '선배가 봐요!\n초록 칸으로 숨어요'; }
   const n = sim.missions.length, k = sim.missions.filter((m) => m.state === 'done' || m.state === 'failed').length, left = sim.missions[k] && sim.missions.find((m) => m.state !== 'done' && m.state !== 'failed');
   if (left) {
     const head = `할 일 ${k + 1}/${n}\n`;
     if (left.state === 'locked') return `${head}곧 열려요`;
     if (left.state === 'open' && sim.floor.player.mode !== 'moving') return head + (DO[left.def.id] ?? '아이콘을 톡!');
-    return `${head}${left.state === 'carry' ? '자리로 돌아가요' : '돌아보면 톡! 멈춤'}`;
+    return `${head}${left.state === 'carry' ? '자리로 돌아가요' : sim.activity ? '돌아보면 톡! 멈춤' : '시야를 피해서 가요'}`;
   }
   if (!sim.playerAtSeat) return '할 일 끝!\n내 자리로 가요';
   return sim.chainRushing ? '할 일 끝!\n퇴근까지 빨리 감기' : '업무 막대를\n마저 채워요';
@@ -32,13 +34,18 @@ export class SimpleProtoFx {
   private readonly text: UIText;
   private readonly head: UIText;
   private last = '';
-  constructor(s: Phaser.Scene, private readonly sim: DaySim, private readonly deck: DeckLayout) {
+  private hid = false;
+  constructor(s: Phaser.Scene, private readonly sim: DaySim, private readonly deck: DeckLayout, private readonly say: (t: string) => void) {
     const mk = (c: string) => addPixelText(s, 0, 0, '', { role: 'label', color: color(c) }).setScrollFactor(0).setDepth(10001);
     this.head = mk('cool_sh'); this.text = mk('outline');
   }
   /** busy = 같은 자리에 조작 안내가 떠 있음 */
   update(busy: boolean): void {
     const t = guideLine(this.sim), { status } = this.deck;
+    // 숨어서 시선을 넘겼을 때 한마디
+    const sees = this.sim.onCoverSpot && this.sim.floor.playerStill && this.sim.floor.npcs.some((n) => this.sim.floor.npcSees(n));
+    if (sees) this.hid = true;
+    else if (this.hid) { this.hid = false; if (this.sim.phase !== 'ended') this.say('휴… 안 들켰다!'); }
     this.text.setVisible(t !== '' && !busy); this.head.setVisible(t.includes('\n') && !busy);
     if (t === this.last) return;
     this.last = t;
@@ -51,5 +58,5 @@ export class SimpleProtoFx {
 }
 
 export function enableSimpleProtoFx(): void {
-  protoHooks.guideFx = (s: Phaser.Scene, sim: DaySim, deck: DeckLayout) => new SimpleProtoFx(s, sim, deck);
+  protoHooks.guideFx = (s: Phaser.Scene, sim: DaySim, deck: DeckLayout, say: (t: string) => void) => new SimpleProtoFx(s, sim, deck, say);
 }

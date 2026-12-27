@@ -527,6 +527,8 @@ export interface DayContent {
   readonly ambientActors: readonly string[];
   readonly background: readonly BackgroundDef[];
   readonly scripted: readonly ScriptedBeat[];
+  /** T-447 쉬운 판 시험판: 자리 밖에서 시선에 걸리면 멈춰도 의심이 오름(초/). 엄폐 칸(coverSpots)에 멈춰 있을 때만 0. 걷는 중 톡 = 바로 방향 바꾸기. 없으면 기존(멈추면 안전) */
+  readonly hideRule?: { readonly stillPerSec: number };
   /** T-446 쉬운 판 시험판: 할 일을 하나씩 차례로 열고, 다 끝나면 시계를 rush배로. 없으면 기존(시각대로 열림) */
   readonly chain?: { readonly gapSec: number; readonly rush: number };
   readonly tutorialIds: readonly string[];

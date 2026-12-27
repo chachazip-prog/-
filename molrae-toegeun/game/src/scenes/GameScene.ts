@@ -489,8 +489,8 @@ export class GameScene extends Phaser.Scene {
     const mkSeatFx = protoHooks.seatFx as ((s: Phaser.Scene, sim: DaySim, h: SeatFxHost) => SeatProtoFx) | undefined;
     this.seatFx = this.sim.seatProto && mkSeatFx ? mkSeatFx(this, this.sim, { offsetX: this.offsetX, sprite: (n) => this.views.get(n)?.sprite, say: (n, t, sec) => this.npcSay(n, t, sec), me: (t, sec) => { this.me = [t, sec]; }, toast: (t) => this.showToast(t), hint: (k) => this.hud.hint(k), topY: () => this.topReservedBottom() }) : null;
     this.craftFx = this.sim.craft ? new CraftFx(this, this.sim, this.deck, () => this.offsetX, (t, sec) => this.showToast(t, sec), () => this.hud.bottomPanelsTop()) : null;
-    const mkGuide = protoHooks.guideFx as ((s: Phaser.Scene, sim: DaySim, deck: DeckLayout) => { update(busy: boolean): void }) | undefined;
-    this.guideFx = mkGuide && protoHooks.dayTables?.(getDataTables(), this.day) ? mkGuide(this, this.sim, this.deck) : null;
+    const mkGuide = protoHooks.guideFx as ((s: Phaser.Scene, sim: DaySim, deck: DeckLayout, say: (t: string) => void) => { update(busy: boolean): void }) | undefined;
+    this.guideFx = mkGuide && protoHooks.dayTables?.(getDataTables(), this.day) ? mkGuide(this, this.sim, this.deck, (t) => this.showToast(t)) : null;
     this.hud.muteHints = this.guideFx !== null;
     const mkMore = protoHooks.moreFx as ((s: Phaser.Scene, sim: DaySim, h: MoreFxHost) => MoreProtoFx) | undefined;
     this.moreFx = this.sim.more && mkMore ? mkMore(this, this.sim, { bottomY: this.deck.top - 21, hint: (k) => this.hud.hint(k), toast: (t) => this.showToast(t), preview: () => this.showPreview(), topY: () => this.topReservedBottom() }) : null;
@@ -1533,6 +1533,10 @@ export class GameScene extends Phaser.Scene {
     const ct = overlay('cover_tile');
     this.fx.fillStyle(ct.color, pulseAlpha(ct, t));
     for (const s of this.coverSpots()) this.fx.fillRect(this.offsetX + s.x * TILE + 1, s.y * TILE + 1, TILE - 2, TILE - 2);
+    if (this.sim.content.hideRule) { // T-447 숨을 자리는 또렷한 테두리
+      this.fx.lineStyle(2, color('green_sh'), 1);
+      for (const s of this.coverSpots()) this.fx.strokeRect(this.offsetX + s.x * TILE + 1, s.y * TILE + 1, TILE - 2, TILE - 2);
+    }
     // 게이트 깜빡임(visualCues gateFail/gateOk)
     this.gateIcon.setVisible(false);
     if (this.gateFlash) {

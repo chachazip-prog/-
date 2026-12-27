@@ -1292,7 +1292,13 @@ export class DaySim {
       return this.beginMove(g, null);
     }
     if (this.playfieldFocus) return this.pressAction('playfield');
-    if (p.mode === 'moving' || p.paused) {
+    if (this.content.hideRule) {
+      // T-447: 초록 칸은 옆 칸을 톡 해도 그 칸으로
+      const c = this.content.coverSpots.filter((s) => Math.abs(s.x - tx) <= 1 && Math.abs(s.y - ty) <= 1).sort((a, b) => Math.abs(a.x - tx) + Math.abs(a.y - ty) - Math.abs(b.x - tx) - Math.abs(b.y - ty))[0];
+      if (c && !this.missions.some((m) => m.state === 'open' && this.missionStartTile(m).x === tx && this.missionStartTile(m).y === ty)) { tx = c.x; ty = c.y; }
+    }
+    const turn = !!this.content.hideRule && !p.paused && !(tx === p.tile.x && ty === p.tile.y);
+    if ((p.mode === 'moving' && !turn) || p.paused) {
       if (this.gateOpen) return 'ignored';
       const d = tm.dash, L = this.lastMove;
       if (d && !this.dashOn && L && L.x === tx && L.y === ty && this.time - L.t <= d.withinSec + 1e-9) { this.dashOn = true; f.dashMul = d.speedMul; return 'dash'; }
@@ -1929,6 +1935,9 @@ export class DaySim {
   /** 출력 중인 작업이 있는가(sfx_printer_run 루프) */
   get printing(): boolean { return this.missions.some((m) => !!m.job?.printing && m.state !== 'failed' && m.state !== 'done'); }
 
+  /** 지금 엄폐 칸에 서 있나(T-447) */
+  get onCoverSpot(): boolean { const t = this.floor.player.tile; return this.coverSet.has(t.y * this.floor.map.width + t.x); }
+
   private postureRate(base: number): number {
     const s = this.content.floor.rules.suspicion;
     switch (this.posture) {
@@ -1937,6 +1946,7 @@ export class DaySim {
       case 'activity': return (s.activityPerSec ?? s.movingPerSec) * (this.activity?.activityScale ?? 1);
       case 'paused': return s.activityPausedPerSec ?? base;
       case 'safe': return 0;
+      case 'still': return this.content.hideRule && !this.onCoverSpot && !this.playerAtSeat && !this.atGateWaiting() ? this.content.hideRule.stillPerSec : base;
       default: return base;
     }
   }
@@ -3167,7 +3177,7 @@ export class DaySim {
     for (const m of this.missions) {
       if (this.lt?.pausesMissions) break;
       if ((m.state === 'active' || m.state === 'carry' || (m.state === 'open' && (m === this.pendingMission || !!m.job || this.earlyExited.has(m.def.id)))) && m.startedAt !== null
-        && this.time - m.startedAt > m.def.timeLimitSec) this.failMission(m, 'timeout');
+        && !this.content.hideRule && this.time - m.startedAt > m.def.timeLimitSec) this.failMission(m, 'timeout');
     }
   }
 
