@@ -1,35 +1,38 @@
 /// <reference types="node" />
-/** T-445 쉬운 판과 지금 판 비교: node x.mjs <시드 수> — 단순 봇(TapBot), 1~5일차. 층 높이·자리→출구·할 일 시간·결과 */
+/** T-448 숨어서 가기 난이도: node x.mjs <시드 수> <일차 범위 1-64 또는 1-64/4> <plan|hide|freeze|run> — 하루별 결과 */
+import { scenarioModeOf } from '../../src/content/scenarioRules';
 import { loadTables } from '../lib/t430';
 import { CAMERA_VIEW } from '../../src/config/display';
 import { TapBot } from '../../src/dev/tapBot';
 import { DaySim } from '../../src/core';
 import { findPath } from '../../src/core/pathfinding';
-import { protoHooks } from '../../src/core/day/protoHooks';
 import { buildDayContent, type Tables } from '../../src/content/buildDay';
-import { danger, protoSimpleTables } from '../../src/content/protoSimple';
+import { danger } from '../../src/core/day/hideDanger';
 const n = Number(process.argv[2] ?? 40), T = loadTables('data') as Tables;
 const mode = process.argv[4] ?? 'hide'; // hide = 위험하면 초록 칸·자리로, freeze = 멈춤만(옛 습관), run = 신경 안 씀
 const near = danger;
-/** 옆길 징검다리(초록 칸)를 지나는 길. 숨을 칸마다 선배가 멀거나 등을 보일 때 다음으로 */
+/** 초록 칸 징검다리: 목표까지 남은 거리가 2칸 이상 줄어드는 가장 가까운 초록 칸(돌아가는 길은 6칸까지), 없으면 목표 */
 function nextStop(sim: DaySim, g: { x: number; y: number }): { x: number; y: number } {
-  const p = sim.floor.player.tile, W = [[2, 6], [1, 18], [1, 21], [2, 22]] as const;
-  const stops = W.filter(([x, y]) => !(x === p.x && y === p.y) && (g.y < p.y ? (y < p.y || y === p.y) && y > g.y : y > p.y && y <= g.y)).sort((a, b) => Math.abs(a[1] - p.y) - Math.abs(b[1] - p.y));
-  const f = stops[0]; return f ? { x: f[0], y: f[1] } : g;
+  const p = sim.floor.player.tile, m = sim.floor.map, d = (a: { x: number; y: number }, b: { x: number; y: number }) => (same(a, b) ? 0 : findPath(m, a, b)?.length ?? 99), all = d(p, g);
+  const f = sim.content.coverSpots.map((t) => ({ t, a: d(p, t), b: d(t, g) })).filter((o) => o.a > 0 && o.b < all - 1 && o.a + o.b <= all + 6).sort((x, y) => x.a - y.a)[0];
+  return f && f.a < all ? { x: f.t.x, y: f.t.y } : g;
 }
 const same = (a: { x: number; y: number }, b: { x: number; y: number }) => a.x === b.x && a.y === b.y;
-const clear = (sim: DaySim) => !danger(sim) && !sim.floor.npcs.some((n) => n.gazeMultiplier > 0 && n.coneActive && Math.hypot(n.x - sim.floor.player.x, n.y - sim.floor.player.y) < 4.5);
-for (const on of process.argv[3] === "new" ? [true] : [false, true]) {
-  if (on) protoHooks.dayTables = protoSimpleTables; else delete protoHooks.dayTables;
-  for (let day = 1; day <= 5; day++) {
+/** 다가오지 않는 상사는 신경 쓰지 않음(등을 보이거나 4.5칸 밖) */
+const F: Record<string, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+const clear = (sim: DaySim, brave = false) => !danger(sim) && !sim.floor.npcs.some((n) => { const dx = sim.floor.player.x - n.x, dy = sim.floor.player.y - n.y, r = Math.hypot(dx, dy), f = F[n.facing] ?? [0, 0]; return n.gazeMultiplier > (brave ? 0.5 : 0) && n.coneActive && r < 4.5 && dx * f[0] + dy * f[1] > -0.5; });
+{
+  const [d0, d1, ds] = (process.argv[3] ?? '1-64').split(/[-/]/).map(Number) as [number, number, number?];
+  for (let day = d0; day <= d1; day += ds ?? 1) {
+    if (scenarioModeOf(T, day) === 'crackdown') continue;
     const warns: unknown[] = [], c = buildDayContent(T, day, { push: (w: unknown) => { warns.push(w); return 0; } } as never);
     let s2 = 0, first = 0, fn = 0, sec = 0, seen = 0, hid = 0; const where: Record<string, number> = {}; const oc: Record<string, number> = {};
     const map = new DaySim(c, { view: CAMERA_VIEW }).floor.map, dist = (a: { x: number; y: number }) => findPath(map, c.playerSeat, a)?.length ?? -1;
     for (let i = 0; i < n; i++) {
       const sim = new DaySim(c, { view: CAMERA_VIEW }, `${c.seed}|q${i}`), bot = new TapBot(sim, { workBeforeMission: 0.5 });
       let z = i * 7919 + day, lastPh = '', holdTo = 0; const jit = () => { z = (z * 1103515245 + 12345) % 2147483648; return (z / 2147483648) * 4; };
-      let done = -1, dg = 0, calm = 0, hiding = false, wait = 0;
-      for (let k = 0; k < 60 * 260 && sim.phase !== 'ended'; k++) { if (!hiding && mode !== 'plan' && !(sim.time < holdTo && sim.playerAtSeat)) bot.beforeStep(); sim.step(); sim.drainEvents(); sim.drainFloorEvents(); {
+      let th = 0, done = -1, dg = 0, calm = 0, hiding = false, wait = 0;
+      for (let k = 0; k < 60 * 260 && sim.phase !== 'ended'; k++) { if (!hiding && (mode !== 'plan' || sim.activity) && !(sim.time < holdTo && sim.playerAtSeat)) bot.beforeStep(); { const v = sim.activityView(); if (v?.kind === 'shop' && mode !== 'run' && k % 6 === 0) { const d = danger(sim) || sim.frozen; th = d ? th + 1 : Math.min(0, th - 1); if ((d && v.shopping && th >= 3) || (!d && !v.shopping && th <= -3)) sim.tapAction(); } else if (!v) th = 0; } sim.step(); sim.drainEvents(); sim.drainFloorEvents(); {
         const ph = sim.phase + sim.missions.filter((m) => m.state === 'done').length;
         if (ph !== lastPh) { lastPh = ph; holdTo = sim.time + jit(); }
         const waitNow = sim.time < holdTo && sim.playerAtSeat && !sim.activity && sim.phase !== 'intro';
@@ -54,7 +57,7 @@ for (const on of process.argv[3] === "new" ? [true] : [false, true]) {
             if (k % 6 === 0 && sim.phase !== 'intro') {
               if (p.mode === 'moving') { if (danger(sim)) { dg += 6; if (dg === 18) { const l = [...c.coverSpots, seat].map((t) => ({ t, d: sim.floor.pathTo(t)?.length ?? 99 })).sort((x, y) => x.d - y.d)[0]!; if (l.d > 0) sim.tapWorld(l.t.x, l.t.y); } } else dg = 0; }
               else if (here(goal)) { if (open && !carry && sim.phase === 'day') sim.tapChip(open.def.id); else bot.afterStep(k); }
-              else if (sim.time > wait && clear(sim)) { const t = nextStop(sim, goal); if (here(goal) || !same(t, goal)) sim.tapWorld(t.x, t.y); else if (open && !carry && sim.phase === 'day') sim.tapChip(open.def.id); else sim.tapWorld(t.x, t.y); wait = sim.time + 0.3; }
+              else if (sim.time > wait && clear(sim, sim.time > wait + 3)) { const t = nextStop(sim, goal); if (here(goal) || !same(t, goal)) sim.tapWorld(t.x, t.y); else if (open && !carry && sim.phase === 'day') sim.tapChip(open.def.id); else sim.tapWorld(t.x, t.y); wait = sim.time + 0.3; }
             }
           } else bot.afterStep(k);
         } else if (!hiding) {
@@ -66,6 +69,6 @@ for (const on of process.argv[3] === "new" ? [true] : [false, true]) {
       const o = sim.result?.outcome ?? '?'; oc[o] = (oc[o] ?? 0) + 1; sec += sim.result?.timeSec ?? 0;
       if (done >= 0) { first += done; fn++; }
     }
-    console.log(on ? '쉬운' : '지금', `${day}일`, `층 ${c.floor.level.rows.length}칸`, `출구 ${dist(c.leave.gate.spot)}칸`, c.missions.map((m) => `${m.id} ${dist(m.spot)}칸`).join('·'), `근무 ${c.dayPhaseSec}초`, `필수 끝 ${(first / Math.max(1, fn)).toFixed(1)}초(${fn})`, `★2+ ${Math.round(100 * s2 / n)}%`, JSON.stringify(oc), `판 ${(sec / n).toFixed(0)}초`, `판마다 시선 ${(seen / 60 / n).toFixed(1)}초·숨기 ${(hid / 60 / n).toFixed(1)}초`, mode === 'plan' ? Object.entries(where).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `${k}:${(v / 60 / n).toFixed(1)}`).join(' ') : '', warns.length ? JSON.stringify(warns).slice(0, 300) : '');
+    console.log(`${day}일`, `층 ${c.floor.level.rows.length}칸`, `출구 ${dist(c.leave.gate.spot)}칸`, c.missions.map((m) => `${m.id} ${dist(m.spot)}칸`).join('·'), `근무 ${c.dayPhaseSec}초`, `필수 끝 ${(first / Math.max(1, fn)).toFixed(1)}초(${fn})`, `★2+ ${Math.round(100 * s2 / n)}%`, JSON.stringify(oc), `판 ${(sec / n).toFixed(0)}초`, `판마다 시선 ${(seen / 60 / n).toFixed(1)}초·숨기 ${(hid / 60 / n).toFixed(1)}초`, mode === 'plan' ? Object.entries(where).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `${k}:${(v / 60 / n).toFixed(1)}`).join(' ') : '', warns.length ? JSON.stringify(warns).slice(0, 300) : '');
   }
 }

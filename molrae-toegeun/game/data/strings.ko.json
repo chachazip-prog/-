@@ -64,6 +64,8 @@
     "zone.gate_hall": "출입 게이트",
     "zone.exec_wing": "임원실 앞",
     "zone.exec_office": "본부장실",
+    "zone.lounge": "휴게실",
+    "zone.printer_room": "프린터실",
     "zone.next_team": "옆 팀",
     "zone.corridor_mid": "가운데 복도",
     "zone.restroom": "화장실",

@@ -15,6 +15,7 @@ import type {
   MissionDef, MissionModifier, QteDef, RouteDef, ScriptedBeat,
 } from '../core/day/types';
 import { applyMissionModifiers } from '../core/day/modifiers';
+import { hideDayPlan, hideTables } from './hideDay';
 import { applyInterpScaling, applyOverrideScaling, rankProgress } from './scaling';
 import { createLevelProvider, layoutEnabledInData, remapWaypoints, type LevelProvider } from './levelProvider';
 import { buildDevTour } from './devTour';
@@ -439,6 +440,13 @@ export function authoredDayCount(tables: Tables): number {
 
 /** AuthoredDay 모양을 돌려줌(저작 또는 생성) */
 export function dayPlan(tables: Tables, day: number, opts: PlanOptions = {}): O {
+  const base = dayPlanBase(tables, day, opts);
+  // T-448 '숨어서 가기'(hide.json): 마감 챙기는 날이 아니면 할 일·방해·근무 길이를 새 규칙으로
+  const mode = opts.scenario === undefined ? scenarioModeOf(tables, day) : scenarioModeOf(tables, day, opts.scenario);
+  return (mode === 'crackdown' ? null : hideDayPlan(tables, day, base)) ?? base;
+}
+
+function dayPlanBase(tables: Tables, day: number, opts: PlanOptions = {}): O {
   const all = arr(obj(tables['days'])['authoredDays']).map(obj);
   const authored0 = all.find((d) => d['day'] === day);
   // T-359: 판 길이 곡선이 켜져 있으면 수작업 날을 pacing.ao로 펼침(곡선 비율 환산 + 짧은 키 덮어쓰기). 꺼짐 = 원본 그대로
@@ -653,7 +661,8 @@ export function ceoForDay(tables: Tables, day: number, rank: O, t: number): { ki
 /** 하루 콘텐츠 조립 */
 /** 하루 콘텐츠. T-225: 직급 외형·능력(ranks look·perk)이 있으면 수치 능력을 적용(없으면 기존과 같음) */
 export function buildDayContent(tables0: Tables, day: number, warn: BuildWarnings = { push: () => {} }, opts: BuildOptions = {}): DayContent {
-  const tables = (protoHooks.dayTables?.(tables0, day) as Tables | null | undefined) ?? tables0;
+  const hideMode = opts.scenario === undefined ? scenarioModeOf(tables0, day) : scenarioModeOf(tables0, day, opts.scenario);
+  const tables = (hideMode === 'crackdown' ? null : hideTables(tables0, day, dayPlan(tables0, day, opts.scenario !== undefined ? { scenario: opts.scenario } : {})) as Tables | null) ?? tables0;
   const c = buildDayContentBase(tables, day, warn, opts);
   const g = applyGrowth(c, growthOf(tables, c.rankId, warn));
   // T-288 로컬 긴장(REQ-041): 꺼져 있으면 키 자체가 없음(콘텐츠 불변)
@@ -1249,6 +1258,7 @@ function buildDayContentBase(tables: Tables, day: number, warn: BuildWarnings = 
       const base = typeof r === 'string' ? lib.find((x) => x['id'] === r) ?? {} : obj(r);
       return [{ ...base, spot: hit }];
     });
+    if (rules['hideRule']) rawMods = []; // T-448: 숨어서 가기 날에는 변형 조건 없음(할 일 규칙은 하나만)
     const mods = parseModifiers(tables, rawMods, warn, rankId, genderLib);
     // T-151(S-04): 시설 미션 = 화장실 피신(targetFacility) 또는 시설이 목적지가 된 relocate
     const facilityMission = isFacilityMission(tables, id) || rawMods.some((r) => typeof (typeof r === 'string' ? lib.find((x) => x['id'] === r) : obj(r))?.['targetFacility'] === 'string');

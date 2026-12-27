@@ -23,6 +23,7 @@ function findRoot(start: string): string {
 const ROOT = findRoot(dirname(fileURLToPath(import.meta.url)));
 const tables: Record<string, unknown> = {};
 for (const f of readdirSync(join(ROOT, 'data'))) if (f.endsWith('.json')) tables[f.replace(/\.json$/, '')] = JSON.parse(readFileSync(join(ROOT, 'data', f), 'utf8'));
+delete tables['hide']; // T-448: 이 점검은 '숨어서 가기' 이전 규칙(마감 챙기는 날·끔 상태의 바탕)을 봄. 새 규칙은 smoke-hide.ts
 
 // T-170: 조작대 72px = 4.5칸(config/display.ts)
 const VIEW = CAMERA_VIEW;

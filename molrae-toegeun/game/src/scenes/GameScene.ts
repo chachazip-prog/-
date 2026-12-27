@@ -18,6 +18,7 @@ import { DaySim, conePolygon, isGateOnly, withSnitchRoute, zoneAt, type DayEvent
 import type { ActionKind } from '../core/day/daySim';
 import { onPlayfield, tapTile } from '../input/tapTile';
 import { controlHandOr } from '../state/controlHand';
+import { HideFx } from './hideFx';
 import { deckLayout, type DeckLayout } from '../ui/deckLayout';
 import { TapBar } from '../ui/tapBar';
 import { getDataTables } from '../data/loader';
@@ -217,7 +218,7 @@ export class GameScene extends Phaser.Scene {
   private rewardedThisGame = false;
   private salaryDoubled = false;
   private moreFx: MoreProtoFx | null = null;
-  private guideFx: { update(busy: boolean): void } | null = null;
+  private guideFx: HideFx | null = null;
   private overlay: Overlay = 'none';
   private overlayAge = 0;
   private cutinLeft = 0;
@@ -489,8 +490,7 @@ export class GameScene extends Phaser.Scene {
     const mkSeatFx = protoHooks.seatFx as ((s: Phaser.Scene, sim: DaySim, h: SeatFxHost) => SeatProtoFx) | undefined;
     this.seatFx = this.sim.seatProto && mkSeatFx ? mkSeatFx(this, this.sim, { offsetX: this.offsetX, sprite: (n) => this.views.get(n)?.sprite, say: (n, t, sec) => this.npcSay(n, t, sec), me: (t, sec) => { this.me = [t, sec]; }, toast: (t) => this.showToast(t), hint: (k) => this.hud.hint(k), topY: () => this.topReservedBottom() }) : null;
     this.craftFx = this.sim.craft ? new CraftFx(this, this.sim, this.deck, () => this.offsetX, (t, sec) => this.showToast(t, sec), () => this.hud.bottomPanelsTop()) : null;
-    const mkGuide = protoHooks.guideFx as ((s: Phaser.Scene, sim: DaySim, deck: DeckLayout, say: (t: string) => void) => { update(busy: boolean): void }) | undefined;
-    this.guideFx = mkGuide && protoHooks.dayTables?.(getDataTables(), this.day) ? mkGuide(this, this.sim, this.deck, (t) => this.showToast(t)) : null;
+    this.guideFx = this.sim.content.hideRule ? new HideFx(this, this.sim, this.deck, (t) => this.showToast(t)) : null;
     this.hud.muteHints = this.guideFx !== null;
     const mkMore = protoHooks.moreFx as ((s: Phaser.Scene, sim: DaySim, h: MoreFxHost) => MoreProtoFx) | undefined;
     this.moreFx = this.sim.more && mkMore ? mkMore(this, this.sim, { bottomY: this.deck.top - 21, hint: (k) => this.hud.hint(k), toast: (t) => this.showToast(t), preview: () => this.showPreview(), topY: () => this.topReservedBottom() }) : null;

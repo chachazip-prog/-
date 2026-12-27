@@ -1295,7 +1295,9 @@ export class DaySim {
     if (this.content.hideRule) {
       // T-447: 초록 칸은 옆 칸을 톡 해도 그 칸으로
       const c = this.content.coverSpots.filter((s) => Math.abs(s.x - tx) <= 1 && Math.abs(s.y - ty) <= 1).sort((a, b) => Math.abs(a.x - tx) + Math.abs(a.y - ty) - Math.abs(b.x - tx) - Math.abs(b.y - ty))[0];
-      if (c && !this.missions.some((m) => m.state === 'open' && this.missionStartTile(m).x === tx && this.missionStartTile(m).y === ty)) { tx = c.x; ty = c.y; }
+      // 퇴근하러 가는 중 정문 앞을 톡 = 정문이 먼저(바로 아래 초록 칸으로 끌려가지 않게)
+      const gs = this.content.leave.gate.spot, toGate = this.phase === 'leave' && this.leaveStage === 'walk' && Math.abs(gs.x - tx) <= 1 && ty <= gs.y;
+      if (toGate) { tx = gs.x; ty = gs.y; } else if (c && !this.missions.some((m) => m.state === 'open' && this.missionStartTile(m).x === tx && this.missionStartTile(m).y === ty)) { tx = c.x; ty = c.y; }
     }
     const turn = !!this.content.hideRule && !p.paused && !(tx === p.tile.x && ty === p.tile.y);
     if ((p.mode === 'moving' && !turn) || p.paused) {
@@ -1946,7 +1948,7 @@ export class DaySim {
       case 'activity': return (s.activityPerSec ?? s.movingPerSec) * (this.activity?.activityScale ?? 1);
       case 'paused': return s.activityPausedPerSec ?? base;
       case 'safe': return 0;
-      case 'still': return this.content.hideRule && !this.onCoverSpot && !this.playerAtSeat && !this.atGateWaiting() ? this.content.hideRule.stillPerSec : base;
+      case 'still': return this.content.hideRule && !this.onCoverSpot && !this.playerAtSeat && !this.frozenAll && !this.atGateWaiting() ? this.content.hideRule.stillPerSec : base;
       default: return base;
     }
   }

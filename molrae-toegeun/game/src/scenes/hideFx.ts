@@ -1,10 +1,8 @@
 /**
- * T-445·T-446 '쉬운 판' 시험판: 맨 아래 줄 빈자리에 '지금 할 일' 한 줄을 늘 띄움(사무실 화면 밖이라 말풍선과 겹치지 않음). 긴 설명 상자는 끔.
- * 표시만, 판에 영향 없음. 출시 빌드에는 등록되지 않아 빠진다.
+ * T-448 '숨어서 가기' 안내: 맨 아래 줄 빈자리에 '지금 할 일' 한 줄(사무실 화면 밖이라 말풍선과 겹치지 않음). 표시만, 판정 무관
  */
 import type Phaser from 'phaser';
-import { danger } from '../content/protoSimple';
-import { protoHooks } from '../core/day/protoHooks';
+import { danger } from '../core/day/hideDanger';
 import type { DaySim } from '../core';
 import { color } from '../render/palette';
 import type { DeckLayout } from '../ui/deckLayout';
@@ -12,13 +10,20 @@ import { addPixelText, placeText, setPixelText, type UIText } from '../ui/pixelT
 
 const DO: Readonly<Record<string, string>> = {
   coffee: '커피 아이콘을 톡!', snack: '과자 아이콘을 톡!', restroom: '변기 아이콘을 톡!', nap: '낮잠 아이콘을 톡!', shopping: '쇼핑 아이콘을 톡!',
+  bank: '공과금 아이콘을 톡!', chat: '수다 아이콘을 톡!', parcel: '택배 아이콘을 톡!', print: '프린터 아이콘을 톡!', cafe: '카페 아이콘을 톡!', window: '창가 아이콘을 톡!',
 };
 
 export function guideLine(sim: DaySim): string {
   // 가방 싸기·게이트는 이 자리에 원래 조작 안내가 나옴
   if (sim.phase === 'leave') return sim.leaveStage === 'walk' ? '위쪽 출구로!' : '';
   if (sim.phase !== 'day') return '';
-  if (!sim.playerAtSeat && !sim.activity) { const d = danger(sim); if (d) return sim.onCoverSpot && sim.floor.playerStill ? '쉿!\n지나갈 때까지 기다려요' : '선배가 봐요!\n초록 칸으로 숨어요'; }
+  if (!sim.playerAtSeat && !sim.activity) { const d = danger(sim); if (d) return sim.onCoverSpot && sim.floor.playerStill ? '쉿!\n지나갈 때까지 기다려요' : '들키겠어요!\n초록 칸으로 숨어요'; }
+  const v = sim.activityView();
+  if (v?.kind === 'shop') { // 대표님 순시(얼음) 중에도 화면은 가려야 함
+    const d = danger(sim) || sim.frozen;
+    if (v.shopping && d) return '들키겠어요!\n톡! 업무 화면으로';
+    if (!v.shopping) return d ? '일하는 척!\n지나갈 때까지 기다려요' : '지금이에요!\n톡! 다시 열기';
+  } else if (v?.kind === 'snack' && danger(sim)) return '들키겠어요!\n손 떼고 가만히';
   const n = sim.missions.length, k = sim.missions.filter((m) => m.state === 'done' || m.state === 'failed').length, left = sim.missions[k] && sim.missions.find((m) => m.state !== 'done' && m.state !== 'failed');
   if (left) {
     const head = `할 일 ${k + 1}/${n}\n`;
@@ -30,7 +35,7 @@ export function guideLine(sim: DaySim): string {
   return sim.chainRushing ? '할 일 끝!\n퇴근까지 빨리 감기' : '업무 막대를\n마저 채워요';
 }
 
-export class SimpleProtoFx {
+export class HideFx {
   private readonly text: UIText;
   private readonly head: UIText;
   private last = '';
@@ -55,8 +60,4 @@ export class SimpleProtoFx {
     placeText(this.text, x, two[1] ? status.cy + 2 : status.cy, 0, two[1] ? 0 : 0.5);
     if (two[1]) placeText(this.head, x, status.cy, 0, 1);
   }
-}
-
-export function enableSimpleProtoFx(): void {
-  protoHooks.guideFx = (s: Phaser.Scene, sim: DaySim, deck: DeckLayout, say: (t: string) => void) => new SimpleProtoFx(s, sim, deck, say);
 }

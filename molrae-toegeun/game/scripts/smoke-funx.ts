@@ -26,6 +26,7 @@ function findRoot(start: string): string {
 const ROOT = findRoot(dirname(fileURLToPath(import.meta.url)));
 const base: Record<string, unknown> = {};
 for (const f of readdirSync(join(ROOT, 'data'))) if (f.endsWith('.json')) base[f.replace(/\.json$/, '')] = JSON.parse(readFileSync(join(ROOT, 'data', f), 'utf8'));
+delete base['hide']; // T-448: 이 점검은 '숨어서 가기' 이전 규칙(마감 챙기는 날·끔 상태의 바탕)을 봄. 새 규칙은 smoke-hide.ts
 /** fun 블록만 켠 표(나머지는 같은 객체 공유) */
 const withFun = (on: boolean, ...ks: string[]): Tables => {
   const fun = JSON.parse(JSON.stringify(base['fun'])) as Record<string, Record<string, unknown>>;
