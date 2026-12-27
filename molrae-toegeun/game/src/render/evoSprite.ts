@@ -10,6 +10,7 @@ import { getDataTables } from '../data/loader';
 import { reachedDay } from '../state/progress';
 import { pristineAtlas, recolor } from './playerPalette';
 import { ATLAS_KEY } from './sprites';
+import { headKey, headPose } from './bigHead';
 
 /** 지금 외형(최고 직급). 꺼짐 = null. 개발·미리보기 빌드의 ?day=N은 그날까지 온 것으로 봄 */
 export function evoNow(): { def: EvoDef; look: EvoLook } | null {
@@ -54,14 +55,17 @@ export class EvoOverlay {
 }
 
 /** 옷 색·머리·소품까지 합친 한 장. 반환 = 텍스처 키(프레임 없음), 만들 수 없으면 null */
-export function evoTexture(scene: Phaser.Scene, playerKey: string, def: EvoDef, look: EvoLook, frame = 'idle_down'): string | null {
-  const key = `evo/${playerKey}/${look.rankId}/${frame}`;
+export function evoTexture(scene: Phaser.Scene, playerKey: string, def: EvoDef, look: EvoLook, frame = 'idle_down', big = true): string | null {
+  const key = `evo/${playerKey}/${look.rankId}/${frame}${big ? '' : '/s'}`;
   if (scene.textures.exists(key)) return key;
   const src = pristineAtlas(scene), body = `${playerKey}/${frame}`;
   if (!src) return null;
   const tex = scene.textures.get(ATLAS_KEY);
   if (!tex.has(body)) return null;
-  const f = tex.get(body), w = f.width, h = f.height;
+  const f = tex.get(body);
+  // T-451 큰 머리까지 들어가게 판을 넓힘(발 = 아랫변 가운데 그대로)
+  const pose = big ? headPose(frame) : null, hk = pose ? headKey(tex, playerKey, look.hair, pose[0] === 'up' ? 'back' : pose[0] === 'down' ? 'front' : 'side') : null;
+  const w = hk ? 28 : f.width, h = hk ? 34 : f.height, bx = Math.round((w - f.width) / 2);
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   const g = c.getContext('2d', { willReadFrequently: true });
@@ -79,11 +83,15 @@ export function evoTexture(scene: Phaser.Scene, playerKey: string, def: EvoDef, 
   const cut = (n: string): ImageData => { const r = tex.get(n); return src.getImageData(r.cutX, r.cutY, r.cutWidth, r.cutHeight); };
   const bd = cut(body);
   recolor(bd.data, look.palette);
-  put(bd, 0, 0, false);
+  put(bd, bx, h - f.height, false);
   const p = evoParts(def, look, variantOf(playerKey), frame);
   // 겹침 기준점은 발(아트 anchor): 손을 든 포즈처럼 키가 큰 프레임도 발에서 같은 높이
-  const over = (n: string | null, flip: boolean) => { if (n && tex.has(n)) { const o = tex.get(n); put(cut(n), 0, h - Math.round(o.pivotY * o.height) + p.dy, flip); } };
+  const over = (n: string | null, flip: boolean) => { if (n && tex.has(n)) { const o = tex.get(n); put(cut(n), bx, h - Math.round(o.pivotY * o.height) + p.dy, flip); } };
   over(p.hair, false); over(p.neck, p.flip); over(p.hand, p.flip);
+  if (hk && pose) for (const n of pose[0] === 'up' ? [hk] : [hk, 'mood/calm']) {
+    const o = tex.get(n);
+    put(cut(n), Math.round(w / 2 - o.pivotX * o.width) + pose[1] + (n === hk || pose[0] === 'down' ? 0 : 3), h - Math.round(o.pivotY * o.height) + pose[2], pose[0] === 'left');
+  }
   scene.textures.addCanvas(key, c);
   return key;
 }

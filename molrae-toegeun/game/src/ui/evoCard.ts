@@ -14,7 +14,7 @@ import { addPixelText, placeText, setWrap, textBox } from './pixelText';
 
 /** 바뀐 뒤 읽을 시간(초). 화면 표시 기준값 */
 const READ_SEC = 2.6;
-const PAD = 8, FIG_W = 40, FIG_H = 52;
+const PAD = 8, FIG_H = 68;
 
 export interface EvoCard { readonly close: () => void }
 
@@ -37,9 +37,9 @@ export function openEvoCard(scene: Phaser.Scene, o: { playerKey: string; def: Ev
   g.fillStyle(color('dark'), 1).fillRect(cx - 8, foot - 28, 9, 4).fillTriangle(cx + 1, foot - 32, cx + 1, foot - 20, cx + 8, foot - 26);
   names.forEach((n, i) => placeText(n, xs[i]!, foot + 3, 0.5, 0));
   if (line) placeText(line, cx, foot + 14 + 4, 0.5, 0);
-  fix(scene.add.image(xs[0] - FIG_W / 2, foot - FIG_H, a).setOrigin(0, 0).setScale(2), 2);
+  fix(scene.add.image(xs[0], foot, a).setOrigin(0.5, 1).setScale(2), 2);
   // 새 모습: 그림자로 있다가 바뀜(번쩍임 없음)
-  const next = fix(scene.add.image(xs[1] - FIG_W / 2, foot - FIG_H, b).setOrigin(0, 0).setScale(2).setTintFill(color('mid')), 2);
+  const next = fix(scene.add.image(xs[1], foot, b).setOrigin(0.5, 1).setScale(2).setTintFill(color('mid')), 2);
   const spark = fix(scene.add.graphics(), 3);
   const reveal = scene.time.delayedCall(o.def.promo.sec * 500, () => {
     next.clearTint();

@@ -13,7 +13,7 @@ export function bakeFloorLight(scene: Phaser.Scene, rt: Phaser.GameObjects.Rende
   const W = map.width, H = map.height;
   const open = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && !!map.walkable[y * W + x];
   const wall = (x: number, y: number) => x < 0 || y < 0 || x >= W || y >= H || /\/(wall_|elev_|freight_)/.test(ground[y * W + x] ?? '');
-  const g = scene.make.graphics({}, false);
+  const g = scene.add.graphics().setVisible(false); // 배포용 엔진에는 make.graphics가 없음
   const box = (a: number, x: number, y: number, w: number, h: number) => g.fillStyle(INK, a).fillRect(x, y, w, h);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     if (!open(x, y)) continue;
@@ -34,6 +34,7 @@ export function bakeFloorLight(scene: Phaser.Scene, rt: Phaser.GameObjects.Rende
       for (const o of [2, 9]) { const l = Math.max(x * TILE + o - s, open(x - 1, y + 1) ? 0 : x * TILE); const e = x * TILE + o + 6 - s; if (e > l) g.fillRect(l, (y + 1) * TILE + r, e - l, 1); }
     }
   }
+  g.setVisible(true);
   rt.draw(g, 0, 0);
   g.destroy();
 }

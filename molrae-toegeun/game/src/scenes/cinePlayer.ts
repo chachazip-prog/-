@@ -13,6 +13,7 @@ import type { CineCut, CineScene } from '../content/cinematics';
 import { MAX_VOLUME, MAX_ZOOM } from '../content/cinematics';
 import { color } from '../render/palette';
 import { EvoOverlay, evoNow } from '../render/evoSprite';
+import { BigHead } from '../render/bigHead';
 import { ATLAS_KEY } from '../render/sprites';
 import { reduceFxNow } from '../state/fxSettings';
 import { goalIcon } from './goalRow';
@@ -211,6 +212,11 @@ export class CinePlayer {
       // T-429 진화 외형(머리·소품). 옷 색은 판 씬이 아틀라스에 이미 적용
       const evo = a.sprite === 'player' ? evoNow() : null;
       if (evo) new EvoOverlay(s, sp, key, evo, floor ? 1 : 0.001);
+      if (BigHead.available(s)) {
+        // T-451 영상에서도 같은 얼굴: 자세 이름으로 표정을 고름
+        const h = new BigHead(s, sp, evo?.look.hair ?? 0, floor ? 1 : 0.001);
+        h.setMood(/^(caught|slump)/.test(a.anim) ? 'panic' : /^(hop|high5|stretch|proud|clap|wave)/.test(a.anim) ? 'happy' : /^found/.test(a.anim) ? 'found' : null);
+      }
       live.actors.push({ sp, from: [a.from[0], a.from[1]], to: a.to ? [a.to[0], a.to[1]] : null, base, screen: !floor });
     }
     // 머리 위 표시(기존 프레임·애니). 깜빡임 ≤ 2Hz, 효과 줄이기 = 고정

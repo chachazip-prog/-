@@ -1,67 +1,37 @@
 import Phaser from 'phaser';
 import { ATLAS_KEY } from './sprites';
-import { charSizeOf } from './charMetrics';
-import { faceKey, isFrontFrame, type Expr } from './expression';
+import { BigHead, type Mood } from './bigHead';
+import { evoNow } from './evoSprite';
+import type { Expr } from './expression';
+
+/** 표정 상태기(expression.ts) 결과 → 큰 얼굴 표정 */
+const MOOD_OF: Partial<Record<Expr, Mood>> = {
+  tense: 'tense', relief: 'relief', caught: 'panic', look: 'look', suspect: 'suspect', found: 'found', happy: 'happy', surprised: 'panic', worried: 'tense',
+};
 
 /**
- * T-374(REQ-048·D-244): 정면 얼굴 오버레이. 몸 스프라이트 위에 `face/<캐릭터키>_<표정>`을 겹친다(표시 전용).
- * 키가 아틀라스에 없으면 아무것도 그리지 않는다(아트 반영 전·16×20 시트에서도 안전).
- *
- * 배치 규약:
- *  - 프레임 앵커(시트 메타 anchor)가 있으면 몸과 같은 발 위치에 그 피벗을 둔다(T-375 아트 규약: 얼굴 16×7, anchor (0.5, 19/7) = 발에서 19px 위가 얼굴 윗변).
- *  - [추측] 앵커가 없으면: 몸과 같은 크기 = 원점 (0.5, 1)로 통째 겹침, 더 작으면 원점 (0.5, 0)을 머리 윗변 가운데에.
- *  - 걷기 들썩임: 몸 프레임의 첫 불투명 행이 idle_down보다 내려간 만큼 얼굴도 내린다(시트 픽셀에서 1회 측정·캐시).
+ * 인물 표정(표시 전용). T-374의 작은 얼굴 겹침을 T-451 큰 머리(bigHead.ts)로 바꿈: 정면·옆·뒤 모든 자세를 덮고, 표정 상태만 넘겨준다.
  */
 export class FaceOverlay {
-  private readonly sp: Phaser.GameObjects.Image;
-  private readonly bobCache = new Map<string, number>();
-  private readonly tex: Phaser.Textures.Texture | null;
+  private big: BigHead | null = null;
+  private body: Phaser.GameObjects.Sprite | null = null;
 
-  constructor(private readonly scene: Phaser.Scene, private readonly charKey: string) {
-    this.tex = scene.textures.exists(ATLAS_KEY) ? scene.textures.get(ATLAS_KEY) : null;
-    this.sp = scene.add.image(0, 0, ATLAS_KEY, '__BASE').setVisible(false);
+  constructor(private readonly scene: Phaser.Scene, private readonly charKey: string) {}
+
+  static hasAny(scene: Phaser.Scene, charKey: string, _exprs?: readonly Expr[]): boolean {
+    return scene.textures.exists(ATLAS_KEY) && scene.textures.get(ATLAS_KEY).has(`head/${charKey}_front`);
   }
 
-  /** 이 캐릭터에 표정 그림이 하나라도 있는가(없으면 sync 생략 가능) */
-  static hasAny(scene: Phaser.Scene, charKey: string, exprs: readonly Expr[]): boolean {
-    if (!scene.textures.exists(ATLAS_KEY)) return false;
-    const t = scene.textures.get(ATLAS_KEY);
-    return exprs.some((e) => t.has(faceKey(charKey, e)));
+  /** hint = 표정 상태가 없을 때 상황 얼굴(간식·낮잠·일하는 척 등) */
+  sync(body: Phaser.GameObjects.Sprite, expr: Expr | null, hint: Mood | null = null): void {
+    if (body !== this.body) {
+      this.big?.destroy();
+      this.body = body;
+      this.big = new BigHead(this.scene, body, /^player/.test(this.charKey) ? evoNow()?.look.hair ?? 0 : 0);
+    }
+    this.big!.setMood((expr ? MOOD_OF[expr] : undefined) ?? hint);
   }
 
-  sync(body: Phaser.GameObjects.Sprite, expr: Expr | null): void {
-    const tex = this.tex;
-    const fname = String(body.frame.name);
-    const key = expr ? faceKey(this.charKey, expr) : '';
-    if (!tex || !expr || !body.visible || !tex.has(key) || !isFrontFrame(fname) || body.flipX) { this.sp.setVisible(false); return; }
-    const size = charSizeOf(tex, this.charKey);
-    const f = tex.get(key);
-    this.sp.setFrame(key);
-    const bob = this.bobOf(fname);
-    if (f.customPivot) this.sp.setPosition(body.x, body.y + bob); // 앵커 = 발 기준(T-375 아트: 16×7, anchor (0.5, 19/7))
-    else if (f.width === size.w && f.height === size.h) this.sp.setOrigin(0.5, 1).setPosition(body.x, body.y + bob);
-    else this.sp.setOrigin(0.5, 0).setPosition(body.x, body.y - size.h + bob);
-    this.sp.setDepth(body.depth + 0.2).setAlpha(body.alpha).setVisible(true);
-  }
-
-  hide(): void { this.sp.setVisible(false); }
-  destroy(): void { this.sp.destroy(); }
-
-  /** 몸 프레임 첫 불투명 행 − idle_down 첫 불투명 행(px, 0 이상) */
-  private bobOf(frameName: string): number {
-    let v = this.bobCache.get(frameName);
-    if (v !== undefined) return v;
-    const top = (n: string): number => {
-      const tex = this.tex;
-      if (!tex || !tex.has(n)) return 0;
-      const fr = tex.get(n);
-      for (let y = 0; y < fr.height; y++) for (let x = 0; x < fr.width; x++) {
-        if (this.scene.textures.getPixelAlpha(x, y, ATLAS_KEY, n) > 0) return y;
-      }
-      return 0;
-    };
-    v = Math.max(0, top(frameName) - top(`${this.charKey}/idle_down`));
-    this.bobCache.set(frameName, v);
-    return v;
-  }
+  hide(): void { this.big?.setMood(null); }
+  destroy(): void { this.big?.destroy(); this.big = null; this.body = null; }
 }

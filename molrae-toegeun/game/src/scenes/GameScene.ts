@@ -33,6 +33,10 @@ import { iconFallback } from '../render/sprites';
 import { clampHeadMarkY, halfWiden, headLift, REF_CHAR_H, charSizeOf } from '../render/charMetrics';
 import { CoworkerExpression, PlayerExpression, exprCfgOf, isCoworkerKey, watcherExpression, type CoworkerExpr, type ExprCfg, type PlayerExpr, type WatcherExpr } from '../render/expression';
 import { FaceOverlay } from '../render/faceOverlay';
+import { FaceWindow } from '../render/faceWindow';
+import type { Mood } from '../render/bigHead';
+import { evoNow } from '../render/evoSprite';
+import { danger } from '../core/day/hideDanger';
 import { Hud, missionChipLabel, type BorderStage } from '../ui/hud';
 import type { PlayerVariant } from '../content/gender';
 import { addPixelText, fitPanel, placeText, setPixelText, setWrap, textBox, type UIText } from '../ui/pixelText';
@@ -203,6 +207,7 @@ export class GameScene extends Phaser.Scene {
   /** T-374 표정(표시 전용): 플레이어 표정 상태기·얼굴 오버레이, 직전 의심도 */
   private playerExpr = new PlayerExpression();
   private playerFace: FaceOverlay | null = null;
+  private faceWin: FaceWindow | null = null;
   /** T-379 동료 표정(fun.json expr, expression-map §2·§3). 공범 따라오기·도우미 얼굴 */
   private exprCfg: ExprCfg = exprCfgOf({});
   private coExpr = new CoworkerExpression();
@@ -491,6 +496,7 @@ export class GameScene extends Phaser.Scene {
     const mkSeatFx = protoHooks.seatFx as ((s: Phaser.Scene, sim: DaySim, h: SeatFxHost) => SeatProtoFx) | undefined;
     this.seatFx = this.sim.seatProto && mkSeatFx ? mkSeatFx(this, this.sim, { offsetX: this.offsetX, sprite: (n) => this.views.get(n)?.sprite, say: (n, t, sec) => this.npcSay(n, t, sec), me: (t, sec) => { this.me = [t, sec]; }, toast: (t) => this.showToast(t), hint: (k) => this.hud.hint(k), topY: () => this.topReservedBottom() }) : null;
     this.craftFx = this.sim.craft ? new CraftFx(this, this.sim, this.deck, () => this.offsetX, (t, sec) => this.showToast(t, sec), () => this.hud.bottomPanelsTop()) : null;
+    this.faceWin = this.sim.content.hideRule && this.playerFace ? new FaceWindow(this, this.playerKey, evoNow()?.look.hair ?? 0, LOGICAL_WIDTH - 2, this.deck.top - 2) : null;
     this.guideFx = this.sim.content.hideRule ? new HideFx(this, this.sim, this.deck, (t) => this.showToast(t)) : null;
     this.hud.muteHints = this.guideFx !== null;
     const mkMore = protoHooks.moreFx as ((s: Phaser.Scene, sim: DaySim, h: MoreFxHost) => MoreProtoFx) | undefined;
@@ -1277,7 +1283,15 @@ export class GameScene extends Phaser.Scene {
         gazeNear: this.lastTurnSee || this.rp?.tense === true || [...threats.entries()].some(([n, th]) => th === 'approaching' && n.gazeMultiplier > 0),
       });
       this.prevSusp = susp;
-      this.playerFace?.sync(this.player, pe ?? 'normal');
+      const hint = this.playerMood();
+      this.playerFace?.sync(this.player, pe, hint);
+      if (this.faceWin) {
+        const risk = sim.phase === 'day' && danger(sim), safe = risk && sim.onCoverSpot && floor.playerStill;
+        const mood: Mood = pe === 'caught' || (pe === 'tense' && susp > 0.65) ? 'panic' : pe === 'relief' ? 'relief' : pe === 'tense' || (risk && !safe) ? 'tense' : safe ? 'poker' : hint ?? 'calm';
+        const cam = this.cameras.main;
+        this.faceWin.update(mood, safe ? 'safe' : risk ? 'danger' : 'calm', (sim.phase === 'day' || sim.phase === 'leave') && this.overlay === 'none',
+          this.faceWin.hides(pw.x - cam.scrollX, pw.y - cam.scrollY) || floor.npcs.some((n) => { const w = this.toWorld(n.x, n.y); return this.faceWin!.hides(w.x - cam.scrollX, w.y - cam.scrollY); }));
+      }
       this.lastPlayerExpr = pe;
       this.coExpr.update(dt);
       this.syncHelperFace();
@@ -1407,7 +1421,7 @@ export class GameScene extends Phaser.Scene {
         v.face.sync(v.sprite, this.coExpr.get(id, isFrozen));
       } else if (v.face) {
         const we: WatcherExpr | null = isFrozen ? null : watcherExpression({ seeing: floor.seeing[i] === true && npc.gazeMultiplier > 0, mode: npc.mode, checking });
-        v.face.sync(v.sprite, we);
+        v.face.sync(v.sprite, we, npc.mode === 'phone' || npc.mode === 'talk' ? 'nod' : null);
       }
       // 페이크(헛기침) 효과음: tell → fake 전환
       const pm = this.prevMode.get(npc);
@@ -1661,6 +1675,18 @@ export class GameScene extends Phaser.Scene {
 
   // ── T-374 캐릭터 크기(시트 메타 기준, 표시 전용) ──
   private get pHeight(): number { return this.hasAtlas ? charSizeOf(this.textures.get(ATLAS_KEY), this.playerKey).h : REF_CHAR_H; }
+  /** T-451 상황 얼굴: 딴짓 종류·일하는 척 */
+  private playerMood(): Mood | null {
+    const sim = this.sim, a = sim.activity;
+    if (a) {
+      const v = sim.activityView();
+      if (v?.kind === 'shop') return v.shopping ? 'smug' : 'poker';
+      const id = sim.missions.find((m) => m.state === 'active')?.def.id ?? '';
+      return id === 'nap' ? 'sleepy' : id === 'snack' || id === 'coffee' || id === 'cafe' ? 'yum' : 'smug';
+    }
+    return sim.floor.player.mode === 'disguised' && !sim.playerAtSeat ? 'poker' : null;
+  }
+
   private get pLift(): number { return this.hasAtlas ? headLift(this.textures.get(ATLAS_KEY), this.playerKey) : 0; }
   private get pWiden(): number { return this.hasAtlas ? halfWiden(this.textures.get(ATLAS_KEY), this.playerKey) : 0; }
 
@@ -1914,7 +1940,9 @@ export class GameScene extends Phaser.Scene {
       this.cutinLeft = this.sim.content.caughtCutinSec ?? 0;
       const str = getStrings();
       const react = r.reactionKey ? str.t(r.reactionKey, { name: str.t('ui.player_default_name') }, Math.floor(r.timeSec)) : '';
-      this.panel([str.t('result.title_caught'), react].filter((x) => x).join('\n\n'), LOGICAL_HEIGHT * 0.4);
+      // T-451: 놀란 얼굴이 가려지지 않게 주인공 반대쪽(위/아래)에
+      const py = this.player.y - this.cameras.main.scrollY, cy = py > LOGICAL_HEIGHT * 0.42 ? 0.24 : 0.68;
+      this.panel([str.t('result.title_caught'), react].filter((x) => x).join('\n\n'), LOGICAL_HEIGHT * cy);
       // T-339 ③: 컷인 2.0초 안 타임라인(정지·띠·두 사람만·제목 한 자씩·리액션 지연). 컷인 길이는 그대로
       const fx = this.momentFx, cd = fx?.def.caught;
       const pt = this.ovObjects[this.ovObjects.length - 1];

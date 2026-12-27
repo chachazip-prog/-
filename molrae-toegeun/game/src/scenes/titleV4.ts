@@ -72,7 +72,7 @@ export function createTitleV4(scene: Phaser.Scene, toastKey: string | undefined)
     const evo = variant ? evoNow() : null;
     const pk = playerKeyOf(scene, variant);
     const ek = evo ? evoTexture(scene, pk, evo.def, evo.look) : null;
-    if (ek) scene.add.image(cx - 20, 167 - 52, ek).setOrigin(0, 0).setScale(2);
+    if (ek) scene.add.image(cx, 167, ek).setOrigin(0.5, 1).setScale(2);
     // 직급 · 진행
     const R = rankOfDay(V.stages, day);
     const sp = stageProgress(V.stages, day);

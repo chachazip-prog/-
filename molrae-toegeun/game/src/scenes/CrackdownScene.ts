@@ -42,6 +42,7 @@ import { cineOn, goalMarks, goalsToday, logGoals, startCine, startIntro, resultS
 import { drawGoalRow, GOAL_ROW, goalRowInPanel } from './goalRow';
 import { applyPlayerPalette } from '../render/playerPalette';
 import { EvoOverlay, evoNow } from '../render/evoSprite';
+import { BigHead, type Mood } from '../render/bigHead';
 import { crackdownMarks, exitPath, prologueOf } from '../content/prologue';
 import { stageBarModel } from '../meta/stageBar';
 import { ProloguePlayer } from './prologueFx';
@@ -67,7 +68,7 @@ function urlParam(name: string): string | null {
   return debugParam(name);
 }
 
-interface MView { sp: Phaser.GameObjects.Sprite; fx: Phaser.GameObjects.Sprite; base: string; body: 'a' | 'b'; bubble: UIText; bubbleBg: Phaser.GameObjects.Rectangle; sayLeft: number; ic?: Phaser.GameObjects.Image | null; ret?: Phaser.GameObjects.Image | null; tv?: string; hop?: number; brinked?: boolean }
+interface MView { sp: Phaser.GameObjects.Sprite; head: BigHead | null; fx: Phaser.GameObjects.Sprite; base: string; body: 'a' | 'b'; bubble: UIText; bubbleBg: Phaser.GameObjects.Rectangle; sayLeft: number; ic?: Phaser.GameObjects.Image | null; ret?: Phaser.GameObjects.Image | null; tv?: string; hop?: number; brinked?: boolean }
 type Bub = { bubble: UIText; bubbleBg: Phaser.GameObjects.Rectangle };
 const tint = (t: UIText, c: number) => { if (t instanceof Phaser.GameObjects.BitmapText) t.setTint(c); else (t as Phaser.GameObjects.Text).setColor(`#${c.toString(16).padStart(6, '0')}`); };
 
@@ -166,12 +167,15 @@ export class CrackdownScene extends Phaser.Scene {
     // T-429 진화 외형(최고 직급). 꺼짐 = 기존 그대로
     const evo = evoNow();
     if (evo) { applyPlayerPalette(this, this.playerKey, evo.look.palette); new EvoOverlay(this, this.player, this.playerKey, evo); }
+    const big = this.hasAtlas && BigHead.available(this);
+    if (big) new BigHead(this, this.player, evo?.look.hair ?? 0);
     const keys = crackMemberSprites(sk, this.sim.members.length);
     this.sim.members.forEach((_m, i) => {
       const k = keys[i]!;
       const base = this.has(`${k}/idle_down`) ? k : 'bg_a';
       const body: 'a' | 'b' = /^(bg_b|buddy|snitch|guard)/.test(base) ? 'b' : 'a';
       const sp = this.add.sprite(0, 0, ATLAS_KEY, `${base}/idle_up`).setOrigin(0.5, 1);
+      const head = big ? new BigHead(this, sp) : null;
       const fx = this.add.sprite(0, 0, ATLAS_KEY, `${base}/idle_up`).setOrigin(0.5, 1).setVisible(false);
       const bubbleBg = this.add.rectangle(0, 0, 1, 1, 0xffffff, 0.92).setDepth(5001).setStrokeStyle(1, color('dark')).setVisible(false);
       const bubble = addPixelText(this, 0, 0, '', { role: 'label', color: color('outline') }).setDepth(5002).setVisible(false);
@@ -180,13 +184,14 @@ export class CrackdownScene extends Phaser.Scene {
       const tk = this.sim.content.mood?.traitRaw?.list?.[this.sim.members[i]!.trait ?? '']?.icon;
       const rr = this.sim.content.fin?.raw.ui?.returning ?? {};
       const rk = this.has(rr.icon) ? rr.icon : rr.iconFallback;
-      this.views.push({ sp, fx, base, body, bubble, bubbleBg, sayLeft: 0, ic: tk && this.has(tk) ? this.add.image(0, 0, ATLAS_KEY, tk).setDepth(5000) : null, ret: this.sim.content.fin && this.has(rk) ? this.add.image(0, 0, ATLAS_KEY, rk).setDepth(5000).setVisible(false) : null });
+      this.views.push({ sp, head, fx, base, body, bubble, bubbleBg, sayLeft: 0, ic: tk && this.has(tk) ? this.add.image(0, 0, ATLAS_KEY, tk).setDepth(5000) : null, ret: this.sim.content.fin && this.has(rk) ? this.add.image(0, 0, ATLAS_KEY, rk).setDepth(5000).setVisible(false) : null });
     });
     const ins = this.sim.content.insp;
     if (ins) {
       const k = this.content.skins?.byActor['director'];
       this.dirKey = k && this.has(`${k}/idle_down`) ? k : 'exec_m';
       this.dirSp = this.add.sprite(0, 0, ATLAS_KEY, `${this.dirKey}/idle_down`).setOrigin(0.5, 1).setVisible(false);
+      if (big) new BigHead(this, this.dirSp);
       const bubbleBg = this.add.rectangle(0, 0, 1, 1, 0xffffff, 0.92).setDepth(5001).setStrokeStyle(1, color('dark')).setVisible(false);
       const bubble = addPixelText(this, 0, 0, '', { role: 'label', color: color('outline') }).setDepth(5002).setVisible(false);
       setWrap(bubble, 120);
@@ -654,6 +659,9 @@ export class CrackdownScene extends Phaser.Scene {
     const b = v.base;
     const sitFrame = `${b}/sit_type`;
     const cut = !!this.cut;
+    // T-451 표정으로 상황 읽기: 딴짓 준비 = 두리번, 딴짓 중 = 신남, 들켜서 막힘 = 화들짝
+    const mood: Mood | null = m.blocked ? 'panic' : m.state === 'tell' ? 'look' : m.state === 'stay' ? 'yum' : m.state === 'out' ? 'smug' : m.state === 'back' ? 'tense' : null;
+    v.head?.setMood(cut ? 'happy' : mood);
     if (cut && m.state !== 'work') { this.anim(v.sp, `${b}/walk_${mf}`, `${b}/idle_${mf}`); return; }
     switch (m.state) {
       case 'work': this.anim(v.sp, cut ? `${b}/sit_stretch` : sitFrame, `${b}/idle_${m.seatFacing}`); break;

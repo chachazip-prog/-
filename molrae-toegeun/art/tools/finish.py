@@ -135,6 +135,8 @@ def finish(key, img, colors):
                         px[i] = H(base)
                 elif r == "outline" and not player and not key.startswith(("ui/", "icon")):
                     px[i] = H(SOFT)
+                elif r == "dark" and not key.startswith(("ui/", "icon")) and ys and y <= max(ys) and sum(at(x + dx, y + dy) == "hair" for dx in (-1, 0, 1) for dy in (-1, 0, 1)) >= 3:
+                    px[i] = H(sd)
                 elif r == "dark" and not player and not key.startswith(("face/", "ui/", "icon")):
                     px[i] = H(cloth_sh if at(x + 1, y) == "outline" or at(x, y + 1) == "outline" else cloth)
         return

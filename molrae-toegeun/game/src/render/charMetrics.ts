@@ -38,7 +38,8 @@ export function baseOfFrame(name: string): string {
 
 /** 기준(16×20)보다 키가 큰 만큼(px). 머리 위 오프셋에 더한다(16×20이면 0) */
 export function headLift(tex: TextureLike, base: string): number {
-  return Math.max(0, charSizeOf(tex, base).h - REF_CHAR_H);
+  // T-451: 큰 머리가 있으면 그만큼 더(bigHead.BIG_HEAD_LIFT와 같은 값. 여기는 Phaser 무관이라 숫자로 둠)
+  return Math.max(0, charSizeOf(tex, base).h - REF_CHAR_H) + (tex.has(`head/${base}_front`) ? 6 : 0);
 }
 
 /** 기준보다 넓은 만큼의 절반(px). 좌우 붙는 그림(땀 등) x 보정 */

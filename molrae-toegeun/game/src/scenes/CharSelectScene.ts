@@ -84,7 +84,10 @@ export class CharSelectScene extends Phaser.Scene {
         : this.add.image(x, y, '__WHITE').setOrigin(0, 0).setDisplaySize(cw, ch);
       // 초상(32×40, 원점 (0.5,1)) = 카드 (20, 42)
       const pf = `ui/charsel_portrait_${v}`;
-      if (tex?.has(pf)) this.add.image(x + 20 * SCALE, y + 42 * SCALE, ATLAS_KEY, pf).setOrigin(0.5, 1).setScale(SCALE);
+      // T-451 큰 머리 초상(28×34, 발 = 카드 (20, 41)). 진화 외형이 꺼져 있으면 기존 초상
+      const big = evo && steps[0] ? evoTexture(this, `player_${v}`, evo, steps[0]) : null;
+      if (big) this.add.image(x + 20 * SCALE, y + 41 * SCALE, big).setOrigin(0.5, 1).setScale(SCALE);
+      else if (tex?.has(pf)) this.add.image(x + 20 * SCALE, y + 42 * SCALE, ATLAS_KEY, pf).setOrigin(0.5, 1).setScale(SCALE);
       const label = addPixelText(this, 0, 0, str.t(labelOf(v)), { role: 'label', color: ink, align: 'center' });
       placeText(label, x + cw / 2, y + 47 * SCALE, 0.5, 0.5);
       this.cards.push({ v, x, y, w: cw, h: ch, card, label });
@@ -93,10 +96,10 @@ export class CharSelectScene extends Phaser.Scene {
     if (evo && steps.length) {
       for (const c of this.cards) steps.forEach((l, i) => {
         const k = evoTexture(this, `player_${c.v}`, evo, l);
-        if (k) this.add.image(c.x + (PREVIEW_X[i] ?? i * 20), top + ch + 5, k).setOrigin(0, 0);
+        if (k) this.add.image(Math.min(LOGICAL_WIDTH - 14, Math.max(14, c.x + (PREVIEW_X[i] ?? i * 20) + 10)), top + ch + 38, k).setOrigin(0.5, 1);
       });
       const en = addPixelText(this, 0, 0, str.t(evo.noteKey), { role: 'label', color: ink, align: 'center' });
-      setWrap(en, LOGICAL_WIDTH - 20); placeText(en, cx, top + ch + 34, 0.5, 0);
+      setWrap(en, LOGICAL_WIDTH - 20); placeText(en, cx, top + ch + 41, 0.5, 0);
       noteY = Math.round(en.getBounds().bottom) + 5;
     }
     const note = addPixelText(this, 0, 0, str.t(pick('settings.character_hint', key('noteKey', 'charsel.note'))), { role: 'label', color: color('dark'), lineSpacing: 2 });

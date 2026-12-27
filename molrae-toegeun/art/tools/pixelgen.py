@@ -58,6 +58,7 @@ import struct
 import sys
 import zlib
 
+import bighead
 from finish import check_finish, finish
 
 ART = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -594,10 +595,17 @@ def pack(frames, max_w=SHEET_W, pad=1, same=None):
 
 
 def build_sheet(frames, legend, colors, out_dir, png_dir=None, final=False):
+    frames = list(frames)
     imgs = [render(f, legend, colors) for f in frames]
     if final:  # T-450: 게임 출력에만 거는 마무리(색·그늘·재질). 원본 JSON은 22색 그대로
         for f, img in zip(frames, imgs):
             finish(f["key"], img, colors)
+        for key, w, h, org, px in bighead.frames():  # T-451: 큰 머리·표정·만화 기호
+            img = Canvas(w, h)
+            for (x, y), c in px.items():
+                img.put(x, y, c)
+            frames.append({"key": key, "w": w, "h": h, "origin": org, "lean": True})
+            imgs.append(img)
     first, same = {}, {}
     for i, (f, img) in enumerate(zip(frames, imgs)):  # 같은 그림·같은 원점이면 영역 공유(키는 그대로)
         sig = (img.w, img.h, tuple(f["origin"] or ()), tuple(img.px))
