@@ -58,6 +58,8 @@ import struct
 import sys
 import zlib
 
+from finish import check_finish, finish
+
 ART = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PREVIEW_SCALE = 4
 # T-436: 시트 폭. 512 폭에서는 높이가 2,048(저사양 WebGL 텍스처 한계)을 넘었다
@@ -591,8 +593,11 @@ def pack(frames, max_w=SHEET_W, pad=1, same=None):
     return placed, max_w, y + shelf_h
 
 
-def build_sheet(frames, legend, colors, out_dir, png_dir=None):
+def build_sheet(frames, legend, colors, out_dir, png_dir=None, final=False):
     imgs = [render(f, legend, colors) for f in frames]
+    if final:  # T-450: 게임 출력에만 거는 마무리(색·그늘·재질). 원본 JSON은 22색 그대로
+        for f, img in zip(frames, imgs):
+            finish(f["key"], img, colors)
     first, same = {}, {}
     for i, (f, img) in enumerate(zip(frames, imgs)):  # 같은 그림·같은 원점이면 영역 공유(키는 그대로)
         sig = (img.w, img.h, tuple(f["origin"] or ()), tuple(img.px))
@@ -829,7 +834,7 @@ def main():
     colors = {k: hex_rgba(v) for k, v in pal["colors"].items()}
     frames, anims, errors = load_sprites(args.src, legend)
     by_key = {f["key"]: f for f in frames}
-    errors += check_palette(pal, colors)
+    errors += check_palette(pal, colors) + check_finish(colors)
     if not errors:
         errors += check_frames(frames, anims, legend, colors)
     scenes = []
@@ -851,7 +856,7 @@ def main():
         return
 
     if args.out:
-        build_sheet(frames, legend, colors, args.out)
+        build_sheet(frames, legend, colors, args.out, final=True)
         build_anims(anims, args.texture_key, args.out)
         print("game out: %s (sheet.png, sheet.json, anims.json)" % args.out)
         return

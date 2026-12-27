@@ -23,6 +23,7 @@ import { getPlatform } from '../platform';
 import { color, overlay } from '../render/palette';
 import { ATLAS_KEY, facing4 } from '../render/sprites';
 import { TILE, buildTileLayout } from '../render/tilemap';
+import { bakeFloorLight } from '../render/floorLight';
 import { addTitles, loadProgress, saveProgress } from '../state/progress';
 import { firstN, stampFx, stampToday } from './funXFx';
 import { freshStats } from '../core/day/fun';
@@ -257,6 +258,7 @@ export class CrackdownScene extends Phaser.Scene {
     const layout = buildTileLayout(this.content, (f) => this.has(f));
     const rt = this.add.renderTexture(this.offsetX, 0, map.width * TILE, map.height * TILE).setOrigin(0, 0).setDepth(D.ground);
     if (this.hasAtlas) layout.ground.forEach((frame, i) => rt.drawFrame(ATLAS_KEY, frame, (i % map.width) * TILE, Math.floor(i / map.width) * TILE));
+    if (this.hasAtlas) bakeFloorLight(this, rt, map, layout.ground);
     for (const o of layout.objects) {
       if (o.memo) continue;
       this.img(this.offsetX + o.x, o.y, o.frame).setOrigin(0.5, 1).setFlipX(o.flipX === true).setDepth(o.y + (o.depthBias ?? 0));

@@ -28,6 +28,7 @@ import { UiButton } from '../ui/button';
 import { color, overlay, pulseAlpha } from '../render/palette';
 import { ATLAS_KEY, coneOverlayKeys, edgeArrowKey, facing4, spriteKeyFor, type Facing4 } from '../render/sprites';
 import { TILE, buildTileLayout, missingArt } from '../render/tilemap';
+import { bakeFloorLight } from '../render/floorLight';
 import { iconFallback } from '../render/sprites';
 import { clampHeadMarkY, halfWiden, headLift, REF_CHAR_H, charSizeOf } from '../render/charMetrics';
 import { CoworkerExpression, PlayerExpression, exprCfgOf, isCoworkerKey, watcherExpression, type CoworkerExpr, type ExprCfg, type PlayerExpr, type WatcherExpr } from '../render/expression';
@@ -677,6 +678,7 @@ export class GameScene extends Phaser.Scene {
         const x = i % map.width, y = Math.floor(i / map.width);
         rt.drawFrame(ATLAS_KEY, frame, x * TILE, y * TILE);
       });
+      bakeFloorLight(this, rt, map, layout.ground);
     }
     for (const o of layout.objects) {
       const im = this.img(this.offsetX + o.x, o.y, o.frame).setOrigin(0.5, 1).setFlipX(o.flipX === true);
