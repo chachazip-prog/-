@@ -106,6 +106,11 @@ export class BigHead {
   private readonly acc: Phaser.GameObjects.Image;
   private readonly emo: readonly Phaser.GameObjects.Image[];
   private readonly tex: Phaser.Textures.Texture;
+  /** T-453·T-454: 숨기 소품(얼굴 위 겹침)과 버릇 기호 */
+  private readonly gagIm: Phaser.GameObjects.Image;
+  private readonly signIm: Phaser.GameObjects.Image;
+  private gag: string | null = null;
+  private sign: string | null = null;
   private mood: Mood | null = null;
   private since = 0;
   private readonly seed = Math.random() * 3;
@@ -115,7 +120,7 @@ export class BigHead {
   constructor(private readonly scene: Phaser.Scene, private readonly body: Phaser.GameObjects.Sprite, private readonly hair = 0, private readonly depthK = 1) {
     this.tex = scene.textures.get(ATLAS_KEY);
     const mk = () => scene.add.image(0, 0, ATLAS_KEY, body.frame.name).setVisible(false);
-    this.head = mk(); this.face = mk(); this.acc = mk(); this.emo = [mk(), mk()];
+    this.head = mk(); this.face = mk(); this.acc = mk(); this.emo = [mk(), mk()]; this.gagIm = mk(); this.signIm = mk();
     const E = Phaser.Scenes.Events;
     scene.events.on(E.POST_UPDATE, this.sync, this);
     body.once('destroy', () => this.destroy());
@@ -129,13 +134,18 @@ export class BigHead {
   /** null = 평상시 얼굴 */
   setMood(m: Mood | null): void { if (m !== this.mood) { this.mood = m; this.since = this.scene.time.now; } }
 
+  /** 숨기 소품 프레임(gag/…) 또는 null */
+  setGag(f: string | null): void { this.gag = f && this.tex.has(f) ? f : null; }
+  /** 머리 옆 버릇 기호(emo/<이름>_0|1) 또는 null */
+  setSign(k: string | null): void { this.sign = k && this.tex.has(`emo/${k}_0`) ? k : null; }
+
   destroy(): void {
     this.scene.events.off(Phaser.Scenes.Events.POST_UPDATE, this.sync, this);
-    for (const i of [this.head, this.face, this.acc, ...this.emo]) i.destroy();
+    for (const i of [this.head, this.face, this.acc, this.gagIm, this.signIm, ...this.emo]) i.destroy();
   }
 
   private sync(): void {
-    const b = this.body, all = [this.head, this.face, this.acc, ...this.emo];
+    const b = this.body, all = [this.head, this.face, this.acc, this.gagIm, this.signIm, ...this.emo];
     const name = String(b.frame.name), cut = name.lastIndexOf('/'), who = name.slice(0, cut);
     const p = b.visible && cut > 0 ? headPose(name.slice(cut + 1)) : null;
     const view = p?.[0] === 'up' ? 'back' : p?.[0] === 'down' ? 'front' : 'side';
@@ -161,7 +171,9 @@ export class BigHead {
       put(this.face, moodFrame(m, t), fx, 0, 1, side && left);
       if (hasGlasses(who)) put(this.acc, 'acc/glasses', fx, 0, 2, side && left); else this.acc.setVisible(false);
     }
-    const es = EMO_OF[m];
+    if (this.gag) put(this.gagIm, this.gag, 0, 0, 6, false); else this.gagIm.setVisible(false);
+    if (this.sign) put(this.signIm, `emo/${this.sign}_${this.rd ? 0 : Math.floor(t / 0.3) % 2}`, side && left ? 15 : -15, -19, 7, false); else this.signIm.setVisible(false);
+    const es = this.gag ? undefined : EMO_OF[m];
     this.emo.forEach((im, i) => {
       const e = es?.[i];
       // 기분 좋은 기호·점점점은 표정이 바뀐 직후 잠깐만(화면이 어수선하지 않게)

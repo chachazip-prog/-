@@ -401,6 +401,171 @@ ooooooooo""",
 }
 
 
+# ── T-453(D-295) 웃긴 숨기 자세. 큰 머리 위에 겹침(기준점 = 발). 눈은 0 = 왼쪽, 1 = 오른쪽을 살핌 ──
+GINK = {"o": SOFT, "w": "#ffffff", "k": "#d9a066", "K": "#b87f48", "L": "#edc088", "t": "#f3e3b8", "g": "#3ea55c", "G": "#24784a", "h": "#7fd06a",
+        "p": "#f4f1e4", "q": "#c9c8d4", "Q": "#8f93ad", "s": SKIN, "d": "#2a2438"}
+
+
+def _gag(kind, n):
+    g = {}
+    if kind == "box":                       # 상자 뒤집어쓰기
+        for y in range(0, 22):
+            for x in range(0, 26):
+                edge = x in (0, 25) or y in (0, 21)
+                g[x, y] = "o" if edge else "L" if y <= 2 else "K" if x >= 23 or y >= 20 else "k"
+        for y in range(1, 7):
+            for x in (12, 13):
+                g[x, y] = "t"
+        for x in range(4, 22):              # 눈구멍
+            for y in range(10, 16):
+                g[x, y] = "d"
+        for ex in (6, 15):
+            for y in range(11, 15):
+                for x in range(ex, ex + 5):
+                    g[x, y] = "w"
+            for y in (12, 13):
+                for x in ((ex, ex + 1) if n == 0 else (ex + 3, ex + 4)):
+                    g[x, y] = "d"
+        for x, y in ((3, 18), (4, 17), (5, 18), (4, 18), (4, 19)):   # 위쪽 화살표 표시
+            g[x, y] = "K"
+        return g
+    if kind == "paper":                     # 구멍 뚫린 신문
+        for y in range(5, 28):
+            for x in range(0, 26):
+                g[x, y] = "o" if x in (0, 25) or y in (5, 27) else "q" if x in (12, 13) else "p"
+        for x in list(range(3, 11)) + list(range(15, 23)):
+            g[x, 7] = "Q"
+            for y in (19, 21, 23, 25):
+                g[x, y] = "q" if (x * y) % 7 else "p"
+        for x in range(3, 9):
+            for y in range(19, 24):
+                g[x, y] = "Q" if x in (3, 8) or y in (19, 23) else "q"
+        for ex in (4, 16):
+            for y in range(10, 17):
+                for x in range(ex, ex + 6):
+                    if (x in (ex, ex + 5)) and y in (10, 16):
+                        continue
+                    g[x, y] = "o" if x in (ex, ex + 5) or y in (10, 16) else "w"
+            for y in (12, 13, 14):
+                for x in ((ex + 1, ex + 2) if n == 0 else (ex + 3, ex + 4)):
+                    g[x, y] = "d"
+        for y in range(20, 25):             # 손
+            for x in (-1, 0, 25, 26):
+                g[x, y] = "s"
+        return g
+    # 화분인 척: 머리 위 새싹 + 양손 나뭇가지
+    def leaf(cx, cy, r, flip=1):
+        for y in range(-r, r + 1):
+            for x in range(-r - 1, r + 2):
+                if (x + flip * y * .5) ** 2 / (r + .6) ** 2 + (y / (r + .3)) ** 2 <= 1:
+                    q = (cx + x, cy + y)
+                    g[q] = "h" if y < -r / 3 and x < 1 else "G" if y > r / 2 else "g"
+    sway = n
+    for cx, cy, r, f in ((8 + sway, -1, 3, -1), (17 + sway, -2, 3, 1), (13 + sway, -4, 3, 1), (1, 17 - sway, 3, -1), (0, 23, 4, 1), (4, 27, 4, -1),
+                         (24, 16 + sway, 3, 1), (25, 22, 4, -1), (21, 27, 4, 1), (12, 28, 4, 1)):
+        leaf(cx, cy, r, f)
+    solid = dict(g)
+    for x, y in solid:
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            if (x + dx, y + dy) not in solid:
+                g[x + dx, y + dy] = "o"
+    return g
+
+
+FLOOR_PROP = {
+    "leaf": """....ooo....
+..oohhgoo..
+.ohhgogggo.
+.oggoohggo.
+..oogoogo..
+....oGo....
+...ooooo...
+...okkKo...
+....ooo....""",
+    "box": """..ooooooo..
+.oLLLtLLLo.
+ooooooooooo
+okkkktkkkKo
+okddkkkddKo
+okddkkkddKo
+okkkkkkkkKo
+ooooooooooo""",
+    "paper": """ooooooooooo
+opQQQqQQQpo
+opppppppppo
+opoopppoopo
+opoopppoopo
+opppppppppo
+opqqqpqqqpo
+ooooooooooo""",
+}
+EMO.update({
+    # 팀장 버릇: 통화·커피·살금살금·뒤끝
+    "call_0": """.ooooooo.
+.oBBBBBo.
+.obbbbbo.
+.obbbbbo.
+.obbbbbo.
+.oBBBBBo.
+.oBBwBBo.
+.ooooooo.""",
+    "call_1": """booooooob
+.oBBBBBo.
+bobbbbbob
+.obbbbbo.
+bobbbbbob
+.oBBBBBo.
+boBBwBBob
+.ooooooo.""",
+    "cup_0": """..g..g...
+...g..g..
+.ooooooo.
+.owwwwwoo
+.owwwwwoo
+.owwwwwo.
+.owwwwwo.
+..ooooo..""",
+    "cup_1": """...g..g..
+..g..g...
+.ooooooo.
+.owwwwwoo
+.owwwwwoo
+.owwwwwo.
+.owwwwwo.
+..ooooo..""",
+    "hush_0": """..ooo....
+.owwwo...
+.owwwo...
+.owwwo...
+..owwoo..
+..owwwwo.
+...ooooo.""",
+    "hush_1": """.........
+..ooo....
+.owwwo...
+.owwwo...
+.owwwwoo.
+..owwwwo.
+...ooooo.""",
+    "back_0": """..ooooo..
+.oYYYYYo.
+oYYoooYYo
+.oo.oYYo.
+...oYYo..
+...ooo...
+...oYo...
+...ooo...""",
+    "back_1": """.........
+..ooooo..
+.oYYYYYo.
+oYYoooYYo
+.oo.oYYo.
+...ooo...
+...oYo...
+...ooo...""",
+})
+
+
 def frames():
     """[(key, w, h, origin, {(x,y): rgba})] — 잘라낸 크기, 원점은 발 기준."""
     out = []
@@ -422,4 +587,8 @@ def frames():
     add("acc/glasses", art(ACC["glasses"], 4, 9, {"c": "#2f6f9f"}), 13, FOOT)
     for k in sorted(EMO):
         add("emo/" + k, art(EMO[k], 0, 0, INK))
+    for k in ("box", "leaf", "paper"):
+        for n in (0, 1):
+            add("gag/%s_%d" % (k, n), {q: H(GINK[c]) for q, c in _gag(k, n).items()}, 13, FOOT)
+        add("gag/%s_floor" % k, art(FLOOR_PROP[k], 0, 0, GINK))
     return out

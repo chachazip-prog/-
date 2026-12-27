@@ -55,8 +55,8 @@ export class EvoOverlay {
 }
 
 /** 옷 색·머리·소품까지 합친 한 장. 반환 = 텍스처 키(프레임 없음), 만들 수 없으면 null */
-export function evoTexture(scene: Phaser.Scene, playerKey: string, def: EvoDef, look: EvoLook, frame = 'idle_down', big = true): string | null {
-  const key = `evo/${playerKey}/${look.rankId}/${frame}${big ? '' : '/s'}`;
+export function evoTexture(scene: Phaser.Scene, playerKey: string, def: EvoDef, look: EvoLook, frame = 'idle_down', big = true, mood = 'calm'): string | null {
+  const key = `evo/${playerKey}/${look.rankId}/${frame}${big ? '' : '/s'}${mood === 'calm' ? '' : `/${mood}`}`;
   if (scene.textures.exists(key)) return key;
   const src = pristineAtlas(scene), body = `${playerKey}/${frame}`;
   if (!src) return null;
@@ -88,7 +88,7 @@ export function evoTexture(scene: Phaser.Scene, playerKey: string, def: EvoDef, 
   // 겹침 기준점은 발(아트 anchor): 손을 든 포즈처럼 키가 큰 프레임도 발에서 같은 높이
   const over = (n: string | null, flip: boolean) => { if (n && tex.has(n)) { const o = tex.get(n); put(cut(n), bx, h - Math.round(o.pivotY * o.height) + p.dy, flip); } };
   over(p.hair, false); over(p.neck, p.flip); over(p.hand, p.flip);
-  if (hk && pose) for (const n of pose[0] === 'up' ? [hk] : [hk, 'mood/calm']) {
+  if (hk && pose) for (const n of pose[0] === 'up' ? [hk] : [hk, `mood/${mood}`]) {
     const o = tex.get(n);
     put(cut(n), Math.round(w / 2 - o.pivotX * o.width) + pose[1] + (n === hk || pose[0] === 'down' ? 0 : 3), h - Math.round(o.pivotY * o.height) + pose[2], pose[0] === 'left');
   }

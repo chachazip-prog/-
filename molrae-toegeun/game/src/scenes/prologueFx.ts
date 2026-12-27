@@ -21,7 +21,7 @@ type Obj = Phaser.GameObjects.GameObject & { setVisible(v: boolean): unknown };
 type Img = Phaser.GameObjects.Image;
 interface MarkView { readonly spot: ProSpot; readonly objs: Obj[]; readonly icon: Img | null }
 
-const RANK: Readonly<Record<ProStep, number>> = { open: 0, seat: 1, team: 2, exit: 3, need: 4, extra: 5, mats: 6, all: 9, close: 9 };
+const RANK: Readonly<Record<ProStep, number>> = { open: 0, seat: 1, team: 2, exit: 3, habit: 4, need: 5, extra: 6, mats: 7, all: 9, close: 9 };
 
 /** 지도 한 장(벽·길·점·선·기둥 아이콘). 프롤로그와 다시 보기가 같이 씀 */
 class MapView {
@@ -126,6 +126,8 @@ export interface ProHost {
   readonly note: string;
   /** 목표 줄 아래 작은 글자(마감 날 팀 분위기) */
   readonly sub?: string;
+  /** T-453 오늘의 팀장 버릇 이름(hide.json habits) */
+  readonly habit?: string;
   /** 꼭 할 일 이름(없으면 개수 문구) */
   readonly needNames?: readonly string[];
   /** 할 일이 하나씩 차례로 열리는 판 */
@@ -274,6 +276,7 @@ export class ProloguePlayer {
     switch (step) {
       case 'seat': return this.h.jacketSec !== null ? s.t('prol.jacket', { n: this.h.jacketSec }) : s.t('prol.seat');
       case 'exit': return s.t(crack ? 'prol.crack_exit' : 'prol.exit');
+      case 'habit': return s.t(`habit.${this.h.habit}`);
       case 'team': return s.t('prol.crack_team');
       case 'all': case 'need': if (this.h.chain) return s.t('prol.need_chain', { n: this.h.need }); if (this.h.needNames?.length) return s.t('prol.need_names', { names: this.h.needNames.join(' + ') }); return step === 'all' ? '' : s.t('prol.need', { n: this.h.need });
       case 'extra': return s.t('prol.extra');
@@ -291,6 +294,13 @@ export class ProloguePlayer {
     else audio.sfx(b.step === 'mats' ? 'sfx_pop' : 'sfx_tap', b.step === 'need' ? 0.7 : 0.5);
     for (const o of this.zoom) o.destroy();
     this.zoom = [];
+    if (b.step === 'habit') { // 버릇 설명 한 줄(확대 아이콘 자리)
+      const o = addPixelText(this.h.scene, 0, 0, getStrings().t(`habit.${this.h.habit}.tip`), { role: 'label', color: color('dark'), align: 'center' }).setScrollFactor(0).setDepth(DEPTH + 5);
+      setWrap(o, LOGICAL_WIDTH - 12);
+      placeText(o, LOGICAL_WIDTH / 2, 281 - deckLiftPx(), 0.5, 0.5);
+      this.zoom.push(o as Obj);
+      return;
+    }
     // 짚은 아이콘 확대 줄(같은 재료는 한 번만)
     const list: ProMark[] = [];
     for (const m of this.h.marks) if (m.step === b.step && m.kind !== 'lead' && m.icon.length && !list.some((x) => x.icon[0] === m.icon[0])) list.push(m);

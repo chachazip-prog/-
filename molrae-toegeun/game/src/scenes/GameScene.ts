@@ -67,6 +67,7 @@ import { liveLeague, liveRace, takeRaceRun, todayVariant, type RaceRun } from '.
 import type { DailyVariant } from '../live/daily';
 import { armGhostRun, challengeLine, counterShareN, social, takeGhostRun, type GhostRun } from '../social';
 import { buildResultShare } from '../meta/resultShare';
+import { PHOTO, capturePhoto, drawPhotoCard } from '../ui/photoCard';
 import type { SocialFx } from '../social/fx';
 import { tk } from '../ui/v4ui';
 import type { CinePlayer, CineHost } from './cinePlayer';
@@ -82,7 +83,7 @@ import { caughtFull, momentsOf, startFull, winFull } from '../content/momentsRul
 import { bumpFatigue, fatigueNow, reduceFxNow } from '../state/fxSettings';
 import { cinematicsOf, endlessStartDay, rankFirstDays } from '../content/cinematics';
 import { cineSettingNow } from '../state/cine';
-import { exitPath, prologueMarks, prologueOf, type ProMark, type ProPlay, type PrologueDef } from '../content/prologue';
+import { exitPath, leadHabit, prologueMarks, prologueOf, type ProMark, type ProPlay, type PrologueDef } from '../content/prologue';
 import { MapRecall, ProloguePlayer } from './prologueFx';
 
 /** v4 결과 화면을 쓰는가(출근부·랭킹·회사 이름·아이템·동료 중 하나라도 켜짐). 모두 꺼져 있으면 지금 결과 화면 그대로 */
@@ -400,7 +401,7 @@ export class GameScene extends Phaser.Scene {
     this.headIconLeft = 0; this.lastActionIcon = ''; this.stepBackLeft = 0; this.prevPlayerMode = 'idle';
     this.debugText = null;
     this.prevMode = new Map();
-    this.sayLeft = new Map();
+    this.sayLeft = new Map(); this.wasOnCall = new Set(); this.gagSpots = new Map(); this.photo = null;
     this.salaryText = null;
     this.hasAtlas = this.textures.exists(ATLAS_KEY);
     this.views = new Map();
@@ -561,7 +562,7 @@ export class GameScene extends Phaser.Scene {
     return new ProloguePlayer(def, {
       scene: this, map: this.sim.floor.map, marks, play, path: exitPath(this.sim, c.playerSeat, c.leave.gate.spot),
       title: practice ? tk(str, social().ghost.practiceLabelKey) : this.dayTitle(), goals: practice ? null : goalsToday(c), need: c.missionsRequired, chain: !!c.chain,
-      jacketSec: c.protoSeat ? c.protoSeat.barSec : null, note: practice ? tk(str, social().ghost.practiceNoteKey) : this.rp?.note ?? '', ...(this.rp?.sub ? { sub: this.rp.sub } : {}), needNames: this.needNames(marks), auto: debugParam('qaBot') !== null || debugParam('qaEnd') !== null, reduceFx: reduceFxNow(),
+      jacketSec: c.protoSeat ? c.protoSeat.barSec : null, note: practice ? tk(str, social().ghost.practiceNoteKey) : this.rp?.note ?? '', ...(this.rp?.sub ? { sub: this.rp.sub } : {}), needNames: this.needNames(marks), habit: leadHabit(this.sim), auto: debugParam('qaBot') !== null || debugParam('qaEnd') !== null, reduceFx: reduceFxNow(),
       target: () => ({ x: this.player.x - this.cameraLeft(), y: this.player.y - this.cameraTop() - 10 }),
     }, done);
   }
@@ -708,6 +709,12 @@ export class GameScene extends Phaser.Scene {
     for (const s of this.coverSpots()) {
       const sp = this.add.sprite(this.offsetX + s.x * TILE + TILE / 2, s.y * TILE + TILE / 2, ATLAS_KEY, 'fx/cover_glint_0').setDepth(D.cover + 2);
       if (this.anims.exists('fx/cover_glint')) sp.play({ key: 'fx/cover_glint', startFrame: (s.x + s.y) % 4 });
+      if (this.sim.content.hideRule && this.atlasHas('gag/box_floor')) {
+        const near = [[0, -1], [-1, 0], [1, 0], [0, 1]].map(([dx, dy]) => this.sim.floor.kindAt(s.x + dx!, s.y + dy!) ?? '');
+        const plant = [-1, 0, 1].some((dx) => [-1, 0, 1].some((dy) => this.sim.floor.kindAt(s.x + dx, s.y + dy) === 'plant'));
+        const kind = plant ? 'leaf' : near.some((k) => /copier|cabinet|printer|locker|vending|counter|booth/.test(k)) ? 'box' : (s.x + s.y) % 3 === 0 ? 'box' : 'paper';
+        this.gagSpots.set(`${s.x},${s.y}`, { kind, im: this.img(this.offsetX + s.x * TILE + 8, s.y * TILE + 9, `gag/${kind}_floor`).setOrigin(0.5, 0.5).setDepth(D.cover + 3) });
+      }
     }
   }
 
@@ -1123,6 +1130,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   private sayLeft = new Map<PatrolNpc, number>();
+  private wasOnCall = new Set<PatrolNpc>();
+  /** T-454 숨는 칸마다 소품(바닥 그림). 숨으면 바닥 것은 사라지고 몸에 걸침 */
+  private gagSpots = new Map<string, { kind: string; im: Phaser.GameObjects.Image }>();
   /** T-312 연출(인트로·결과). 'wait' = 변형 고르는 중(판 진행 멈춤) */
   private cine: CinePlayer | ProloguePlayer | 'wait' | null = null;
   private outroDone = false;
@@ -1248,7 +1258,7 @@ export class GameScene extends Phaser.Scene {
     this.prevPlayerMode = p.mode;
     const hidden = sim.activity?.mechanic === 'trip_safe_zone';
     this.player.setPosition(Math.round(pw.x), Math.round(pw.y) + FOOT_PX).setDepth(Math.round(pw.y) + FOOT_PX).setVisible(!hidden);
-    const pdir = facing4(p.facing);
+    const pdir = this.gagNow() ? 'down' : facing4(p.facing); // 숨을 때는 앞을 보고 소품을 듦
     this.growthFx?.sync(this.player, p.facing);
     let label = '';
     const pk = this.playerKey;
@@ -1285,6 +1295,7 @@ export class GameScene extends Phaser.Scene {
       this.prevSusp = susp;
       const hint = this.playerMood();
       this.playerFace?.sync(this.player, pe, hint);
+      this.playerFace?.setGag(this.syncGag());
       if (this.faceWin) {
         const risk = sim.phase === 'day' && danger(sim), safe = risk && sim.onCoverSpot && floor.playerStill;
         const mood: Mood = pe === 'caught' || (pe === 'tense' && susp > 0.65) ? 'panic' : pe === 'relief' ? 'relief' : pe === 'tense' || (risk && !safe) ? 'tense' : safe ? 'poker' : sim.catchingBreath && sim.onCoverSpot && susp > 0.1 ? 'relief' : hint ?? 'calm';
@@ -1421,7 +1432,17 @@ export class GameScene extends Phaser.Scene {
         v.face.sync(v.sprite, this.coExpr.get(id, isFrozen));
       } else if (v.face) {
         const we: WatcherExpr | null = isFrozen ? null : watcherExpression({ seeing: floor.seeing[i] === true && npc.gazeMultiplier > 0, mode: npc.mode, checking });
-        v.face.sync(v.sprite, we, npc.mode === 'phone' || npc.mode === 'talk' ? 'nod' : null);
+        v.face.sync(v.sprite, we, npc.mode === 'phone' || npc.mode === 'talk' || npc.onCall ? 'nod' : npc.stopId === 'habit_cup' && npc.mode === 'wait' ? 'yum' : null);
+        // T-453 오늘의 버릇
+        const hb = npc.def.habit;
+        if (hb) {
+          v.face.setSign(isFrozen ? null : npc.onCall ? 'call' : hb === 'cup' && npc.stopId === 'habit_cup' && npc.mode === 'wait' ? 'cup' : hb === 'quiet' && npc.mode === 'walk' ? 'hush' : hb === 'grudge' && npc.mode === 'tell' && npc.tellKind === 'look' ? 'back' : null);
+          const was = this.wasOnCall.has(npc);
+          if (npc.onCall !== was) {
+            if (npc.onCall) this.wasOnCall.add(npc); else this.wasOnCall.delete(npc);
+            this.npcSay(npc, str.t(npc.onCall ? 'boss.team_lead.phone' : 'habit.call_end'), 1.3);
+          }
+        }
       }
       // 페이크(헛기침) 효과음: tell → fake 전환
       const pm = this.prevMode.get(npc);
@@ -1676,6 +1697,19 @@ export class GameScene extends Phaser.Scene {
   // ── T-374 캐릭터 크기(시트 메타 기준, 표시 전용) ──
   private get pHeight(): number { return this.hasAtlas ? charSizeOf(this.textures.get(ATLAS_KEY), this.playerKey).h : REF_CHAR_H; }
   /** T-451 상황 얼굴: 딴짓 종류·일하는 척 */
+  /** T-454 초록 칸에 숨는 중이면 그 칸의 소품 프레임. 눈은 가장 가까운 상사 쪽 */
+  private gagNow(): { kind: string; im: Phaser.GameObjects.Image } | null {
+    const sim = this.sim, t = sim.floor.player.tile;
+    return sim.onCoverSpot && sim.floor.playerStill && !sim.activity && !sim.playerAtSeat && !sim.gateOpen && (sim.phase === 'day' || sim.phase === 'leave') ? this.gagSpots.get(`${t.x},${t.y}`) ?? null : null;
+  }
+  private syncGag(): string | null {
+    const now = this.gagNow();
+    for (const g of this.gagSpots.values()) g.im.setVisible(g !== now);
+    if (!now) return null;
+    const p = this.sim.floor.player, boss = this.sim.floor.npcs.filter((n) => n.gazeMultiplier > 0).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+    return `gag/${now.kind}_${now.kind === 'leaf' ? Math.floor(this.time.now / 400) % 2 : boss && boss.x > p.x ? 1 : 0}`;
+  }
+
   private playerMood(): Mood | null {
     const sim = this.sim, a = sim.activity;
     if (a) {
@@ -2484,6 +2518,11 @@ export class GameScene extends Phaser.Scene {
     let busy = false;
     const b = this.addButtonAt(x, y, w, str.t('ui.share'), () => {
       if (busy) return;
+      if (r.outcome === 'caught' && this.hasAtlas && !this.photo) { this.openPhoto(sendText); return; }
+      sendText();
+    });
+    const sendText = () => {
+      if (busy) return;
       busy = true; b.setEnabled(false);
       void (async () => {
         const counterN = await counterShareN();
@@ -2494,7 +2533,34 @@ export class GameScene extends Phaser.Scene {
         b.setEnabled(true);
         if (!ok) this.showOverlayToast(tk(str, 'share.failed'));
       })();
-    });
+    };
+  }
+
+  /** T-455 들킨 순간 사진. 여는 동안 결과 버튼은 잠시 치워 둠 */
+  private photo: (() => void) | null = null;
+  private openPhoto(sendText: () => void): void {
+    const str = getStrings(), r = this.sim.result!, share = getPlatform().share, V = OV + 20, n = this.day % 4;
+    const who = r.caughtBy ? [...this.views].find(([p]) => p.def.actorId === r.caughtBy)?.[1].base : undefined;
+    const boss = who && this.atlasHas(`head/${who}_front`) ? who : this.sim.content.skins?.byActor['team_lead'] ?? 'teamlead_f';
+    const wipe = drawPhotoCard(this, V, this.playerKey, boss, { title: str.t('photo.title', { n: this.day }), boss: str.t(`photo.boss.${n}`), me: str.t(`photo.me.${n}`), foot: str.t('photo.foot') });
+    const keep = this.buttons, own: UiButton[] = [];
+    this.buttons = [];
+    const btn = (x: number, y: number, w: number, key: string, act: () => void) => { const b = new UiButton(this, x, y, w, 26, str.t(key), { depth: V + 9, role: 'label' }); own.push(b); this.buttons.push({ b, act }); return b; };
+    const y0 = PHOTO.y + PHOTO.h + 8;
+    if (share.saveImage) {
+      const save = btn(12, y0, 75, 'photo.save', () => {
+        save.setEnabled(false);
+        void (async () => {
+          const data = await capturePhoto(this), res = data ? await share.saveImage!(data, `molrae-toegeun-${this.day}.png`) : 'failed';
+          if (!this.photo) return;
+          save.setEnabled(true);
+          this.showOverlayToast(str.t(`photo.${res}`));
+        })();
+      });
+    }
+    btn(share.saveImage ? 93 : 12, y0, share.saveImage ? 75 : 156, 'photo.text', sendText);
+    btn(12, y0 + 32, 156, 'photo.close', () => this.photo?.());
+    this.photo = () => { this.photo = null; wipe(); this.buttons = [...keep, ...this.buttons.filter((x) => !own.includes(x.b))]; for (const b of own) b.destroy(); };
   }
 
   private addButtonAt(x: number, y: number, w: number, text: string, act: () => void): UiButton {
@@ -2702,8 +2768,8 @@ export class GameScene extends Phaser.Scene {
   private toastOv: { t: UIText; bg: Phaser.GameObjects.Rectangle; left: number } | null = null;
   private showOverlayToast(text: string, sec = 2.2): void {
     if (this.toastOv) { this.toastOv.t.destroy(); this.toastOv.bg.destroy(); }
-    const bg = this.add.rectangle(0, 0, 1, 1, 0xffffff, 0.97).setScrollFactor(0).setDepth(OV + 10).setStrokeStyle(1, color('point2'));
-    const t = addPixelText(this, 0, 0, text, { role: 'label', color: color('outline'), align: 'center' }).setScrollFactor(0).setDepth(OV + 11);
+    const bg = this.add.rectangle(0, 0, 1, 1, 0xffffff, 0.97).setScrollFactor(0).setDepth(OV + 40).setStrokeStyle(1, color('point2'));
+    const t = addPixelText(this, 0, 0, text, { role: 'label', color: color('outline'), align: 'center' }).setScrollFactor(0).setDepth(OV + 41);
     setWrap(t, LOGICAL_WIDTH - 40);
     placeText(t, LOGICAL_WIDTH / 2, topLinePx() + 14, 0.5, 0);
     fitPanel(bg, t, 5, 4);

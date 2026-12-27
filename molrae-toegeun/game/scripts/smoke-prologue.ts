@@ -118,13 +118,13 @@ check('출구까지 점선 길 있음', path);
 check('길이 상한(4.4 / 2.8 / 1.0 / 2.0초)', len, Object.entries(secs).map(([k, v]) => `${k} ${v[0]}~${v[1]}초`).join(' · '));
 const S = (T['strings.ko'] as { strings: Record<string, string> }).strings, body = textMeasurer(ROOT, 'mt-pixel-12'), label = textMeasurer(ROOT, 'mt-pixel-10');
 const wide = Object.keys(S).filter((k) => k.startsWith('prol.')).filter((k) => (/recall/.test(k) ? label : body)(S[k]!.replace('{n}', '64').replace('{weekday}', '화요일') + (k === 'prol.title' ? ' · 64/64' : ''), 0).w > LOGICAL_WIDTH - 12);
-// T-444: 톡으로만 넘어가는 쪽 — 닫힘 직전까지 빠짐없이 덮고 3쪽 이하
+// T-444: 톡으로만 넘어가는 쪽 — 닫힘 직전까지 빠짐없이 덮고 3쪽 이하(팀장 버릇 소개가 있는 날은 4쪽, D-295)
 const pg: string[] = [];
 for (let day = 1; day <= 64; day++) for (const p of ['slow', 'normal', 'retry', 'crackdown'] as const) {
-  const c = buildDayContent(T, day), { beats } = prologueBeats(def, p, prologueMarks(new DaySim(c, { view: CAMERA_VIEW }), def, 'player_m')), pages = prologuePages(beats);
-  if (!pages.length || pages.length > 3 || pages[pages.length - 1] !== beats.length - 2 || beats[beats.length - 1]!.step !== 'close') pg.push(`${day}일 ${p} ${pages.join()}`);
+  const c = buildDayContent(T, day), { beats } = prologueBeats(def, p, prologueMarks(new DaySim(c, { view: CAMERA_VIEW }), def, 'player_m')), pages = prologuePages(beats), most = beats.some((b) => b.step === 'habit') ? 4 : 3;
+  if (!pages.length || pages.length > most || pages[pages.length - 1] !== beats.length - 2 || beats[beats.length - 1]!.step !== 'close') pg.push(`${day}일 ${p} ${pages.join()}`);
 }
-check('쪽마다 톡을 기다림(1~3쪽, 마지막 쪽 다음이 닫힘)', pg);
+check('쪽마다 톡을 기다림(1~3쪽·버릇 날 4쪽, 마지막 쪽 다음이 닫힘)', pg);
 check('문구가 한 줄에 들어감', wide);
 if (failures) { console.error(`실패 ${failures}건`); process.exit(1); }
 console.log('프롤로그 스모크 통과');

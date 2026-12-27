@@ -190,6 +190,13 @@ export interface NpcDef {
   readonly escapeLookTellSec?: number;
   /** T-145: 첫 돌아보기는 정상 전조(페이크·연속 보기 없음) — 팀장 순회 복귀 직후(leadRoaming 확장) */
   readonly plainFirstLook?: boolean;
+  // ── T-453 팀장 버릇(D-295) ──
+  /** 그날 버릇 이름(표시·소리용) */
+  readonly habit?: string;
+  /** 통화형: 가끔 통화(시야 거리가 짧아지고 둘러보지 않음) → 끊는 순간 뒤를 돌아봄(전조 정상) */
+  readonly call?: { readonly everySec: readonly [number, number]; readonly durSec: readonly [number, number]; readonly range: number };
+  /** 뒤끝형: 새 구간을 이만큼 걸은 뒤 한 번 뒤돌아봄(그 구간이 2칸 이상 남을 때만) */
+  readonly glanceBackAfterTiles?: number;
 }
 
 export type NpcMode = 'spawn' | 'walk' | 'wait' | 'tell' | 'look' | 'return' | 'fake' | 'talk' | 'phone' | 'hold' | 'done';
@@ -275,6 +282,7 @@ export class PatrolNpc {
     if (def.waypoints.length === 0) throw new Error(`npc ${def.id}: 웨이포인트 없음`);
     this.def = def;
     this.plainPending = def.plainFirstLook === true;
+    if (def.call) this.callWait = this.drawRange(def.call.everySec, 0, rng);
     this.loop = def.loop !== false;
     const wps = def.waypoints;
     const n = wps.length;
@@ -304,6 +312,7 @@ export class PatrolNpc {
 
   /** 지금 판정에 쓰는 콘 (강제 시선의 거리 덮어쓰기 반영) */
   get cone(): ConeDef {
+    if (this.onCall && this.coneRangeOverride === null) return { range: Math.min(this.def.call!.range, this.def.cone.range), halfAngleDeg: this.def.cone.halfAngleDeg };
     if (this.coneHalfAdd !== null) return { range: this.coneRangeOverride ?? this.def.cone.range, halfAngleDeg: this.def.cone.halfAngleDeg + this.coneHalfAdd };
     return this.coneRangeOverride !== null ? { range: this.coneRangeOverride, halfAngleDeg: this.def.cone.halfAngleDeg } : this.def.cone;
   }
@@ -327,6 +336,24 @@ export class PatrolNpc {
       case 'look': return this.coneOnIn('look') || this.coneRangeOverride !== null;
       default: return false; // spawn, talk, phone
     }
+  }
+
+  /** T-453 통화 중(걷거나 멈춰 있어도 이어짐) */
+  onCall = false;
+  private callLeft = 0;
+  private callWait = 0;
+  private stepCall(dt: number, rng: Rng): void {
+    const c = this.def.call!, free = this.mode === 'walk' || (this.mode === 'wait' && !this.doorHold);
+    if (!this.onCall) {
+      this.callWait -= dt;
+      if (this.callWait <= 0 && free && !this.noGlance && this.coneRangeOverride === null) { this.onCall = true; this.callLeft = this.drawRange(c.durSec, c.durSec[0], rng); }
+      return;
+    }
+    this.callLeft -= dt;
+    if (this.callLeft > 0 || !free) return;
+    this.onCall = false;
+    this.callWait = this.drawRange(c.everySec, c.everySec[0], rng);
+    if (!this.noGlance) this.startLook(this.facing + Math.PI, this.mode === 'walk' ? 'walk' : this.waitLeft > 0 ? 'wait' : 'next', rng, { noFake: true, noDouble: true });
   }
 
   private setMode(m: NpcMode): void { this.mode = m; this.modeTime = 0; }
@@ -433,7 +460,7 @@ export class PatrolNpc {
       return;
     }
     const chance = wp.lookChance ?? this.def.lookChance;
-    if (waitSec > 0 && !this.noGlance && rng.chance(chance)) {
+    if (waitSec > 0 && !this.noGlance && !this.onCall && rng.chance(chance)) {
       this.startLook(DIR_ANGLE[this.pickDir(wp, rng)], 'wait', rng, wp.lookTellSec !== undefined ? { tellSec: wp.lookTellSec } : {}, true);
     } else if (waitSec > 0) {
       this.setMode('wait');
@@ -564,7 +591,7 @@ export class PatrolNpc {
 
   /** 말걸기 가능 여부 */
   canTalk(): boolean {
-    return !!this.def.talk && this.talkCooldown <= 0 && (this.mode === 'walk' || this.mode === 'wait');
+    return !!this.def.talk && !this.onCall && this.talkCooldown <= 0 && (this.mode === 'walk' || this.mode === 'wait');
   }
 
   /** 말걸기 전조를 시작할 반경 */
@@ -705,6 +732,7 @@ export class PatrolNpc {
     this.modeTime += dt;
     if (this.talkCooldown > 0) this.talkCooldown -= dt;
     if (this.releaseLeft > 0) this.releaseLeft = Math.max(0, this.releaseLeft - dt);
+    if (this.def.call && this.mode !== 'spawn' && this.mode !== 'done') this.stepCall(dt, rng);
     switch (this.mode) {
       case 'spawn':
         this.timer -= dt;
@@ -864,7 +892,10 @@ export class PatrolNpc {
       if (this.nodeIndex >= seg.length) {
         this.arrive((this.wpIndex + 1) % this.segments.length, rng, ctx);
         if (this.mode !== 'walk') return;
-      } else if (!this.noGlance && this.def.glanceBackChancePerTile > 0 && rng.chance(this.def.glanceBackChancePerTile)) {
+      } else if (!this.noGlance && this.def.glanceBackAfterTiles && this.nodeIndex === this.def.glanceBackAfterTiles && seg.length - this.nodeIndex >= 2) {
+        this.startLook(this.facing + Math.PI, 'walk', rng, { noFake: true, noDouble: true }, true);
+        return;
+      } else if (!this.noGlance && !this.onCall && this.def.glanceBackChancePerTile > 0 && rng.chance(this.def.glanceBackChancePerTile)) {
         this.startLook(this.facing + Math.PI, 'walk', rng, {}, true);
         return;
       }

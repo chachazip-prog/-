@@ -49,6 +49,8 @@ export interface ShareAdapter {
    * 실패·미지원이면 null(호출 측은 링크 없이 공유하지 않는다)
    */
   createLink(pathAndQuery: string): Promise<string | null>;
+  /** T-455 사진(PNG base64)을 기기에 저장. 없거나 'none'이면 미지원. saved = 저장 끝, started = 브라우저 공유·내려받기 시작 */
+  saveImage?(base64: string, fileName: string): Promise<'saved' | 'started' | 'none' | 'failed'>;
 }
 
 /** T-175 인앱결제(SDK 3.10 IAP). 결제 기능 플래그가 꺼져 있으면 호출하지 않는다(D-028·D-142) */

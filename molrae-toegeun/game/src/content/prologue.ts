@@ -12,7 +12,7 @@ type O = Record<string, unknown>;
 const obj = (v: unknown): O => (v && typeof v === 'object' && !Array.isArray(v) ? v as O : {});
 const num = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 
-export type ProStep = 'open' | 'seat' | 'exit' | 'need' | 'extra' | 'mats' | 'team' | 'all' | 'close';
+export type ProStep = 'open' | 'seat' | 'exit' | 'habit' | 'need' | 'extra' | 'mats' | 'team' | 'all' | 'close';
 export type ProPlay = 'slow' | 'normal' | 'retry' | 'crackdown';
 export interface PrologueDef {
   readonly slowDays: number;
@@ -64,13 +64,16 @@ export interface ProMark {
 const same = (a: Tile, b: Tile) => a.x === b.x && a.y === b.y;
 const faceKeys = (who: 'player' | 'teamlead', skin: string): string[] => [`icon_face_${who}_${/(_f|female)$/.test(skin) ? 'f' : 'm'}`, `${skin}/idle_down`, `${who}/idle_down`];
 
+/** T-453 오늘의 팀장 버릇(없으면 빈 문자열) */
+export const leadHabit = (sim: DaySim): string => sim.content.floor.level.npcs.find((n) => n.actorId === 'team_lead')?.habit ?? '';
+
 /** 이 판의 지도 표시. recall = 판 중 다시 보기(주운 재료·끝낸 할 일·팀장 자리 제외) */
 export function prologueMarks(sim: DaySim, def: PrologueDef, playerSkin: string, recall = false): ProMark[] {
   const c = sim.content, seat = c.playerSeat, out: ProMark[] = [];
   out.push({ kind: 'me', step: 'seat', tile: seat, icon: sim.seatProto ? ['ui/jacket_icon', ...faceKeys('player', playerSkin)] : faceKeys('player', playerSkin), lock: false, atSeat: false, id: 'me' });
   const lead = c.spots['tl_seat']?.tile;
   if (!recall && def.leadSeat && lead && !same(lead, seat) && c.floor.level.npcs.some((n) => n.actorId === 'team_lead')) {
-    out.push({ kind: 'lead', step: 'seat', tile: lead, icon: faceKeys('teamlead', c.skins?.byActor['team_lead'] ?? 'teamlead'), lock: false, atSeat: false, id: 'team_lead' });
+    out.push({ kind: 'lead', step: leadHabit(sim) ? 'habit' : 'seat', tile: lead, icon: faceKeys('teamlead', c.skins?.byActor['team_lead'] ?? 'teamlead'), lock: false, atSeat: false, id: 'team_lead' });
   }
   out.push({ kind: 'exit', step: 'exit', tile: c.leave.gate.spot, icon: ['icon_leave'], lock: false, atSeat: false, id: 'exit' });
   // 먼저 열리는 할 일 n곳(필수 수) → 나머지는 덤. '꼭 여기'가 아니라 먼저 열리는 순서
@@ -102,7 +105,7 @@ export function crackdownMarks(c: DayContent, seats: readonly Tile[], playerSkin
 
 export interface ProBeat { readonly step: ProStep; readonly at: number; readonly sec: number }
 const ORDER: Readonly<Record<ProPlay, readonly ProStep[]>> = {
-  slow: ['open', 'seat', 'exit', 'need', 'extra', 'mats', 'close'], normal: ['open', 'seat', 'exit', 'need', 'extra', 'mats', 'close'],
+  slow: ['open', 'seat', 'exit', 'habit', 'need', 'extra', 'mats', 'close'], normal: ['open', 'seat', 'exit', 'habit', 'need', 'extra', 'mats', 'close'],
   retry: ['all', 'close'], crackdown: ['open', 'seat', 'team', 'exit', 'close'],
 };
 /** 장면표: 보여 줄 것이 없는 장면은 그 시간만큼 빠짐 */
@@ -110,8 +113,8 @@ export function prologueBeats(def: PrologueDef, play: ProPlay, marks: readonly P
   const beats: ProBeat[] = [];
   let at = 0;
   for (const s of ORDER[play]) {
-    if ((s === 'need' || s === 'extra' || s === 'mats' || s === 'team') && !marks.some((m) => m.step === s)) continue;
-    const sec = Math.max(0, num(def.sec[play][s], 0));
+    if ((s === 'habit' || s === 'need' || s === 'extra' || s === 'mats' || s === 'team') && !marks.some((m) => m.step === s)) continue;
+    const sec = Math.max(0, num(def.sec[play][s], s === 'habit' ? 0.4 : 0));
     beats.push({ step: s, at, sec });
     at = Math.round((at + sec) * 1000) / 1000;
   }
@@ -119,7 +122,7 @@ export function prologueBeats(def: PrologueDef, play: ProPlay, marks: readonly P
 }
 
 /** T-444: 톡 해야 넘어가는 쪽. 각 쪽의 마지막 장면 번호(그 장면에서 톡을 기다림) */
-const PAGE: Readonly<Partial<Record<ProStep, number>>> = { open: 0, seat: 0, team: 0, exit: 0, all: 0, need: 1, extra: 2, mats: 2 };
+const PAGE: Readonly<Partial<Record<ProStep, number>>> = { open: 0, seat: 0, team: 0, exit: 0, all: 0, habit: 1, need: 2, extra: 3, mats: 3 };
 export function prologuePages(beats: readonly ProBeat[]): number[] {
   const out: number[] = [];
   beats.forEach((b, i) => { const p = PAGE[b.step]; if (p !== undefined && PAGE[beats[i + 1]?.step ?? 'close'] !== p) out.push(i); });

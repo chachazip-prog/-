@@ -920,6 +920,7 @@ function buildDayContentBase(tables: Tables, day: number, warn: BuildWarnings = 
       gazeMultiplier: isAmbient ? 0 : num(sim['gazeMultiplier'], 1),
       tellSec, lookSec: num(sim['lookSec'], 1),
       lookChance: num(sim['lookChance'], 0), glanceBackChancePerTile: num(sim['glanceBackChancePerTile'], 0),
+      ...(sim['habit'] ? { habit: str(sim['habit'], '') } : {}), ...(sim['call'] ? { call: sim['call'] as NonNullable<NpcDef['call']> } : {}), ...(num(sim['glanceBackAfterTiles'], 0) > 0 ? { glanceBackAfterTiles: num(sim['glanceBackAfterTiles'], 0) } : {}),
       waypoints: arr(p['waypoints']).map(obj).map(toWaypoint),
       coneActiveIn: arr(sim['coneActiveIn']).map((x) => str(x)) as ConeState[],
       turnTellSec: num(sight['cornerTurnTellSec'], tellSec),

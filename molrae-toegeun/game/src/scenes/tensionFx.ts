@@ -187,7 +187,7 @@ export class TensionFx {
         const pt = floor.player.tile;
         for (const n of floor.npcs) {
           const src = n.def.role === 'walker' ? 'walker' : n.def.actorId ?? '';
-          if (!fs.sources.includes(src) || (fs.offscreenOnly && floor.isOnScreen(n))) continue;
+          if (!fs.sources.includes(src) || (fs.offscreenOnly && floor.isOnScreen(n)) || n.def.habit === 'quiet') continue;
           if (!fs.stages.includes(floor.threatOfNpc(n))) continue;
           const path = findPath(floor.map, tileOf(n.pos), pt);
           const d = path ? path.length - 1 : Infinity;

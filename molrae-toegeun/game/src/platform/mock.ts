@@ -52,6 +52,13 @@ class MockLeaderboard implements LeaderboardAdapter {
 }
 
 class MockShare implements ShareAdapter {
+  async saveImage(base64: string, fileName: string) {
+    try {
+      const a = document.createElement('a');
+      a.href = `data:image/png;base64,${base64}`; a.download = fileName; a.click();
+      return 'started' as const;
+    } catch { return 'failed' as const; }
+  }
   isSupported() { return true; }
   async shareText(message: string) {
     const nav = typeof navigator !== 'undefined' ? navigator : undefined;

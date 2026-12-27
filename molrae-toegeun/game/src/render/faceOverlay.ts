@@ -32,6 +32,8 @@ export class FaceOverlay {
     this.big!.setMood((expr ? MOOD_OF[expr] : undefined) ?? hint);
   }
 
+  setGag(f: string | null): void { this.big?.setGag(f); }
+  setSign(k: string | null): void { this.big?.setSign(k); }
   hide(): void { this.big?.setMood(null); }
   destroy(): void { this.big?.destroy(); this.big = null; this.body = null; }
 }

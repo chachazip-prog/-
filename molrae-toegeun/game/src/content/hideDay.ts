@@ -81,6 +81,16 @@ export function hidePlanOf(t: T, day: number, ceo: boolean): HidePlan | null {
   return out;
 }
 
+/** T-453 그날 팀장 버릇(hide.json habits). 아직 안 나온 날·없는 표면 null */
+export function hideHabitOf(t: T, day: number): O | null {
+  const h = hideDef(t), l = (h?.['habits'] ?? []) as O[];
+  if (!h || day < 6) return null;
+  const id = (h['habitFirst'] as Record<string, string> | undefined)?.[String(day)];
+  if (id) return l.find((x) => x['id'] === id) ?? null;
+  const last = Math.max(0, ...l.map((x) => x['from'] as number)), pool = day > last ? l : l.filter((x) => day >= (x['from'] as number));
+  return pool.length < 2 ? null : pool[(day * 3 + Math.floor(day / pool.length)) % pool.length]!;
+}
+
 const px = (p: Placed, x: number) => (p.flip ? W - 1 - x : x);
 const at = (p: Placed, q: readonly [number, number] | P): [number, number] => [px(p, q[0]), p.y0 + q[1]];
 const dirOf = (p: Placed, d: string) => (p.flip ? FLIP[d] ?? d : d);
@@ -138,7 +148,8 @@ function patrolsOf(h: O, list: readonly O[], p: HidePlan, day: number): O[] {
   const node = (k: string, more: O = {}): O => { const [x, y] = at(team, T0.nodes![k]!); return { x, y, waitSec: 0, lookChance: 0, ...more }; };
   const mid = (y: number, more: O = {}): O => ({ x: 5, y, waitSec: 0, lookChance: 0, ...more });
   const SEAT: O = { x: seat[0], y: seat[1], waitSec: 0, useActorIdle: true, lookChance: 1, lookDirs: [T0.seatLook], facing: team.s.spots['tl_seat']![2] };
-  const loop = [SEAT, ...T0.tours![p.tour]!.map((w) => wp(team, w))];
+  const habit = hideHabitOf({ hide: h }, day), away = habit?.['away'] as O | undefined;
+  const loop = [SEAT, ...T0.tours![p.tour]!.map((w) => wp(team, w)), ...(away ? [{ x: away['x'], y: pantry.y0 + away['y'], waitSec: away['sec'], lookChance: 0, facing: away['facing'], stopId: 'habit_cup' }] : [])];
   const src = (id: string) => (list.find((x) => x['id'] === id)?.['waypoints'] ?? []) as O[];
   /** 원본 정지 지점(stopId)의 나머지 속성은 그대로, 자리만 새 층으로 */
   const keep = (id: string, stopId: string, to: O): O => ({ ...(src(id).find((w) => w['stopId'] === stopId) ?? { stopId }), x: to['x'], y: to['y'] });
@@ -168,11 +179,13 @@ export function hideTables(t: T, day: number, plan: O): T | null {
   const rank = ((t['ranks'] as O)['ranks'] as O[]).find((r) => r['id'] === plan['rankId']), first = (rank?.['dayRange']?.[0] ?? 1) as number;
   const d = day > 6 && day - first < h['rankEase'].days ? Math.max(5, day - h['rankEase'].back) : day;
   const r2 = (k: string) => Math.round(ramp(h, k, d) * 100) / 100, rate = Math.round(r2('rate') * ((h['ease'] as Record<string, number>)[String(day)] ?? 1) * 100) / 100;
+  const habit = hideHabitOf(t, day), hs = (habit?.['sim'] ?? {}) as O;
   const boss = (x: O): O => ({
     ...x, sim: {
       ...x['sim'], cone: { ...x['sim'].cone, range: Math.round(r2('range') * 2) / 2 }, gazeMultiplier: 1, speedTilesPerSec: r2('speed'), tellSec: 0.9, tellSecRange: [0.8, 1], coneActiveIn: ['walk', 'look'],
       idleSecRange: [r2('idleMin'), r2('idleMax')], lookSecRange: [1, r2('lookMax')],
       fake: { ...x['sim'].fake, chance: r2('fake'), capChance: r2('fake') }, doubleLook: { ...x['sim'].doubleLook, chance: r2('double'), capChance: r2('double') },
+      ...(habit && x['id'] === 'team_lead' ? { habit: habit['id'], ...(hs['call'] ? { call: hs['call'] } : {}), ...(hs['glanceBackAfterTiles'] ? { glanceBackAfterTiles: hs['glanceBackAfterTiles'] } : {}), ...(hs['speedMul'] ? { speedTilesPerSec: Math.round(r2('speed') * hs['speedMul'] * 100) / 100 } : {}) } : {}),
     }, rankScaling: undefined,
   });
   const buddy = p.parts.rooms.s.buddy ? [{ ...((npcs['background'] as O[])[0]), id: 'bg_buddy', untilRank: null, seat: { ...xy(at(p.parts.rooms, p.parts.rooms.s.spots['buddy_seat']!)), facing: 'up' } }] : [];

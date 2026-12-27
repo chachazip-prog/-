@@ -3,7 +3,7 @@
  * API 시그니처 출처: npm 패키지 dist/index.d.ts (상세: game/docs/platform-integration.md)
  * 이 모듈은 platform/index.ts에서 동적 import로만 불러와 mock 환경 번들 진입 경로에서 분리한다.
  */
-import { Device, Environment, Game, IAP, SafeArea, Share, Storage, User, loadFullScreenAd, showFullScreenAd } from '@apps-in-toss/web-framework';
+import { Device, Environment, File as TossFile, Game, IAP, SafeArea, Share, Storage, User, loadFullScreenAd, showFullScreenAd } from '@apps-in-toss/web-framework';
 import { cssSafeAreaInsets } from './safeArea';
 import { GRANT_TIMEOUT_MS, withTimeout } from './iapTimeout';
 import type {
@@ -103,6 +103,10 @@ class TossLeaderboard implements LeaderboardAdapter {
 }
 
 class TossShare implements ShareAdapter {
+  async saveImage(base64: string, fileName: string) {
+    // File.saveBase64: 토스앱 Android 5.218.0·iOS 5.216.0 이상(d.ts 주석)
+    try { if (!TossFile.saveBase64.isSupported()) return 'none' as const; await TossFile.saveBase64({ data: base64, fileName, mimeType: 'image/png' }); return 'saved' as const; } catch { return 'failed' as const; }
+  }
   isSupported() { return true; }
   async shareText(message: string) {
     try { await Share.sendMessage({ message }); return true; } catch { return false; }
