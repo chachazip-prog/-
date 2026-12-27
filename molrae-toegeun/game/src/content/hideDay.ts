@@ -42,12 +42,13 @@ export function hidePlanOf(t: T, day: number, ceo: boolean): HidePlan | null {
   if (!m) cache.set(h, m = new Map());
   const key = `${day}|${ceo}`, hit = m.get(key);
   if (hit) return hit;
-  const rng = createRng(`hide-day-${day}`), S = h['sections'] as Record<string, Section[]>, un = h['unlock'] as Record<string, number>;
+  const Q = h['pick'] as O | undefined, salt = (Q?.['salt'] ?? 0) as number, sx = Q ? `-t${salt}` : ''; // T-457 오늘의 사무실: 같은 일차 수치로 다른 층
+  const rng = createRng(`hide-day-${day}${sx}`), S = h['sections'] as Record<string, Section[]>, un = h['unlock'] as Record<string, number>;
   const open = (id: string) => day >= (un[id] ?? 1);
-  const fixed = (h['todo'] as Record<string, string[]>)[String(day)];
+  const fixed = Q ? undefined : (h['todo'] as Record<string, string[]>)[String(day)];
   // 오늘 처음 나오는 할 일(마감 챙기는 날에 열린 것은 다음 몰래 퇴근 날에)
-  const debut = Object.keys(un).filter((id) => day - un[id]! >= 0 && day - un[id]! <= 1);
-  const rot = (list: readonly Section[], salt: number): Section => { const ok = list.filter((s) => day >= (s.from ?? 1)); return ok[(day * salt + Math.floor(day / ok.length)) % ok.length]!; };
+  const debut = Q ? [] : Object.keys(un).filter((id) => day - un[id]! >= 0 && day - un[id]! <= 1);
+  const rot = (list: readonly Section[], k: number): Section => { const ok = list.filter((s) => day >= (s.from ?? 1)); return ok[Q ? rng.int(0, ok.length - 1) : (day * k + Math.floor(day / ok.length)) % ok.length]!; };
   let rooms = rot(S['rooms']!, 1);
   const need = fixed ? fixed.find((id) => id === 'restroom' || id === 'nap') : debut.find((id) => S['rooms']!.some((s) => s.has?.includes(id)));
   if (need && !rooms.has!.includes(need)) rooms = S['rooms']!.find((s) => s.has!.includes(need))!;
@@ -57,7 +58,7 @@ export function hidePlanOf(t: T, day: number, ceo: boolean): HidePlan | null {
   let y0 = 0;
   for (const k of ['lobby', 'rooms', 'team', 'pantry'] as const) { parts[k] = { s: pick[k], y0, flip: day > 5 && rng.chance(0.5) }; y0 += pick[k].rows.length; }
   const draw = (d: number, turn: number): string[] => {
-    const rr = createRng(`hide-todo-${d}-${turn}`);
+    const rr = createRng(`hide-todo-${d}-${turn}${sx}`);
     const first = (l: string[]) => l.find((id) => debut.includes(id)) ?? l[rr.int(0, l.length - 1)]!;
     const room = first(pick.rooms.has!.filter(open));
     const far = first(['coffee', ...(open('parcel') ? ['parcel'] : [])]);
@@ -68,14 +69,14 @@ export function hidePlanOf(t: T, day: number, ceo: boolean): HidePlan | null {
   };
   let missions = fixed ?? draw(day, 0);
   // 바로 앞 몰래 퇴근 날과 할 일·순서가 같으면 다시 뽑음
-  if (!fixed && day > 6 && day < 2000) {
+  if (!Q && !fixed && day > 6 && day < 2000) {
     const before = hidePlanOf(t, day - 1, ceo)!.missions.join();
     for (let k = 1; k < 8 && missions.join() === before; k++) missions = draw(day, k);
   }
   const tw = h['twists'] as { id: string; from: number }[], f = (h['first'] as Record<string, string>)[String(day)];
   const pool = ['none', ...tw.filter((x) => day >= x.from).map((x) => x.id)];
-  const twist = ceo ? 'ceo' : f ?? (day < tw[0]!.from ? 'none' : pool[(day + Math.floor(day / pool.length)) % pool.length]!);
-  const tour = (h['tour'] as Record<string, number>)[String(day)] ?? (day * 2 + Math.floor(day / 3)) % 3;
+  const twist = ceo ? 'ceo' : Q ? 'none' : f ?? (day < tw[0]!.from ? 'none' : pool[(day + Math.floor(day / pool.length)) % pool.length]!);
+  const tour = Q ? (Q['tour'] as number) : (h['tour'] as Record<string, number>)[String(day)] ?? (day * 2 + Math.floor(day / 3)) % 3;
   const out: HidePlan = { missions, twist, tour, parts };
   m.set(key, out);
   return out;
@@ -84,11 +85,31 @@ export function hidePlanOf(t: T, day: number, ceo: boolean): HidePlan | null {
 /** T-453 그날 팀장 버릇(hide.json habits). 아직 안 나온 날·없는 표면 null */
 export function hideHabitOf(t: T, day: number): O | null {
   const h = hideDef(t), l = (h?.['habits'] ?? []) as O[];
-  if (!h || day < 6) return null;
+  if (!h) return null;
+  if (h['pick']) return l.find((x) => x['id'] === h['pick']['habit']) ?? null;
   const id = (h['habitFirst'] as Record<string, string> | undefined)?.[String(day)];
   if (id) return l.find((x) => x['id'] === id) ?? null;
+  if (day < 10) return null; // 6~8일차는 다른 새 변수가 하나씩 나오는 날
   const last = Math.max(0, ...l.map((x) => x['from'] as number)), pool = day > last ? l : l.filter((x) => day >= (x['from'] as number));
   return pool.length < 2 ? null : pool[(day * 3 + Math.floor(day / pool.length)) % pool.length]!;
+}
+
+/** T-457(D-296) 오늘의 사무실 하나: 층·버릇·난이도 배수(미리 측정해 고른 목록) */
+export interface TodayDeck { readonly salt: number; readonly tour: number; readonly habit: string; readonly ease: number }
+export interface TodayDef { readonly openAfterDay: number; readonly day: number; readonly decks: readonly TodayDeck[] }
+export function todayDef(t: T): TodayDef | null {
+  const x = hideDef(t)?.['today'] as O | undefined;
+  return x && x['enabled'] === true && x['decks']?.length ? { openAfterDay: x['openAfterDay'], day: x['day'], decks: (x['decks'] as [number, number, string, number][]).map(([salt, tour, habit, ease]) => ({ salt, tour, habit, ease })) } : null;
+}
+/** 날짜(YYYY-MM-DD, 한국) → 목록 순서대로 하나. 모두가 같은 층 */
+export function todayDeckOf(d: TodayDef, ymd: string): { no: number; deck: TodayDeck } {
+  const no = Math.max(0, Math.floor(Date.parse(`${ymd}T00:00:00Z`) / 86400000)), n = d.decks.length;
+  return { no, deck: d.decks[no % n]! };
+}
+/** 그 층으로 바꾼 표 */
+export function todayTables(t: T, d: TodayDef, k: TodayDeck): T {
+  const h = t['hide'] as O;
+  return { ...t, hide: { ...h, pick: { salt: k.salt, tour: k.tour, habit: k.habit }, ease: { ...h['ease'], [String(d.day)]: k.ease } } };
 }
 
 const px = (p: Placed, x: number) => (p.flip ? W - 1 - x : x);
@@ -185,7 +206,7 @@ export function hideTables(t: T, day: number, plan: O): T | null {
       ...x['sim'], cone: { ...x['sim'].cone, range: Math.round(r2('range') * 2) / 2 }, gazeMultiplier: 1, speedTilesPerSec: r2('speed'), tellSec: 0.9, tellSecRange: [0.8, 1], coneActiveIn: ['walk', 'look'],
       idleSecRange: [r2('idleMin'), r2('idleMax')], lookSecRange: [1, r2('lookMax')],
       fake: { ...x['sim'].fake, chance: r2('fake'), capChance: r2('fake') }, doubleLook: { ...x['sim'].doubleLook, chance: r2('double'), capChance: r2('double') },
-      ...(habit && x['id'] === 'team_lead' ? { habit: habit['id'], ...(hs['call'] ? { call: hs['call'] } : {}), ...(hs['glanceBackAfterTiles'] ? { glanceBackAfterTiles: hs['glanceBackAfterTiles'] } : {}), ...(hs['speedMul'] ? { speedTilesPerSec: Math.round(r2('speed') * hs['speedMul'] * 100) / 100 } : {}) } : {}),
+      ...(habit ? { habit: habit['id'], ...(hs['call'] ? { call: hs['call'] } : {}), ...(hs['glanceBackAfterTiles'] ? { glanceBackAfterTiles: hs['glanceBackAfterTiles'] } : {}), ...(hs['speedMul'] ? { speedTilesPerSec: Math.round(r2('speed') * hs['speedMul'] * 100) / 100 } : {}) } : {}),
     }, rankScaling: undefined,
   });
   const buddy = p.parts.rooms.s.buddy ? [{ ...((npcs['background'] as O[])[0]), id: 'bg_buddy', untilRank: null, seat: { ...xy(at(p.parts.rooms, p.parts.rooms.s.spots['buddy_seat']!)), facing: 'up' } }] : [];

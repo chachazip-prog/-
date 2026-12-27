@@ -101,14 +101,15 @@ export async function startCine(slot: CineSlot, day: number, host: CineHost, onD
  * T-438 근무 시작: 특별한 날 컷(처음 볼 때만, 카드 없음) → 지도 프롤로그. 요일 컷은 introWeekday가 켜져 있을 때만.
  * makePro(재생 판) = 프롤로그 만들기, set = 지금 재생기를 씬에 넘김(끝나면 null)
  */
-export async function startIntro(day: number, host: CineHost, def: PrologueDef, makePro: (play: ProPlay, done: () => void) => ProloguePlayer, set: (p: CinePlayer | ProloguePlayer | null) => void, o: { practice?: boolean; crackdown?: boolean } = {}): Promise<void> {
+export async function startIntro(day: number, host: CineHost, def: PrologueDef, makePro: (play: ProPlay, done: () => void) => ProloguePlayer, set: (p: CinePlayer | ProloguePlayer | null) => void, o: { practice?: boolean; crackdown?: boolean; play?: ProPlay } = {}): Promise<void> {
   const T = getDataTables(), cd = cinematicsOf(T), st = getPlatform().storage;
+  await Promise.resolve(); // create() 안에서는 씬이 아직 '활성'이 아님
   const retry = o.practice ? true : (await swapLastIntroDay(st, day)) === day;
   const setting = cineSettingNow(cd?.settingDefault ?? 'full');
   let cut = false;
   const pro = async (): Promise<void> => {
     if (!host.scene.scene.isActive()) { set(null); return; }
-    const play = retry || setting === 'off' ? 'retry' : o.crackdown ? 'crackdown' : prologuePlay(def, day, { retry: false, cut });
+    const play = o.play ? o.play : retry || setting === 'off' ? 'retry' : o.crackdown ? 'crackdown' : prologuePlay(def, day, { retry: false, cut });
     if (import.meta.env.DEV) console.info(`[prologue] ${day}일차 ${play}`);
     set(makePro(play, () => set(null)));
   };

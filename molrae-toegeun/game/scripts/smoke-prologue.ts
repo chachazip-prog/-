@@ -125,6 +125,7 @@ for (let day = 1; day <= 64; day++) for (const p of ['slow', 'normal', 'retry', 
   if (!pages.length || pages.length > most || pages[pages.length - 1] !== beats.length - 2 || beats[beats.length - 1]!.step !== 'close') pg.push(`${day}일 ${p} ${pages.join()}`);
 }
 check('쪽마다 톡을 기다림(1~3쪽·버릇 날 4쪽, 마지막 쪽 다음이 닫힘)', pg);
+for (const k of ['call', 'grudge', 'cup', 'quiet']) for (const w of ['senior', 'team_lead']) if (body(S[`habit.${k}`]!.replace('{who}', S[`habit.who.${w}`]!), 0).w > LOGICAL_WIDTH - 12) wide.push(`habit.${k}/${w}`);
 check('문구가 한 줄에 들어감', wide);
 if (failures) { console.error(`실패 ${failures}건`); process.exit(1); }
 console.log('프롤로그 스모크 통과');

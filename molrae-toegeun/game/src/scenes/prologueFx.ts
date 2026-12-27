@@ -128,6 +128,7 @@ export interface ProHost {
   readonly sub?: string;
   /** T-453 오늘의 팀장 버릇 이름(hide.json habits) */
   readonly habit?: string;
+  readonly habitWho?: string;
   /** 꼭 할 일 이름(없으면 개수 문구) */
   readonly needNames?: readonly string[];
   /** 할 일이 하나씩 차례로 열리는 판 */
@@ -276,7 +277,7 @@ export class ProloguePlayer {
     switch (step) {
       case 'seat': return this.h.jacketSec !== null ? s.t('prol.jacket', { n: this.h.jacketSec }) : s.t('prol.seat');
       case 'exit': return s.t(crack ? 'prol.crack_exit' : 'prol.exit');
-      case 'habit': return s.t(`habit.${this.h.habit}`);
+      case 'habit': return s.t(`habit.${this.h.habit}`, { who: s.t(`habit.who.${this.h.habitWho ?? 'team_lead'}`) });
       case 'team': return s.t('prol.crack_team');
       case 'all': case 'need': if (this.h.chain) return s.t('prol.need_chain', { n: this.h.need }); if (this.h.needNames?.length) return s.t('prol.need_names', { names: this.h.needNames.join(' + ') }); return step === 'all' ? '' : s.t('prol.need', { n: this.h.need });
       case 'extra': return s.t('prol.extra');

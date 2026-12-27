@@ -65,14 +65,20 @@ const same = (a: Tile, b: Tile) => a.x === b.x && a.y === b.y;
 const faceKeys = (who: 'player' | 'teamlead', skin: string): string[] => [`icon_face_${who}_${/(_f|female)$/.test(skin) ? 'f' : 'm'}`, `${skin}/idle_down`, `${who}/idle_down`];
 
 /** T-453 오늘의 팀장 버릇(없으면 빈 문자열) */
-export const leadHabit = (sim: DaySim): string => sim.content.floor.level.npcs.find((n) => n.actorId === 'team_lead')?.habit ?? '';
+export const leadHabit = (sim: DaySim): string => sim.content.floor.level.npcs.find((n) => n.habit)?.habit ?? '';
+/** 그 버릇을 가진 상사(senior·team_lead) */
+export const habitBoss = (sim: DaySim): string => sim.content.floor.level.npcs.find((n) => n.habit)?.actorId ?? 'team_lead';
 
 /** 이 판의 지도 표시. recall = 판 중 다시 보기(주운 재료·끝낸 할 일·팀장 자리 제외) */
 export function prologueMarks(sim: DaySim, def: PrologueDef, playerSkin: string, recall = false): ProMark[] {
   const c = sim.content, seat = c.playerSeat, out: ProMark[] = [];
   out.push({ kind: 'me', step: 'seat', tile: seat, icon: sim.seatProto ? ['ui/jacket_icon', ...faceKeys('player', playerSkin)] : faceKeys('player', playerSkin), lock: false, atSeat: false, id: 'me' });
   const lead = c.spots['tl_seat']?.tile;
-  if (!recall && def.leadSeat && lead && !same(lead, seat) && c.floor.level.npcs.some((n) => n.actorId === 'team_lead')) {
+  const sr = leadHabit(sim) !== '' && habitBoss(sim) === 'senior';
+  if (!recall && sr && lead && !same(lead, seat)) {
+    const sk = c.skins?.byActor['senior'] ?? 'senior_m';
+    out.push({ kind: 'lead', step: 'habit', tile: lead, icon: [`${sk}/idle_down`, 'senior_m/idle_down'], lock: false, atSeat: false, id: 'senior' });
+  } else if (!recall && def.leadSeat && lead && !same(lead, seat) && c.floor.level.npcs.some((n) => n.actorId === 'team_lead')) {
     out.push({ kind: 'lead', step: leadHabit(sim) ? 'habit' : 'seat', tile: lead, icon: faceKeys('teamlead', c.skins?.byActor['team_lead'] ?? 'teamlead'), lock: false, atSeat: false, id: 'team_lead' });
   }
   out.push({ kind: 'exit', step: 'exit', tile: c.leave.gate.spot, icon: ['icon_leave'], lock: false, atSeat: false, id: 'exit' });

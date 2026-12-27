@@ -66,6 +66,9 @@ import type { PrepSceneData } from './PrepScene';
 import { liveLeague, liveRace, takeRaceRun, todayVariant, type RaceRun } from '../live';
 import type { DailyVariant } from '../live/daily';
 import { armGhostRun, challengeLine, counterShareN, social, takeGhostRun, type GhostRun } from '../social';
+import { teaserLine } from '../content/teaser';
+import { ALBUM, loadAlbum, saveAlbum, shotOf, type CaughtFacts } from '../meta/album';
+import { addTry, armTodayRun, loadToday, mdOf, saveToday, takeTodayRun, todayContent, todayShare, type TodayRun } from '../meta/today';
 import { buildResultShare } from '../meta/resultShare';
 import { PHOTO, capturePhoto, drawPhotoCard } from '../ui/photoCard';
 import type { SocialFx } from '../social/fx';
@@ -83,7 +86,7 @@ import { caughtFull, momentsOf, startFull, winFull } from '../content/momentsRul
 import { bumpFatigue, fatigueNow, reduceFxNow } from '../state/fxSettings';
 import { cinematicsOf, endlessStartDay, rankFirstDays } from '../content/cinematics';
 import { cineSettingNow } from '../state/cine';
-import { exitPath, leadHabit, prologueMarks, prologueOf, type ProMark, type ProPlay, type PrologueDef } from '../content/prologue';
+import { exitPath, habitBoss, leadHabit, prologueMarks, prologueOf, type ProMark, type ProPlay, type PrologueDef } from '../content/prologue';
 import { MapRecall, ProloguePlayer } from './prologueFx';
 
 /** v4 결과 화면을 쓰는가(출근부·랭킹·회사 이름·아이템·동료 중 하나라도 켜짐). 모두 꺼져 있으면 지금 결과 화면 그대로 */
@@ -132,6 +135,8 @@ export interface GameSceneData {
   rewardedBefore?: boolean;
   /** T-441 실패 화면 [바로 다시]로 시작한 판(시험판만) */
   quick?: boolean;
+  /** T-457 오늘의 사무실: 오늘 이미 한 횟수(0 = 지도부터 차근차근) */
+  todayTry?: number;
 }
 
 type Overlay = 'none' | 'cutin' | 'offer' | 'result' | 'busy' | 'excuse' | 'cine' | 'moment';
@@ -292,7 +297,9 @@ export class GameScene extends Phaser.Scene {
   /** T-274 오늘의 사무실(고스트 레이스) 판. 체험 판 규칙 그대로(ghostRace.runRules = ghost.practice) */
   private raceRun: RaceRun | null = null;
   /** D-198 체험 판: 진행·별·월급·랭킹·도감·칭호·미션 기록·카운터 반영 없음, 이어하기·전면광고 없음. 레이스 판도 같음 */
-  private get practice(): boolean { return this.ghostRun?.practice === true || this.raceRun !== null; }
+  /** T-457 오늘의 사무실 판. 체험 판처럼 기록·보상·광고 없음 */
+  private todayRun: TodayRun | null = null;
+  private get practice(): boolean { return this.ghostRun?.practice === true || this.raceRun !== null || this.todayRun !== null; }
   /** T-376 주섬주섬 표시(켜진 판만) */
   private craftFx: CraftFx | null = null;
   private fxx: FunXFx | null = null;
@@ -340,11 +347,13 @@ export class GameScene extends Phaser.Scene {
   create(): void {
     const str = getStrings();
     this.raceRun = takeRaceRun(this.day);
-    this.ghostRun = this.raceRun ? null : takeGhostRun(this.day);
+    this.todayRun = this.raceRun ? null : takeTodayRun(this.day);
+    this.ghostRun = this.raceRun || this.todayRun ? null : takeGhostRun(this.day);
+    this.caughtFacts = null; this.shotDone = false; this.sendShare = null;
     // T-271: 오늘의 변형은 판 시작 때 고정(체험 판 제외, 레이스 판은 적용 — scope.runKinds ghost_race). 꺼짐·없음 = null = 기본 난이도. 적용 판도 리더보드 포함(D-207)
-    this.dailyVariant = this.ghostRun?.practice ? null : todayVariant();
+    this.dailyVariant = this.ghostRun?.practice || this.todayRun ? null : todayVariant();
     // T-274: 레이스 판 = 가상 일차 수치 + race-{ymd} 층(전국 공통)
-    const content0 = this.raceRun ? loadRaceContent(this.day, this.raceRun.seed, this.variant, this.dailyVariant) : loadDayContent(this.day, this.variant, this.dailyVariant);
+    const content0 = this.todayRun ? todayContent(this.todayRun, this.variant) : this.raceRun ? loadRaceContent(this.day, this.raceRun.seed, this.variant, this.dailyVariant) : loadDayContent(this.day, this.variant, this.dailyVariant);
     // T-282: 친구 고자질 동료 판 = 앉은 기본 동료 대신 친구가 들른 곳을 도는 순찰(없으면 기본 동료 그대로)
     const sr = this.ghostRun?.snitch?.route;
     // T-438 지도 프롤로그가 켜진 판(레이스 제외)은 근무 시작까지 introAfterSec만(지도 시간은 판 길이에 넣지 않음)
@@ -365,7 +374,7 @@ export class GameScene extends Phaser.Scene {
     this.qaEnd = getPlatform().name === 'mock' && (qe === 'overtime' || qe === 'caught' || qe === 'leave') ? { outcome: qe, sec: Number(urlParam('qaEndSec')) || 2 } : null;
     // T-376 주섬주섬: 켜진 판만 도전 횟수 k(일차별 기기 저장, 이 판 시작 때 +1. 이어하기는 같은 씬이라 증가 없음). 레이스 판은 race 시드 a0 고정
     const craftOpts = content.craft ? { craftK: attempt, ...(this.raceRun ? { craftRaceSeed: this.raceRun.seed } : {}) } : {};
-    this.sim = new DaySim(content, { view: cameraViewNow(), skipCeoVisit: this.skipCeo, seenHints: this.seenHints, ...v4opts, ...craftOpts }, urlParam('seed') ?? (this.raceRun ? this.raceRun.seed : content.seed));
+    this.sim = new DaySim(content, { view: cameraViewNow(), skipCeoVisit: this.skipCeo, seenHints: this.seenHints, ...v4opts, ...craftOpts }, urlParam('seed') ?? (this.raceRun ? this.raceRun.seed : this.todayRun ? this.todayRun.seed : content.seed));
     this.qaBot = null;
     this.qaBotPending = false;
     this.qaSneakReady = false;
@@ -491,7 +500,7 @@ export class GameScene extends Phaser.Scene {
     this.deck = deckLayout(content.controls.handSetting ? controlHandOr(content.controls.defaultHand) : content.controls.defaultHand, deckLiftPx(), this.sim.missions.length + seatChip);
     this.bar = new TapBar(this, this.deck, this.sim.floor.tm?.contextSizePx ?? 36);
     this.v4x = new GameV4(this, this.sim, this.day, this.v4data);
-    this.hud = new Hud(this, this.sim, str, this.deck, this.v4x.hudOptions());
+    this.hud = new Hud(this, this.sim, str, this.deck, this.todayRun ? {} : this.v4x.hudOptions());
     this.craftFx?.destroy();
     this.fxx = this.sim.jr || this.sim.fri ? new FunXFx(this, this.sim, { practice: this.practice, wx: (x) => this.offsetX + x * TILE, sprite: (n) => this.views.get(n)?.sprite, say: (n, t, sec) => this.npcSay(n, t, sec), me: (t, sec) => { this.me = [t, sec]; }, hint: (k) => this.hud.hint(k) }) : null;
     const mkSeatFx = protoHooks.seatFx as ((s: Phaser.Scene, sim: DaySim, h: SeatFxHost) => SeatProtoFx) | undefined;
@@ -546,7 +555,7 @@ export class GameScene extends Phaser.Scene {
       this.cine = 'wait';
       const sim = this.sim;
       void startIntro(this.day, this.cineHost('intro'), pdef, (play, done) => this.makePrologue(this.rp ? this.rp.prologue(pdef) : pdef, play, done),
-        (p) => { if (this.sim !== sim) return; this.cine = p; if (!p) this.player.setVisible(true); }, { practice: this.practice });
+        (p) => { if (this.sim !== sim) return; this.cine = p; if (!p) this.player.setVisible(true); }, { practice: this.practice, ...(this.todayRun ? { play: (this.v4data.todayTry ?? 0) > 0 ? 'retry' as const : 'slow' as const } : {}) });
     } else if (!this.practice && !this.raceRun && cineOn()) {
       this.cine = 'wait';
       void startCine('intro', this.day, this.cineHost('intro'), () => { this.cine = null; this.player.setVisible(true); }, undefined, this.sim.content).then((p) => { if (p && p.active) this.cine = p; else if ((this.cine as unknown) === 'wait') this.cine = null; });
@@ -561,8 +570,8 @@ export class GameScene extends Phaser.Scene {
     const practice = this.practice, marks = prologueMarks(this.sim, def, this.playerKey);
     return new ProloguePlayer(def, {
       scene: this, map: this.sim.floor.map, marks, play, path: exitPath(this.sim, c.playerSeat, c.leave.gate.spot),
-      title: practice ? tk(str, social().ghost.practiceLabelKey) : this.dayTitle(), goals: practice ? null : goalsToday(c), need: c.missionsRequired, chain: !!c.chain,
-      jacketSec: c.protoSeat ? c.protoSeat.barSec : null, note: practice ? tk(str, social().ghost.practiceNoteKey) : this.rp?.note ?? '', ...(this.rp?.sub ? { sub: this.rp.sub } : {}), needNames: this.needNames(marks), habit: leadHabit(this.sim), auto: debugParam('qaBot') !== null || debugParam('qaEnd') !== null, reduceFx: reduceFxNow(),
+      title: this.todayRun ? str.t('today.title', { d: mdOf(this.todayRun.ymd) }) : practice ? tk(str, social().ghost.practiceLabelKey) : this.dayTitle(), goals: practice ? null : goalsToday(c), need: c.missionsRequired, chain: !!c.chain,
+      jacketSec: c.protoSeat ? c.protoSeat.barSec : null, note: this.todayRun ? '' : practice ? tk(str, social().ghost.practiceNoteKey) : this.rp?.note ?? '', ...(this.rp?.sub ? { sub: this.rp.sub } : this.todayRun ? { sub: str.t('today.note') } : {}), needNames: this.needNames(marks), habit: leadHabit(this.sim), habitWho: habitBoss(this.sim), auto: debugParam('qaBot') !== null || debugParam('qaEnd') !== null, reduceFx: reduceFxNow(),
       target: () => ({ x: this.player.x - this.cameraLeft(), y: this.player.y - this.cameraTop() - 10 }),
     }, done);
   }
@@ -1258,6 +1267,7 @@ export class GameScene extends Phaser.Scene {
     this.prevPlayerMode = p.mode;
     const hidden = sim.activity?.mechanic === 'trip_safe_zone';
     this.player.setPosition(Math.round(pw.x), Math.round(pw.y) + FOOT_PX).setDepth(Math.round(pw.y) + FOOT_PX).setVisible(!hidden);
+    this.noteFacts();
     const pdir = this.gagNow() ? 'down' : facing4(p.facing); // 숨을 때는 앞을 보고 소품을 듦
     this.growthFx?.sync(this.player, p.facing);
     let label = '';
@@ -2177,6 +2187,8 @@ export class GameScene extends Phaser.Scene {
 
   private showResult(): void {
     if (this.raceRun) { this.showRaceResult(this.raceRun); return; }
+    this.keepShot();
+    if (this.todayRun) { this.showTodayResult(this.todayRun); return; }
     if (this.practice) { this.showPracticeResult(); return; }
     if (this.rp?.wantsFail()) { void this.rp.showFail(false, false); return; }
     // T-312 결과 연출: 컷인·이어하기 제안 뒤, 결과 화면 앞에 한 번(입력 보호 0.6초는 결과 화면에서 그대로)
@@ -2360,6 +2372,7 @@ export class GameScene extends Phaser.Scene {
         chal,
         skippedLine,
         ...extra,
+        teaserLine(getDataTables(), this.day, str),
       ];
       // BUG-069: 칭호 띠(패널 위 끝에 걸침)가 화면 위로 잘리지 않게, 아래 월급·광고·버튼 2줄(RESULT_BELOW_PX, 두 줄 버튼 포함)도 화면 안에
       // BUG-076(D-241): 버튼 영역(+ 하단 세이프 에어리어로 올린 높이)을 먼저 확보하고 글자를 남은 높이에 맞춤
@@ -2534,15 +2547,92 @@ export class GameScene extends Phaser.Scene {
         if (!ok) this.showOverlayToast(tk(str, 'share.failed'));
       })();
     };
+    this.sendShare = sendText;
+  }
+
+  // ── T-458 들킨 사진첩 ──
+  private caughtFacts: CaughtFacts | null = null;
+  private shotDone = false;
+  private sendShare: (() => void) | null = null;
+  /** 들키기 직전 상황(매 프레임). 적발 뒤에는 판 상태가 정리되므로 미리 적어 둠 */
+  private noteFacts(): void {
+    const s = this.sim, p = s.floor.player.tile;
+    if (s.phase !== 'day' && s.phase !== 'leave') return;
+    this.caughtFacts = {
+      by: null, habit: leadHabit(s), leaving: s.phase === 'leave', busy: !!s.activity, sec: s.dayTime,
+      nearCover: !s.onCoverSpot && s.content.coverSpots.some((c) => Math.abs(c.x - p.x) + Math.abs(c.y - p.y) === 1),
+    };
+  }
+  private bossSprite(): string {
+    const by = this.sim.result?.caughtBy, who = by ? [...this.views].find(([p]) => p.def.actorId === by)?.[1].base ?? this.sim.content.skins?.byActor[by] : undefined;
+    return who && this.atlasHas(`head/${who}_front`) ? who : this.sim.content.skins?.byActor['team_lead'] ?? 'teamlead_f';
+  }
+  /** 들킨 판마다 한 번: 사진첩에 담고, 새 사진이면 결과 화면이 뜬 뒤 바로 보여 줌 */
+  private keepShot(): void {
+    const r = this.sim.result;
+    if (this.shotDone || !r || r.outcome !== 'caught' || !this.caughtFacts || this.ghostRun?.practice || this.raceRun) return;
+    this.shotDone = true;
+    const st = getPlatform().storage, facts = { ...this.caughtFacts, by: r.caughtBy }, boss = this.bossSprite(), day = this.day;
+    void loadAlbum(st).then(async (a) => {
+      const id = shotOf(facts, a);
+      if (!id || a[id]) return;
+      const next = { ...a, [id]: { day, boss } };
+      await saveAlbum(st, next);
+      const show = (left: number): void => {
+        if (!this.scene.isActive() || this.sim.result !== r) return;
+        if (this.overlay !== 'result' || this.cine || this.modal) { if (left > 0) this.time.delayedCall(200, () => show(left - 1)); return; }
+        const str = getStrings();
+        this.openPhoto(this.sendShare, { name: str.t(`album.${id}`), n: ALBUM.filter((x) => next[x.id]).length });
+      };
+      show(150);
+    });
+  }
+
+  // ── T-457 오늘의 사무실 결과 ──
+  private showTodayResult(run: TodayRun): void {
+    const r = this.sim.result!, str = getStrings(), st = getPlatform().storage, share = getPlatform().share;
+    this.overlay = 'busy';
+    this.overlayAge = 0;
+    this.result = this.result ?? addPixelText(this, -100, -100, '', { role: 'label' }).setVisible(false);
+    this.resultAge = 0;
+    const out = r.outcome === 'leave' || r.outcome === 'leave_short', sec = r.timeSec - this.sim.content.introSec;
+    void loadToday(st, run.ymd).then(async (l0) => {
+      const l = addTry(l0, out, sec);
+      await saveToday(st, l);
+      if (!this.scene.isActive() || this.sim.result !== r) return;
+      this.overlay = 'result';
+      const lines = [
+        str.t('today.title', { d: mdOf(run.ymd) }), str.t(`today.habit.${run.habit}`), ' ',
+        out ? str.t('today.out', { sec: sec.toFixed(1) }) : str.t(r.outcome === 'caught' ? 'today.fail.caught' : 'today.fail.time'),
+        out && l.best < (l0.best || Infinity) ? str.t('today.new_best') : '',
+        l.best ? str.t('today.best', { sec: l.best.toFixed(1) }) : str.t('today.no_best'), str.t('today.tries', { n: l.tries }),
+      ].filter((x) => x !== '');
+      const bottom = this.panel(lines.join('\n'), LOGICAL_HEIGHT * 0.32, 80);
+      // 도전 칸: 초록 = 퇴근, 빨강 = 실패
+      const g = this.add.graphics().setScrollFactor(0).setDepth(OV + 1), n = l.marks.length, x0 = Math.round(LOGICAL_WIDTH / 2 - (n * 10 - 2) / 2);
+      [...l.marks].forEach((c, i) => { g.fillStyle(c === 'o' ? 0x3ea55c : color('point'), 1).fillRect(x0 + i * 10, bottom + 7, 8, 8); });
+      this.ovObjects.push(g);
+      const half = Math.floor((LOGICAL_WIDTH - 44 - 6) / 2), y = bottom + 22;
+      const again = (): void => { armTodayRun(run); this.scene.restart({ day: run.day, playerVariant: this.variant, seenHints: [...(this.v4data.seenHints ?? [])], todayTry: l.tries } satisfies GameSceneData); };
+      this.addButtonAt(22, y, half, str.t('today.again'), again);
+      if (share.isSupported()) {
+        const send = (): void => {
+          b.setEnabled(false);
+          void share.createLink('').catch(() => null).then((link) => share.shareText(todayShare(str, l, run.habit, link))).catch(() => false).then((ok) => { if (!this.scene.isActive() || this.sim.result !== r) return; b.setEnabled(true); if (!ok) this.showOverlayToast(tk(str, 'share.failed')); });
+        };
+        this.sendShare = send;
+        const b = this.addButtonAt(22 + half + 6, y, half, str.t('ui.share'), send);
+      }
+      this.addButtonAt(22, y + 32, LOGICAL_WIDTH - 44, str.t('today.exit'), () => { this.scene.start(SceneKey.Title, {}); });
+    });
   }
 
   /** T-455 들킨 순간 사진. 여는 동안 결과 버튼은 잠시 치워 둠 */
   private photo: (() => void) | null = null;
-  private openPhoto(sendText: () => void): void {
-    const str = getStrings(), r = this.sim.result!, share = getPlatform().share, V = OV + 20, n = this.day % 4;
-    const who = r.caughtBy ? [...this.views].find(([p]) => p.def.actorId === r.caughtBy)?.[1].base : undefined;
-    const boss = who && this.atlasHas(`head/${who}_front`) ? who : this.sim.content.skins?.byActor['team_lead'] ?? 'teamlead_f';
-    const wipe = drawPhotoCard(this, V, this.playerKey, boss, { title: str.t('photo.title', { n: this.day }), boss: str.t(`photo.boss.${n}`), me: str.t(`photo.me.${n}`), foot: str.t('photo.foot') });
+  private openPhoto(sendText: (() => void) | null, fresh?: { name: string; n: number }): void {
+    const str = getStrings(), share = getPlatform().share, V = OV + 20, n = this.day % 4;
+    const boss = this.bossSprite();
+    const wipe = drawPhotoCard(this, V, this.playerKey, boss, { title: fresh ? str.t('album.new', { name: fresh.name }) : this.todayRun ? str.t('today.fail.caught') : str.t('photo.title', { n: this.day }), boss: str.t(`photo.boss.${n}`), me: str.t(`photo.me.${n}`), foot: fresh ? str.t('album.foot', { n: fresh.n, total: ALBUM.length }) : str.t('photo.foot') });
     const keep = this.buttons, own: UiButton[] = [];
     this.buttons = [];
     const btn = (x: number, y: number, w: number, key: string, act: () => void) => { const b = new UiButton(this, x, y, w, 26, str.t(key), { depth: V + 9, role: 'label' }); own.push(b); this.buttons.push({ b, act }); return b; };
@@ -2558,7 +2648,7 @@ export class GameScene extends Phaser.Scene {
         })();
       });
     }
-    btn(share.saveImage ? 93 : 12, y0, share.saveImage ? 75 : 156, 'photo.text', sendText);
+    if (sendText) btn(share.saveImage ? 93 : 12, y0, share.saveImage ? 75 : 156, 'photo.text', sendText);
     btn(12, y0 + 32, 156, 'photo.close', () => this.photo?.());
     this.photo = () => { this.photo = null; wipe(); this.buttons = [...keep, ...this.buttons.filter((x) => !own.includes(x.b))]; for (const b of own) b.destroy(); };
   }

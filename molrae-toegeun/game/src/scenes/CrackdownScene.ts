@@ -7,6 +7,7 @@
  * - 인트로·결과 연출(cineFlow)은 일반 판과 같은 흐름
  */
 import Phaser from 'phaser';
+import { teaserLine } from '../content/teaser';
 import { AdFlow } from '../ads/adFlow';
 import { audio } from '../audio/audio';
 import { HUD_TOP_PX, LOGICAL_HEIGHT, LOGICAL_WIDTH, cameraViewNow, deckLiftPx, topLinePx, topSafePx } from '../config/display';
@@ -808,6 +809,7 @@ export class CrackdownScene extends Phaser.Scene {
       V.flags.leaderboard ? (res.careerDelta > 0 ? (submitted ? str.t('lb.career_up', { n: res.careerDelta }) : str.t('lb.career_score', { n: res.progress.careerScore.toLocaleString('ko-KR') })) : str.t('lb.career_same', { n: res.progress.bestRankedSlack[String(this.day)] ?? 0 })) : '',
       res.promotedTo ? str.t('result.promotion_ready') : res.promoWaitStars ? str.t('result.promotion_short', { n: res.promoWaitStars }) : '',
       stamp ? str.t('chal.done', { text: str.t(stamp) }) : '', side,
+      teaserLine(getDataTables(), this.day, str),
     ].filter((x) => x !== '');
     const { bg: panelBg, bottom } = this.panel(lines.join('\n'), LOGICAL_HEIGHT * 0.3);
     const body = this.ovObjects[this.ovObjects.length - 1] as UIText;

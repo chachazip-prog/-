@@ -7,8 +7,12 @@ import { TapBot } from '../../src/dev/tapBot';
 import { DaySim } from '../../src/core';
 import { findPath } from '../../src/core/pathfinding';
 import { buildDayContent, type Tables } from '../../src/content/buildDay';
+import { todayDef, todayTables } from '../../src/content/hideDay';
 import { danger } from '../../src/core/day/hideDanger';
-const n = Number(process.argv[2] ?? 40), T = loadTables('data') as Tables;
+const n = Number(process.argv[2] ?? 40), T0 = loadTables('data') as Tables;
+/** 5번째 인자 = 오늘의 사무실 후보 '번호:길:버릇:배수,…'(일차 자리는 today.day) */
+const decks = (process.argv[5] ?? '').split(',').filter(Boolean).map((x) => { const [a, b, c, e] = x.split(':'); return { salt: Number(a), tour: Number(b), habit: c!, ease: Number(e ?? 1) }; });
+let T = T0;
 const mode = process.argv[4] ?? 'hide'; // hide = 위험하면 초록 칸·자리로, freeze = 멈춤만(옛 습관), run = 신경 안 씀
 const near = danger;
 /** 초록 칸 징검다리: 목표까지 남은 거리가 2칸 이상 줄어드는 가장 가까운 초록 칸(돌아가는 길은 6칸까지), 없으면 목표 */
@@ -23,7 +27,8 @@ const F: Record<string, [number, number]> = { up: [0, -1], down: [0, 1], left: [
 const clear = (sim: DaySim, brave = false) => !danger(sim) && !sim.floor.npcs.some((n) => { const dx = sim.floor.player.x - n.x, dy = sim.floor.player.y - n.y, r = Math.hypot(dx, dy), f = F[n.facing] ?? [0, 0]; return n.gazeMultiplier > (brave ? 0.5 : 0) && n.coneActive && r < 4.5 && dx * f[0] + dy * f[1] > -0.5; });
 {
   const [d0, d1, ds] = (process.argv[3] ?? '1-64').split(/[-/]/).map(Number) as [number, number, number?];
-  for (let day = d0; day <= d1; day += ds ?? 1) {
+  for (let di = 0; di < Math.max(1, decks.length); di++) for (let day = decks.length ? todayDef(T0)!.day : d0; day <= (decks.length ? todayDef(T0)!.day : d1); day += ds ?? 1) {
+    if (decks.length) { T = todayTables(T0, todayDef(T0)!, decks[di]!) as Tables; console.log(process.argv[5]!.split(',')[di]); }
     if (scenarioModeOf(T, day) === 'crackdown') continue;
     const warns: unknown[] = [], c = buildDayContent(T, day, { push: (w: unknown) => { warns.push(w); return 0; } } as never);
     let s2 = 0, first = 0, fn = 0, sec = 0, seen = 0, hid = 0; const where: Record<string, number> = {}; const oc: Record<string, number> = {};

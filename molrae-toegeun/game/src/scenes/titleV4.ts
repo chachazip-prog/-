@@ -30,6 +30,11 @@ import type { CharSelectData } from './CharSelectScene';
 import { SceneKey } from './keys';
 import type { PrepSceneData } from './PrepScene';
 import type { StageSelectData } from './StageSelectScene';
+import { ALBUM, loadAlbum } from '../meta/album';
+import { armTodayRun, todayOpen, todayRunOf } from '../meta/today';
+import { openAlbum } from '../ui/albumUi';
+import { practiceSeenHints } from './GhostScene';
+import type { GameSceneData } from './GameScene';
 import { debugParam } from '../config/debugQuery';
 
 export function createTitleV4(scene: Phaser.Scene, toastKey: string | undefined): void {
@@ -39,12 +44,13 @@ export function createTitleV4(scene: Phaser.Scene, toastKey: string | undefined)
   const cx = LOGICAL_WIDTH / 2;
   const ink = color('outline');
   scene.cameras.main.setBackgroundColor(color('wall'));
-  const toast = new Toast(scene, 200);
+  const toast = new Toast(scene, 200), albumToast = new Toast(scene, 28, 400);
   let forced = 0;
   forced = Number(debugParam('day')) || 0; // T-329: 개발·미리보기 빌드만
   const storage = getPlatform().storage;
   const buttons: { b: UiButton; act: () => void }[] = [];
   let ready = false;
+  let modal: { hit: (x: number, y: number) => boolean; destroy: () => void } | null = null;
   let card: EvoCard | null = null;
 
   placeText(addPixelText(scene, 0, 0, str.t('ui.title'), { role: 'body', color: ink, scale: 2 }), cx, 40, 0.5, 0.5);
@@ -125,23 +131,38 @@ export function createTitleV4(scene: Phaser.Scene, toastKey: string | undefined)
       if (!variant) scene.scene.start(SceneKey.CharSelect, { mode: 'first', day: d } satisfies CharSelectData);
       else scene.scene.start(SceneKey.Prep, { day: d, playerVariant: variant } satisfies PrepSceneData);
     };
-    const go = new UiButton(scene, 10, 207, LOGICAL_WIDTH - 20, 32, str.t('stage.go', { n: day }), { depth: 10, style: 'primary' });
+    // T-457 오늘의 사무실(2일차를 마친 뒤)
+    const td = variant && todayOpen(p.unlockedDay) ? todayRunOf() : null, up = td ? 1 : 0;
+    const go = new UiButton(scene, 10, 207, LOGICAL_WIDTH - 20, up ? 28 : 32, str.t('stage.go', { n: day }), { depth: 10, style: 'primary' });
     buttons.push({ b: go, act: () => startDay(day) });
+    if (td) buttons.push({ b: new UiButton(scene, 10, 238, LOGICAL_WIDTH - 20, 24, str.t('today.button', { habit: str.t(`today.habit.${td.habit}`) }), { depth: 10, style: 'normal', role: 'label' }), act: () => {
+      const run = todayRunOf(); // 자정을 넘겼으면 새 날 것으로
+      if (!run) return;
+      armTodayRun(run);
+      scene.scene.start(SceneKey.Game, { day: run.day, playerVariant: variant, seenHints: practiceSeenHints() } satisfies GameSceneData);
+    } });
     // 보조 버튼: 출근부(2일차를 ★1 이상으로 마친 뒤 = unlockedDay > selectUnlockAfterDay), 동료 보내기
     const sec: { label: string; act: () => void }[] = [];
     if (f.stages && p.unlockedDay > V.stages.selectUnlockAfterDay) sec.push({ label: str.t('stage.select_button'), act: () => scene.scene.start(SceneKey.StageSelect, { playerVariant: variant } satisfies StageSelectData) });
     // T-335: 공유를 못 쓰는 환경(오프라인 토스)에서는 동료 보내기 숨김(링크를 못 만듦)
     if (f.helper && getPlatform().share.isSupported()) sec.push({ label: str.t('invite.button'), act: () => scene.scene.start(SceneKey.Invite, {}) });
     const sw = sec.length === 1 ? LOGICAL_WIDTH - 20 : Math.floor((LOGICAL_WIDTH - 26) / 2);
-    sec.forEach((s, i) => buttons.push({ b: new UiButton(scene, 10 + i * (sw + 6), 242, sw, 26, s.label, { depth: 10, style: 'normal', role: 'label' }), act: s.act }));
+    sec.forEach((s, i) => buttons.push({ b: new UiButton(scene, 10 + i * (sw + 6), up ? 265 : 242, sw, up ? 24 : 26, s.label, { depth: 10, style: 'normal', role: 'label' }), act: s.act }));
     // 상단 [설정] [랭킹]
     buttons.push({ b: new UiButton(scene, 4, 4, 36, 20, tk(str, 'settings.title'), { depth: 10, style: 'normal', role: 'label' }), act: () => scene.scene.start(SceneKey.Settings, {}) });
+    // T-458 사진첩: 한 장이라도 있으면
+    void loadAlbum(storage).then((a) => {
+      if (!scene.scene.isActive() || !ALBUM.some((x) => a[x.id])) return;
+      buttons.push({ b: new UiButton(scene, 44, 4, 44, 20, str.t('album.button'), { depth: 10, style: 'normal', role: 'label' }), act: () => {
+        modal = openAlbum(scene, a, str, { playerKey: pk, share: getPlatform().share, toast: (t) => albumToast.show(t), onClose: () => { modal = null; }, depth: 100 });
+      } });
+    });
     const lb = getPlatform().leaderboard;
     if (f.leaderboard && lb.isSupported()) {
       buttons.push({ b: new UiButton(scene, LOGICAL_WIDTH - 40, 4, 36, 20, str.t('lb.button'), { depth: 10, style: 'normal', role: 'label' }), act: () => { void lb.open(); } });
       // D-140 고지: 랭킹 버튼과 같은 화면에 '아이템·이어하기를 쓴 판도 랭킹에 반영돼요'
       const note = addPixelText(scene, 0, 0, str.t(V.leaderboard.noticeKey), { role: 'label', color: color('dark'), align: 'center', lineSpacing: 2 });
-      setWrap(note, LOGICAL_WIDTH - 16); placeText(note, cx, 274, 0.5, 0);
+      setWrap(note, LOGICAL_WIDTH - 16); placeText(note, cx, up ? 292 : 274, 0.5, 0);
     }
     ready = true;
     // T-429 따라잡기 카드: 기존 사용자(사원 이상)에게 업데이트 뒤 한 번. 새 사용자는 지금 직급만 기록. 화면을 막지 않음(톡하면 닫히고 그 톡은 그대로 처리)
@@ -171,6 +192,7 @@ export function createTitleV4(scene: Phaser.Scene, toastKey: string | undefined)
 
   scene.input.on(Phaser.Input.Events.POINTER_UP, (ptr: Phaser.Input.Pointer) => {
     if (!ready) return;
+    if (modal) { modal.hit(ptr.x, ptr.y); return; }
     card?.close();
     card = null;
     const hit = buttons.find((x) => x.b.contains(ptr.x, ptr.y));
