@@ -31,8 +31,8 @@ const clear = (sim: DaySim, brave = false) => !danger(sim) && !sim.floor.npcs.so
     for (let i = 0; i < n; i++) {
       const sim = new DaySim(c, { view: CAMERA_VIEW }, `${c.seed}|q${i}`), bot = new TapBot(sim, { workBeforeMission: 0.5 });
       let z = i * 7919 + day, lastPh = '', holdTo = 0; const jit = () => { z = (z * 1103515245 + 12345) % 2147483648; return (z / 2147483648) * 4; };
-      let th = 0, done = -1, dg = 0, calm = 0, hiding = false, wait = 0;
-      for (let k = 0; k < 60 * 260 && sim.phase !== 'ended'; k++) { if (!hiding && (mode !== 'plan' || sim.activity) && !(sim.time < holdTo && sim.playerAtSeat)) bot.beforeStep(); { const v = sim.activityView(); if (v?.kind === 'shop' && mode !== 'run' && k % 6 === 0) { const d = danger(sim) || sim.frozen; th = d ? th + 1 : Math.min(0, th - 1); if ((d && v.shopping && th >= 3) || (!d && !v.shopping && th <= -3)) sim.tapAction(); } else if (!v) th = 0; } sim.step(); sim.drainEvents(); sim.drainFloorEvents(); {
+      let th = 0, done = -1, dg = 0, calm = 0, hiding = false, wait = 0, resting = false;
+      for (let k = 0; k < 60 * 260 && sim.phase !== 'ended'; k++) { if (!hiding && (mode !== 'plan' || sim.activity) && !(sim.time < holdTo && sim.playerAtSeat)) bot.beforeStep(); { const v = sim.activityView(); if (v?.kind === 'shop' && mode !== 'run' && k % 6 === 0) { const d = danger(sim) || sim.frozen; th = d ? th + 1 : Math.max(-3, Math.min(0, th - 1)); if ((d && v.shopping && th >= 3) || (!d && !v.shopping && th <= -3)) sim.tapAction(); } else if (!v) th = 0; } sim.step(); sim.drainEvents(); sim.drainFloorEvents(); {
         const ph = sim.phase + sim.missions.filter((m) => m.state === 'done').length;
         if (ph !== lastPh) { lastPh = ph; holdTo = sim.time + jit(); }
         const waitNow = sim.time < holdTo && sim.playerAtSeat && !sim.activity && sim.phase !== 'intro';
@@ -57,6 +57,7 @@ const clear = (sim: DaySim, brave = false) => !danger(sim) && !sim.floor.npcs.so
             if (k % 6 === 0 && sim.phase !== 'intro') {
               if (p.mode === 'moving') { if (danger(sim)) { dg += 6; if (dg === 18) { const l = [...c.coverSpots, seat].map((t) => ({ t, d: sim.floor.pathTo(t)?.length ?? 99 })).sort((x, y) => x.d - y.d)[0]!; if (l.d > 0) sim.tapWorld(l.t.x, l.t.y); } } else dg = 0; }
               else if (here(goal)) { if (open && !carry && sim.phase === 'day') sim.tapChip(open.def.id); else bot.afterStep(k); }
+              else if (sim.catchingBreath && (resting = sim.suspicion > (resting ? 0.2 : 0.45))) { /* 숨 돌리기: 45% 넘으면 20%까지 쉼 */ }
               else if (sim.time > wait && clear(sim, sim.time > wait + 3)) { const t = nextStop(sim, goal); if (here(goal) || !same(t, goal)) sim.tapWorld(t.x, t.y); else if (open && !carry && sim.phase === 'day') sim.tapChip(open.def.id); else sim.tapWorld(t.x, t.y); wait = sim.time + 0.3; }
             }
           } else bot.afterStep(k);

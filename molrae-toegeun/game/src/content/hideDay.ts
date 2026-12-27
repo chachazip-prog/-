@@ -182,7 +182,7 @@ export function hideTables(t: T, day: number, plan: O): T | null {
     maps: { ...maps, maps: (maps['maps'] as O[]).map((m) => (m['id'] === MAP ? mapOf(m, layout['legendAdd'] as O, p) : m)) },
     patrols: { ...pat, patrols: patrolsOf(h, pat['patrols'] as O[], p, day) },
     layout: { ...layout, authoredMapDays: 1e9, genderFacilities: { ...layout['genderFacilities'], enabled: false } },
-    rules: { ...rules, chain: h['chain'], hideRule: { stillPerSec: rate }, suspicion: { ...rules['suspicion'], movingPerSec: rate, decayPerSec: h['decayPerSec'] } },
+    rules: { ...rules, chain: h['chain'], hideRule: { stillPerSec: rate, ...(h['coverRelief'] ? { coverRelief: h['coverRelief'] } : {}) }, suspicion: { ...rules['suspicion'], movingPerSec: rate, decayPerSec: Math.round(ramp(h, 'decay', day) * 1000) / 1000 } },
     bosses: { ...bosses, bosses: (bosses['bosses'] as O[]).map((x) => (x['id'] === 'senior' || x['id'] === 'team_lead' ? boss(x) : x)) },
     npcs: { ...npcs, background: buddy, npcs: (npcs['npcs'] as O[]).map((x) => (x['id'] === 'security_guard' ? { ...x, sim: { ...x['sim'], gazeMultiplier: h['guardGaze'] } } : x)) },
     fun: off(t['fun'], h['fun']), tension: { ...off(t['tension'], h['tension']), graze: graze((t['tension'] as O)['graze']) },

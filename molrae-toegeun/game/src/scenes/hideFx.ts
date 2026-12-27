@@ -18,6 +18,11 @@ export function guideLine(sim: DaySim): string {
   if (sim.phase === 'leave') return sim.leaveStage === 'walk' ? '위쪽 출구로!' : '';
   if (sim.phase !== 'day') return '';
   if (!sim.playerAtSeat && !sim.activity) { const d = danger(sim); if (d) return sim.onCoverSpot && sim.floor.playerStill ? '쉿!\n지나갈 때까지 기다려요' : '들키겠어요!\n초록 칸으로 숨어요'; }
+  // T-452 숨 돌리기: 초록 칸에서 쉬면 의심이 빨리 내려감
+  if (!sim.playerAtSeat && !sim.activity && sim.content.hideRule?.coverRelief) {
+    if (sim.catchingBreath && sim.suspicion > 0.1) return '숨 돌리는 중…\n의심이 내려가요';
+    if (!sim.onCoverSpot && sim.suspicion >= 0.5) return '의심이 높아요!\n초록 칸에서 쉬어요';
+  }
   const v = sim.activityView();
   if (v?.kind === 'shop') { // 대표님 순시(얼음) 중에도 화면은 가려야 함
     const d = danger(sim) || sim.frozen;

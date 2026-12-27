@@ -1287,7 +1287,7 @@ export class GameScene extends Phaser.Scene {
       this.playerFace?.sync(this.player, pe, hint);
       if (this.faceWin) {
         const risk = sim.phase === 'day' && danger(sim), safe = risk && sim.onCoverSpot && floor.playerStill;
-        const mood: Mood = pe === 'caught' || (pe === 'tense' && susp > 0.65) ? 'panic' : pe === 'relief' ? 'relief' : pe === 'tense' || (risk && !safe) ? 'tense' : safe ? 'poker' : hint ?? 'calm';
+        const mood: Mood = pe === 'caught' || (pe === 'tense' && susp > 0.65) ? 'panic' : pe === 'relief' ? 'relief' : pe === 'tense' || (risk && !safe) ? 'tense' : safe ? 'poker' : sim.catchingBreath && sim.onCoverSpot && susp > 0.1 ? 'relief' : hint ?? 'calm';
         const cam = this.cameras.main;
         this.faceWin.update(mood, safe ? 'safe' : risk ? 'danger' : 'calm', (sim.phase === 'day' || sim.phase === 'leave') && this.overlay === 'none',
           this.faceWin.hides(pw.x - cam.scrollX, pw.y - cam.scrollY) || floor.npcs.some((n) => { const w = this.toWorld(n.x, n.y); return this.faceWin!.hides(w.x - cam.scrollX, w.y - cam.scrollY); }));

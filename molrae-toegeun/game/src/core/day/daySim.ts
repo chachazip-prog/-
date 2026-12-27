@@ -1821,6 +1821,7 @@ export class DaySim {
     if (this.content.v5) this.v5PreStep(dt);
     if (this.content.fun?.marked) this.markedPreStep();
     this.floor.step();
+    if (this.catchingBreath) addSuspicion(this.floor.suspicion, this.content.floor.rules.suspicion, -this.content.hideRule!.coverRelief! * dt);
     this.collectFloorEvents();
     this.gazeRunStep(s0);
     if (this.content.fun?.combo) this.comboStep(s0, wasMoving);
@@ -1936,6 +1937,9 @@ export class DaySim {
 
   /** 출력 중인 작업이 있는가(sfx_printer_run 루프) */
   get printing(): boolean { return this.missions.some((m) => !!m.job?.printing && m.state !== 'failed' && m.state !== 'done'); }
+
+  /** 초록 칸에 멈춰 숨 돌리는 중(T-452). 의심이 남아 있고 쉬는 효과가 켜진 날만 */
+  get catchingBreath(): boolean { return !!this.content.hideRule?.coverRelief && this.floor.suspicion.value > 0 && this.floor.player.mode !== 'moving' && this.onCoverSpot && !this.gateOpen; }
 
   /** 지금 엄폐 칸에 서 있나(T-447) */
   get onCoverSpot(): boolean { const t = this.floor.player.tile; return this.coverSet.has(t.y * this.floor.map.width + t.x); }
