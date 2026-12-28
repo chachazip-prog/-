@@ -54,6 +54,11 @@ export class GrowthFx {
     p.setFlipX(d === 'left').setPosition(player.x, player.y).setDepth(player.depth + 0.1).setVisible(player.visible && d !== 'up');
   }
 
+  /** T-467 몸짓 뒤에 한 번 더: 소품이 몸을 따라 뛰고 기울게 */
+  follow(player: Phaser.GameObjects.Sprite): void {
+    this.prop?.setPosition(player.x, player.y).setScale(player.scaleX, player.scaleY).setRotation(player.rotation);
+  }
+
   destroy(): void {
     this.prop?.destroy();
     for (const d of this.desk) d.destroy();

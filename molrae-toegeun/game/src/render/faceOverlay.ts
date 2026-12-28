@@ -16,6 +16,9 @@ export class FaceOverlay {
   private big: BigHead | null = null;
   private body: Phaser.GameObjects.Sprite | null = null;
 
+  /** T-467 몸짓이 정한 표정(가장 우선) */
+  private forced: Mood | null = null;
+
   constructor(private readonly scene: Phaser.Scene, private readonly charKey: string) {}
 
   static hasAny(scene: Phaser.Scene, charKey: string, _exprs?: readonly Expr[]): boolean {
@@ -29,9 +32,10 @@ export class FaceOverlay {
       this.body = body;
       this.big = new BigHead(this.scene, body, /^player/.test(this.charKey) ? evoNow()?.look.hair ?? 0 : 0);
     }
-    this.big!.setMood((expr ? MOOD_OF[expr] : undefined) ?? hint);
+    this.big!.setMood(this.forced ?? (expr ? MOOD_OF[expr] : undefined) ?? hint);
   }
 
+  force(m: Mood | null): void { this.forced = m; }
   setGag(f: string | null): void { this.big?.setGag(f); }
   setSign(k: string | null): void { this.big?.setSign(k); }
   hide(): void { this.big?.setMood(null); }

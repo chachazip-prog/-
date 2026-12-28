@@ -19,6 +19,7 @@ import type { ActionKind } from '../core/day/daySim';
 import { onPlayfield, tapTile } from '../input/tapTile';
 import { controlHandOr } from '../state/controlHand';
 import { BoomFx } from './boomScenes';
+import { MotionFx } from './motionFx';
 import { RageMeter, ThumbBar, thumbDeck } from './thumbFx';
 import { LessonFx, lessonWanted } from './lessonFx';
 import { deckLayout, type DeckLayout } from '../ui/deckLayout';
@@ -226,6 +227,7 @@ export class GameScene extends Phaser.Scene {
   private rewardedThisGame = false;
   private salaryDoubled = false;
   private moreFx: MoreProtoFx | null = null;
+  private motion: MotionFx | null = null;
   private thumb: ThumbBar | null = null;
   private rageFx: RageMeter | null = null;
   private boomFx: BoomFx | null = null;
@@ -509,6 +511,7 @@ export class GameScene extends Phaser.Scene {
     this.craftFx = this.sim.craft ? new CraftFx(this, this.sim, this.deck, () => this.offsetX, (t, sec) => this.showToast(t, sec), () => this.hud.bottomPanelsTop()) : null;
     this.faceWin = this.sim.content.hideRule && this.playerFace ? new FaceWindow(this, this.playerKey, evoNow()?.look.hair ?? 0, LOGICAL_WIDTH - 2, this.deck.top - 2) : null;
     const hideDay = !!this.sim.content.hideRule;
+    this.motion = this.hasAtlas ? new MotionFx(this, this.sim, this.player, this.playerKey, this.playerFace, this.views, (x, y) => { const w = this.toWorld(x, y), c = this.cameras.main; return w.y - c.scrollY > HUD_TOP_PX + 10 && w.y - c.scrollY < this.deck.top - 4; }) : null;
     this.thumb = hideDay ? new ThumbBar(this, this.sim, this.deck, (t) => this.showToast(t)) : null;
     this.rageFx = hideDay && this.sim.content.hideRule?.rage && this.hasAtlas ? new RageMeter(this, this.sim, this.rageSprite()) : null;
     this.boomFx = this.rageFx ? new BoomFx(this, this.rageSprite(), this.playerKey, evoNow()?.look.hair ?? 0) : null;
@@ -996,6 +999,7 @@ export class GameScene extends Phaser.Scene {
   private onDayEvent(e: DayEvent): void {
     const str = getStrings();
     this.v5fx?.onDayEvent(e);
+    this.motion?.onEvent(e);
     if (e.type === 'rage') { this.onRage(e.stage); return; }
     this.tensionFx?.onDayEvent(e);
     this.moreFx?.onEvent(e);
@@ -1640,6 +1644,8 @@ export class GameScene extends Phaser.Scene {
     this.tensionFx?.sync(dt, this.overlay !== 'none', (n) => this.views.get(n)?.sprite);
     this.ltFx?.sync(dt, this.overlay !== 'none');
     if (this.ltFx || this.thumb) this.declutterBubbles();
+    this.motion?.update(dt, t, this.overlay !== 'none' || this.cine !== null || !!this.modal);
+    this.growthFx?.follow(this.player);
     this.hud.update(dt, t, stage);
     this.v4x.sync(dt, pw);
   }

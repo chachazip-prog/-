@@ -156,13 +156,14 @@ export class BigHead {
     // 놀람·버럭: 처음 0.35초만 좌우로 1px 떨림
     const shake = !this.rd && (m === 'found' || m === 'panic') && age < 0.35 ? (Math.floor(age / 0.05) % 2 ? 1 : -1) : 0;
     const ox = (b.flipX ? -p[1] : p[1]) + shake;
+    const C = Math.cos(b.rotation), Z = Math.sin(b.rotation); // T-467 몸이 기울면 머리도 발 기준으로 같이
     const put = (im: Phaser.GameObjects.Image, f: string, x: number, y: number, k: number, flip: boolean) => {
       if (im.frame.name !== f) im.setFrame(f);
       // 기준점은 프레임 앵커(발). 반전하면 좌우 앵커도 뒤집음
       const fr = im.frame;
       im.setOrigin(fr.customPivot ? (flip ? 1 - fr.pivotX : fr.pivotX) : 0.5, fr.customPivot ? fr.pivotY : 0.5).setFlipX(flip)
         .setScale(b.scaleX, b.scaleY).setAlpha(b.alpha).setScrollFactor(b.scrollFactorX, b.scrollFactorY)
-        .setPosition(b.x + (ox + x) * b.scaleX, b.y + (p[2] + y) * b.scaleY).setDepth(b.depth + (0.21 + k * 0.001) * this.depthK).setVisible(true);
+        .setRotation(b.rotation).setPosition(b.x + (ox + x) * b.scaleX * C - (p[2] + y) * b.scaleY * Z, b.y + (ox + x) * b.scaleX * Z + (p[2] + y) * b.scaleY * C).setDepth(b.depth + (0.21 + k * 0.001) * this.depthK).setVisible(true);
     };
     put(this.head, hk, 0, 0, 0, side && left);
     if (view === 'back') { this.face.setVisible(false); this.acc.setVisible(false); }
