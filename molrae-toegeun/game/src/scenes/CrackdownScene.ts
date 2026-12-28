@@ -39,7 +39,7 @@ import { TapBar } from '../ui/tapBar';
 import { onPlayfield, tapTile } from '../input/tapTile';
 import { addPixelText, fitPanel, placeText, setPixelText, setWrap, textBox, type UIText } from '../ui/pixelText';
 import type { CinePlayer, CineHost } from './cinePlayer';
-import { cineOn, goalMarks, goalsToday, logGoals, startCine, startIntro, resultStage } from './cineFlow';
+import { cineOn, goalMarks, goalsToday, logGoals, startCine, startIntro } from './cineFlow';
 import { drawGoalRow, GOAL_ROW, goalRowInPanel } from './goalRow';
 import { applyPlayerPalette } from '../render/playerPalette';
 import { EvoOverlay, evoNow } from '../render/evoSprite';
@@ -47,7 +47,6 @@ import { BigHead, type Mood } from '../render/bigHead';
 import { crackdownMarks, exitPath, prologueOf } from '../content/prologue';
 import { stageBarModel } from '../meta/stageBar';
 import { ProloguePlayer } from './prologueFx';
-import { STAGE_ROW, stageRowInPanel } from '../ui/stageBar';
 import { goalBoardOf, type GoalResult } from '../content/goals';
 import { SceneKey } from './keys';
 import type { PrepSceneData } from './PrepScene';
@@ -772,12 +771,7 @@ export class CrackdownScene extends Phaser.Scene {
     const p0 = await loadProgress(st);
     const res = applyDayResultV2(p0, { ...V.stages, enabled: V.flags.stages }, V.leaderboard, this.day, { stars: r.stars, slackPoints: r.score, continued: false });
     await saveProgress(st, res.progress);
-    // T-335: GameScene과 같게 실제로 제출됐을 때만 '랭킹 반영'(오프라인 토스·제출 실패면 커리어 점수만)
-    let submitted = false;
-    if (V.flags.leaderboard && res.careerDelta >= 0) {
-      await submitCareerIfNeeded();
-      submitted = (await loadProgress(st)).careerScoreSubmitted >= res.progress.careerScore && res.careerDelta > 0;
-    }
+    if (V.flags.leaderboard && res.careerDelta >= 0) await submitCareerIfNeeded();
     // 칭호(T-335): fun.titles 중 source 'scenario.crackdown.titles.<id>'를 crackdown.titles 기준(★3 횟수·함께 마감 횟수 누적, mt.crack.v1)으로 해금. 게임 안 표시만
     // T-428 첫 마감 날 결과에 '버튼 위치' 설정 안내 1줄(첫 1번)
     const side = this.sim.content.tap && (await firstN('mt.tut.buttonSide', 1)) ? str.t('tutorial.tut_hand_setting') : '';
@@ -796,24 +790,20 @@ export class CrackdownScene extends Phaser.Scene {
     const g = (goalBoardOf(getDataTables())?.resultRow ?? false) !== false ? goalsToday(this.content) : null;
     const gm = g && g.lines.length ? goalMarks(g, this.goalRes()) : null;
     if (g) logGoals('result', g, this.goalRes());
-    const stage = resultStage(this.day, r.stars);
     const lines = [
       // GameScene과 같은 fresh 경로: 리본 자리 한 줄 + '새 칭호!' 줄(이름은 리본에)
-      titleName ? ' ' : '', titleName ? str.t('result.new_title') : '',
+      titleName ? ' ' : '',
       str.has(r.titleKey) ? str.t(r.titleKey) : '',
       gm ? GOAL_ROW : '',
-      stage ? STAGE_ROW : '',
-      str.t('result.stars', { n: r.stars }),
+      r.stars > 0 ? '★'.repeat(r.stars) + '☆'.repeat(Math.max(0, 3 - r.stars)) : '',
       str.has(sk) ? str.t(sk, { n: r.score }) : '',
       str.has(wl) && !gm ? `${str.t(wl)} ${Math.round(r.work * 100)}%` : '',
-      V.flags.leaderboard ? (res.careerDelta > 0 ? (submitted ? str.t('lb.career_up', { n: res.careerDelta }) : str.t('lb.career_score', { n: res.progress.careerScore.toLocaleString('ko-KR') })) : str.t('lb.career_same', { n: res.progress.bestRankedSlack[String(this.day)] ?? 0 })) : '',
       res.promotedTo ? str.t('result.promotion_ready') : res.promoWaitStars ? str.t('result.promotion_short', { n: res.promoWaitStars }) : '',
       stamp ? str.t('chal.done', { text: str.t(stamp) }) : '', side,
       teaserLine(getDataTables(), this.day, str),
     ].filter((x) => x !== '');
     const { bg: panelBg, bottom } = this.panel(lines.join('\n'), LOGICAL_HEIGHT * 0.3);
     const body = this.ovObjects[this.ovObjects.length - 1] as UIText;
-    if (stage) this.ovObjects.push(...stageRowInPanel(this, body, lines, stage.model, stage.done, OV + 1));
     if (g && gm) {
       // T-343 목표 줄(팀 업무·함께 마감)
       this.ovObjects.push(...goalRowInPanel(this, body, lines, g, OV + 1, { done: gm.done, mark: gm.mark ? str.t(`goal.mark.${gm.mark}`) : null, caught: gm.mark === 'caught' }));

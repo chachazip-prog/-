@@ -23,7 +23,7 @@ import { evoLookOfDay } from '../content/evoRules';
 import { evoNow, evoTexture } from '../render/evoSprite';
 import { loadLookSeen, openEvoCard, saveLookSeen, type EvoCard } from '../ui/evoCard';
 import { UiButton } from '../ui/button';
-import { addPixelText, placeText, setPixelText, setWrap } from '../ui/pixelText';
+import { addPixelText, placeText, setPixelText } from '../ui/pixelText';
 import { ensureDaily, newsLines } from '../live';
 import { ART, Toast, addArt, tk } from '../ui/v4ui';
 import type { CharSelectData } from './CharSelectScene';
@@ -119,7 +119,6 @@ export function createTitleV4(scene: Phaser.Scene, toastKey: string | undefined)
       if (scene.textures.exists(ATLAS_KEY) && scene.textures.get(ATLAS_KEY).has('ui_endless')) scene.add.image(Math.round(t.getBounds().left) - 7, 180, ATLAS_KEY, 'ui_endless');
     } else placeText(addPixelText(scene, 0, 0, [rankName, prog].filter(Boolean).join(' · '), { role: 'label', color: ink }), cx, 180, 0.5, 0.5);
     if (f.stages) { const ts = totalStars(p, V.stages); line2.push(`★ ${ts.have}`); }
-    if (f.leaderboard) line2.push(str.t('lb.career_score', { n: p.careerScore.toLocaleString('ko-KR') }));
     if (promo) {
       // 승진 조건을 앞에. 한 줄에 안 들어가면 ★ 합계를 뺌(커리어 점수·승진 조건 우선)
       const t = addPixelText(scene, 0, 0, [promo, ...line2].join(' · '), { role: 'label', color: color('dark') });
@@ -135,7 +134,7 @@ export function createTitleV4(scene: Phaser.Scene, toastKey: string | undefined)
     const td = variant && todayOpen(p.unlockedDay) ? todayRunOf() : null, up = td ? 1 : 0;
     const go = new UiButton(scene, 10, 207, LOGICAL_WIDTH - 20, up ? 28 : 32, str.t('stage.go', { n: day }), { depth: 10, style: 'primary' });
     buttons.push({ b: go, act: () => startDay(day) });
-    if (td) buttons.push({ b: new UiButton(scene, 10, 238, LOGICAL_WIDTH - 20, 24, str.t('today.button', { habit: str.t(`today.habit.${td.habit}`) }), { depth: 10, style: 'normal', role: 'label' }), act: () => {
+    if (td) buttons.push({ b: new UiButton(scene, 10, 239, LOGICAL_WIDTH - 20, 24, str.t('today.button'), { depth: 10, style: 'normal', role: 'label' }), act: () => {
       const run = todayRunOf(); // 자정을 넘겼으면 새 날 것으로
       if (!run) return;
       armTodayRun(run);
@@ -147,7 +146,7 @@ export function createTitleV4(scene: Phaser.Scene, toastKey: string | undefined)
     // T-335: 공유를 못 쓰는 환경(오프라인 토스)에서는 동료 보내기 숨김(링크를 못 만듦)
     if (f.helper && getPlatform().share.isSupported()) sec.push({ label: str.t('invite.button'), act: () => scene.scene.start(SceneKey.Invite, {}) });
     const sw = sec.length === 1 ? LOGICAL_WIDTH - 20 : Math.floor((LOGICAL_WIDTH - 26) / 2);
-    sec.forEach((s, i) => buttons.push({ b: new UiButton(scene, 10 + i * (sw + 6), up ? 265 : 242, sw, up ? 24 : 26, s.label, { depth: 10, style: 'normal', role: 'label' }), act: s.act }));
+    sec.forEach((s, i) => buttons.push({ b: new UiButton(scene, 10 + i * (sw + 6), up ? 267 : 242, sw, up ? 24 : 26, s.label, { depth: 10, style: 'normal', role: 'label' }), act: s.act }));
     // 상단 [설정] [랭킹]
     buttons.push({ b: new UiButton(scene, 4, 4, 36, 20, tk(str, 'settings.title'), { depth: 10, style: 'normal', role: 'label' }), act: () => scene.scene.start(SceneKey.Settings, {}) });
     // T-458 사진첩: 한 장이라도 있으면
@@ -159,10 +158,7 @@ export function createTitleV4(scene: Phaser.Scene, toastKey: string | undefined)
     });
     const lb = getPlatform().leaderboard;
     if (f.leaderboard && lb.isSupported()) {
-      buttons.push({ b: new UiButton(scene, LOGICAL_WIDTH - 40, 4, 36, 20, str.t('lb.button'), { depth: 10, style: 'normal', role: 'label' }), act: () => { void lb.open(); } });
-      // D-140 고지: 랭킹 버튼과 같은 화면에 '아이템·이어하기를 쓴 판도 랭킹에 반영돼요'
-      const note = addPixelText(scene, 0, 0, str.t(V.leaderboard.noticeKey), { role: 'label', color: color('dark'), align: 'center', lineSpacing: 2 });
-      setWrap(note, LOGICAL_WIDTH - 16); placeText(note, cx, up ? 292 : 274, 0.5, 0);
+      buttons.push({ b: new UiButton(scene, LOGICAL_WIDTH - 40, 4, 36, 20, str.t('lb.button'), { depth: 10, style: 'normal', role: 'label' }), act: () => { albumToast.show(str.t(V.leaderboard.noticeKey), 4); void lb.open(); } }); // D-140 고지는 누를 때(T-459)
     }
     ready = true;
     // T-429 따라잡기 카드: 기존 사용자(사원 이상)에게 업데이트 뒤 한 번. 새 사용자는 지금 직급만 기록. 화면을 막지 않음(톡하면 닫히고 그 톡은 그대로 처리)

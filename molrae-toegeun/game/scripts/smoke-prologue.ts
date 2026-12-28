@@ -122,6 +122,7 @@ const wide = Object.keys(S).filter((k) => k.startsWith('prol.')).filter((k) => (
 const pg: string[] = [];
 for (let day = 1; day <= 64; day++) for (const p of ['slow', 'normal', 'retry', 'crackdown'] as const) {
   const c = buildDayContent(T, day), { beats } = prologueBeats(def, p, prologueMarks(new DaySim(c, { view: CAMERA_VIEW }), def, 'player_m')), pages = prologuePages(beats), most = beats.some((b) => b.step === 'habit') ? 4 : 3;
+  const mp = prologuePages(beats, true); if (!mp.length || mp.length > 2 || mp[mp.length - 1] !== beats.length - 2) pg.push(`${day}일 ${p} 짧은 안내 ${mp.join()}`);
   if (!pages.length || pages.length > most || pages[pages.length - 1] !== beats.length - 2 || beats[beats.length - 1]!.step !== 'close') pg.push(`${day}일 ${p} ${pages.join()}`);
 }
 check('쪽마다 톡을 기다림(1~3쪽·버릇 날 4쪽, 마지막 쪽 다음이 닫힘)', pg);

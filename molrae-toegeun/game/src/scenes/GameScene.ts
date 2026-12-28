@@ -56,7 +56,6 @@ import { growthOf } from '../content/growthRules';
 import { addTitles, loadTitles } from '../state/progress';
 import { v4, companyNameNow } from '../state/v4';
 import { removeAdsEntitled } from '../state/services';
-import { supersededKeys } from '../content/strings';
 import { onAdGrant } from '../meta/inventory';
 import { loadInventory, loadProfile, saveInventory } from '../state/progress';
 import { openPicker } from '../ui/v4ui';
@@ -66,6 +65,7 @@ import type { PrepSceneData } from './PrepScene';
 import { liveLeague, liveRace, takeRaceRun, todayVariant, type RaceRun } from '../live';
 import type { DailyVariant } from '../live/daily';
 import { armGhostRun, challengeLine, counterShareN, social, takeGhostRun, type GhostRun } from '../social';
+import { habitDebut, hideDef } from '../content/hideDay';
 import { teaserLine } from '../content/teaser';
 import { ALBUM, loadAlbum, saveAlbum, shotOf, type CaughtFacts } from '../meta/album';
 import { addTry, armTodayRun, loadToday, mdOf, saveToday, takeTodayRun, todayContent, todayShare, type TodayRun } from '../meta/today';
@@ -74,10 +74,8 @@ import { PHOTO, capturePhoto, drawPhotoCard } from '../ui/photoCard';
 import type { SocialFx } from '../social/fx';
 import { tk } from '../ui/v4ui';
 import type { CinePlayer, CineHost } from './cinePlayer';
-import { cineOn, goalMarks, goalsToday, logGoals, resultStage, startCine, startIntro } from './cineFlow';
+import { cineOn, goalMarks, goalsToday, logGoals, startCine, startIntro } from './cineFlow';
 import { drawGoalRow, GOAL_ROW, goalRowInPanel } from './goalRow';
-import { STAGE_ROW, stageRowInPanel } from '../ui/stageBar';
-import { stageBarModel } from '../meta/stageBar';
 import { goalBoardOf, type DayGoals } from '../content/goals';
 import { scenarioDisplay } from './scenarioUi';
 import { debugParam } from '../config/debugQuery';
@@ -92,12 +90,6 @@ import { MapRecall, ProloguePlayer } from './prologueFx';
 /** v4 결과 화면을 쓰는가(출근부·랭킹·회사 이름·아이템·동료 중 하나라도 켜짐). 모두 꺼져 있으면 지금 결과 화면 그대로 */
 function v4ResultOn(): boolean { const f = v4().flags; return f.stages || f.leaderboard || f.company || f.items || f.helper; }
 
-/** rules.leaderboard가 켜지면 옛 문구 키 대체(copyRules.supersededKeys, null = 표시 안 함) */
-function lbKey(key: string): string | null {
-  if (!v4().flags.leaderboard) return key;
-  const m = supersededKeys(getDataTables());
-  return key in m ? m[key]! : key;
-}
 
 /** 렌더링 기준값 (게임플레이 수치 아님) */
 const CONE_RAYS = 14;
@@ -113,6 +105,8 @@ const D = { ground: -1000, cover: -950, shadow: -900, cone: -800, path: -700, ov
 /** 오버레이(컷인·이어하기 제안·결과) 깊이 */
 const OV = 12000;
 /** 결과 화면: 광고 버튼 줄 높이(두 줄 문구 기준)·글자 아래 필요한 높이(월급 20 + 광고 32 + 4 + 버튼 두 줄 32·6·32) */
+/** T-459 별 줄. 0개면 줄 없음 */
+const starText = (n: number): string => (n > 0 ? '★'.repeat(n) + '☆'.repeat(Math.max(0, 3 - n)) : '');
 const RESULT_AD_ROW_PX = 32;
 const RESULT_BELOW_PX = 20 + RESULT_AD_ROW_PX + 4 + 32 + 6 + 32;
 /** 의심 루프 시작 임계·rate 식(sound-list: 0.5부터, rate = 1 + (의심 − 0.5) × 0.8, 최대 1.4) */
@@ -567,11 +561,15 @@ export class GameScene extends Phaser.Scene {
 
   private makePrologue(def: PrologueDef, play: ProPlay, done: () => void): ProloguePlayer {
     const c = this.sim.content, str = getStrings();
-    const practice = this.practice, marks = prologueMarks(this.sim, def, this.playerKey);
+    const practice = this.practice, T = getDataTables(), habit = leadHabit(this.sim), merge = (this.day > 2 || !!this.todayRun) && !!hideDef(T);
+    // T-459 버릇은 처음 나오는 날(과 오늘의 사무실)만 한 쪽으로, 그 뒤에는 위쪽 한 줄
+    const intro = habit !== '' && (!merge || !!this.todayRun || habitDebut(T, this.day));
+    const marks = prologueMarks(this.sim, def, this.playerKey).map((m) => (!intro && m.step === 'habit' ? { ...m, step: 'seat' as const } : m));
+    const habitSub = merge && habit && !intro ? str.t(`habit.${habit}`, { who: str.t(`habit.who.${habitBoss(this.sim)}`) }) : '';
     return new ProloguePlayer(def, {
       scene: this, map: this.sim.floor.map, marks, play, path: exitPath(this.sim, c.playerSeat, c.leave.gate.spot),
-      title: this.todayRun ? str.t('today.title', { d: mdOf(this.todayRun.ymd) }) : practice ? tk(str, social().ghost.practiceLabelKey) : this.dayTitle(), goals: practice ? null : goalsToday(c), need: c.missionsRequired, chain: !!c.chain,
-      jacketSec: c.protoSeat ? c.protoSeat.barSec : null, note: this.todayRun ? '' : practice ? tk(str, social().ghost.practiceNoteKey) : this.rp?.note ?? '', ...(this.rp?.sub ? { sub: this.rp.sub } : this.todayRun ? { sub: str.t('today.note') } : {}), needNames: this.needNames(marks), habit: leadHabit(this.sim), habitWho: habitBoss(this.sim), auto: debugParam('qaBot') !== null || debugParam('qaEnd') !== null, reduceFx: reduceFxNow(),
+      title: this.todayRun ? str.t('today.title', { d: mdOf(this.todayRun.ymd) }) : practice ? tk(str, social().ghost.practiceLabelKey) : this.dayTitle(), goals: practice || hideDef(T) ? null : goalsToday(c), merge, need: c.missionsRequired, chain: !!c.chain,
+      jacketSec: c.protoSeat ? c.protoSeat.barSec : null, note: this.todayRun ? '' : practice ? tk(str, social().ghost.practiceNoteKey) : this.rp?.note ?? '', ...(this.rp?.sub ? { sub: this.rp.sub } : this.todayRun ? { sub: str.t('today.note') } : habitSub ? { sub: habitSub } : {}), needNames: this.needNames(marks), habit, habitWho: habitBoss(this.sim), auto: debugParam('qaBot') !== null || debugParam('qaEnd') !== null, reduceFx: reduceFxNow(),
       target: () => ({ x: this.player.x - this.cameraLeft(), y: this.player.y - this.cameraTop() - 10 }),
     }, done);
   }
@@ -581,11 +579,7 @@ export class GameScene extends Phaser.Scene {
     if (!need.length || need.length > 2 || need.some((m) => m.icon[0] === 'icon_unknown')) return [];
     return need.map((m) => getStrings().t(this.sim.content.missions.find((x) => x.id === m.id)!.nameKey));
   }
-  private dayTitle(): string {
-    const str = getStrings(), c = this.sim.content, V = v4();
-    const t = str.t('prol.title', { n: c.day, weekday: str.t(`day.weekday.${c.weekday}`) }), m = V.flags.stages ? stageBarModel(V.stages, c.day) : null;
-    return m && !m.endless ? `${t} · ${m.day}/${m.total}` : t;
-  }
+  private dayTitle(): string { return getStrings().t('today.day', { n: this.sim.content.day }); }
 
   /** 미니맵 톡: 다시 보기. 시계는 멈추지 않음 */
   private tapMini(): void {
@@ -2126,8 +2120,7 @@ export class GameScene extends Phaser.Scene {
     const raw = pl as unknown as Record<string, unknown> | undefined;
     const freeDesc = typeof raw?.['freeDescKey'] === 'string' ? raw['freeDescKey'] as string : 'continue.free_desc';
     const freeLabel = typeof raw?.['freeLabelKey'] === 'string' ? raw['freeLabelKey'] as string : 'continue.free';
-    const note = lbKey('ad.continue_leaderboard_note');
-    const lines = [str.t('result.title_caught'), '', str.t(free ? freeDesc : (pl?.descKey ?? 'ad.continue_desc')), ...(note ? ['', str.t(note)] : [])];
+    const lines = [str.t('result.title_caught'), '', str.t(free ? freeDesc : (pl?.descKey ?? 'ad.continue_desc'))];
     const bottom = this.panel(lines.join('\n'), LOGICAL_HEIGHT * 0.32, 72);
     const y1 = bottom + 14;
     // D-050 ②③⑦: 같은 크기·카운트다운 없음·중립 거절. 바로 이어하기는 광고 아이콘·광고 없음
@@ -2304,18 +2297,10 @@ export class GameScene extends Phaser.Scene {
       const stamp = await stampP;
       this.overlay = 'result';
       this.overlayAge = 0;
-      const reaction = r.outcome !== 'caught' && r.reactionKey ? str.t(r.reactionKey, { name: str.t('ui.player_default_name') }, Math.floor(r.timeSec)) : '';
-      const skipped = r.continued ? lbKey('result.leaderboard_skipped_continue') : null;
       const extra: string[] = [];
       // BUG-076: extra 안 승진 안내 묶음(머리 문장 + 외형·능력). 화면이 모자라면 머리 문장 하나로 접음
       let promo: { at: number; n: number; short: string } | null = null;
       let evoCard: (() => void) | null = null;
-      if (V.flags.leaderboard) {
-        const best = res.progress.bestRankedSlack[String(this.day)] ?? 0;
-        extra.push(res.careerDelta > 0
-          ? (res.submitted ? str.t('lb.career_up', { n: res.careerDelta }) : str.t('lb.career_score', { n: res.progress.careerScore.toLocaleString('ko-KR') }))
-          : str.t('lb.career_same', { n: best }));
-      }
       if (res.promotedTo) {
         const prev = V.stages.ranks.find((x) => x.order < res.promotedTo!.order && x.to !== null && x.to + 1 === res.promotedTo!.from);
         const at = extra.length;
@@ -2330,61 +2315,31 @@ export class GameScene extends Phaser.Scene {
         const from = def && to ? def.looks[def.looks.indexOf(to) - 1] : undefined;
         if (def && to?.promoKey) {
           const line = str.t(to.promoKey);
-          extra.push(line);
+          // T-459 외형 설명은 전후 카드에만
           if (def.promo.on && from) evoCard = () => {
             this.evoCard = openEvoCard(this, { playerKey: this.playerKey, def, from, to, title: str.t(def.promo.lineKey, { rank: str.t(to.nameKey) }), line, cy: LOGICAL_HEIGHT * 0.3, depth: OV + 20 });
             if (this.evoCard) void saveLookSeen(getPlatform().storage, def, to.order);
           };
-        } else if (gw?.look?.promoKey) extra.push(str.has(gw.look.promoKey) ? str.t(gw.look.promoKey) : '새 옷 지급!');
+        }
         for (const pk of gw?.newPerks ?? []) {
           const nm = str.has(pk.nameKey) ? str.t(pk.nameKey) : pk.id;
           extra.push(str.has('perk.new') ? str.t('perk.new', { name: nm }) : `새 능력: ${nm}`);
-          if (str.has(pk.descKey)) extra.push(str.t(pk.descKey));
         }
         promo = { at, n: extra.length - at, short: headline };
       } else if (res.promoWaitStars !== undefined && res.promoWaitStars > 0) extra.push(str.t('result.promotion_short', { n: res.promoWaitStars }));
       if (r.cloakUnused) extra.push(str.t('item.cloak.unused_return'));
       const titleName = this.todayTitleName();
       const gm = this.resultGoals();
-      const st = resultStage(this.day, r.stars);
-      const highlight = this.highlightLine(), sneak = this.sneakBonusLine(), craftSc = this.craftScoreLine(), extraW = this.extraWorkLine();
-      const eye = r.eyeContact ? str.t('boss.ceo.eye_contact') : '';
-      const challenge = challengeLine(str, this.ghostRun, r), skippedLine = skipped ? str.t(skipped) : '';
+      const challenge = challengeLine(str, this.ghostRun, r);
       const chal = stamp ? str.t('chal.done', { text: str.t(stamp) }) : '';
-      const subtitle = V.flags.company ? str.t('result.subtitle_company', { company: companyNameNow(), n: this.day }) : '';
-      const full = [
-        titleName ? ' ' : '', titleName ? str.t('result.new_title') : '',
-        subtitle,
-        str.t(r.titleKey),
-        gm ? GOAL_ROW : '',
-        st ? STAGE_ROW : '',
-        highlight,
-        sneak,
-        craftSc,
-        extraW,
-        str.t('result.stars', { n: r.stars }),
-        reaction,
-        eye,
-        gm ? '' : str.t('result.missions', { n: r.missionsDone, total: r.missionsTotal }),
-        gm ? str.t('result.peak_suspicion', { n: Math.round(r.peakSuspicion * 100) }) : `${str.t('hud.work')} ${Math.round(r.work * 100)}% / ${Math.round(r.quota * 100)}% · ${str.t('result.peak_suspicion', { n: Math.round(r.peakSuspicion * 100) })}`,
-        str.t('result.slack_points', { n: r.slackPoints }),
-        challenge,
-        chal,
-        skippedLine,
-        ...extra,
-        teaserLine(getDataTables(), this.day, str),
-      ];
-      // BUG-069: 칭호 띠(패널 위 끝에 걸침)가 화면 위로 잘리지 않게, 아래 월급·광고·버튼 2줄(RESULT_BELOW_PX, 두 줄 버튼 포함)도 화면 안에
-      // BUG-076(D-241): 버튼 영역(+ 하단 세이프 에어리어로 올린 높이)을 먼저 확보하고 글자를 남은 높이에 맞춤
+      // T-459(D-297) 글 줄이기: 결과 · 목표 그림 · 별 · (있을 때만) 승진·도전·망토 · 내일. 점수·의심도·대사·부제·진행 막대는 뺌
+      const full = [titleName ? ' ' : '', str.t(r.titleKey), gm ? GOAL_ROW : '', starText(r.stars), challenge, chal, ...extra, res.promotedTo ? '' : teaserLine(getDataTables(), this.day, str)];
+      // BUG-069·076: 칭호 띠와 아래 버튼 자리를 먼저 두고 글자를 남은 높이에 맞춤. 넘치면 승진 안내를 한 줄로
       const minTop = titleName ? this.ribbonOverhang() + 1 : 2;
       const below = RESULT_BELOW_PX + deckLiftPx();
-      // 덜 중요한 순(넘칠 때 앞에서부터 뺌): 조작 설정 안내, 하이라이트, 몰래 보너스, 반응 대사, 도전 비교, 눈맞춤, 회사 부제
-      const optional = [highlight, craftSc, extraW, sneak, reaction, challenge, eye, subtitle, chal];
-      const lines = this.fitResultLines(full, LOGICAL_HEIGHT - 2 - below - minTop - 8, optional, promo ? { from: full.length - 1 - extra.length + promo.at, n: promo.n, short: promo.short } : null);
+      const lines = this.fitResultLines(full, LOGICAL_HEIGHT - 2 - below - minTop - 8, [challenge, chal], promo ? { from: full.length - 1 - extra.length + promo.at, n: promo.n, short: promo.short } : null);
       const bottom = this.panel(lines.join('\n'), LOGICAL_HEIGHT * 0.32, 96, { minTop, below });
-      const body = this.ovObjects[this.ovObjects.length - 1] as UIText;
       if (gm) this.placeGoalRow(lines, gm);
-      if (st) this.ovObjects.push(...stageRowInPanel(this, body, lines, st.model, st.done, OV + 1));
       this.placeTitleRibbon(titleName);
       if (stamp && this.lastPanel) stampFx(this, this.lastPanel, OV + 4, (o) => this.ovObjects.push(o));
       const sal = addPixelText(this, 0, 0, str.t('result.salary', { n: this.salaryNow() }), { role: 'body', color: color('outline') }).setScrollFactor(0).setDepth(OV + 1);

@@ -66,8 +66,8 @@ export function createPrepCraft(scene: Phaser.Scene, def: CraftDayDef, bottom: n
     };
     const icon = (k: string, x: number, y: number) => { if (scene.textures.exists(ATLAS_KEY) && scene.textures.get(ATLAS_KEY).has(k)) add(scene.add.image(x, y, ATLAS_KEY, k), 2); };
     const name = (fmt: string, id: string) => str.t(fmt.replace('{id}', id));
-    // withNames: 재료 이름 줄까지. 넘치면 아이콘만(사양 §2-2)
-    const draw = (withNames: boolean): number => {
+    // T-459 재료는 그림으로만(이름 줄·머리글 없음)
+    const draw = (): number => {
       for (const o of pane) o.destroy();
       pane = [];
       const g = add(scene.add.graphics(), 1);
@@ -81,8 +81,6 @@ export function createPrepCraft(scene: Phaser.Scene, def: CraftDayDef, bottom: n
         def.kit.forEach((m, i) => { g.fillStyle(color('light'), 1).fillRect(x0 + i * 20, y, 16, 16); icon(`craft/${m}`, x0 + 8 + i * 20, y + 8); });
         y += 21;
       }
-      text(str.t('craft.guide.recipes'), y);
-      y += 14;
       for (const r of recipes) {
         g.fillStyle(color('light'), 1).fillRect(x0, y, W, 1);
         y += 3;
@@ -93,7 +91,6 @@ export function createPrepCraft(scene: Phaser.Scene, def: CraftDayDef, bottom: n
         const nm = text(name(view.str.name, r.id), cy - 5, 'outline', x0 + 54, W - 50);
         if (!was.ids.includes(r.id)) { const nb = textBox(nm); text(str.t('craft.guide.new'), cy - 5, 'point', nb.x + nb.w + 3, 40); }
         y += 15;
-        if (withNames) { const f = text(str.t('craft.guide.formula', { a: name(view.str.mat, r.in[0]), b: name(view.str.mat, r.in[1]) }), y, 'dark'); y += textBox(f).h + 2; }
         const d = text(str.t(view.str.desc.replace('{id}', r.id), craftPhVars(view, r)), y);
         y += textBox(d).h + 4;
       }
@@ -101,8 +98,7 @@ export function createPrepCraft(scene: Phaser.Scene, def: CraftDayDef, bottom: n
       const ft = text(str.t(was.opens < guide.prep.footerFirstN ? guide.prep.footerKey : 'craft.notice'), y + 4, 'dark');
       return y + 4 + textBox(ft).h;
     };
-    paneEnd = draw(true);
-    if (paneEnd > end) paneEnd = draw(false);
+    paneEnd = draw();
   };
 
   const select = (i: number) => {

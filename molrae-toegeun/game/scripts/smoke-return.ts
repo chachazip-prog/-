@@ -8,6 +8,7 @@ import { DaySim } from '../src/core';
 import { findPath } from '../src/core/pathfinding';
 import { ALBUM, shotOf, type Album, type CaughtFacts } from '../src/meta/album';
 import { addTry, todayShare, type TodayLog } from '../src/meta/todayLog';
+import { textMeasurer } from './lib/headlessText';
 import { readFileSync, readdirSync } from 'node:fs';
 
 let bad = 0;
@@ -19,7 +20,8 @@ const str = { has: (k: string) => typeof S[k] === 'string', t: (k: string, v: Re
 // 내일 예고
 const line = Array.from({ length: 64 }, (_, i) => teaserLine(T, i + 1, str));
 check('내일 예고 문구 빠짐·빈 자리 없음', line.flatMap((l, i) => (/[<{]/.test(l) ? [`${i + 1}일 ${l}`] : [])), `64일 중 ${line.filter(Boolean).length}일에 표시`);
-check('예고 길이 24자 이하', line.filter((l) => l.length > 24), `최대 ${Math.max(...line.map((l) => l.length))}자`);
+const px = textMeasurer(process.cwd(), 'mt-pixel-10');
+check('예고가 결과 화면 한 줄에 들어감', line.filter((l) => l && px(l, 0).w > 144), `최대 ${Math.max(...line.map((l) => l.length))}자`);
 check('첫 5일은 날마다 새것', [1, 2, 3, 4, 5].filter((d) => !teaserOf(T, d)?.fresh && d !== 5).map(String), line.slice(0, 5).join(' / '));
 
 // 오늘의 사무실

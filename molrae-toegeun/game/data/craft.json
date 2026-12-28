@@ -394,7 +394,7 @@
       "mode": "tab",
       "autoOpen": "new_recipe",
       "maxRecipes": 4,
-      "showMats": true,
+      "showMats": false,
       "footerKey": "craft.guide.foot",
       "footerFirstN": 3
     },

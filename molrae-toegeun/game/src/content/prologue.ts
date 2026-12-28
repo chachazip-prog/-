@@ -129,9 +129,11 @@ export function prologueBeats(def: PrologueDef, play: ProPlay, marks: readonly P
 
 /** T-444: 톡 해야 넘어가는 쪽. 각 쪽의 마지막 장면 번호(그 장면에서 톡을 기다림) */
 const PAGE: Readonly<Partial<Record<ProStep, number>>> = { open: 0, seat: 0, team: 0, exit: 0, all: 0, habit: 1, need: 2, extra: 3, mats: 3 };
-export function prologuePages(beats: readonly ProBeat[]): number[] {
+export function prologuePages(beats: readonly ProBeat[], merge = false): number[] {
   const out: number[] = [];
-  beats.forEach((b, i) => { const p = PAGE[b.step]; if (p !== undefined && PAGE[beats[i + 1]?.step ?? 'close'] !== p) out.push(i); });
+  // T-459 merge(3일차부터): 상사 버릇 쪽만 따로, 나머지는 한 쪽
+  const pg = (s: ProStep): number | undefined => { const p = PAGE[s]; return merge && p !== undefined ? (s === 'habit' || (p === 0 && beats.some((b) => b.step === 'habit')) ? 1 : 2) : p; };
+  beats.forEach((b, i) => { const p = pg(b.step); if (p !== undefined && pg(beats[i + 1]?.step ?? 'close') !== p) out.push(i); });
   return out;
 }
 

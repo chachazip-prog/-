@@ -11,7 +11,6 @@ import { getStrings, loadDayContent } from '../content';
 import { ensureDaily, newsLines } from '../live';
 import type { PlayerVariant } from '../content/gender';
 import { ITEM_IDS, parseItemsArg, type ItemId } from '../core/day/items';
-import { stageProgress } from '../meta/career';
 import { adGrantLeft, applyStarterGift, canEquip, consumeOnStart, itemsUnlocked, onAdGrant, rememberedLoadout, type InventoryV1 } from '../meta/inventory';
 import { helperNickKey, type HelperCode } from '../meta/invite';
 import type { HelperEffect } from '../meta/config';
@@ -20,10 +19,10 @@ import { color } from '../render/palette';
 import { ATLAS_KEY } from '../render/sprites';
 import { loadHelpers, loadInventory, loadProgress, saveInventory } from '../state/progress';
 import { getDataTables } from '../data/loader';
-import { companyNameNow, refreshCompanyName, v4 } from '../state/v4';
+import { v4 } from '../state/v4';
 import { UiButton } from '../ui/button';
 import { addPixelText, placeText, setPixelText, setWrap, textBox, type UIText } from '../ui/pixelText';
-import { PREP, helperBodyFits, planPrep, prepRows } from './prepLayout';
+import { PREP, planPrep, prepRows } from './prepLayout';
 import { createPrepCraft, prepCraftOn } from './prepCraft';
 import { ART, Toast, addArt, frameOf } from '../ui/v4ui';
 import type { GameSceneData } from './GameScene';
@@ -46,6 +45,11 @@ export function createPrepV4(scene: Phaser.Scene, day: number, variant: PlayerVa
   const plat = getPlatform();
   const flow = new AdFlow(plat);
   scene.cameras.main.setBackgroundColor(color('wall'));
+  // T-459(D-297) 고를 것이 없는 날(아이템·동료 열리기 전)은 준비 화면 없이 바로 판으로
+  if (scenarioDisplay.mode(day) !== 'crackdown' && !c.prep?.ceoPassAvailable && !(f.items && itemsUnlocked(V.items, day)) && !(f.helper && day >= V.helper.unlockDay) && !prepCraftOn(c.craft)) {
+    void loadProgress(plat.storage).then((p) => { if (scene.scene.isActive()) scene.scene.start(SceneKey.Game, { day, seenHints: p.seenHints, playerVariant: variant } satisfies GameSceneData); });
+    return;
+  }
   scene.add.rectangle(4, 4, LOGICAL_WIDTH - 8, LOGICAL_HEIGHT - 8, 0xffffff, 0.96).setOrigin(0, 0).setStrokeStyle(1, color('dark'));
   const toast = new Toast(scene, LOGICAL_HEIGHT - 44, 60);
   const buttons: { b: UiButton; act: () => void }[] = [];
@@ -55,32 +59,27 @@ export function createPrepV4(scene: Phaser.Scene, day: number, variant: PlayerVa
 
   // T-429 조합 탭이 있는 날은 머리 두 줄을 줄이고 올려 탭 자리를 만듦
   const craftTab = prepCraftOn(c.craft), headY = craftTab ? 12 : 14;
-  const header = addPixelText(scene, 0, 0, f.company ? str.t('prep.header_company', { company: companyNameNow() }) : str.t('prep.title'), { role: craftTab ? 'label' : 'body', color: ink });
+  const header = addPixelText(scene, 0, 0, str.t('stage.go', { n: c.day }), { role: craftTab ? 'label' : 'body', color: ink });
   placeText(header, cx, headY, 0.5, 0.5);
-  void refreshCompanyName().then((n) => { if (f.company && scene.scene.isActive()) { setPixelText(header, str.t('prep.header_company', { company: n })); placeText(header, cx, headY, 0.5, 0.5); } });
-  const sp = stageProgress(V.stages, day);
-  const today = str.t('prep.today', { n: c.day, weekday: str.t(`day.weekday.${c.weekday}`) });
-  const progress = f.stages ? (sp.endless ? str.t('stage.endless_label') : str.t('stage.progress_prep', { total: sp.total, n: sp.n })) : '';
-  placeText(addPixelText(scene, 0, 0, [today, progress].filter(Boolean).join(' · '), { role: 'label', color: color('dark') }), cx, craftTab ? 22 : 29, 0.5, 0.5);
   // T-420(BUG-096) 세로 배치는 순수 함수(prepLayout.ts)로 계산: 정보 줄이 넘치면 동료 설명 줄·제목·덜 중요한 줄 순으로 뺌(smoke-prep이 1~64일 검사)
   const W24 = LOGICAL_WIDTH - 24;
   const meas = addPixelText(scene, -1000, -1000, '', { role: 'label', color: ink, lineSpacing: 2 }).setVisible(false);
   setWrap(meas, W24);
   const h = (text: string) => { setPixelText(meas, text); return Math.round(textBox(meas).h); };
-  const h0 = (text: string) => { const t = addPixelText(scene, -1000, -1000, text, { role: 'label', color: ink }); setWrap(t, W24); const v = Math.round(textBox(t).h); t.destroy(); return v; };
   const smode = scenarioDisplay.mode(day);
   const crack = smode === 'crackdown';
   const T = getDataTables();
   const n = c.ceoVisit || crack ? null : newsLines(str, day);
   if (!n) void ensureDaily();
-  const rows = prepRows(T, str, day, c, n);
+  // T-459 남기는 줄: 특별한 날(마감·대표님)과 오늘의 도전뿐
+  const rows = prepRows(T, str, day, c, n).filter((r) => (r.id === 'mode' && crack) || r.id === 'chal' || (r.id === 'ceo' && c.ceoVisit));
   const hc = V.helper;
   const helperBtnDay = f.helper && !crack && day >= hc.unlockDay && !(hc.blockedOnCeoDay && c.ceoVisit);
   const plan = planPrep({
     H: LOGICAL_HEIGHT, rows, h, ceoPass: !!c.prep?.ceoPassAvailable && !crack,
     items: f.items, itemsOn: f.items && itemsUnlocked(V.items, day) && !crack,
     lockedText: str.t(crack && str.has('crack.locked') ? 'crack.locked' : 'item.locked_tutorial'),
-    lbNoteH: f.leaderboard && plat.leaderboard.isSupported() ? h0(str.t(V.leaderboard.noticeKey)) : null, // T-335: 랭킹 못 쓰면 고지도 생략
+    lbNoteH: null, // T-459: 고지는 랭킹 버튼을 누를 때(titleV4)
     helper: f.helper, helperButtons: helperBtnDay, helperTitleH: PREP.helperHead,
   });
   meas.destroy();
@@ -169,7 +168,7 @@ export function createPrepV4(scene: Phaser.Scene, day: number, variant: PlayerVa
       if (on) { const ck = addArt(scene, x + 46, sy + 6, ART.check, 7); if (ck) slotObjs.push(ck); else { g.fillStyle(color('green'), 1).fillCircle(x + 46, sy + 6, 4); } }
     });
     const sel = selected ? V.items.items.find((d) => d.id === selected) : null;
-    if (desc) { setPixelText(desc, sel ? `${str.t(sel.nameKey)} · ${str.t(sel.descKey)}` : str.t('item.per_game_note')); placeText(desc, 12, slotY + SLOT_H + 3, 0, 0); }
+    if (desc) { setPixelText(desc, sel ? `${str.t(sel.nameKey)} · ${str.t(sel.descKey)}` : ''); placeText(desc, 12, slotY + SLOT_H + 3, 0, 0); }
     void refreshAdButton();
   };
 
@@ -283,12 +282,8 @@ export function createPrepV4(scene: Phaser.Scene, day: number, variant: PlayerVa
         : V.helper.blockedOnCeoDay && c.ceoVisit ? 'helper.ceo_day'
           : helpers.length === 0 ? 'helper.empty_hint'
             : cur.helperUsedToday >= V.helper.perRealDayMax ? 'helper.daily_done' : null;
-      if (helperBlockKey) {
-        const t = addPixelText(scene, 0, 0, str.t(helperBlockKey), { role: 'label', color: color('dark') });
-        setWrap(t, W24); placeText(t, 12, plan.bodyY, 0, 0);
-        // T-420(BUG-096, D-271): 정보 줄이 넘쳐 [출근!]에 닿으면 설명 줄을 빼고, 본문 없는 제목도 함께 뺌
-        if (!plan.helperTitle || !helperBodyFits(plan, Math.round(textBox(t).h))) { t.destroy(); helperTitle?.destroy(); }
-      } else {
+      if (helperBlockKey) helperTitle?.destroy(); // T-459 부를 수 없는 날은 칸째 비움
+      else {
         whoBtn = new UiButton(scene, 12, plan.bodyY, 58, 32, helperLabel(), { depth: 10, style: 'normal', role: 'label' });
         fxBtn = new UiButton(scene, 74, plan.bodyY, LOGICAL_WIDTH - 86, 32, '', { depth: 10, style: 'normal', role: 'label' });
         buttons.push({ b: whoBtn, act: () => { helperIdx = helperIdx + 1 >= helpers.length ? -1 : helperIdx + 1; drawHelper(); } });

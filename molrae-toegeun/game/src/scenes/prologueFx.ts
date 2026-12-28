@@ -135,6 +135,8 @@ export interface ProHost {
   readonly chain?: boolean;
   /** QA 자동 플레이: 톡 없이 넘김 */
   readonly auto?: boolean;
+  /** T-459 3일차부터: 짧은 안내(1~2쪽, 짚는 동안 설명 줄 없음) */
+  readonly merge?: boolean;
   readonly reduceFx: boolean;
   /** 오므라드는 곳(화면 px) */
   readonly target: () => { x: number; y: number };
@@ -164,7 +166,7 @@ export class ProloguePlayer {
     this.h = h;
     const s = h.scene, top = topLiftPx(), low = deckLiftPx();
     const { beats } = prologueBeats(def, h.play, h.marks);
-    this.beats = beats; this.pages = prologuePages(beats);
+    this.beats = beats; this.pages = prologuePages(beats, h.merge);
     const cl = beats[beats.length - 1];
     this.closeSec = h.reduceFx ? def.reduceCloseSec : cl?.step === 'close' ? cl.sec : def.skipCloseSec;
     this.sheet = s.add.graphics().setScrollFactor(0).setDepth(DEPTH);
@@ -273,6 +275,7 @@ export class ProloguePlayer {
 
   private lineFor(step: ProStep): string {
     const s = getStrings(), crack = this.h.play === 'crackdown';
+    if (this.h.merge && step !== 'habit' && step !== 'need' && step !== 'all') return ['extra', 'mats'].includes(step) ? this.lineFor('need') : '';
     if (this.h.note && (step === 'all' || step === 'seat')) return this.h.note;
     switch (step) {
       case 'seat': return this.h.jacketSec !== null ? s.t('prol.jacket', { n: this.h.jacketSec }) : s.t('prol.seat');

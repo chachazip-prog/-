@@ -94,6 +94,9 @@ export function hideHabitOf(t: T, day: number): O | null {
   return pool.length < 2 ? null : pool[(day * 3 + Math.floor(day / pool.length)) % pool.length]!;
 }
 
+/** 그날 처음 나오는 버릇이 있는가(시작 안내에서 한 쪽으로 소개) */
+export const habitDebut = (t: T, day: number): boolean => !!(hideDef(t)?.['habitFirst'] as Record<string, string> | undefined)?.[String(day)];
+
 /** T-457(D-296) 오늘의 사무실 하나: 층·버릇·난이도 배수(미리 측정해 고른 목록) */
 export interface TodayDeck { readonly salt: number; readonly tour: number; readonly habit: string; readonly ease: number }
 export interface TodayDef { readonly openAfterDay: number; readonly day: number; readonly decks: readonly TodayDeck[] }
