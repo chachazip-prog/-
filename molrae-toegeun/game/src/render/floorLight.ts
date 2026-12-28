@@ -34,6 +34,18 @@ export function bakeFloorLight(scene: Phaser.Scene, rt: Phaser.GameObjects.Rende
       for (const o of [2, 9]) { const l = Math.max(x * TILE + o - s, open(x - 1, y + 1) ? 0 : x * TILE); const e = x * TILE + o + 6 - s; if (e > l) g.fillRect(l, (y + 1) * TILE + r, e - l, 1); }
     }
   }
+  // T-460 천장 조명: 5×7칸마다 두 겹의 옅은 빛 웅덩이(도트 계단, 걸을 수 있는 칸에만)
+  for (let ty = 4; ty < H; ty += 7) for (let tx = 3 + ((ty - 4) / 7 % 2) * 3; tx < W; tx += 6) {
+    const cx = tx * TILE + 8, cy = ty * TILE + 8;
+    for (const [rx, ry] of [[40, 26], [26, 16]] as const) for (let dy = -ry; dy < ry; dy += 2) {
+      const half = Math.round(rx * Math.sqrt(1 - ((dy + 1) / ry) ** 2) / 2) * 2, Y = cy + dy;
+      for (let X = cx - half; X < cx + half;) {
+        const col = Math.floor(X / TILE), e = Math.min(cx + half, (col + 1) * TILE);
+        if (open(col, Math.floor(Y / TILE))) g.fillStyle(SUN, 0.16).fillRect(X, Y, e - X, 2);
+        X = e;
+      }
+    }
+  }
   g.setVisible(true);
   rt.draw(g, 0, 0);
   g.destroy();

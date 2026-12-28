@@ -61,6 +61,7 @@ export function createTitleV4(scene: Phaser.Scene, toastKey: string | undefined)
     const day = forced > 0 ? forced : p.unlockedDay;
     // 건물 + 간판(회사 이름, 기능 켜짐일 때만)
     const g = scene.add.graphics().setScrollFactor(0);
+    addArt(scene, cx, 162, ['ui/title_sky']); // T-460 노을·구름·먼 건물
     const bld = addArt(scene, cx, 115, ART.building);
     if (!bld) {
       g.fillStyle(color('light'), 1).fillRect(cx - 48, 72, 96, 98);

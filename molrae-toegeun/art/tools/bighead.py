@@ -6,10 +6,11 @@
 앵커 = 발(몸 스프라이트와 같은 기준점). 머리 판 26×28 의 턱(22행)이 몸 프레임 15행에 온다.
 빨강(point)은 핏대(상사 전용)에만 쓴다.
 """
+import polish
 from finish import H, PEOPLE, SOFT
 
 CW, CH, FOOT = 26, 28, 33   # 판 크기, 판 윗변에서 발까지
-SKIN, SKIN_SH = "#ffc993", "#e8a46e"
+SKIN, SKIN_SH, SKIN_MID, SKIN_HL, SKIN_LINE = "#ffc993", "#e8a46e", "#f5b77f", "#ffdcb4", "#5a3044"
 CAP, CAP_HL, CAP_SH = "#3c5278", "#5a7299", "#2c3d5c"
 
 # 앞머리: 가운데에서 떨어진 거리(좌우)와 무관하게 열(2~23)별 머리카락 아랫변 y
@@ -129,27 +130,42 @@ def _head(name, view):
                     g[x, y] = "G" if (x + y) % 9 else "g"
     # 윤기·그늘
     ink = {"h": base, "s": SKIN, "k": SKIN_SH, "b": "#e8c34a", "c": CAP, "d": CAP_SH, "y": "#ffd21f", "G": "#3ee073", "g": "#169a4a"}
-    out = {}
+    out, seed = {}, sum(map(ord, name)) % 7
+    tones = polish.hair_tones(base, hl, sd)
     for (x, y), c in g.items():
-        col = ink[c]
+        col = H(ink[c])
         nb = lambda dx, dy: g.get((x + dx, y + dy))
         if c == "h":
-            arc = 5 + int(abs(x - 10) * .22)
-            if y in (arc, arc + 1) and 5 <= x <= 16 and x not in (12, 13):
-                col = hl
-            elif nb(1, 0) is None or nb(0, 1) in (None, "s") or (view == "back" and y > 17 and x % 4 == 1):
-                col = sd
+            col = polish.hair_tone(x, y, view, tones, seed)
+            if nb(0, 1) == "s" or (nb(1, 0) == "s" and x > 12):      # 앞머리 끝 그늘
+                col = tones[1]
+            elif nb(1, 0) is None or nb(0, 1) is None:
+                col = tones[0]
+            elif nb(0, -1) is None and x < 17:                       # 윗선 빛
+                col = tones[3]
         elif c == "c":
-            col = CAP_HL if y in (4, 5) and 6 <= x <= 10 else CAP
-        elif c == "s" and (nb(0, 1) is None or nb(0, -1) in ("h", "d")):
-            col = SKIN_SH
-        out[x, y] = H(col)
+            col = H(CAP_HL if (y in (4, 5) and 6 <= x <= 10) or (nb(0, -1) is None and x < 17) else CAP_SH if x > 20 else CAP)
+        elif c == "s":
+            if nb(0, -1) in ("h", "d") or nb(0, 1) is None:
+                col = H(SKIN_SH)
+            elif view != "back" and (nb(1, 0) in (None, "h") or nb(0, 2) is None or (x > 18 and y > 18)):
+                col = H(SKIN_MID)
+            elif view == "front" and nb(0, -2) != "h" and x < 9 and y < 13:
+                col = H(SKIN_HL)
+        out[x, y] = col
+    if view != "back":                                                # 코
+        nx = 12 if view == "front" else 16
+        for q in ((nx, 16), (nx + 1, 16)):
+            if g.get(q) == "s":
+                out[q] = H(SKIN_SH)
     line = {}
     for x, y in out:
         for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
             q = (x + dx, y + dy)
             if q not in out:
-                line[q] = H(SOFT)
+                c = g[x, y]
+                lit = (dx < 0 or dy < 0) and x < 19                   # 빛 받는 쪽 외곽선은 재질색
+                line[q] = polish.mix(sd, SOFT, .55) if c == "h" and lit else H(SKIN_LINE) if c in "sk" else H(SOFT)
     out.update(line)
     return out
 
@@ -566,6 +582,60 @@ oYYoooYYo
 })
 
 
+# ── T-460: 진행 막대용 작은 얼굴(11×10)과 타이틀 하늘 ──
+def _mini(name):
+    from fnmatch import fnmatch
+    bangs, length, extra = STYLE[name]
+    base, hl, sd = next(p[1:4] for p in PEOPLE if fnmatch(name, p[0]))
+    g = {}
+    for y in range(1, 9):
+        for x in range(1, 10):
+            if (x in (1, 9)) and y in (1, 8):
+                continue
+            b = min(4, max(2, round((_bangs(bangs, 2 + x * 2.3) - 2) / 2.3)))
+            hair = y < b or x in ((1, 2, 8, 9) if length else (1, 9)) and y < (9 if length else 4)
+            g[x, y] = H(hl if y == 2 and x in (3, 4) else sd if x >= 8 else base) if hair else H(SKIN_SH if y == b or y == 8 else SKIN)
+    if extra == "bun":
+        for x in (4, 5, 6):
+            g[x, 0] = H(base)
+    for x in (3, 7):
+        for y in (5, 6):
+            g[x, y] = H(SOFT)
+    g[5, 7] = H("#8a3b4a")
+    for x, y in list(g):
+        for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            g.setdefault((x + a, y + b), H(SOFT))
+    return g
+
+
+def _title_sky():
+    """타이틀 건물 뒤: 옅은 노을 해 + 구름 + 먼 건물. 화면 밖 여백과 이어지게 가장자리는 비워 둔다"""
+    g = {}
+    sun = ["#fbe9cf", "#fde0b4", "#ffd79c"]
+    for y in range(0, 116):
+        for x in range(0, 176):
+            r = ((x - 88) ** 2 + (y - 72) ** 2) ** .5
+            k = 2 if r < 38 else 1 if r < 48 else 0 if r < 56 else None
+            if k is None or (y > 90 and (y - 90) % 9 < 2):   # 아래로 갈수록 줄무늬
+                continue
+            if r > 54 and (x + y) % 2:
+                continue
+            g[x, y] = H(sun[k])
+    for bx, bw, top, c in ((2, 15, 88, 0), (14, 12, 70, 1), (24, 14, 82, 0), (128, 18, 60, 0), (142, 13, 76, 1), (153, 12, 66, 0), (163, 11, 90, 1), (36, 10, 62, 1)):
+        for y in range(top, 116):
+            for x in range(bx, bx + bw):
+                win = (x - bx) % 4 in (1, 2) and (y - top) % 6 in (2, 3) and bx + 1 < x < bx + bw - 2
+                g[x, y] = H("#ffe9b0" if win and (x // 4 * 5 + y // 6 * 3) % 4 == 0 else "#dfe5f5" if win else ("#c3cce8", "#b3bee0")[c] if x > bx else "#d3daf0")
+    for cx, cy, n in ((22, 46, 1), (150, 36, 1.1), (122, 30, .6)):
+        for ox, oy, r in ((-9, 2, 4), (-3, -1, 6), (5, 0, 5), (11, 2, 3)):
+            for y in range(-8, 5):
+                for x in range(-8, 9):
+                    if (x * x + y * y) <= (r * n) ** 2 and oy * n + y <= 3:
+                        q = (int(cx + ox * n) + x, int(cy + oy * n) + y)
+                        g[q] = H("#ffffff" if y < 1 else "#eef1fb") if g.get(q) != H("#ffffff") else g[q]
+    return g
+
+
 def frames():
     """[(key, w, h, origin, {(x,y): rgba})] — 잘라낸 크기, 원점은 발 기준."""
     out = []
@@ -578,6 +648,10 @@ def frames():
         out.append((key, w, h, org, {(x - x0, y - y0): c for (x, y), c in px.items()}))
 
     art = lambda s, dx, dy, ink: {(x + dx, y + dy): H(ink[c]) for y, r in enumerate(s.split("\n")) for x, c in enumerate(r) if c != "."}
+    for n in STYLE:
+        if n.startswith("player"):
+            add("mini/" + n, _mini(n), 5.5, 10)
+    add("ui/title_sky", _title_sky(), 88, 116)
     heads = {(n, v): _head(n, v) for n in STYLE for v in ("front", "side", "back")}
     for n in list(STYLE) + sorted(ALIAS):
         for v in ("front", "side", "back"):

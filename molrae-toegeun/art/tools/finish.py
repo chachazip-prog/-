@@ -9,6 +9,8 @@
 import colorsys
 from fnmatch import fnmatch
 
+import polish
+
 H = lambda s: (int(s[1:3], 16), int(s[3:5], 16), int(s[5:7], 16), 255)
 SOFT = "#2a2140"
 # 역할: (머리 바탕, 윤기, 그늘, 짙은 옷 바탕, 옷 그늘). 남녀 같은 규칙
@@ -61,20 +63,7 @@ MATERIAL = [("isle*/island*", WOODY), ("isle32/cubicle_low", WOODY), ("pfull/*",
             ("wide/sofa", {"cool": "#5fc0c4", "cool_sh": "#3a8f98"}), ("furn/chair*", {"dark": "#5a70a8", "mid": "#8198cc"}), ("furn/stool", {}),
             ("tall/plant", {"light": "#d8784a", "mid": "#a94e2b", "white": "#efa070"}), ("furn2/plant_small", {"light": "#d8784a", "mid": "#a94e2b", "white": "#efa070"}),
             ("furn/*", {}), ("furn2/*", {}), ("tall/*", {}), ("tall2/*", {}), ("wide/*", {}), ("wide2/*", {}), ("wide24/*", {}), ("big*/*", {}), ("booth/*", {})]
-LEAF = [H(c) for c in ("#a8f0a0", "#4fd07f", "#2f9e5c", "#1c6e47")]
-
-
-def _plank(off):
-    a, b, c, d = (H(x) for x in ("#f0dfbd", "#ecd9b4", "#e2cda3", "#f5e8cd"))
-
-    def g(x, y):
-        row = y // 8
-        if y % 8 == 7 or x == (row * 9 + off) % 16 or (x * 5 + y * 11 + off) % 37 == 0:
-            return c
-        if y % 8 == 0 and (x + off) % 16 in (3, 4, 5):
-            return d
-        return a if (row + off) % 2 else b
-    return g
+LEAF = polish.LEAFC
 
 
 def _pantry(x, y):
@@ -89,7 +78,7 @@ def _carpet(a, b, c):
     return lambda x, y: c if (x * 3 + y * 5) % 16 == 0 else a if (x // 2 + y // 2) % 2 else b
 
 
-FLOOR = {"tile/floor": _plank(0), "tile/floor_b": _plank(5), "tile/floor_pantry": _pantry,
+FLOOR = {"tile/floor": polish.plank(-1), "tile/floor_b": polish.plank(1), "tile/floor_pantry": _pantry,
          "tile/floor_meet": _carpet("#b6c2e0", "#b1bddc", "#a6b3d5"), "tile2/floor_team2": _carpet("#c6d2e8", "#c1cde5", "#b5c2de")}
 
 
@@ -152,33 +141,55 @@ def finish(key, img, colors):
                     px[i] = H("#f1f7fa" if y < 4 else "#dfeaf0")
                 elif not cap and r == "wall_sh":
                     px[i] = H("#b98a57" if y > 9 else "#c3d3dc")
+        if key == "tile/wall_window":
+            polish.window(img, px, w, src)
+        if cap:                                       # 벽 윗면: 넓은 단색에 옅은 결
+            for i, r in enumerate(src):
+                x, y = i % w, i // w
+                if r == "dark" and (y % 8 == 0 and (x + y // 8 * 8) % 16 < 9 or (x * 7 + y * 3) % 41 == 0):
+                    px[i] = H("#545072")
+        return
+    if key == "ui/title_building":
+        polish.title_building(img, src)
         return
     mat = next((m for p, m in MATERIAL if fnmatch(key, p)), None)
     if mat is None:
         return
     leafy = key in ("tall/plant", "furn2/plant_small", "wide24/plant_group")
     greens = [(x, y) for y in range(h) for x in range(w) if at(x, y) in ("green", "green_sh")] if leafy else []
-    if greens:
-        gx0, gx1 = min(x for x, _ in greens), max(x for x, _ in greens)
-        gy0, gy1 = min(y for _, y in greens), max(y for _, y in greens)
-        n = 2 if key == "wide24/plant_group" else 1
-        cw = (gx1 - gx0 + 1) / n
-        for x, y in greens:
-            cx = gx0 + (int((x - gx0) / cw) + .4) * cw
-            d = ((x - cx) + (y - (gy0 + gy1) / 2) * 1.3) / (cw / 2) + ((x * 7 + y * 13) % 5 - 2) * .16
-            px[y * w + x] = LEAF[0 if d < -.8 else 1 if d < 0 else 2 if d < .8 else 3]
+    if greens:                                        # 넓은 잎 화분으로 다시 그림(자리·크기 같음)
+        foot = max(y for _, y in greens)
+        for i, r in enumerate(src):
+            if i // w <= foot and r in ("green", "green_sh", "outline") and not (r == "outline" and (i // w == foot or key == "wide24/plant_group" and i // w > foot - 2)):
+                px[i] = (0, 0, 0, 0)
+                src[i] = None
+        spots = [("tall", 0, foot)] if key == "tall/plant" else [("small", 3, foot)] if key == "furn2/plant_small" else [("tall", 0, foot), ("tall", 16, foot)]
+        for kind, x0, y1 in spots:
+            for (x, y), c in polish.bush(kind, x0, y1).items():
+                if 0 <= x < w and 0 <= y:
+                    px[y * w + x], src[y * w + x] = c, "green"
     for i, r in enumerate(src):
         if r == "outline":
             px[i] = H(SOFT)
         elif r in mat:
             px[i] = H(mat[r])
+    if key.startswith(("furn/partition_v", "pfull/", "phalf/")):      # 천 칸막이 결
+        for i, r in enumerate(src):
+            if r in ("wall", "light", "white") and (i // w) % 4 == 3 and (i % w + i // w // 4) % 2 == 0:
+                px[i] = polish.mix(px[i], SOFT, .14)
+    polish.shade_object(img, src)
+
+
+def fixed_colors():
+    """색을 합칠 때 건드리지 않는 색"""
+    return {v for v in INK.values()} | set(LEAF) | {H(c) for p in PEOPLE for c in p[1:] if c} | {H(c) for _, m in MATERIAL for c in m.values()}
 
 
 def check_finish(colors):
     """마무리 색이 빨강(point)과 헷갈리지 않는가: 색상 차이 25도 이상이거나 채도·명도가 낮음."""
     out, pr = [], colors["point"]
     ph = colorsys.rgb_to_hsv(*[c / 255 for c in pr[:3]])[0] * 360
-    used = {v for v in INK.values()} | set(LEAF) | {H(c) for p in PEOPLE for c in p[1:] if c} | {H(c) for _, m in MATERIAL for c in m.values()}
+    used = fixed_colors()
     for c in used:
         hh, s, v = colorsys.rgb_to_hsv(*[q / 255 for q in c[:3]])
         d = abs(hh * 360 - ph) % 360

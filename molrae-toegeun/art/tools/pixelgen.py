@@ -59,6 +59,8 @@ import sys
 import zlib
 
 import bighead
+import finish as finish_mod
+import polish
 from finish import check_finish, finish
 
 ART = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -606,6 +608,7 @@ def build_sheet(frames, legend, colors, out_dir, png_dir=None, final=False):
                 img.put(x, y, c)
             frames.append({"key": key, "w": w, "h": h, "origin": org, "lean": True})
             imgs.append(img)
+        polish.limit_colors(imgs, set(colors.values()) | finish_mod.fixed_colors())  # T-460
     first, same = {}, {}
     for i, (f, img) in enumerate(zip(frames, imgs)):  # 같은 그림·같은 원점이면 영역 공유(키는 그대로)
         sig = (img.w, img.h, tuple(f["origin"] or ()), tuple(img.px))

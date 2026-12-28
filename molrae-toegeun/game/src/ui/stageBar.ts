@@ -80,7 +80,11 @@ function addCropped(scene: Phaser.Scene, frame: string, cx: number, bottom: numb
  */
 export function addHeadMarker(scene: Phaser.Scene, key: string, cx: number, bottom: number, headPx = 9, depth = 0): void {
   // T-429 진화가 켜지면 지금 외형(합친 그림)의 머리
-  const evo = evoNow(), et = evo ? evoTexture(scene, key, evo.def, evo.look, 'idle_down', false) : null, tk = et ?? ATLAS_KEY;
+  const evo = evoNow(), sheet = scene.textures.get(ATLAS_KEY);
+  // T-460 막대용 작은 얼굴(지금 머리 모양). 없으면 예전처럼 몸 그림에서 잘라 냄
+  const mini = [`mini/${key}_h${evo?.look.hair ?? 0}`, `mini/${key}`, 'mini/player_m'].find((k) => sheet.has(k));
+  if (mini) { scene.add.image(Math.round(cx), bottom, ATLAS_KEY, mini).setOrigin(0.5, 1).setScrollFactor(0).setDepth(depth); return; }
+  const et = evo ? evoTexture(scene, key, evo.def, evo.look, 'idle_down', false) : null, tk = et ?? ATLAS_KEY;
   const fr = et ? '__BASE' : firstFrame(scene, `${key}/idle_down`, 'player/idle_down');
   if (!fr) return;
   const h = scene.textures.get(tk).get(fr).height;
