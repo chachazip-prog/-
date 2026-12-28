@@ -18,7 +18,9 @@ import { DaySim, conePolygon, isGateOnly, withSnitchRoute, zoneAt, type DayEvent
 import type { ActionKind } from '../core/day/daySim';
 import { onPlayfield, tapTile } from '../input/tapTile';
 import { controlHandOr } from '../state/controlHand';
-import { HideFx } from './hideFx';
+import { BoomFx } from './boomScenes';
+import { RageMeter, ThumbBar, thumbDeck } from './thumbFx';
+import { LessonFx, lessonWanted } from './lessonFx';
 import { deckLayout, type DeckLayout } from '../ui/deckLayout';
 import { TapBar } from '../ui/tapBar';
 import { getDataTables } from '../data/loader';
@@ -39,7 +41,7 @@ import { evoNow } from '../render/evoSprite';
 import { danger } from '../core/day/hideDanger';
 import { Hud, missionChipLabel, type BorderStage } from '../ui/hud';
 import type { PlayerVariant } from '../content/gender';
-import { addPixelText, fitPanel, placeText, setPixelText, setWrap, textBox, type UIText } from '../ui/pixelText';
+import { addPixelText, fitPanel, placeText, setGap, setPixelText, setWrap, textBox, type UIText } from '../ui/pixelText';
 import { SceneKey } from './keys';
 import type { ItemId } from '../core/day/items';
 import type { HelperCode } from '../meta/invite';
@@ -81,7 +83,7 @@ import { scenarioDisplay } from './scenarioUi';
 import { debugParam } from '../config/debugQuery';
 import { MomentFx } from './momentFx';
 import { caughtFull, momentsOf, startFull, winFull } from '../content/momentsRules';
-import { bumpFatigue, fatigueNow, reduceFxNow } from '../state/fxSettings';
+import { bumpFatigue, fatigueNow, reduceFxNow, vibrate } from '../state/fxSettings';
 import { cinematicsOf, endlessStartDay, rankFirstDays } from '../content/cinematics';
 import { cineSettingNow } from '../state/cine';
 import { exitPath, habitBoss, leadHabit, prologueMarks, prologueOf, type ProMark, type ProPlay, type PrologueDef } from '../content/prologue';
@@ -224,7 +226,10 @@ export class GameScene extends Phaser.Scene {
   private rewardedThisGame = false;
   private salaryDoubled = false;
   private moreFx: MoreProtoFx | null = null;
-  private guideFx: HideFx | null = null;
+  private thumb: ThumbBar | null = null;
+  private rageFx: RageMeter | null = null;
+  private boomFx: BoomFx | null = null;
+  private lesson: LessonFx | null = null;
   private overlay: Overlay = 'none';
   private overlayAge = 0;
   private cutinLeft = 0;
@@ -351,10 +356,11 @@ export class GameScene extends Phaser.Scene {
     // T-282: 친구 고자질 동료 판 = 앉은 기본 동료 대신 친구가 들른 곳을 도는 순찰(없으면 기본 동료 그대로)
     const sr = this.ghostRun?.snitch?.route;
     // T-438 지도 프롤로그가 켜진 판(레이스 제외)은 근무 시작까지 introAfterSec만(지도 시간은 판 길이에 넣지 않음)
-    const pdef = this.raceRun ? null : prologueOf(getDataTables());
+    const lesson = lessonWanted(this.day) && !this.practice && !this.raceRun && !this.todayRun && !this.qaBot;
+    const pdef = this.raceRun || lesson ? null : prologueOf(getDataTables()); // 첫날은 지도 대신 해 보며 배움
     this.prologue = pdef;
     const content1 = sr ? withSnitchRoute(content0, sr) : content0;
-    const content2 = pdef ? { ...content1, introSec: pdef.introAfterSec } : content1;
+    const content2 = pdef ? { ...content1, introSec: pdef.introAfterSec } : lesson ? { ...content1, introSec: 0.6 } : content1;
     // T-441 재도전 시험판(출시 빌드에는 등록 없음 = null). 도전 횟수는 주섬주섬과 함께 한 판에 한 번만 셈
     this.rp?.destroy();
     this.rp = this.practice || this.raceRun ? null : (protoHooks.retry as ((day: number, quick: boolean) => RetryProto | null) | undefined)?.(this.day, this.v4data.quick === true) ?? null;
@@ -492,6 +498,7 @@ export class GameScene extends Phaser.Scene {
     // T-428 하단 칩 한 줄(세이프 에어리어만큼 올림) + 상황 버튼(버튼 위치 설정 쪽). 시험판은 '내 자리' 칩 1개 추가
     const seatChip = this.sim.seatProto && this.sim.floor.tm?.seatChip ? 1 : 0;
     this.deck = deckLayout(content.controls.handSetting ? controlHandOr(content.controls.defaultHand) : content.controls.defaultHand, deckLiftPx(), this.sim.missions.length + seatChip);
+    if (this.sim.content.hideRule) this.deck = thumbDeck(this.deck); // T-463 엄지 버튼 3개
     this.bar = new TapBar(this, this.deck, this.sim.floor.tm?.contextSizePx ?? 36);
     this.v4x = new GameV4(this, this.sim, this.day, this.v4data);
     this.hud = new Hud(this, this.sim, str, this.deck, this.todayRun ? {} : this.v4x.hudOptions());
@@ -501,8 +508,12 @@ export class GameScene extends Phaser.Scene {
     this.seatFx = this.sim.seatProto && mkSeatFx ? mkSeatFx(this, this.sim, { offsetX: this.offsetX, sprite: (n) => this.views.get(n)?.sprite, say: (n, t, sec) => this.npcSay(n, t, sec), me: (t, sec) => { this.me = [t, sec]; }, toast: (t) => this.showToast(t), hint: (k) => this.hud.hint(k), topY: () => this.topReservedBottom() }) : null;
     this.craftFx = this.sim.craft ? new CraftFx(this, this.sim, this.deck, () => this.offsetX, (t, sec) => this.showToast(t, sec), () => this.hud.bottomPanelsTop()) : null;
     this.faceWin = this.sim.content.hideRule && this.playerFace ? new FaceWindow(this, this.playerKey, evoNow()?.look.hair ?? 0, LOGICAL_WIDTH - 2, this.deck.top - 2) : null;
-    this.guideFx = this.sim.content.hideRule ? new HideFx(this, this.sim, this.deck, (t) => this.showToast(t)) : null;
-    this.hud.muteHints = this.guideFx !== null;
+    const hideDay = !!this.sim.content.hideRule;
+    this.thumb = hideDay ? new ThumbBar(this, this.sim, this.deck, (t) => this.showToast(t)) : null;
+    this.rageFx = hideDay && this.sim.content.hideRule?.rage && this.hasAtlas ? new RageMeter(this, this.sim, this.rageSprite()) : null;
+    this.boomFx = this.rageFx ? new BoomFx(this, this.rageSprite(), this.playerKey, evoNow()?.look.hair ?? 0) : null;
+    this.lesson = this.thumb && this.rageFx && lesson ? new LessonFx(this, this.sim, this.thumb, this.rageFx, this.deck.top, (tx, ty) => { const w = this.toWorld(tx + 0.5, ty + 0.5); return { x: w.x - this.cameras.main.scrollX, y: w.y - this.cameras.main.scrollY }; }) : null;
+    this.hud.muteHints = hideDay;
     const mkMore = protoHooks.moreFx as ((s: Phaser.Scene, sim: DaySim, h: MoreFxHost) => MoreProtoFx) | undefined;
     this.moreFx = this.sim.more && mkMore ? mkMore(this, this.sim, { bottomY: this.deck.top - 21, hint: (k) => this.hud.hint(k), toast: (t) => this.showToast(t), preview: () => this.showPreview(), topY: () => this.topReservedBottom() }) : null;
     this.bannerBg = this.add.rectangle(0, 0, 1, 1, 0xffffff, 0.94).setScrollFactor(0).setDepth(11000).setStrokeStyle(1, color('dark'));
@@ -550,7 +561,7 @@ export class GameScene extends Phaser.Scene {
       const sim = this.sim;
       void startIntro(this.day, this.cineHost('intro'), pdef, (play, done) => this.makePrologue(this.rp ? this.rp.prologue(pdef) : pdef, play, done),
         (p) => { if (this.sim !== sim) return; this.cine = p; if (!p) this.player.setVisible(true); }, { practice: this.practice, ...(this.todayRun ? { play: (this.v4data.todayTry ?? 0) > 0 ? 'retry' as const : 'slow' as const } : {}) });
-    } else if (!this.practice && !this.raceRun && cineOn()) {
+    } else if (!lesson && !this.practice && !this.raceRun && cineOn()) {
       this.cine = 'wait';
       void startCine('intro', this.day, this.cineHost('intro'), () => { this.cine = null; this.player.setVisible(true); }, undefined, this.sim.content).then((p) => { if (p && p.active) this.cine = p; else if ((this.cine as unknown) === 'wait') this.cine = null; });
     }
@@ -744,10 +755,18 @@ export class GameScene extends Phaser.Scene {
       if (hit) { audio.sfx('sfx_tap'); hit.act(); }
       return;
     }
-    if (sim.phase === 'ended') return;
+    if (sim.phase === 'ended' || sim.boomLeft > 0) return;
     const x = pointer.x, y = pointer.y, id = pointer.id;
     // T-385(BUG-082) 고르기 띠 밖 탭(패드·행동 버튼 포함)은 띠를 먼저 닫고, 그 탭은 아래에서 평소대로 처리
     this.craftFx?.dismissBandOutside(x, y);
+    if (this.lesson?.tap(x, y)) { audio.sfx('sfx_tap', 0.6); return; }
+    // ⓪ 엄지 버튼(T-463)
+    const th = this.thumb?.hit(x, y);
+    if (th) {
+      const r = th === 'hide' ? sim.pressHide() : sim.tapChip(th === 'seat' ? 'seat' : sim.phase === 'leave' ? 'leave' : sim.missions.find((m) => m.state !== 'done' && m.state !== 'failed')?.def.id ?? '') ? 'moving' : 'ignored';
+      if (r === 'moving') { audio.sfx('sfx_tap', 0.6); this.showPreview(); } else audio.sfx('sfx_pop', 0.4);
+      return;
+    }
     // ① 상황 버튼(미끼·숨기·나가기·계단·슬쩍 퇴근)
     if (this.bar.hitButton(x, y)) {
       this.btnPressed = 0.15;
@@ -875,7 +894,19 @@ export class GameScene extends Phaser.Scene {
     this.updateMoments(dt);
     this.rp?.update(dt);
     this.moreFx?.update(dt);
-    this.guideFx?.update(this.bar.prompting);
+    this.syncThumb(dt);
+  }
+
+  /** T-462·T-463·T-464 엄지 버튼·분노 게이지·폭발·첫날 연습 */
+  private syncThumb(dt: number): void {
+    const sim = this.sim, cam = this.cameras.main, clear = this.overlay === 'none' && this.cine === null && !this.modal;
+    this.lesson?.update(dt, clear);
+    this.thumb?.update(dt, this.t, this.bar.prompting, this.lesson?.active ? this.lesson.only : null);
+    if (this.rageFx) {
+      const at = (p: { x: number; y: number }): boolean => { const w = this.toWorld(p.x, p.y); return this.rageFx!.hides(w.x - cam.scrollX, w.y - cam.scrollY); };
+      this.rageFx.update(dt, this.t, this.overlay === 'none' && sim.boomLeft <= 0, at(sim.floor.player) || sim.floor.npcs.some(at));
+    }
+    this.boomFx?.update(dt);
   }
 
   // ── T-339 긴장 순간(그리기·소리·진동만, 판정 무관) ──
@@ -954,9 +985,18 @@ export class GameScene extends Phaser.Scene {
     await this.finishDay(target, adOk);
   }
 
+  private rageSprite(): string { const k = this.sim.content.skins?.byActor[this.sim.rageBoss]; return k && this.atlasHas(`head/${k}_front`) ? k : this.bossSprite(); }
+  private onRage(stage: 'warn' | 'boom' | 'back'): void {
+    if (stage === 'warn') { audio.sfx('sfx_senior_hmm'); vibrate('tickWeak'); return; }
+    if (stage === 'boom') { for (const k of this.boomFx?.start() ?? []) audio.sfx(k); vibrate('basicMedium'); return; }
+    this.boomFx?.end();
+    this.sayLeft.clear();
+  }
+
   private onDayEvent(e: DayEvent): void {
     const str = getStrings();
     this.v5fx?.onDayEvent(e);
+    if (e.type === 'rage') { this.onRage(e.stage); return; }
     this.tensionFx?.onDayEvent(e);
     this.moreFx?.onEvent(e);
     if (this.rp?.onEvent(e) !== true) this.ltFx?.onDayEvent(e);
@@ -1161,6 +1201,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private showToast(text: string, sec = TOAST_SEC): void {
+    if (this.lesson?.active) return; // T-464 연습 중에는 안내를 한 가지만
     setPixelText(this.toast, text);
     this.toastLeft = sec;
   }
@@ -1598,7 +1639,7 @@ export class GameScene extends Phaser.Scene {
     this.v5fx?.sync(dt, this.overlay !== 'none', (n) => this.views.get(n)?.sprite);
     this.tensionFx?.sync(dt, this.overlay !== 'none', (n) => this.views.get(n)?.sprite);
     this.ltFx?.sync(dt, this.overlay !== 'none');
-    if (this.ltFx || this.guideFx) this.declutterBubbles();
+    if (this.ltFx || this.thumb) this.declutterBubbles();
     this.hud.update(dt, t, stage);
     this.v4x.sync(dt, pw);
   }
@@ -1674,7 +1715,8 @@ export class GameScene extends Phaser.Scene {
       button: ctx && view(ctx),
       pressed: this.btnPressed > 0,
       prompt: playing && act.focus ? view(act) : null,
-      pulseHz: nodHz || (hk === 'tutorial.tut_gate' || hk === 'tutorial.tut_coffee' ? 2 : 0),
+      center: !!this.thumb,
+      pulseHz: nodHz || (this.thumb && sim.activity && danger(sim) ? 4 : 0) || (hk === 'tutorial.tut_gate' || hk === 'tutorial.tut_coffee' ? 2 : 0),
       panelTop: ((p, q) => (p === null ? q : q === null ? p : Math.min(p, q)))(this.hud.bottomPanelsTop(), this.moreFx?.top ?? null),
     });
     // 사용 가능한 사물 위 작은 흰 화살표(fx/use_hint): 도착하면 시작할 미션
@@ -2091,7 +2133,7 @@ export class GameScene extends Phaser.Scene {
       const PAD_Y = 8;
       const fits = () => textBox(t).y + textBox(t).h + fit.below <= LOGICAL_HEIGHT - 2;
       if (bg.y < fit.minTop) { placeText(t, LOGICAL_WIDTH / 2, fit.minTop + PAD_Y, 0.5, 0); fitPanel(bg, t, 10, PAD_Y); }
-      if (!fits() && 'setLineSpacing' in t) { (t as Phaser.GameObjects.BitmapText).setLineSpacing(1); placeText(t, LOGICAL_WIDTH / 2, Math.max(fit.minTop + PAD_Y, textBox(t).y), 0.5, 0); fitPanel(bg, t, 10, PAD_Y); }
+      if (!fits()) { setGap(t, 1); placeText(t, LOGICAL_WIDTH / 2, Math.max(fit.minTop + PAD_Y, textBox(t).y), 0.5, 0); fitPanel(bg, t, 10, PAD_Y); }
       if (!fits()) { placeText(t, LOGICAL_WIDTH / 2, Math.max(fit.minTop + PAD_Y, LOGICAL_HEIGHT - 2 - fit.below - textBox(t).h), 0.5, 0); fitPanel(bg, t, 10, PAD_Y); }
     }
     bg.setSize(bg.width, bg.height + extraBottom);

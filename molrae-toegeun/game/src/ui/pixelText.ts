@@ -1,8 +1,10 @@
 import Phaser from 'phaser';
-import { FALLBACK_PX, FONT, type FontRole } from './bitmapFonts';
+import { textRes } from '../render/hiRes';
+import { FALLBACK_PX, FONT, UI_FONT, UI_FONT_PX, type FontRole } from './bitmapFonts';
 
 /**
- * 도트 폰트 텍스트 헬퍼 (T-126).
+ * 텍스트 헬퍼 (T-126 도트 폰트, T-461 고딕).
+ * - T-461(D-299): 읽는 글자(기본)는 고딕 mt-ui를 기기 해상도로 그린다. 도트 폰트는 로고·큰 외침(scale 2 이상)·pixel: true만.
  * - 기본은 BitmapText(mt-pixel-*). 글리프는 흰색이고 색은 틴트로 준다.
  * - 폴백: 비트맵 폰트가 캐시에 없거나, Canvas 렌더러인데 흰색이 아닌 색을 써야 할 때
  *   (Phaser 3.90 Canvas BitmapText 는 틴트 미지원) 시스템 폰트 Text 로 그린다.
@@ -20,9 +22,20 @@ export interface PixelTextOptions {
   scale?: number;
   /** 줄 간격 추가 px (여러 줄 텍스트) */
   lineSpacing?: number;
+  /** 도트 폰트로 그림(간판·외침). 기본 = scale 2 이상일 때만 */
+  pixel?: boolean;
 }
 
 const WHITE = 0xffffff;
+/** 고딕 글자 캔버스 여백(받침·꼬리가 잘리지 않게). 잉크 영역(textBox)에서는 뺀다 */
+const PAD = { x: 1, t: 2, b: 3 } as const;
+const GAP = 'mtGap';
+
+/** 줄 간격(여러 줄, 기본 위에 더하는 px) */
+export function setGap(t: UIText, px: number): void { t.setLineSpacing(px + ((t.getData(GAP) as number | undefined) ?? 0)); }
+export function gapOf(t: UIText): number { return t.lineSpacing - ((t.getData(GAP) as number | undefined) ?? 0); }
+/** 지금 줄바꿈 폭(없으면 0) */
+export function wrapOf(t: UIText): number { return t instanceof Phaser.GameObjects.BitmapText ? t.maxWidth : t.style.wordWrapWidth ?? 0; }
 
 function hexColor(c: number): string { return `#${c.toString(16).padStart(6, '0')}`; }
 
@@ -49,7 +62,15 @@ export function addPixelText(scene: Phaser.Scene, x: number, y: number, text: st
   const align = opts.align ?? 'left';
   const key = FONT[role];
   let t: UIText;
-  if (useBitmap(scene, key, color)) {
+  const gl = scene.sys.game.renderer.type !== Phaser.CANVAS;
+  if (gl && !(opts.pixel ?? scale > 1)) {
+    const m = UI_FONT_PX[role], h = m.h * scale;
+    t = scene.add.text(0, 0, '', {
+      fontFamily: UI_FONT, fontSize: `${m.size * scale}px`, color: '#ffffff', align, resolution: textRes(),
+      metrics: { fontSize: h, ascent: m.asc * scale, descent: h - m.asc * scale }, padding: { left: PAD.x, right: PAD.x, top: PAD.t, bottom: PAD.b },
+      lineSpacing: m.gap + (opts.lineSpacing ?? 0),
+    }).setTint(color).setData(GAP, m.gap);
+  } else if (useBitmap(scene, key, color)) {
     const b = scene.add.bitmapText(0, 0, key, '', undefined, align === 'center' ? 1 : align === 'right' ? 2 : 0);
     b.setScale(scale).setTint(color);
     if (opts.lineSpacing) b.setLineSpacing(opts.lineSpacing);
@@ -82,7 +103,9 @@ export function textBox(t: UIText): { x: number; y: number; w: number; h: number
     const g = t.getTextBounds(true).global;
     return { x: g.x, y: g.y, w: g.width, h: g.height };
   }
-  return { x: t.x, y: t.y, w: t.displayWidth, h: t.displayHeight };
+  if (t.getData(GAP) === undefined) return { x: t.x, y: t.y, w: t.displayWidth, h: t.displayHeight };
+  const s = t.scaleX;
+  return { x: t.x + PAD.x * s, y: t.y + PAD.t * s, w: t.displayWidth - 2 * PAD.x * s, h: t.displayHeight - (PAD.t + PAD.b) * s };
 }
 
 /** 잉크 영역을 앵커(ox, oy: 0~1) 기준으로 (x, y)에 정수 픽셀 배치. 텍스트 내용이 바뀌면 다시 호출 */

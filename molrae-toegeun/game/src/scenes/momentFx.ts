@@ -178,7 +178,7 @@ export class MomentFx {
     if (!w.cap && a >= ex.atSec) {
       w.cap = true;
       const k = pickByDay(w.stars <= 1 && ex.shortCaptionKeys?.length ? ex.shortCaptionKeys : ex.captionKeys, ex.seedFormat, this.host.day);
-      if (k && str.has(k)) this.showCap(str.t(k), ex.captionSec);
+      if (k && str.has(k) && !this.host.sim.content.hideRule) this.showCap(str.t(k), ex.captionSec);
       this.sound(audio.pick(ex.sfxNew, ex.sfx), ex.volume, ex.fadeInSec);
     }
     const ti = d.title;

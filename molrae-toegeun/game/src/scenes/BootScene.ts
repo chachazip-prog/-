@@ -3,7 +3,7 @@ import sheetPngUrl from '../../assets/sprites/sheet.png?url';
 import { listTables } from '../data/loader';
 import { ATLAS_KEY } from '../render/sprites';
 import { registerSpritePack } from '../render/spritePack';
-import { preloadBitmapFonts, registerBitmapFonts } from '../ui/bitmapFonts';
+import { loadUiFont, preloadBitmapFonts, registerBitmapFonts } from '../ui/bitmapFonts';
 import { SceneKey } from './keys';
 
 /** 에셋 프리로드: 도트 폰트(T-126) + 스프라이트 아틀라스·애니메이션(아트 T-125/T-130 출력) */
@@ -24,6 +24,6 @@ export class BootScene extends Phaser.Scene {
     registerSpritePack(this);
     console.info(`[boot] data tables: ${listTables().join(', ') || '(없음)'}`);
     this.scene.launch(SceneKey.Audio); // 상주(첫 터치 뒤 오디오 지연 로드)
-    this.scene.start(SceneKey.Title);
+    void loadUiFont().then(() => this.scene.start(SceneKey.Title));
   }
 }

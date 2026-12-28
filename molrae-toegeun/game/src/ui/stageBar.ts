@@ -10,7 +10,7 @@ import { color } from '../render/palette';
 import { ATLAS_KEY } from '../render/sprites';
 import { evoNow, evoTexture } from '../render/evoSprite';
 import { REF_CHAR_H } from '../render/charMetrics';
-import { addPixelText, placeText, setWrap, textBox, type UIText } from './pixelText';
+import { addPixelText, gapOf, placeText, setWrap, textBox, wrapOf, type UIText } from './pixelText';
 
 /** 결과 패널 글자 안에서 진행 막대가 들어갈 자리 줄(goalRow의 GOAL_ROW와 다른 값) */
 export const STAGE_ROW = '   ';
@@ -112,8 +112,8 @@ export function playerKeyOf(scene: Phaser.Scene, variant: string | null | undefi
 export function stageRowInPanel(s: Phaser.Scene, t: UIText, lines: readonly string[], m: StageBarModel, done: number, depth: number): Phaser.GameObjects.GameObject[] {
   const k = lines.indexOf(STAGE_ROW);
   if (k < 0) return [];
-  const probe = addPixelText(s, 0, 0, [...lines.slice(0, k), '가'].join('\n'), { role: 'label', align: 'center', lineSpacing: t instanceof Phaser.GameObjects.BitmapText ? t.lineSpacing : 3 });
-  setWrap(probe, (t instanceof Phaser.GameObjects.BitmapText ? t.maxWidth : 0) || 144);
+  const probe = addPixelText(s, 0, 0, [...lines.slice(0, k), '가'].join('\n'), { role: 'label', align: 'center', lineSpacing: gapOf(t) });
+  setWrap(probe, wrapOf(t) || 144);
   const cy = textBox(t).y + textBox(probe).h - 4;
   probe.destroy();
   const num = addPixelText(s, 0, 0, `${done}/${m.total}`, { role: 'label', color: color('dark') }).setScrollFactor(0).setDepth(depth);

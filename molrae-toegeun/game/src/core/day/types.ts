@@ -528,7 +528,7 @@ export interface DayContent {
   readonly background: readonly BackgroundDef[];
   readonly scripted: readonly ScriptedBeat[];
   /** T-447 쉬운 판 시험판: 자리 밖에서 시선에 걸리면 멈춰도 의심이 오름(초/). 엄폐 칸(coverSpots)에 멈춰 있을 때만 0. 걷는 중 톡 = 바로 방향 바꾸기. 없으면 기존(멈추면 안전) */
-  readonly hideRule?: { readonly stillPerSec: number; /** 숨 돌리기(T-452): 초록 칸에 멈춰 있는 동안 의심이 더 빨리 내려감(초/, 기본 감소에 더함) */ readonly coverRelief?: number };
+  readonly hideRule?: { readonly stillPerSec: number; /** 숨 돌리기(T-452): 초록 칸에 멈춰 있는 동안 의심이 더 빨리 내려감(초/, 기본 감소에 더함) */ readonly coverRelief?: number; /** T-462 팀장 분노 게이지: 자리를 비운 fillSec초면 가득, 앉으면 calmSec초에 식음, 폭발 = boomSec 정지 뒤 자리로 + 의심 */ readonly rage?: { readonly fillSec: number; readonly calmSec: number; readonly warnAt: number; readonly boomSec: number; readonly suspicion: number } };
   /** T-446 쉬운 판 시험판: 할 일을 하나씩 차례로 열고, 다 끝나면 시계를 rush배로. 없으면 기존(시각대로 열림) */
   readonly chain?: { readonly gapSec: number; readonly rush: number };
   readonly tutorialIds: readonly string[];

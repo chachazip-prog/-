@@ -27,12 +27,22 @@ export function pristineAtlas(scene: Phaser.Scene): CanvasRenderingContext2D | n
   } catch { return null; }
 }
 
+/** 옷의 밝은 면 = 옷 색에 따뜻한 빛 24%(art/tools/polish.py cloth_hl과 같은 계산) */
+const clothHl = (c: readonly [number, number, number]): [number, number, number] => {
+  const f = (a: number, b: number): number => Math.min(255, Math.round((a + (b - a) * 0.24) / 8) * 8);
+  return [f(c[0], 255), f(c[1], 240), f(c[2], 200)];
+};
+
 /** 역할 색 → 바꿀 색(제자리). 반환: 바뀐 픽셀이 있는가 */
 export function recolor(d: Uint8ClampedArray, palette: Readonly<Record<string, string>>): boolean {
   const map = new Map<number, [number, number, number]>();
   for (const [role, hex] of Object.entries(palette)) {
     const from = PAL[role];
-    if (from !== undefined) map.set(from, rgb(parseInt(hex.slice(1), 16)));
+    if (from === undefined) continue;
+    const to = rgb(parseInt(hex.slice(1), 16)), hl = clothHl(rgb(from));
+    map.set(from, to);
+    // T-465 옷의 밝은 면도 새 옷 색 기준으로
+    if (role === 'shirt' || role === 'dark') map.set((hl[0] << 16) | (hl[1] << 8) | hl[2], clothHl(to));
   }
   let changed = false;
   for (let i = 0; i < d.length; i += 4) {

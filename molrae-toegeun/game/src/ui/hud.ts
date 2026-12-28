@@ -19,7 +19,7 @@ import { addPixelText, fitPanel, placeText, setPixelText, setWrap, type UIText }
 const DEPTH = 10000;
 /** 칩 그림 20×20(판정은 deckLayout 22×22) */
 const CHIP = 20;
-const BAR_X = 52;
+const BAR_X = 55;
 
 export type BorderStage = 'calm' | 'alert' | 'finale' | 'danger';
 
@@ -86,9 +86,9 @@ export class Hud {
       const tex = this.hasAtlas ? scene.textures.get(ATLAS_KEY) : null;
       if (tex?.has('ui/cloak_btn')) this.cloakImg = fixedAt(scene.add.image(LOGICAL_WIDTH - 12, 12, ATLAS_KEY, 'ui/cloak_btn'), DEPTH + 2);
     }
-    placeText(fixed(addPixelText(scene, 0, 0, str.t('hud.suspicion'), { role: 'label', color: ink })), 30, 6, 0, 0.5);
+    placeText(fixed(addPixelText(scene, 0, 0, str.t('hud.suspicion'), { role: 'label', color: ink })), 32, 6, 0, 0.5);
     // T-423 시험판: 업무 게이지 자리에 재킷 막대(라벨 '재킷')
-    placeText(fixed(addPixelText(scene, 0, 0, str.t(sim.seatProto && str.has('proto.seat.label') ? 'proto.seat.label' : 'hud.work'), { role: 'label', color: ink })), 30, 18, 0, 0.5);
+    placeText(fixed(addPixelText(scene, 0, 0, str.t(sim.seatProto && str.has('proto.seat.label') ? 'proto.seat.label' : 'hud.work'), { role: 'label', color: ink })), 32, 18, 0, 0.5);
     this.pct = fixed(addPixelText(scene, 0, 0, '0%', { role: 'num', color: ink }));
     this.snack = fixed(addPixelText(scene, 0, 0, '1', { role: 'num', color: ink }));
     if (this.hasAtlas) fixed(scene.add.image(150 - (v4.cloak ? 22 : 0), 18, ATLAS_KEY, 'icon_snack'));
@@ -115,9 +115,9 @@ export class Hud {
       const f = tex0?.has('ui/jacket_icon') ? 'ui/jacket_icon' : 'icon_leave';
       if (this.hasAtlas) this.seatChip.push(fixed(scene.add.image(sc.cx, sc.cy, ATLAS_KEY, f)));
     }
-    const c0 = deck.chips[0]!;
-    this.leaveBg = this.chipFrames ? fixedAt(scene.add.image(c0.cx, c0.cy, ATLAS_KEY, 'ui/chip_small_guide'), DEPTH - 1).setVisible(false) : null;
-    this.leaveIcon = this.hasAtlas ? fixed(scene.add.image(c0.cx, c0.cy, ATLAS_KEY, 'icon_leave')).setVisible(false) : null;
+    const c0 = deck.chips[0] ?? { cx: 0, cy: 0 };
+    this.leaveBg = this.chipFrames && deck.chips.length ? fixedAt(scene.add.image(c0.cx, c0.cy, ATLAS_KEY, 'ui/chip_small_guide'), DEPTH - 1).setVisible(false) : null;
+    this.leaveIcon = this.hasAtlas && deck.chips.length ? fixed(scene.add.image(c0.cx, c0.cy, ATLAS_KEY, 'icon_leave')).setVisible(false) : null;
     this.stageText = fixed(addPixelText(scene, 0, 0, '', { role: 'label', color: ink }));
     this.panelText = fixed(addPixelText(scene, 0, 0, '', { role: 'label', color: ink }));
     this.hintBg = fixed(scene.add.rectangle(0, 0, 1, 1, 0xffffff, 0.94)).setStrokeStyle(1, color('dark'));
@@ -267,7 +267,7 @@ export class Hud {
     const sv = sim.suspicion;
     const cue = (sim.content.visualCues['suspicionHigh'] ?? {}) as Record<string, unknown>;
     const thr = typeof cue['threshold'] === 'number' ? cue['threshold'] as number : 0.7;
-    const bw = 92 - this.rightShift;
+    const bw = 90 - this.rightShift;
     g.fillStyle(color('light'), 1).fillRect(BAR_X, 3, bw, 6);
     const danger = sv >= thr;
     const gd = overlay('gauge_danger');
@@ -275,7 +275,7 @@ export class Hud {
     const edgeOn = danger && Math.floor(t / ((gd.periodSec ?? 0.5) / 2)) % 2 === 0;
     g.lineStyle(1, danger ? (edgeOn ? 0xffffff : gd.color) : color('mid'), 1).strokeRect(BAR_X - 0.5, 2.5, bw + 1, 7);
     setPixelText(this.pct, `${Math.round(sv * 100)}%`);
-    placeText(this.pct, BAR_X + bw + 4, 6, 0, 0.5);
+    placeText(this.pct, BAR_X + bw + 3, 6, 0, 0.5);
     // 업무 게이지 + 할당량 눈금
     const ww = 80 - this.rightShift;
     const sp = sim.seatProto;
@@ -344,7 +344,7 @@ export class Hud {
     if (sim.phase === 'leave') stageKey = sim.leaveStage === 'pack' ? 'event.leave.pack' : sim.leaveStage === 'gate' ? 'event.leave.gate' : sim.leaveStage === 'elevator' ? 'event.leave.elevator' : 'event.leave.name';
     else if (sim.hrCountdown !== null) stageKey = 'hud.seat_countdown';
     else if (sim.ceoState === 'tell' || sim.ceoState === 'freeze') stageKey = 'hud.ceo_freeze';
-    if (sim.playfieldFocus) stageKey = '';
+    if (sim.playfieldFocus || !this.deck.chips.length) stageKey = '';
     const S = this.deck.status;
     setWrap(this.stageText, S.w);
     setPixelText(this.stageText, stageKey ? this.str.t(stageKey, { n: Math.ceil(sim.hrCountdown ?? 0) }) : '');
@@ -378,7 +378,7 @@ export class Hud {
   /** 미션 행동·가방·게이트 진행 패널(하단 칩 바로 위) */
   private drawPanel(t: number): void {
     const sim = this.sim, g = this.g;
-    const y0 = LOGICAL_HEIGHT - deckBottomPx() - 22, x0 = 6, w = LOGICAL_WIDTH - 12;
+    const y0 = LOGICAL_HEIGHT - deckBottomPx() - 22, x0 = 4, w = LOGICAL_WIDTH - (this.deck.chips.length ? 8 : 42); // 버튼 3개 줄에서는 오른쪽 얼굴 창을 비켜 감
     let label = '';
     const bar = (v: number, col: number, band?: readonly [number, number], mark?: number) => {
       const bx = x0 + 4, bwid = w - 8, bY = y0 + 14;

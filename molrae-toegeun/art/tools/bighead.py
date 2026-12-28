@@ -652,6 +652,9 @@ def frames():
         if n.startswith("player"):
             add("mini/" + n, _mini(n), 5.5, 10)
     add("ui/title_sky", _title_sky(), 88, 116)
+    for n, v in polish.new_icons().items():
+        if not n.startswith("ui/action_icon/"):
+            add(n, {(i % 16, i // 16): c for i, c in enumerate(v) if c[3]})
     heads = {(n, v): _head(n, v) for n in STYLE for v in ("front", "side", "back")}
     for n in list(STYLE) + sorted(ALIAS):
         for v in ("front", "side", "back"):

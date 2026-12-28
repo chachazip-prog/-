@@ -89,7 +89,7 @@ interface Live {
 
 /** 색조: 거리·교통 하늘 / 층 덮개(사양 §4-1, 밤 ≤ 0.3) */
 const SKY: Readonly<Record<string, string>> = { day: 'cool', sunset: 'point2', night: 'dark' };
-const SETCOL = (t: UIText, c: number): void => { if (t instanceof Phaser.GameObjects.BitmapText) t.setTint(c); else t.setColor(`#${c.toString(16).padStart(6, '0')}`); };
+const SETCOL = (t: UIText, c: number): void => { t.setTint(c); };
 
 export class CinePlayer {
   private t = 0;

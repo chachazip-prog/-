@@ -70,7 +70,7 @@ function urlParam(name: string): string | null {
 
 interface MView { sp: Phaser.GameObjects.Sprite; head: BigHead | null; fx: Phaser.GameObjects.Sprite; base: string; body: 'a' | 'b'; bubble: UIText; bubbleBg: Phaser.GameObjects.Rectangle; sayLeft: number; ic?: Phaser.GameObjects.Image | null; ret?: Phaser.GameObjects.Image | null; tv?: string; hop?: number; brinked?: boolean }
 type Bub = { bubble: UIText; bubbleBg: Phaser.GameObjects.Rectangle };
-const tint = (t: UIText, c: number) => { if (t instanceof Phaser.GameObjects.BitmapText) t.setTint(c); else (t as Phaser.GameObjects.Text).setColor(`#${c.toString(16).padStart(6, '0')}`); };
+const tint = (t: UIText, c: number) => { t.setTint(c); };
 
 export class CrackdownScene extends Phaser.Scene {
   private day = 1;

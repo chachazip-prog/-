@@ -5,19 +5,28 @@
 export const LOGICAL_WIDTH = 180;
 export const LOGICAL_HEIGHT = 320;
 
-/** 부모 영역(CSS px)에 들어가는 최대 정수 배율. 최소 1. */
-export function integerZoomFor(parentWidth: number, parentHeight: number): number {
-  const zoom = Math.floor(Math.min(parentWidth / LOGICAL_WIDTH, parentHeight / LOGICAL_HEIGHT));
-  return Math.max(1, zoom);
+/**
+ * 부모 영역(CSS px)에 들어가는 최대 배율. 논리 1px이 '기기 px' 정수 개가 되게 맞춘다(T-461: 도트가 고르면서 화면을 더 크게 씀).
+ * 예: 기기 배율 1이면 정수 배율, 412px·2.625배 기기는 2 → 2.29배. 최소 1
+ */
+export function integerZoomFor(parentWidth: number, parentHeight: number, dpr = deviceScale()): number {
+  const fit = Math.min(parentWidth / LOGICAL_WIDTH, parentHeight / LOGICAL_HEIGHT);
+  return Math.max(1, Math.floor(fit * dpr + 1e-6) / dpr);
+}
+function deviceScale(): number { return typeof window === 'undefined' ? 1 : Math.max(1, window.devicePixelRatio || 1); }
+/** 그리기 버퍼 배율(논리 1px = 버퍼 k px, T-461). 기기 px과 1:1, 너무 크면 반으로(채우기 부담) */
+export function renderScaleFor(zoom: number, dpr = deviceScale()): number {
+  const k = zoom * dpr, cap = typeof navigator !== 'undefined' && ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 3 ? 4 : 8;
+  return k > cap ? k / 2 : Math.max(1, k);
 }
 
 /** 상단 HUD 높이(px): 시계·의심·업무 2줄 */
 export const HUD_TOP_PX = 24;
 /**
- * 하단 칩 줄 높이(px, T-428: 방향 패드 조작대 72px를 없애고 칩 한 줄만). 1.5칸 → 지도가 3칸 넓어짐.
+ * 하단 줄 높이(px). T-463: 엄지로 누르기 쉽게 24 → 38(큰 버튼 3개). (T-428: 방향 패드 조작대 72px를 없애고 칩 한 줄만). 1.5칸 → 지도가 3칸 넓어짐.
  * 줄 뒤 = 화면 밖(hudCoveredRowsAreOffscreen). 표시값이라 코드 상수
  */
-export const HUD_BOTTOM_PX = 24;
+export const HUD_BOTTOM_PX = 38;
 /** 지도 타일 크기(px) — maps.json tileSizePx와 같음 */
 export const TILE_PX = 16;
 

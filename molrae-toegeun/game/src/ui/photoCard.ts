@@ -9,6 +9,7 @@ import { evoNow, evoTexture } from '../render/evoSprite';
 import { color } from '../render/palette';
 import { ATLAS_KEY } from '../render/sprites';
 import { addPixelText, placeText, setWrap, textBox } from './pixelText';
+import { grabArea } from '../render/hiRes';
 
 export const PHOTO = { x: 12, y: 34, w: 156, h: 190, scale: 6 } as const;
 type Obj = Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle | Phaser.GameObjects.Graphics | ReturnType<typeof addPixelText>;
@@ -70,13 +71,13 @@ export function drawPhotoCard(s: Phaser.Scene, depth: number, playerKey: string,
 export function capturePhoto(s: Phaser.Scene): Promise<string | null> {
   return new Promise((done) => {
     const timer = window.setTimeout(() => done(null), 3000);
-    s.game.renderer.snapshotArea(PHOTO.x, PHOTO.y, PHOTO.w, PHOTO.h, (im) => {
+    s.game.events.once(Phaser.Core.Events.POST_RENDER, () => {
       window.clearTimeout(timer);
       try {
-        const c = document.createElement('canvas'), k = PHOTO.scale, g = c.getContext('2d');
+        const im = grabArea(PHOTO.x, PHOTO.y, PHOTO.w, PHOTO.h), c = document.createElement('canvas'), k = PHOTO.scale, g = c.getContext('2d');
         c.width = PHOTO.w * k; c.height = PHOTO.h * k;
-        if (!g || !(im instanceof HTMLImageElement)) { done(null); return; }
-        g.imageSmoothingEnabled = false;
+        if (!g || !im) { done(null); return; }
+        g.imageSmoothingEnabled = im.width > c.width;
         g.drawImage(im, 0, 0, c.width, c.height);
         done(c.toDataURL('image/png').split(',')[1] ?? null);
       } catch { done(null); }

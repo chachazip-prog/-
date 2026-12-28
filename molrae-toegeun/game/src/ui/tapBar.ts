@@ -3,7 +3,7 @@
  * 방향 패드·행동 버튼(옛 ui/dpad.ts)을 대신한다. 상황 버튼 그림은 기존 ui/action_btn(40px)을 배율 1로 재사용.
  */
 import Phaser from 'phaser';
-import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../config/display';
+import { HUD_BOTTOM_PX, LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../config/display';
 import { color } from '../render/palette';
 import { ATLAS_KEY, iconFallback } from '../render/sprites';
 import { BUTTON_DROP, type DeckLayout } from './deckLayout';
@@ -21,6 +21,8 @@ export interface TapBarView {
   readonly prompt: BarAction | null;
   /** 안내 깜빡임 Hz(0 = 없음) */
   readonly pulseHz: number;
+  /** 안내를 줄 가운데에(버튼 3개 줄) */
+  readonly center?: boolean;
   /** 하단 패널 윗변(버튼이 그 위로 피함) */
   readonly panelTop: number | null;
 }
@@ -98,11 +100,13 @@ export class TapBar {
       const S = L.status;
       const f = this.frameOf(p);
       const on = v.pulseHz > 0 && Math.floor(t * v.pulseHz * 2) % 2 === 0;
-      g.fillStyle(on ? color('point2') : 0xffffff, on ? 0.6 : 1).fillRect(S.x, L.top + 3, S.w, L.chips[0]!.hit.h - 6);
-      g.lineStyle(1, color('cool'), 1).strokeRect(S.x + 0.5, L.top + 3.5, S.w - 1, L.chips[0]!.hit.h - 7);
-      if (this.pIcon) { this.pIcon.setVisible(!!f); if (f) this.pIcon.setFrame(f).setPosition(S.x + 11, S.cy); }
+      g.fillStyle(on ? color('point2') : 0xffffff, on ? 0.6 : 1).fillRect(S.x, L.top + 3, S.w, HUD_BOTTOM_PX - 6);
+      g.lineStyle(1, color('cool'), 1).strokeRect(S.x + 0.5, L.top + 3.5, S.w - 1, HUD_BOTTOM_PX - 7);
+      if (this.pIcon) { this.pIcon.setVisible(!!f); if (f) this.pIcon.setFrame(f); }
       setPixelText(this.pText, p.label);
-      placeText(this.pText, S.x + 21, S.cy, 0, 0.5);
+      const x0 = v.center ? Math.round(S.x + (S.w - 21 - this.pText.displayWidth) / 2) : S.x + 3;
+      this.pIcon?.setPosition(x0 + 8, S.cy);
+      placeText(this.pText, x0 + 18, S.cy, 0, 0.5);
       this.pText.setAlpha(p.enabled ? 1 : 0.6);
     }
   }

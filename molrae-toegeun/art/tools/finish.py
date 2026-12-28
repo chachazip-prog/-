@@ -79,7 +79,9 @@ def _carpet(a, b, c):
 
 
 FLOOR = {"tile/floor": polish.plank(-1), "tile/floor_b": polish.plank(1), "tile/floor_pantry": _pantry,
-         "tile/floor_meet": _carpet("#b6c2e0", "#b1bddc", "#a6b3d5"), "tile2/floor_team2": _carpet("#c6d2e8", "#c1cde5", "#b5c2de")}
+         "tile/floor_meet": _carpet("#b6c2e0", "#b1bddc", "#a6b3d5"), "tile2/floor_team2": _carpet("#c6d2e8", "#c1cde5", "#b5c2de"),
+         "tile/floor_rest": polish.rest_tile, "tile2/floor_lounge": polish.lounge_rug, "tile2/floor_print": polish.vinyl, "tile/floor_lobby": polish.marble, "tile/floor_wood": polish.dark_plank}
+ICONS = polish.new_icons()
 
 
 def _person(key):
@@ -128,6 +130,8 @@ def finish(key, img, colors):
                     px[i] = H(sd)
                 elif r == "dark" and not player and not key.startswith(("face/", "ui/", "icon")):
                     px[i] = H(cloth_sh if at(x + 1, y) == "outline" or at(x, y + 1) == "outline" else cloth)
+        if ys and not key.startswith(("face/", "ui/", "icon", "fx/")):
+            polish.body_shade(img, src, max(ys) - 1, player)
         return
     if key.startswith(("tile/wall_", "tile2/wall_")):
         cap = "cap" in key
@@ -148,6 +152,15 @@ def finish(key, img, colors):
                 x, y = i % w, i // w
                 if r == "dark" and (y % 8 == 0 and (x + y // 8 * 8) % 16 < 9 or (x * 7 + y * 3) % 41 == 0):
                     px[i] = H("#545072")
+        return
+    if key in ICONS:
+        img.px = list(ICONS[key])
+        return
+    if key.startswith(("ui/action_icon/", "icon_", "ui/craft", "item/", "mat/")) and w <= 20:
+        for i, r in enumerate(src):
+            if r == "outline":
+                px[i] = H(SOFT)
+        polish.shade_object(img, src)
         return
     if key == "ui/title_building":
         polish.title_building(img, src)
@@ -182,7 +195,9 @@ def finish(key, img, colors):
 
 def fixed_colors():
     """색을 합칠 때 건드리지 않는 색"""
-    return {v for v in INK.values()} | set(LEAF) | {H(c) for p in PEOPLE for c in p[1:] if c} | {H(c) for _, m in MATERIAL for c in m.values()}
+    keep = {c for v in ICONS.values() for c in v if c[3]} | {polish.SHOE, polish.SHOE_HL, polish.cloth_hl(H("#2f9bff")), polish.cloth_hl(H("#3b3a5e"))}
+    keep |= {f(x, y) for k, f in FLOOR.items() if k in ("tile/floor_rest", "tile2/floor_lounge", "tile2/floor_print", "tile/floor_lobby", "tile/floor_wood") for x in range(16) for y in range(16)}
+    return keep | {v for v in INK.values()} | set(LEAF) | {H(c) for p in PEOPLE for c in p[1:] if c} | {H(c) for _, m in MATERIAL for c in m.values()}
 
 
 def check_finish(colors):

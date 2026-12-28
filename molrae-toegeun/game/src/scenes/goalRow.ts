@@ -6,7 +6,7 @@ import Phaser from 'phaser';
 import type { DayGoals } from '../content/goals';
 import { color } from '../render/palette';
 import { ATLAS_KEY } from '../render/sprites';
-import { addPixelText, placeText, setWrap, textBox, type UIText } from '../ui/pixelText';
+import { addPixelText, gapOf, placeText, setWrap, textBox, wrapOf, type UIText } from '../ui/pixelText';
 
 /** 목표 아이콘(12px). 인물처럼 큰 프레임은 머리 12px만 잘라 (x, y) 가운데에. 20×26은 눈·턱이 들어오게 2줄 내려 자르고, 폭은 16px(옆 체크칸에 안 겹침, BUG-078) */
 export function goalIcon(s: Phaser.Scene, x: number, y: number, f: string, depth: number): Phaser.GameObjects.Image {
@@ -61,8 +61,8 @@ export function drawGoalRow(s: Phaser.Scene, cx: number, cy: number, g: DayGoals
 export function goalRowInPanel(s: Phaser.Scene, t: UIText, lines: readonly string[], g: DayGoals, depth: number, marks: { done: readonly boolean[]; mark: string | null; caught: boolean }): Phaser.GameObjects.GameObject[] {
   const k = lines.indexOf(GOAL_ROW);
   if (k < 0) return [];
-  const probe = addPixelText(s, 0, 0, [...lines.slice(0, k), '가'].join('\n'), { role: 'label', align: 'center', lineSpacing: t instanceof Phaser.GameObjects.BitmapText ? t.lineSpacing : 3 });
-  setWrap(probe, (t instanceof Phaser.GameObjects.BitmapText ? t.maxWidth : 0) || 144);
+  const probe = addPixelText(s, 0, 0, [...lines.slice(0, k), '가'].join('\n'), { role: 'label', align: 'center', lineSpacing: gapOf(t) });
+  setWrap(probe, wrapOf(t) || 144);
   const h = textBox(probe).h;
   probe.destroy();
   return drawGoalRow(s, 90, textBox(t).y + h - 4, g, depth, marks);

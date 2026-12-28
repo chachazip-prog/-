@@ -137,7 +137,7 @@ export class LocalTensionFx {
       const sfx = audio.knows('sfx_breath_hold') ? 'sfx_breath_hold' : g.breathSfx;
       audio.sfxFade(sfx, g.breathVolume, g.breathFadeInSec);
       // 무음 짝(visualCues.alwaysOn): 머리 위 캡션
-      if (g.captionKey && str.has(g.captionKey)) {
+      if (g.captionKey && !this.sim.content.hideRule && str.has(g.captionKey)) {
         if (!this.caption) {
           this.captionBg = this.scene.add.rectangle(0, 0, 1, 1, 0xffffff, 0.9).setDepth(7999).setVisible(false);
           this.caption = addPixelText(this.scene, 0, 0, '', { role: 'label', color: color('outline') }).setDepth(8000);

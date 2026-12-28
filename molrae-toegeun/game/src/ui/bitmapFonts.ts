@@ -24,6 +24,22 @@ export const FALLBACK_PX: Readonly<Record<FontRole, number>> = { body: 12, label
 const FONT_DIR = 'fonts/';
 const dataKey = (key: string) => `${key}:bmfont`;
 
+/** T-461 읽는 글자용 고딕(public/fonts/mt-ui.woff2, 원본·고지 licenses/OFL-pretendard.txt). 못 불러오면 기기 고딕 */
+export const UI_FONT = 'mt-ui, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif';
+/** 역할별 글자 크기·한 줄 높이·기준선(px). 줄 높이는 도트 폰트와 같게 맞춰 기존 배치를 그대로 씀 */
+export const UI_FONT_PX: Readonly<Record<FontRole, { size: number; h: number; asc: number; gap: number }>> = {
+  body: { size: 13, h: 12, asc: 11, gap: 1 }, label: { size: 11, h: 10, asc: 9, gap: 0 }, num: { size: 9, h: 7, asc: 7, gap: 1 },
+};
+/** 고딕 불러오기(최대 3초 기다림, 실패해도 진행) */
+let uiFont: Promise<void> | null = null;
+export function loadUiFont(): Promise<void> { return (uiFont ??= load()); }
+async function load(): Promise<void> {
+  if (typeof FontFace === 'undefined') return;
+  const f = new FontFace('mt-ui', `url(${FONT_DIR}mt-ui.woff2)`);
+  document.fonts.add(f);
+  await Promise.race([f.load().then(() => undefined, (e) => console.warn('[fonts] mt-ui 로드 실패 → 기기 고딕', e)), new Promise<void>((r) => { setTimeout(r, 3000); })]);
+}
+
 /** BootScene.preload 에서 호출. 상대 경로라 앱인토스 번들(base './')과 vite dev 모두 동작 */
 export function preloadBitmapFonts(scene: Phaser.Scene): void {
   for (const key of Object.values(FONT)) {

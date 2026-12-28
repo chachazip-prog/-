@@ -72,6 +72,7 @@ export type DayEvent =
   | { t: number; type: 'routeHint'; routes: { id: string; kind: 'hint' | 'caution'; tiles: Tile[] }[]; sec: number }
   | { t: number; type: 'offscreenDemo'; actor: string; sec: number }
   | { t: number; type: 'continued' }
+  | { t: number; type: 'rage'; stage: 'warn' | 'boom' | 'back' }
   // ── T-144 팀장 순회(D-075): stand = 일어나기 전조 시작, seated = 자리 복귀 완료, skipped = 늦어져 취소 ──
   | { t: number; type: 'tour'; actor: string; stage: 'stand' | 'seated' | 'skipped'; index: number; npc?: string; icon?: string; lineKey?: string; sfx?: readonly string[] }
   // ── T-145 ──
@@ -1062,14 +1063,8 @@ export class DaySim {
     const tile = atGate ? c.leave.gate.spot : c.playerSeat;
     this.floor.revive();
     this.floor.suspicion.value = cont.resumeSuspicion;
-    this.floor.player.teleport(tile);
-    this.floor.camera?.snap(this.floor.player.y, this.floor.player.x);
-    for (const n of this.floor.npcs) if (n.mode === 'talk' || n.mode === 'tell' || n.mode === 'look') n.interruptLook(this.floor.rngOf(n));
-    this.guideState = null; this.trip = null; this.actionDown = null;
-    this.resumeMission = null; this.freezeTapAt = -Infinity; this.elevWalk = false; this.lockPaused = false; this.dashOff(); this.floor.autoWalk = false;
-    if (this.activeMission) { this.activeMission.state = 'open'; this.activeMission.startedAt = null; delete this.activeMission.run; }
-    for (const m of this.missions) if (m.state === 'carry' || m.state === 'active') { m.state = 'open'; m.startedAt = null; delete m.run; }
-    this.activity = null; this.activeMission = null; this.pendingMission = null;
+    this.backToSeat(tile);
+    this.rage = 0;
     this.dismissAccomplice();
     this.endCeoVisit(false);
     this.qte = null; this.qteSource = null;
@@ -1780,6 +1775,7 @@ export class DaySim {
     const dt = this.content.floor.rules.fixedStepSec;
     // T-205 F8: 추궁 중에는 판 전체 정지(시계·미션·NPC·의심), 고르기 제한 시간만 흐름
     if (this.excuseRun) { this.excuseStep(dt); return; }
+    if (this.boomLeft > 0) { this.boomLeft -= dt; if (this.boomLeft <= 0) this.boomEnd(); return; } // T-462 폭발 중 = 판 전체 정지
     this.phaseTime += dt;
     if (this.phase === 'intro') {
       if (this.phaseTime >= this.content.introSec) this.setPhase('day');
@@ -1791,7 +1787,7 @@ export class DaySim {
     if (this.phase === 'day') {
       this.ceoPreStep();
       if (!this.clockPaused) {
-        this.dayTime += dt * (this.chainRushing ? this.content.chain!.rush : 1);
+        if (!(this.lesson && this.missions.some((m) => m.state === 'open' || m.state === 'active' || m.state === 'carry'))) this.dayTime += dt * (this.chainRushing ? this.content.chain!.rush : 1);
         this.unlockMissions();
         this.runScheduledInterrupts();
         this.runScripted();
@@ -1822,6 +1818,7 @@ export class DaySim {
     if (this.content.fun?.marked) this.markedPreStep();
     this.floor.step();
     if (this.catchingBreath) addSuspicion(this.floor.suspicion, this.content.floor.rules.suspicion, -this.content.hideRule!.coverRelief! * dt);
+    if (this.lesson) this.floor.suspicion.value = Math.min(this.floor.suspicion.value, 0.5);
     this.collectFloorEvents();
     this.gazeRunStep(s0);
     if (this.content.fun?.combo) this.comboStep(s0, wasMoving);
@@ -1832,6 +1829,7 @@ export class DaySim {
 
     this.tripStep(dt);
     this.trackSeat();
+    this.rageStep(dt);
     if (this.phase === 'day') { this.zoneRevealStep(); this.dayAfterStep(dt); }
     else if (this.phase === 'leave') { this.leaveAfterStep(dt); if (this.content.scenario?.farewell) this.farewellStep(); }
     if ((this.phase as DayPhase) === 'ended') return;
@@ -3091,6 +3089,60 @@ export class DaySim {
     if (still && !this.wasAtSeatStill) { this.tripEnd(); if (this.leftSeatAt !== null) this.tutorial('seatArrive'); }
     this.wasAtSeatStill = still;
     this.wasAtSeat = at;
+  }
+
+  // ── T-462(D-300) 팀장 분노 게이지: 자리를 비우면 차고, 앉으면 식는다. 가득 = 폭발(자리로 끌려옴 + 의심) ──
+  /** 0~1 */
+  rage = 0;
+  /** 오늘 폭발 횟수(표시·측정용) */
+  rageBooms = 0;
+  /** 폭발 연출이 끝날 때까지 남은 초(0 = 없음) */
+  boomLeft = 0;
+  private rageWarned = false;
+  /** 게이지의 주인: 오늘 돌아다니는 상사(팀장, 없는 날은 선배) */
+  get rageBoss(): string { const has = (id: string): boolean => this.floor.npcs.some((n) => n.def.actorId === id); return has('team_lead') ? 'team_lead' : has('senior') ? 'senior' : this.floor.npcs[0]?.def.actorId ?? 'team_lead'; }
+  /** 첫날 조작 연습 중: 의심·분노가 한도까지 차지 않고, 할 일이 열려 있는 동안 시계가 멈춤 */
+  lesson = false;
+  private rageStep(dt: number): void {
+    const r = this.content.hideRule?.rage;
+    if (!r) return;
+    if (this.phase !== 'day') { this.rage = 0; return; } // 정시가 지나면 화낼 일이 아님
+    if (this.clockPaused || this.frozenAll) return;
+    if (this.playerAtSeat) { this.rage = Math.max(0, this.rage - dt / r.calmSec); if (this.rage < r.warnAt * 0.7) this.rageWarned = false; return; }
+    this.rage = Math.min(this.lesson ? 0.8 : 1, this.rage + dt / r.fillSec);
+    if (!this.rageWarned && this.rage >= r.warnAt) { this.rageWarned = true; this.push({ t: this.time, type: 'rage', stage: 'warn' }); }
+    if (this.rage < 1) return;
+    this.rageBooms++; this.boomLeft = r.boomSec;
+    this.push({ t: this.time, type: 'rage', stage: 'boom' });
+  }
+  private boomEnd(): void {
+    const r = this.content.hideRule!.rage!;
+    this.boomLeft = 0; this.rage = 0; this.rageWarned = false;
+    this.backToSeat(this.content.playerSeat);
+    this.wasAtSeat = true;
+    addSuspicion(this.floor.suspicion, this.content.floor.rules.suspicion, r.suspicion);
+    this.push({ t: this.time, type: 'rage', stage: 'back' });
+    if (this.floor.suspicion.value >= this.content.floor.rules.suspicion.max) { this.caughtBy = this.rageBoss; this.end('caught'); }
+  }
+  /** 하던 일을 접고 그 칸으로(이어하기·폭발 공용). 진행 중이던 할 일은 다시 열림 */
+  private backToSeat(tile: Tile): void {
+    this.floor.player.teleport(tile);
+    this.floor.camera?.snap(this.floor.player.y, this.floor.player.x);
+    for (const n of this.floor.npcs) if (n.mode === 'talk' || n.mode === 'tell' || n.mode === 'look') n.interruptLook(this.floor.rngOf(n));
+    this.guideState = null; this.trip = null; this.actionDown = null;
+    this.resumeMission = null; this.freezeTapAt = -Infinity; this.elevWalk = false; this.lockPaused = false; this.dashOff(); this.floor.autoWalk = false;
+    if (this.activeMission) { this.activeMission.state = 'open'; this.activeMission.startedAt = null; delete this.activeMission.run; }
+    for (const m of this.missions) if (m.state === 'carry' || m.state === 'active') { m.state = 'open'; m.startedAt = null; delete m.run; }
+    this.activity = null; this.activeMission = null; this.pendingMission = null;
+  }
+
+  /** T-463 [숨기] 버튼: 가장 가까운 초록 칸으로(이미 그 칸이면 'here') */
+  pressHide(): string {
+    const here = this.floor.player.tile;
+    if (this.activity || this.phase === 'intro' || this.phase === 'ended') return 'ignored';
+    if (this.onCoverSpot && this.floor.playerStill) return 'here';
+    const best = this.content.coverSpots.map((t) => ({ t, d: t.x === here.x && t.y === here.y ? 0 : this.floor.pathTo(t)?.length ?? 99 })).sort((a, b) => a.d - b.d)[0];
+    return best && best.d < 99 ? this.beginMove(best.t, null) : 'unreachable';
   }
 
   /** D-285 추가 업무: 할당량을 채운 뒤 자리에서 일한 시간만큼 점수(상한 있음, 배율 없음). 할당량이 없는 시험판은 제외 */

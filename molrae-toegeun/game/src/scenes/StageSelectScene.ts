@@ -78,13 +78,13 @@ export class StageSelectScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(color('wall'));
     this.add.rectangle(0, 0, LOGICAL_WIDTH, 24, 0xffffff, 1).setOrigin(0, 0);
     placeText(addPixelText(this, 0, 0, str.t('stage.select_title'), { role: 'body', color: ink }), cx, 12, 0.5, 0.5);
-    this.back = new UiButton(this, 3, 3, 24, 18, tk(str, 'stage.back'), { depth: 10, style: 'normal', role: 'label' });
+    this.back = new UiButton(this, 3, 3, 34, 18, tk(str, 'stage.back'), { depth: 10, style: 'normal', role: 'label' });
     this.g = this.add.graphics().setDepth(1);
     this.prev = new UiButton(this, 6, 27, 22, 18, '◀', { depth: 10, style: 'normal', role: 'label' });
     this.next = new UiButton(this, LOGICAL_WIDTH - 28, 27, 22, 18, '▶', { depth: 10, style: 'normal', role: 'label' });
     this.tabLabel = addPixelText(this, 0, 0, '', { role: 'label', color: ink });
     this.promo = addPixelText(this, 0, 0, '', { role: 'label', color: color('dark') });
-    this.add.rectangle(8, 186, LOGICAL_WIDTH - 16, 48, 0xffffff, 0.96).setOrigin(0, 0).setStrokeStyle(1, color('mid'));
+    this.add.rectangle(8, 178, LOGICAL_WIDTH - 16, 58, 0xffffff, 0.96).setOrigin(0, 0).setStrokeStyle(1, color('mid'));
     this.detail = addPixelText(this, 0, 0, '', { role: 'label', color: ink, lineSpacing: 3 });
     setWrap(this.detail, LOGICAL_WIDTH - 28);
     this.goBtn = new UiButton(this, 10, 240, LOGICAL_WIDTH - 20, 34, '', { depth: 10, style: 'primary' });
@@ -292,7 +292,7 @@ export class StageSelectScene extends Phaser.Scene {
     } catch { det = str.t('stage.detail_none'); }
     void st;
     setPixelText(this.detail, det);
-    placeText(this.detail, 14, this.stamps ? 188 : 191, 0, 0);
+    placeText(this.detail, 14, this.stamps ? 181 : 184, 0, 0);
     this.goBtn.setText(str.t('stage.go', { n: d }));
   }
 

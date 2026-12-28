@@ -16,7 +16,7 @@ import { addCraftSeen, loadCraftSeen, type CraftSeen } from '../state/craftSeen'
 import { addPixelText, placeText, setWrap, textBox, type UIText } from '../ui/pixelText';
 
 /** 탭 줄: 일차 줄 아래 ~ 정보 줄 위. 누르는 영역은 위아래로 넓힘 */
-const TAB = { y: 28, h: 9, x: 8, w: 62, gap: 3, hitTop: 18, hitBottom: 40 } as const;
+const TAB = { y: 24, h: 14, x: 8, w: 62, gap: 3, hitTop: 18, hitBottom: 40 } as const;
 const DEPTH = 40;
 
 export interface PrepCraft {

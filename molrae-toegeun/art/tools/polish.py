@@ -191,3 +191,145 @@ def limit_colors(imgs, keep, cap=250):
     for im in imgs:
         im.px = [to.get(p, p) for p in im.px]
     return cap
+
+
+# ── T-465 옷 음영·구두, 아이콘, 휴게실·화장실·로비 바닥 ──
+SHOE, SHOE_HL = rgb("#33283f"), rgb("#6a5a78")
+CLOTHES = ("shirt", "suit", "green", "light", "mid", "dark", "wood", "cool")
+HL_T = .24                                             # game/src/render/playerPalette.ts CLOTH_HL 과 같아야 함
+
+
+def cloth_hl(c):
+    return mix(c, WARM, HL_T)
+
+
+def body_shade(img, src, neck, player):
+    """목 아래 옷: 왼쪽 위 어깨·바지 왼쪽에 빛, 맨 아래 줄은 구두. 플레이어는 코드가 갈아입히므로 정해진 두 색만 씀"""
+    w, h, px = img.w, img.h, img.px
+    old = list(px)
+    at = lambda x, y: src[y * w + x] if 0 <= x < w and 0 <= y < h else None
+    foot = max((i // w for i, r in enumerate(src) if r), default=0)
+    for y in range(max(0, neck), h):
+        for x in range(w):
+            r, i = at(x, y), y * w + x
+            if r not in CLOTHES or player and r not in ("shirt", "dark"):
+                continue
+            if r == "dark" and y == foot - 1 and at(x, foot) == "outline":
+                px[i] = SHOE_HL if at(x - 1, y) == "outline" else SHOE
+                continue
+            up, lf = at(x, y - 1), at(x - 1, y)
+            if at(x + 1, y) in ("outline", None):
+                continue
+            if up != r and up in ("outline", "skin", "skin_sh", "cool", "white") and x < w * .55 or lf == "outline" and at(x + 1, y) == r and y % 3 != 2:
+                px[i] = cloth_hl(old[i])
+
+
+def rest_tile(x, y):
+    a, b = x % 8, y % 8
+    if a == 7 or b == 7:
+        return rgb("#4fb6c4") if a == 7 and b == 7 else rgb("#b5ccd8")
+    if a == 0 or b == 0:
+        return rgb("#f4fbfd")
+    return rgb("#e2eff4") if (x // 8 + y // 8) % 2 else rgb("#d6e7ee")
+
+
+def lounge_rug(x, y):
+    k = (x + y) % 8, (x - y) % 8
+    if 0 in k:
+        return rgb("#dcc6a8")
+    return rgb("#efdcc4") if k[0] in (3, 4) and k[1] in (3, 4) else rgb("#e7d2b7")
+
+
+def vinyl(x, y):
+    n = (x * 7 + y * 11 + x * y) % 37
+    return rgb("#b9c4da") if x == 15 or y == 15 else rgb("#eaf0f8") if x == 0 or y == 0 else rgb("#c9d3e6") if n == 3 else rgb("#dfe7f3") if n in (9, 21) else rgb("#d5deed")
+
+
+def marble(x, y):
+    if x == 15 or y == 15:
+        return rgb("#cfd6e6")
+    v = (x + 2 * y + (1 if y % 5 == 2 else 0)) % 23
+    return rgb("#dde3ef") if v == 6 and x > 3 else rgb("#ffffff") if x == 0 or y == 0 or v == 7 else rgb("#f3f6fb")
+
+
+def dark_plank(x, y):
+    b, j = y // 5, (y // 5) * 6 % 16
+    if y % 5 == 4 and y < 15 or y == 15:
+        return rgb("#8a5a30")
+    if x == j + 2:
+        return rgb("#9a6a3a")
+    if y % 5 == 0:
+        return rgb("#e0b176")
+    return rgb("#c08a50") if (x * 5 + y * 13) % 29 in (4, 5) else rgb("#cf9b5d") if b % 2 else rgb("#d3a164")
+
+
+def icon(rows, ink):
+    return [ink[c] if c != "." else (0, 0, 0, 0) for r in rows.strip("\n").split("\n") for c in r.ljust(16, ".")]
+
+
+HAND = """
+....oo..........
+...osso.........
+...osso.........
+...osso.........
+...osso.........
+...ossooo.......
+...ossossooo....
+...ossossossoo..
+.oo.ssossosssso.
+osso.ssssssssso.
+osssssssssssddo.
+.osssssssssddo..
+..osssssssddo...
+...osssssddo....
+...ossssddo.....
+...ooooooo......
+"""
+HAND = HAND.replace(".oo.ssossosssso.", ".oooossosssosso.").replace("osso.ssssssssso.", "ossosssssssssso.")
+HIDE = """
+.....ooo..oo....
+...oogGgoogGo...
+..ogGggggggggo..
+..oggggGgggGggo.
+.ogGgggggggggdo.
+.ogggggggggggdo.
+oggwwwggwwwgggdo
+ogGwoWggwoWgGgdo
+oggwoWggwoWgggdo
+ogggggggggggggdo
+.oggGggggGggggdo
+.ogggggggggggdo.
+..odggdggddgdo..
+...oodoobbooo...
+......obbo......
+.......oo.......
+"""
+SEAT = """
+...oooooooooo...
+..oLbbbbbbbbdo..
+..oLBBBBBBBbdo..
+..oLBBBBBBBbdo..
+..oLBBBBBBBbdo..
+..oLbbbbbbbbdo..
+...oddddddddo...
+.oo.oooooooo.oo.
+.omo..omdo..omo.
+.omoooooooooomo.
+..oLbbbbbbbbdo..
+..odddddddddddo.
+...ooooomoooo...
+.......omo......
+....ooommdooo...
+....oo.oo..oo...
+"""
+ICON_INK = {"o": SOFT, "s": rgb("#ffc993"), "d": rgb("#e8a46e"), "g": LEAFC[2], "G": LEAFC[4], "b": rgb("#9a6535"), "w": rgb("#ffffff"), "W": rgb("#ffffff")}
+SEAT_INK = {"o": SOFT, "L": rgb("#a9c2f0"), "b": rgb("#6f8fd6"), "B": rgb("#86a5e6"), "d": rgb("#4d67a6"), "m": rgb("#8e98bd")}
+
+
+def new_icons():
+    """이름 → 16×16 픽셀 목록. 손은 검지가 맨 왼쪽인 '톡' 모양(다른 손짓으로 읽히지 않게)"""
+    hide = dict(ICON_INK, d=LEAFC[1])
+    pale = lambda c: c if not c[3] else mix(c, rgb("#c8cde2"), .72)
+    hand = icon(HAND, ICON_INK)
+    return {"ui/finger": hand, "ui/action_icon/use": hand, "ui/action_icon/idle": [pale(c) for c in hand],
+            "ui/ic_hide": icon(HIDE, hide), "ui/ic_seat": icon(SEAT, SEAT_INK)}

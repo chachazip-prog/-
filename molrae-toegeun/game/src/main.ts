@@ -4,6 +4,10 @@ import { loadControlHand } from './state/controlHand';
 import { audio } from './audio/audio';
 import { initPlatform } from './platform';
 import { loadProgress } from './state/progress';
+import { applyHiRes } from './render/hiRes';
+import { loadUiFont } from './ui/bitmapFonts';
+import { loadBooms } from './scenes/boomScenes';
+import { loadLesson } from './scenes/lessonFx';
 import { AudioScene } from './scenes/AudioScene';
 import { BootScene } from './scenes/BootScene';
 import { GameScene } from './scenes/GameScene';
@@ -72,6 +76,9 @@ async function start(): Promise<void> {
   await loadCineSetting(platform.storage).catch(() => null);
   // T-339 진동·화면 효과 줄이기 설정 + 긴장 순간 피로 카운터
   await loadFxSettings(platform.storage).catch(() => null);
+  // T-464 첫날 조작 연습을 이미 했는지
+  await loadLesson(platform.storage);
+  await loadBooms(platform.storage); // T-466 폭발 연출 본 목록
   // T-376 주섬주섬 도전 횟수(일차별, 기기 로컬). 판 생성이 동기라 부팅 때 미리 읽음
   await loadCraftAttempts(platform.storage).catch(() => null);
   if (platform.name === 'mock') {
@@ -100,6 +107,7 @@ async function start(): Promise<void> {
     // T-351 상단 안전선: 위쪽 인셋이 캔버스 위 레터박스보다 깊으면 그만큼(논리 px) 상단 코멘트를 내린다
     setTopLiftPx(Math.ceil(Math.max(0, insets.top - letterbox) / z));
   }
+  void loadUiFont();
   patchTouchCancel(); // BUG-030: 취소 불가 touchcancel에 preventDefault 하지 않게
   const game = new Phaser.Game({
     type: Phaser.AUTO,
@@ -123,13 +131,16 @@ async function start(): Promise<void> {
     },
     scene: [BootScene, AudioScene, TitleScene, CharSelectScene, PrepScene, GameScene, StageSelectScene, CompanyScene, SettingsScene, InviteScene, ShopScene, GhostScene, CrackdownScene],
   });
+  // T-461: 캔버스 해상도를 기기 px에 맞춤(글자 선명)
+  const hi = (): void => applyHiRes(game, game.scale.zoom);
+  if (game.isBooted) hi(); else game.events.once(Phaser.Core.Events.READY, hi);
   // 소리 설정(꺼도 시각 신호는 그대로, rules.visualCues.alwaysOn)
   void loadProgress(platform.storage).then((p) => audio.setMuted(!p.soundOn || debugParam('sound') === 'off'));
 
   // 정수 배율 유지: 리사이즈(회전·주소창 변화) 시 배율 재계산
   const applyZoom = () => {
     const zoom = integerZoomFor(parent.clientWidth || window.innerWidth, parent.clientHeight || window.innerHeight);
-    if (game.scale.zoom !== zoom) game.scale.setZoom(zoom);
+    if (game.scale.zoom !== zoom) { game.scale.setZoom(zoom); applyHiRes(game, zoom); }
   };
   // 개발 빌드 전용: 자동화(스크린샷) 훅. 프로덕션 번들에서는 제거됨
   if (import.meta.env.DEV) (window as unknown as { __mtGame?: Phaser.Game }).__mtGame = game;
