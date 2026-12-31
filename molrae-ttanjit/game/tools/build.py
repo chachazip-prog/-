@@ -13,7 +13,7 @@ for n in names:
     if x + s.width > 256: x = 0; y += h + 1; h = 0
     im.paste(s, (x, y)); out[n] = [x, y, s.width, s.height, a['x'], a['y']]; x += s.width + 1; h = max(h, s.height)
 b = io.BytesIO(); im.crop((0, 0, 256, y + h)).save(b, 'PNG', optimize=True)
-sim = open(G + '/src/sim.js').read(); js = open(G + '/src/game.js').read() + open(G + '/src/pieces.js').read()
+sim = open(G + '/src/sim.js').read(); js = open(G + '/src/game.js').read() + open(G + '/src/tower.js').read()
 f = TTFont(M + '/public/fonts/mt-ui.woff2'); o = subset.Options(); o.flavor = 'woff2'; ss = subset.Subsetter(o); txt = ''.join(sorted(set(sim + js + ''.join(chr(c) for c in range(32, 127))))); miss = [c for c in re.sub(r'//.*', '', js + sim) if ord(c) > 0x2000 and ord(c) not in f.getBestCmap()]
 print('글꼴에 없는 글자', sorted(set(miss))); ss.populate(text=txt); ss.subset(f); fb = io.BytesIO(); f.flavor = 'woff2'; f.save(fb)
 os.makedirs(G + '/dist', exist_ok=True); code = subprocess.run([M + '/node_modules/.bin/esbuild', G + '/src/game.js', '--bundle', '--minify', '--format=iife', '--charset=utf8'], capture_output=True, text=True, check=True).stdout

@@ -1,5 +1,7 @@
 # 미션 3,000개 구조 v2: 탑 쌓기 (2026-12-31)
 
+> **2026-12-31 보류:** 현재 구조는 `core-v3.md`(천장 뚫기와 변명)가 우선한다(T-D-010).
+
 목록: `missions-3000.csv`(엑셀로 열림). 조각: `../game/src/pieces.js`. 생성·측정: `node design/tools/gen_missions.mjs`(약 50초)
 
 ## 1. v1과 달라진 점

@@ -1,0 +1,10 @@
+// 천장 뚫기 규칙 점검: node game/tools/check4.mjs
+import * as S from '../src/tower.js';
+let bad = 0, big = 0; const N = 500, pc = (v) => (v * 100).toFixed(0) + '%';
+S.FLOORS.forEach((f, fl) => { const o = []; for (const [n, sk, kn] of [['처음', 0.05, 0.5], ['보통', 0.45, 0.6], ['잘함', 0.9, 0.95]]) { let w = 0, out = 0, sec = 0, tries = 0, near = 0, asks = 0, sd = 0;
+  for (let i = 0; i < N; i++) { let st = 0; for (let k = 1; ; k++) { const p = S.plan(fl, 100 + i * 31 + k, st), q = S.bot(p, i * 7 + k, sk, kn), e = q.end, a = S.replay(S.plan(fl, 100 + i * 31 + k, st), q.log); if (a.bank !== e.bank || a.n !== e.n || a.win !== e.win) bad++; big = Math.max(big, JSON.stringify(q.log).length); if (k === 1) { w += e.win; out += e.out; if (e.win) { sec += e.n / S.HZ; } else if (e.bank / f.goal >= 0.75) near++; asks += e.ai; sd++; } if (e.win || k > 20) { tries += k; break; } st = Math.min(Math.floor(f.goal / 2), Math.floor(e.bank * 0.4)); } }
+  o.push(`${n}: 첫 도전 ${pc(w / N)} 평균 ${(tries / N).toFixed(1)}번 만에, 성공까지 ${(sec / w).toFixed(0)}초, 들킴 ${(asks / N).toFixed(1)}, 아깝게 실패 ${pc(near / Math.max(1, N - w))}`); }
+  console.log(`${fl + 1}층 ${f.n}(목표 ${f.goal}) | ` + o.join(' | ')); });
+for (const [n, g] of [['계속 누르기', () => ({ hold: true })], ['계속 누르고 늘 맞는 변명', (s) => (s.ask ? { hold: true, pick: s.ask.left ? 0 : 1 } : { hold: !s.block })], ['가만히', () => ({})]]) console.log(n, S.FLOORS.map((_, fl) => { let w = 0; for (let i = 0; i < 200; i++) { const s = S.create(S.plan(fl, i)); while (!s.over) S.step(s, g(s)); w += s.win; } return pc(w / 200); }).join(' '));
+let mt = 9; const L = [0, 0]; S.FLOORS.forEach((_, fl) => { for (let i = 0; i < 400; i++) { const p = S.plan(fl, i); for (const g of p.seg) if (g.k === 'tell' && !g.fake) mt = Math.min(mt, g.b - g.a); p.asks.forEach((a) => L[+a.left]++); if (new Set(p.asks.map((a) => a.ok)).size < 3 || new Set(p.asks.map((a) => a.no)).size < 3) bad += 1000; } });
+console.log('다시 돌리기 불일치·겹친 변명', bad, '| 가장 큰 기록', big + 'B', '| 가장 짧은 예고', mt.toFixed(2), '| 맞는 변명 위/아래', L[1], L[0]);
