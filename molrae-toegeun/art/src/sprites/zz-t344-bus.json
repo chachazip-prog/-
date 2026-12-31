@@ -1,0 +1,86 @@
+{
+ "name": "zz-t344-bus",
+ "prefix": "cine/bg_transit",
+ "group": "ui",
+ "lean": true,
+ "size": [
+  32,
+  24
+ ],
+ "origin": [
+  0.5,
+  1
+ ],
+ "note": "T-344(REQ-046 B안, D-234). 원본 생성: art/tools/t344_src.py. 빨강·글자·로고·반투명 없음. 버스 출발(옆모습, 오른쪽 진행). 0 = 출발(배기 김 작게), 1 = 1px 들썩 + 김 커짐 + 속도선, 바퀴살 위치 교대. 노선판 빈칸. 왼쪽 진행은 flipX. 이동은 코드가 x 보간. anim 4fps(2Hz) 반복",
+ "anims": [
+  {
+   "key": "bus_go",
+   "frames": [
+    "bus_go_0",
+    "bus_go_1"
+   ],
+   "frameRate": 4,
+   "repeat": -1
+  }
+ ],
+ "frames": [
+  {
+   "name": "bus_go_0",
+   "rows": [
+    "................................",
+    "................................",
+    ".........OOOOOOOOO..............",
+    ".........OWWWWWWWO..............",
+    "....OOOOOOOOOOOOOOOOOOOOOOOOOOO.",
+    "....OWWWWWWWWWWWWWWWWWWWWWWWWWO.",
+    "....OCCCCCCCCCCCCCCCCCCCCOOOOOO.",
+    "....OCOOOOOOOOOOOOOOOOOOOOWLLLO.",
+    "....OCOWLLOOWLLOOWLLOOLLOOLWLLO.",
+    "....OCOLLLOOLLLOOLLLOOLLOOLLLLO.",
+    "....OCOLLLOOLLLOOLLLOOLLOOLLLLO.",
+    "....OCOLLLOOLLLOOLLLOOLLOOLLLLO.",
+    "....OCOOOOOOOOOOOOOOOOMMOOLLLLO.",
+    ".OO.OCCCCCCCCCCCCCCCCOMMOOOOOOO.",
+    "OWWOOccccccccccccccccOMMOcccccO.",
+    "OLWOOccccccccccccccccOMMOccccYO.",
+    ".OO.OcccOOOOcccccccccOMOOOOcccO.",
+    "....OLLODMDDOLLLLLLLLOODMDDOLLO.",
+    "....OOOODMMDOOOOOOOOOOODMMDOOOO.",
+    ".......ODMMDO.........ODMMDO....",
+    ".......ODDMDO.........ODDMDO....",
+    "........OOOO...........OOOO.....",
+    "................................",
+    "................................"
+   ]
+  },
+  {
+   "name": "bus_go_1",
+   "rows": [
+    "................................",
+    ".........OOOOOOOOO..............",
+    ".........OWWWWWWWO..............",
+    "....OOOOOOOOOOOOOOOOOOOOOOOOOOO.",
+    "....OWWWWWWWWWWWWWWWWWWWWWWWWWO.",
+    "....OCCCCCCCCCCCCCCCCCCCCOOOOOO.",
+    "MMM.OCOOOOOOOOOOOOOOOOOOOOWLLLO.",
+    "....OCOWLLOOWLLOOWLLOOLLOOLWLLO.",
+    "....OCOLLLOOLLLOOLLLOOLLOOLLLLO.",
+    ".OOOOCOLLLOOLLLOOLLLOOLLOOLLLLO.",
+    "MMMWOCOLLLOOLLLOOLLLOOLLOOLLLLO.",
+    "OWLWOCOOOOOOOOOOOOOOOOMMOOLLLLO.",
+    ".OOOOCCCCCCCCCCCCCCCCOMMOOOOOOO.",
+    "....OccccccccccccccccOMMOcccccO.",
+    "....OccccccccccccccccOMMOccccYO.",
+    "OO..OccccccccccccccccOMMOcccccO.",
+    "WO..OLLLOOOOLLLLLLLLLOOOOOOLLLO.",
+    "OO..OOOODDDDOOOOOOOOOOODDDDOOOO.",
+    ".......OMMMDO.........OMMMDO....",
+    ".......ODMMMO.........ODMMMO....",
+    ".......ODDDDO.........ODDDDO....",
+    "........OOOO...........OOOO.....",
+    "................................",
+    "................................"
+   ]
+  }
+ ]
+}

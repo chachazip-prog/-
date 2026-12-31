@@ -1,0 +1,259 @@
+{
+ "name": "exec",
+ "group": "boss",
+ "base": "body-b",
+ "note": "임원(상사). 바디 B + 청록 정장(cool_sh/dark) + 흰 깃 + 빨간 사원증 줄(D-037) + 금(노랑) 배지 + 테이크아웃 커피(허당: 커피 흘림 연출용). 머리: 올백(앞머리 없이 뒤로 넘김, 광택 하이라이트 L 4px). 얼굴: 가로 2px 느긋한 눈 | T-375: 20x26 이전(행 0·5·6·12·13·17, 열 2·5·10·13 복제) 후 손보정",
+ "swap": {
+  "shirt": "cool_sh",
+  "shirt_sh": "dark",
+  "$lanyard": "point"
+ },
+ "stamps": [
+  {
+   "dir": "down",
+   "clear": true,
+   "x": 0,
+   "y": 0,
+   "slot": "head",
+   "rows": [
+    "....................",
+    "....................",
+    "..OOOOOOOOOOOOOOOO..",
+    "..OOHHHHLLLLHHHHOO..",
+    ".OHHHHHHHHMMHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHSSSSSSSSSSSSHHO.",
+    ".OHHSSSSSSSSSSSSHHO.",
+    ".OSSSSSSSSSSSSSSSSO.",
+    ".OSSSSSSSSSSSSSSSSO.",
+    ".OSSSOOOSSSSOOOSSSO.",
+    ".OSSSSSSSSSSSSSSSSO.",
+    ".OSSSSSSSssSSSSSSSO.",
+    "..OOOOOOssssOOOOOO.."
+   ]
+  },
+  {
+   "dir": "up",
+   "clear": true,
+   "x": 0,
+   "y": 0,
+   "slot": "head",
+   "rows": [
+    "....................",
+    "....................",
+    "..OOOOOOOOOOOOOOOO..",
+    "..OOHHHHLLLLHHHHOO..",
+    ".OHHHHHHMMHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OSSHHHHHHHHHHHHSSO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    "..OOOOOOssssOOOOOO.."
+   ]
+  },
+  {
+   "dir": "right",
+   "clear": true,
+   "x": 0,
+   "y": 0,
+   "slot": "head",
+   "rows": [
+    "....................",
+    "....................",
+    "..OOOOOOOOOOOOO.....",
+    "..OOHHHHLLLLHHO.....",
+    ".OHHHHHHHHMHHHHO....",
+    ".OHHHHHHHHHHHHHHOO..",
+    ".OHHHHHHHHHSSSSSOO..",
+    ".OHHHHHHHHHSSSSSOO..",
+    ".OHHHHHHHHSSSSSSOO..",
+    ".OHHHHHHHHSSSSSSOO..",
+    ".OHHHHHHHSSSOOOSOO..",
+    ".OHHHHHHHsSSSSSSOO..",
+    ".OHHHHHHHSSSSSSSOO..",
+    "..OOOOOOOsssOOOO...."
+   ]
+  },
+  {
+   "dir": "down",
+   "x": 9,
+   "y": 14,
+   "rows": [
+    "WW"
+   ]
+  },
+  {
+   "dir": "down",
+   "x": 5,
+   "y": 15,
+   "rows": [
+    "Y",
+    "Y"
+   ]
+  },
+  {
+   "dir": "down",
+   "x": 15,
+   "y": 14,
+   "rows": [
+    "OOOOO",
+    "OMMMO",
+    "OMMMO",
+    "OWWWO",
+    "OWWWO",
+    "SWWWO",
+    "OOOOO"
+   ]
+  },
+  {
+   "dir": "up",
+   "x": 0,
+   "y": 14,
+   "rows": [
+    "OOOOO",
+    "OMMMO",
+    "OMMMO",
+    "OWWWO",
+    "OWWWO",
+    "OWWWS",
+    "OOOOO"
+   ]
+  },
+  {
+   "dir": "right",
+   "x": 12,
+   "y": 14,
+   "rows": [
+    "WW"
+   ]
+  },
+  {
+   "dir": "right",
+   "x": 10,
+   "y": 15,
+   "rows": [
+    "Y",
+    "Y"
+   ]
+  },
+  {
+   "dir": "right",
+   "x": 8,
+   "y": 17,
+   "rows": [
+    "OOOO",
+    "OOOO",
+    "OMMO",
+    "SWWO",
+    "OOOO"
+   ]
+  },
+  {
+   "dir": "right",
+   "x": 0,
+   "y": 5,
+   "over": [
+    "H"
+   ],
+   "slot": "hair_detail",
+   "rows": [
+    "......D.............",
+    ".....D..............",
+    ".....D..D...........",
+    "....D..D............",
+    "....D..D............",
+    "......D............."
+   ]
+  },
+  {
+   "dir": "up",
+   "x": 0,
+   "y": 5,
+   "over": [
+    "H"
+   ],
+   "slot": "hair_detail",
+   "rows": [
+    "..........D.........",
+    ".........D..........",
+    "......D...DD..D.....",
+    ".....D.........D....",
+    ".....D.........D...."
+   ]
+  },
+  {
+   "frames": [
+    "found_down"
+   ],
+   "x": 0,
+   "y": 14,
+   "slot": "found_arm",
+   "rows": [
+    ".OOOO...............",
+    "OSSPPP..............",
+    ".OSOOp..............",
+    "____O...............",
+    "____O...............",
+    "____O...............",
+    "____O..............."
+   ]
+  },
+  {
+   "frames": [
+    "found_down"
+   ],
+   "x": 2,
+   "y": 7,
+   "slot": "found_face",
+   "rows": [
+    "................",
+    "....OO....OO....",
+    "...SWWSSSSWWS...",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOsOOsOOO..."
+   ]
+  }
+ ],
+ "frames": [
+  {
+   "name": "lean_right",
+   "from": "idle_right",
+   "bob": [
+    2,
+    21,
+    4
+   ]
+  },
+  {
+   "name": "found_down",
+   "from": "idle_down"
+  }
+ ],
+ "anims": [
+  {
+   "key": "lean_right",
+   "frames": [
+    "lean_right"
+   ],
+   "frameRate": 1,
+   "repeat": -1
+  },
+  {
+   "key": "found",
+   "frames": [
+    "found_down"
+   ],
+   "frameRate": 1,
+   "repeat": -1
+  }
+ ],
+ "post": [
+  "thin"
+ ]
+}

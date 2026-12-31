@@ -1,0 +1,55 @@
+{
+ "_doc": "T-426 자동 생성(art/tools/t426_src.py). 프레임 이름 = player_<m|f>/ 뒤 부분. dy = 몸과 같은 x·y 에 놓은 뒤 더할 세로 px(+ = 아래). headDy 에 없으면 0. hideHair 의 프레임에서는 머리 겹침을 숨긴다. gearShow = 소품을 그리는 포즈 접두어(그 밖은 숨김, 뒷모습 항상 숨김), 소품 dy = headDy.",
+ "gearShow": {
+  "hand": [
+   "idle",
+   "walk",
+   "pose_breath"
+  ],
+  "neck": [
+   "idle",
+   "walk",
+   "pose_breath",
+   "caught",
+   "pose_nap_on_sofa"
+  ]
+ },
+ "headDy": {
+  "carry_box_down_0": 1,
+  "carry_box_down_1": 1,
+  "carry_box_up_0": 1,
+  "carry_box_up_1": 1,
+  "carry_cup_down_0": 1,
+  "carry_cup_down_1": 1,
+  "carry_cup_up_0": 1,
+  "carry_cup_up_1": 1,
+  "carry_paper_down_0": 1,
+  "carry_paper_down_1": 1,
+  "carry_paper_up_0": 1,
+  "carry_paper_up_1": 1,
+  "disguise_step_back_down_0": 1,
+  "disguise_step_back_left_0": 1,
+  "disguise_step_back_right_0": 1,
+  "disguise_step_back_up_0": 1,
+  "pose_breath_left_1": 1,
+  "pose_breath_right_1": 1,
+  "pose_nap_on_sofa_down_0": 2,
+  "pose_nap_on_sofa_down_1": 2,
+  "pose_nod_up_1": 1,
+  "walk_down_1": 1,
+  "walk_down_3": 1,
+  "walk_left_1": 1,
+  "walk_left_3": 1,
+  "walk_right_1": 1,
+  "walk_right_3": 1,
+  "walk_up_1": 1,
+  "walk_up_3": 1
+ },
+ "hideHair": [
+  "hide",
+  "pose_read_document_left",
+  "pose_read_document_right",
+  "slump",
+  "stretch_1"
+ ]
+}

@@ -1,0 +1,134 @@
+{
+ "name": "kit-head-teamlead-f",
+ "kit": true,
+ "note": "T-154 머리 키트(바디 B, 머리 길이 L): 팀장 여: 볼륨 옆 가르마 + 어깨까지 내려오는 머리(굵은 눈썹·결재판은 역할 표지). D-101: 남녀가 머리 모양으로 한눈에 갈리게. D-093: 체형·피부·옷·소품·줄 색은 역할 원본과 같음 | T-375: 20x26 이전(행 0·5·6·12·13·17, 열 2·5·10·13 복제) 후 손보정",
+ "stamps": [
+  {
+   "dir": "down",
+   "clear": true,
+   "x": 0,
+   "y": 0,
+   "rows": [
+    "....OOOOOOOOOOOO....",
+    "....OOOOOOOOOOOO....",
+    "..OOHHHHHMHHHHHHOO..",
+    ".OHHHHHHHMHHHHDDHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHSSSSSSSHHHHHHO.",
+    ".OHHHSSSSSSSSSSHHHO.",
+    ".OHHSHHHSSSSHHHSHHO.",
+    ".OHHSSSSSSSSSSSSHHO.",
+    ".OHHHSOOSSSSOOSHHHO.",
+    ".OHHHSOOSSSSOOSHHHO.",
+    ".OHHHSSSSssSSSSHHHO.",
+    ".OHHHOOOssssOOOHHHO."
+   ]
+  },
+  {
+   "frames": [
+    "idle_down",
+    "walk_down_0",
+    "walk_down_1",
+    "walk_down_2",
+    "walk_down_3",
+    "sit_down",
+    "rise_down_0",
+    "rise_down_1",
+    "found_down"
+   ],
+   "x": 0,
+   "y": 14,
+   "_note": "머리 아래(11행~) 옆머리·묶음 끝. '.'은 몸·소품 그대로",
+   "rows": [
+    "OHHH............HHHO",
+    "OO................OO",
+    "OO................OO"
+   ]
+  },
+  {
+   "dir": "up",
+   "clear": true,
+   "x": 0,
+   "y": 0,
+   "rows": [
+    "....OOOOOOOOOOOO....",
+    "....OOOOOOOOOOOO....",
+    "..OOHHHHHHHMHHHHOO..",
+    ".OHHHDDDHHHMHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO."
+   ]
+  },
+  {
+   "frames": [
+    "idle_up",
+    "walk_up_0",
+    "walk_up_1",
+    "walk_up_2",
+    "walk_up_3",
+    "sit_up",
+    "rise_up_0",
+    "rise_up_1",
+    "wait_up_0",
+    "wait_up_1"
+   ],
+   "x": 0,
+   "y": 14,
+   "_note": "머리 아래(11행~) 옆머리·묶음 끝. '.'은 몸·소품 그대로",
+   "rows": [
+    "OHHH............HHHO",
+    "OO................OO",
+    "OO................OO"
+   ]
+  },
+  {
+   "dir": "right",
+   "clear": true,
+   "x": 0,
+   "y": 0,
+   "rows": [
+    "....OOOOOOOOOO......",
+    "....OOOOOOOOOO......",
+    "..OOHHHHHHMHHHO.....",
+    ".OHHHHHHHHMDDDHO....",
+    ".OHHHHHHHHHHHHHHOO..",
+    ".OHHHHHHHHHHHHHHOO..",
+    ".OHHHHHHHHHHHHHHOO..",
+    ".OHHHHHHHHHHHHHHOO..",
+    ".OHHHHHHHHHSHHHHOO..",
+    ".OHHHHHHHHHSHHHHOO..",
+    ".OHHHHHHHHSSSSOSOO..",
+    ".OHHHHHHHHsSSSOSOO..",
+    ".OHHHHHHHHSSSSSSOO..",
+    ".OHHHHHHOsssOOOO...."
+   ]
+  },
+  {
+   "frames": [
+    "idle_right",
+    "walk_right_0",
+    "walk_right_1",
+    "walk_right_2",
+    "walk_right_3",
+    "wait_side_right_1"
+   ],
+   "x": 0,
+   "y": 14,
+   "_note": "머리 아래(11행~) 옆머리·묶음 끝. '.'은 몸·소품 그대로",
+   "rows": [
+    "OHHHH...............",
+    "OOOO................",
+    "OOOO................"
+   ]
+  }
+ ]
+}

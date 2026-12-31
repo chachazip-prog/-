@@ -1,0 +1,154 @@
+{
+ "name": "t313-prop",
+ "prefix": "cine/prop",
+ "group": "ui",
+ "lean": true,
+ "size": [
+  16,
+  16
+ ],
+ "origin": [
+  0.5,
+  1
+ ],
+ "note": "T-313(REQ-043·044, D-219). 원본 생성: art/tools/t313_src.py. 빨강·글자·로고·반투명 없음. 연출 소품. paper_stack = 서류 더미(집게 + 노랑 탭, 들킴 결과), postit = 포스트잇(웃는 낙서, 글자는 코드 대사), icecream = 콘 아이스크림, menu = 펼친 야식 메뉴판(그림만), plate_shine_0·1 = 명패 반짝 겹침(fx/desk_deco/nameplate 와 같은 칸·원점, anim 4fps = 2Hz)",
+ "anims": [
+  {
+   "key": "plate_shine",
+   "frames": [
+    "plate_shine_0",
+    "plate_shine_1"
+   ],
+   "frameRate": 4,
+   "repeat": 1
+  }
+ ],
+ "frames": [
+  {
+   "name": "paper_stack",
+   "rows": [
+    "................",
+    ".......OO.......",
+    "......ODDO......",
+    "...OOOODDOOOOO..",
+    "...OWWWWWWWWWO..",
+    "...OLLLLLLLLLO..",
+    "..OOOOOOOOOOO...",
+    "..OWWWWWWWWWOYO.",
+    "..OLLLLLLLLLOOO.",
+    "...OOOOOOOOOOO..",
+    "...OWWWWWWWWWO..",
+    "...OLLLLLLLLLO..",
+    "..OOOOOOOOOOOO..",
+    "..OWWWWWWWWWO...",
+    "..OLLLLLLLLLO...",
+    "..OOOOOOOOOOO..."
+   ]
+  },
+  {
+   "name": "postit",
+   "rows": [
+    "................",
+    "................",
+    "................",
+    "................",
+    "...OOOOOOOOOO...",
+    "...OYYYYYYYYO...",
+    "...OYYDYYDYYO...",
+    "...OYYDYYDYYO...",
+    "...OYYYYYYYYO...",
+    "...OYDYYYYDYO...",
+    "...OYYDDDDYYO...",
+    "...OYYYYYYYtO...",
+    "...OYYYYYYtOO...",
+    "...OOOOOOOOO....",
+    "................",
+    "................"
+   ]
+  },
+  {
+   "name": "icecream",
+   "rows": [
+    "................",
+    "......OOOO......",
+    ".....OWWWWO.....",
+    "....OWWYWWLO....",
+    "....OWWWWCWO....",
+    "...OWCWWWWWLO...",
+    "...OWWWWYWWLO...",
+    "...OOLOWLOLOO...",
+    "....OTTTTTTO....",
+    "....OTtTTtTO....",
+    ".....OTTtTO.....",
+    ".....OtTTTO.....",
+    "......OTtO......",
+    "......OTTO......",
+    ".......OO.......",
+    "................"
+   ]
+  },
+  {
+   "name": "menu",
+   "rows": [
+    "................",
+    "................",
+    "................",
+    "................",
+    ".OOOOOOOOOOOOOO.",
+    ".OWWWWWOOWWWWWO.",
+    ".OWTTWWOOWMMMWO.",
+    ".OWTtWWOOWWWWWO.",
+    ".OWWWWWOOWMMMWO.",
+    ".OWMMMWOOWWWWWO.",
+    ".OWWWWWOOWCCWWO.",
+    ".OWYYWWOOWCcWWO.",
+    ".OWMMMWOOWWWWWO.",
+    ".OLLLLLOOLLLLLO.",
+    ".OOOOOOOOOOOOOO.",
+    "................"
+   ]
+  },
+  {
+   "name": "plate_shine_0",
+   "rows": [
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    ".....Y..........",
+    "....YWY.........",
+    ".....Y......W...",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................"
+   ]
+  },
+  {
+   "name": "plate_shine_1",
+   "rows": [
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    ".............Y..",
+    ".............Y..",
+    "...........YYWYY",
+    ".............Y..",
+    "....W........Y..",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................"
+   ]
+  }
+ ]
+}

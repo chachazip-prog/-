@@ -1,0 +1,445 @@
+{
+ "name": "t178-cloak",
+ "prefix": "fx/cloak",
+ "group": "ui",
+ "lean": true,
+ "size": [
+  20,
+  26
+ ],
+ "origin": [
+  0.5,
+  1
+ ],
+ "note": "T-178(design/features-v4.md §13-1, D-140~D-146). 원본 생성: art/tools/t178_src.py. 빨강·글자·로고·반투명 없음. 투명 망토 겹침(남녀 공통, 플레이어 스프라이트와 같은 자리·같은 원점). 프레임 이름 = 플레이어 걷기 프레임 이름. 깊이: up 계열은 플레이어 + 0.5(등을 덮음, 13행부터라 머리·목 뒤 줄 보임), 나머지는 플레이어 - 0.5(몸 뒤, 깃·옆자락·아랫단만 보임 → 긴 머리는 망토 위). 흰 불투명 + 점선 외곽, 반투명·플레이어 흐리게 금지(features-v4 §4-5) | T-375: 20x26 이전(행 0·5·6·12·13·17, 열 2·5·10·13 복제) 후 손보정",
+ "frames": [
+  {
+   "name": "idle_down",
+   "rows": [
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    ".Occ............OOc.",
+    "OCWWO..........OWWCO",
+    "cWCCOcccOOccOOOOCCWO",
+    ".OWWWWWWWWWWWWWWWWO.",
+    ".OWWWWWWWWWWWWWWWWc.",
+    ".OWWWWWWWWWWWWWWWWc.",
+    "OWLLWWWWWWWWWWWWLLWO",
+    "OWLLWWWWWWWWWWWWLLWO",
+    "cWLLWWWWWWWWWWWWLLWO",
+    "cWLLWWWWWWWWWWWWLLWc",
+    "WLLLWWWWWWWWWWWWLLLW",
+    "WLLLWWWWWWWWWWWWLLLW",
+    "WLLLWWWWWWWWWWWWLLLW",
+    "WLOOOWWWOOWWOOOWLLOO",
+    "cO...cOO..cO...cOO.."
+   ]
+  },
+  {
+   "name": "walk_down_0",
+   "rows": [
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    ".ccc............ccc.",
+    "cCWWO..........cWWCO",
+    "cWCCOcOOOccOOOcOCCWc",
+    ".OWWWWWWWWWWWWWWWWc.",
+    ".OWWWWWWWWWWWWWWWWc.",
+    ".cWWWWWWWWWWWWWWWWc.",
+    ".cWWWWWWWWWWWWWWWWc.",
+    "cWLLWWWWWWWWWWWWLLWO",
+    "cWLLWWWWWWWWWWWWLLWc",
+    "OLLLWWWWWWWWWWWWLLLc",
+    "WLLLWWWWWWWWWWWWLLLW",
+    "WLLLWWWWWWWWWWWWLLLW",
+    "WLLLWWWWWWWWWWWWLLLW",
+    "cOOOccOOOccOOOccOOOc"
+   ]
+  },
+  {
+   "name": "walk_down_1",
+   "from": "idle_down",
+   "bob": [
+    1,
+    21
+   ]
+  },
+  {
+   "name": "walk_down_2",
+   "rows": [
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    ".ccc............ccc.",
+    "cCWWO..........cWWCO",
+    "cWCCOcOOOccOOOcOCCWc",
+    ".OWWWWWWWWWWWWWWWWc.",
+    ".OWWWWWWWWWWWWWWWWc.",
+    ".cWWWWWWWWWWWWWWWWc.",
+    ".cWWWWWWWWWWWWWWWWc.",
+    "cWLLWWWWWWWWWWWWLLWO",
+    "cWLLWWWWWWWWWWWWLLWc",
+    "OLLLWWWWWWWWWWWWLLLc",
+    "WLLLWWWWWWWWWWWWLLLW",
+    "WLLLWWWWWWWWWWWWLLLW",
+    "WLLLWWWWWWWWWWWWLLLW",
+    "cOOOccOOOccOOOccOOOc"
+   ]
+  },
+  {
+   "name": "walk_down_3",
+   "from": "idle_down",
+   "bob": [
+    1,
+    21
+   ]
+  },
+  {
+   "name": "idle_up",
+   "rows": [
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....cOOOccOOcccO....",
+    "....cOOOccOOcccO....",
+    "..ccWWWWWCCWWWWWcc..",
+    "..ccWWWWWCCWWWWWcc..",
+    ".cWWWWLLWWWWLLWWWWO.",
+    ".OWWWWLLWWWWLLWWWWO.",
+    "OWWWWWLLWWWWLLWWWWWc",
+    "OWWWWWLLWWWWLLWWWWWO",
+    "OWWWWWLLWWWWLLWWWWWO",
+    "cWOOOWWWOOWWOOOWWWO.",
+    ".O...cOO..cO...cOO.."
+   ]
+  },
+  {
+   "name": "walk_up_0",
+   "rows": [
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....OOcccOOcccOO....",
+    "....OOcccOOcccOO....",
+    "..OOWWWWWCCWWWWWcc..",
+    ".OWWWWLLWWWWLLWWWWO.",
+    ".OWWWWLLWWWWLLWWWWc.",
+    "OWWWWWLLWWWWLLWWWWWO",
+    "OWWWWWLLWWWWLLWWWWWO",
+    "cWWWWWWWWWWWWWWWWWWO",
+    ".OOOccOOOccOOOccOOO."
+   ]
+  },
+  {
+   "name": "walk_up_1",
+   "from": "idle_up",
+   "bob": [
+    1,
+    21
+   ]
+  },
+  {
+   "name": "walk_up_2",
+   "rows": [
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....OOcccOOcccOO....",
+    "....OOcccOOcccOO....",
+    "..OOWWWWWCCWWWWWcc..",
+    ".OWWWWLLWWWWLLWWWWO.",
+    ".OWWWWLLWWWWLLWWWWc.",
+    "OWWWWWLLWWWWLLWWWWWO",
+    "OWWWWWLLWWWWLLWWWWWO",
+    "cWWWWWWWWWWWWWWWWWWO",
+    ".OOOccOOOccOOOccOOO."
+   ]
+  },
+  {
+   "name": "walk_up_3",
+   "from": "idle_up",
+   "bob": [
+    1,
+    21
+   ]
+  },
+  {
+   "name": "idle_right",
+   "rows": [
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    ".....Occc...........",
+    "....OCLLLO..........",
+    "..OOWLLLLc..........",
+    "..ccWLLLLc..........",
+    "..ccWLLLLc..........",
+    ".cWWWLLLLO..........",
+    ".cWWWLLLLO..........",
+    ".cWWWLLLLO..........",
+    "cWWWWLLLLc..........",
+    "OWWWWLLLLc..........",
+    "OWWWWLLLLO..........",
+    "OWWWWLLLLO..........",
+    "cWOOOLLLO...........",
+    ".O...cOO............"
+   ]
+  },
+  {
+   "name": "walk_right_0",
+   "rows": [
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    ".....Occc...........",
+    "....OCLLLO..........",
+    "..OOWLLLLc..........",
+    "..ccWLLLLc..........",
+    "..ccWLLLLc..........",
+    ".cWWWLLLLO..........",
+    ".cWWWLLLLO..........",
+    "cOWWWLLLLO..........",
+    "WWWWWLLLLc..........",
+    "WWWWWLLLLc..........",
+    "WWWWWLLLLO..........",
+    "WWWWWLLLLO..........",
+    "ccWWWcccO...........",
+    "..OOc..............."
+   ]
+  },
+  {
+   "name": "walk_right_1",
+   "from": "idle_right",
+   "bob": [
+    1,
+    21
+   ]
+  },
+  {
+   "name": "walk_right_2",
+   "rows": [
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    ".....Occc...........",
+    "....OCLLLO..........",
+    "..OOWLLLLc..........",
+    "..ccWLLLLc..........",
+    "..ccWLLLLc..........",
+    ".cWWWLLLLO..........",
+    ".cWWWLLLLO..........",
+    "cOWWWLLLLO..........",
+    "WWWWWLLLLc..........",
+    "WWWWWLLLLc..........",
+    "WWWWWLLLLO..........",
+    "WWWWWLLLLO..........",
+    "WWOOOLLLO...........",
+    "cO...cOO............"
+   ]
+  },
+  {
+   "name": "walk_right_3",
+   "from": "idle_right",
+   "bob": [
+    1,
+    21
+   ]
+  },
+  {
+   "name": "idle_left",
+   "flip": "idle_right"
+  },
+  {
+   "name": "walk_left_0",
+   "flip": "walk_right_0"
+  },
+  {
+   "name": "walk_left_1",
+   "flip": "walk_right_1"
+  },
+  {
+   "name": "walk_left_2",
+   "flip": "walk_right_2"
+  },
+  {
+   "name": "walk_left_3",
+   "flip": "walk_right_3"
+  }
+ ],
+ "anims": [
+  {
+   "key": "idle_down",
+   "frames": [
+    "idle_down"
+   ],
+   "frameRate": 1,
+   "repeat": -1
+  },
+  {
+   "key": "walk_down",
+   "frames": [
+    "walk_down_0",
+    "walk_down_1",
+    "walk_down_2",
+    "walk_down_3"
+   ],
+   "frameRate": 8,
+   "repeat": -1
+  },
+  {
+   "key": "idle_up",
+   "frames": [
+    "idle_up"
+   ],
+   "frameRate": 1,
+   "repeat": -1
+  },
+  {
+   "key": "walk_up",
+   "frames": [
+    "walk_up_0",
+    "walk_up_1",
+    "walk_up_2",
+    "walk_up_3"
+   ],
+   "frameRate": 8,
+   "repeat": -1
+  },
+  {
+   "key": "idle_left",
+   "frames": [
+    "idle_left"
+   ],
+   "frameRate": 1,
+   "repeat": -1
+  },
+  {
+   "key": "walk_left",
+   "frames": [
+    "walk_left_0",
+    "walk_left_1",
+    "walk_left_2",
+    "walk_left_3"
+   ],
+   "frameRate": 8,
+   "repeat": -1
+  },
+  {
+   "key": "idle_right",
+   "frames": [
+    "idle_right"
+   ],
+   "frameRate": 1,
+   "repeat": -1
+  },
+  {
+   "key": "walk_right",
+   "frames": [
+    "walk_right_0",
+    "walk_right_1",
+    "walk_right_2",
+    "walk_right_3"
+   ],
+   "frameRate": 8,
+   "repeat": -1
+  }
+ ],
+ "post": [
+  "thin"
+ ]
+}

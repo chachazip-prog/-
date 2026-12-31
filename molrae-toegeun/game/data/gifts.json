@@ -1,0 +1,153 @@
+{
+  "schemaVersion": 2,
+  "_comment": "T-217(v5-spec §2-2, D-183, REQ-035). 동료 선물·부탁. 개발 T-214 키(src/content/v5Rules.ts giftsOf). UI 명칭 '동료 부탁·선물'(유료 아이템과 구분). 모든 것이 일차 시드(day-{day}-gift)로 정해져 모든 사용자가 같음, 받기 전 말풍선 아이콘·테두리 색으로 내용 공개, 그 판 안에서만 효과(저장·이월·결과 보상·결제 연결 없음). 확률형 보상 아님. 같은 효과 종류는 유료 아이템과 곱하지 않고 큰 값 하나(daySim giftMissionParams)",
+  "npcGifts": {
+    "enabled": true,
+    "fromDay": 9,
+    "_fromDayNote": "6일 팀장·걷는 동료, 7일 공범, 8일 형태 다양화가 시작되므로 새 요소를 하루 하나씩 소개하려고 9일부터",
+    "seed": "day-{day}-gift",
+    "countByRank": {
+      "staff": {
+        "good": [
+          1,
+          1
+        ],
+        "ask": [
+          0,
+          0
+        ]
+      },
+      "assistant_manager": {
+        "good": [
+          1,
+          1
+        ],
+        "ask": [
+          1,
+          1
+        ]
+      },
+      "manager": {
+        "good": [
+          1,
+          2
+        ],
+        "ask": [
+          1,
+          1
+        ]
+      },
+      "deputy_general_manager": {
+        "good": [
+          1,
+          2
+        ],
+        "ask": [
+          1,
+          1
+        ]
+      },
+      "general_manager": {
+        "good": [
+          1,
+          2
+        ],
+        "ask": [
+          1,
+          1
+        ]
+      },
+      "executive": {
+        "good": [
+          1,
+          2
+        ],
+        "ask": [
+          1,
+          1
+        ]
+      }
+    },
+    "windowFrac": [
+      0.15,
+      0.7
+    ],
+    "receiveRadiusTiles": 1.5,
+    "handTellSec": 0.6,
+    "offerSec": 20,
+    "_tellNote": "손 흔들기 전조 0.6초(≥ 0.4 불변) 뒤 offerSec 동안 반경 1.5칸 안에 들어가면 받음. 부탁은 경로로 피할 수 있음(멈춤으로는 못 막음, D-180 Q3 A)",
+    "sfxHand": "sfx_hey",
+    "sfxGot": "sfx_pop",
+    "items": {
+      "gift_coffee": {
+        "kind": "good",
+        "icon": "icon_coffee",
+        "nameKey": "gift.gift_coffee.name",
+        "lineKey": "gift.gift_coffee.line",
+        "doneKey": "gift.gift_coffee.done",
+        "effect": {
+          "type": "missionProgressMul",
+          "value": 1.3,
+          "missions": 1
+        },
+        "_why": "다음 미션 1개 진행 ×1.3(약 1~2초). 유료 이어폰 1.5보다 작음"
+      },
+      "gift_memo": {
+        "kind": "good",
+        "icon": "icon_tour_memo",
+        "nameKey": "gift.gift_memo.name",
+        "lineKey": "gift.gift_memo.line",
+        "doneKey": "gift.gift_memo.done",
+        "effect": {
+          "type": "leadTellAdd",
+          "sec": 0.2,
+          "count": 2
+        },
+        "_why": "다음 팀장 전조 2회 +0.2초(공정성 쪽으로만 움직임)"
+      },
+      "gift_folder": {
+        "kind": "good",
+        "icon": "icon_tour_report",
+        "nameKey": "gift.gift_folder.name",
+        "lineKey": "gift.gift_folder.line",
+        "doneKey": "gift.gift_folder.done",
+        "effect": {
+          "type": "moveSuspicionMul",
+          "value": 0.8,
+          "sec": 15
+        },
+        "_why": "15초 동안 걷는 중 의심 상승 ×0.8"
+      },
+      "ask_parcel": {
+        "kind": "ask",
+        "icon": "icon_parcel",
+        "nameKey": "gift.ask_parcel.name",
+        "lineKey": "gift.ask_parcel.line",
+        "doneKey": "gift.ask_parcel.done",
+        "failKey": "gift.ask_parcel.fail",
+        "effect": {
+          "type": "moveSpeedMul",
+          "value": 0.85,
+          "dropWithinPathTiles": 6
+        },
+        "_why": "놓을 때까지 이동 ×0.85(퇴근 시 자동 해제). 놓을 칸은 경로 6칸 안"
+      },
+      "ask_sign": {
+        "kind": "ask",
+        "icon": "icon_tour_report",
+        "nameKey": "gift.ask_sign.name",
+        "lineKey": "gift.ask_sign.line",
+        "doneKey": "gift.ask_sign.done",
+        "failKey": "gift.ask_sign.fail",
+        "effect": {
+          "type": "deliverToLead",
+          "sec": 15,
+          "radiusTiles": 1.5,
+          "failSuspicion": 0.1
+        },
+        "_why": "15초 안에 팀장 자리 1.5칸 안으로. 실패 의심 +0.1(단독 적발 불가 수준). 팀장이 순회 중이면 빈 자리에 둠"
+      }
+    },
+    "_failKeyNote": "🔧 failKey는 신규 제안(지금 코드는 '…못 전했다' 고정 문구). 없으면 기존 동작"
+  }
+}

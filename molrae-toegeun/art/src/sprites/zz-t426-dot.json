@@ -1,0 +1,26 @@
+{
+ "name": "zz-t426-dot",
+ "group": "ui",
+ "prefix": "ui",
+ "lean": true,
+ "size": [
+  4,
+  4
+ ],
+ "origin": [
+  0.5,
+  0.5
+ ],
+ "note": "T-426(REQ-053). 원본 생성: art/tools/t426_src.py. 경로 점. 흰색이라 코드 tint 로 색을 준다(위험 칸 = 주황 #ff8a1f)",
+ "frames": [
+  {
+   "name": "path_dot",
+   "rows": [
+    "OWWO",
+    "WWWW",
+    "WWWW",
+    "OWWO"
+   ]
+  }
+ ]
+}

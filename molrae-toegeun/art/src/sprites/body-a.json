@@ -1,0 +1,441 @@
+{
+ "name": "body-a",
+ "template": true,
+ "group": "template",
+ "size": [
+  20,
+  26
+ ],
+ "origin": [
+  0.5,
+  1
+ ],
+ "note": "걷기 정면·뒷모습 프레임은 bob [1,16]: 스탬프 후 머리+몸통을 1px 내리고 다리 첫 행을 줄여 들썩임을 만든다(발밑 고정). 베이스 바디 A '콩'(둥근 윗머리, 좁은 어깨 8px). 탑다운 3/4 시점, 16x20, 발밑 = 맨 아래 행. N = 사원증 줄 슬롯($lanyard, 캐릭터가 swap 으로 색 지정). 왼쪽은 오른쪽 프레임 좌우 반전 | T-375: 20x26 이전(행 0·5·6·12·13·17, 열 2·5·10·13 복제) 후 손보정",
+ "anims": [
+  {
+   "key": "idle_down",
+   "frames": [
+    "idle_down"
+   ],
+   "frameRate": 1,
+   "repeat": -1
+  },
+  {
+   "key": "idle_up",
+   "frames": [
+    "idle_up"
+   ],
+   "frameRate": 1,
+   "repeat": -1
+  },
+  {
+   "key": "idle_left",
+   "frames": [
+    "idle_left"
+   ],
+   "frameRate": 1,
+   "repeat": -1
+  },
+  {
+   "key": "idle_right",
+   "frames": [
+    "idle_right"
+   ],
+   "frameRate": 1,
+   "repeat": -1
+  },
+  {
+   "key": "walk_down",
+   "frames": [
+    "walk_down_0",
+    "walk_down_1",
+    "walk_down_2",
+    "walk_down_3"
+   ],
+   "frameRate": 8,
+   "repeat": -1
+  },
+  {
+   "key": "walk_up",
+   "frames": [
+    "walk_up_0",
+    "walk_up_1",
+    "walk_up_2",
+    "walk_up_3"
+   ],
+   "frameRate": 8,
+   "repeat": -1
+  },
+  {
+   "key": "walk_left",
+   "frames": [
+    "walk_left_0",
+    "walk_left_1",
+    "walk_left_2",
+    "walk_left_3"
+   ],
+   "frameRate": 8,
+   "repeat": -1
+  },
+  {
+   "key": "walk_right",
+   "frames": [
+    "walk_right_0",
+    "walk_right_1",
+    "walk_right_2",
+    "walk_right_3"
+   ],
+   "frameRate": 8,
+   "repeat": -1
+  }
+ ],
+ "frames": [
+  {
+   "name": "idle_down",
+   "rows": [
+    "....................",
+    "....................",
+    "......OOOOOOOO......",
+    "....OOHHHHHHHHOO....",
+    "..OOHHHHDDHHHHHHOO..",
+    ".OHHHHDDHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHSSSSSSSSSSHHHO.",
+    ".OHHHSSSSSSSSSSHHHO.",
+    ".OHHSSOOSSSSOOSSHHO.",
+    ".OSSSSOOSSSSOOSSSSO.",
+    "..OOSSSSSssSSSSSOO..",
+    "....OOOOssssOOOO....",
+    ".....OPPNPPNPPO.....",
+    "....OPPPPNNPPPPO....",
+    "....OPPPPNNPPPPO....",
+    "....OpPPPWWPPPpO....",
+    "....OpPPPWWPPPpO....",
+    "....OSppPWWPppSO....",
+    ".....OppppppppO.....",
+    ".....ODDDDDDDDO.....",
+    ".....ODDDOODDDO.....",
+    ".....ODDDOODDDO.....",
+    ".....ODDDOODDDO.....",
+    ".....OOOOOOOOOO....."
+   ]
+  },
+  {
+   "name": "walk_down_0",
+   "rows": [
+    "....................",
+    "....................",
+    "......OOOOOOOO......",
+    "....OOHHHHHHHHOO....",
+    "..OOHHHHDDHHHHHHOO..",
+    ".OHHHHDDHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHSSSSSSSSSSHHHO.",
+    ".OHHHSSSSSSSSSSHHHO.",
+    ".OHHSSOOSSSSOOSSHHO.",
+    ".OSSSSOOSSSSOOSSSSO.",
+    "..OOSSSSSssSSSSSOO..",
+    "....OOOOssssOOOO....",
+    ".....OPPNPPNPPO.....",
+    "....OPPPPNNPPPPO....",
+    "....OPPPPNNPPPPO....",
+    "....OSPPPWWPPPpO....",
+    "....OSPPPWWPPPpO....",
+    "....OOppPWWPppSO....",
+    ".....OppppppppO.....",
+    ".....ODDDDDDDDO.....",
+    ".....ODDDOODDDO.....",
+    ".....ODDDOODDDO.....",
+    ".....ODDDOOOOOO.....",
+    ".....OOOOO.........."
+   ]
+  },
+  {
+   "name": "walk_down_1",
+   "from": "idle_down",
+   "bob": [
+    1,
+    21
+   ]
+  },
+  {
+   "name": "walk_down_2",
+   "rows": [
+    "....................",
+    "....................",
+    "......OOOOOOOO......",
+    "....OOHHHHHHHHOO....",
+    "..OOHHHHDDHHHHHHOO..",
+    ".OHHHHDDHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHSSSSSSSSSSHHHO.",
+    ".OHHHSSSSSSSSSSHHHO.",
+    ".OHHSSOOSSSSOOSSHHO.",
+    ".OSSSSOOSSSSOOSSSSO.",
+    "..OOSSSSSssSSSSSOO..",
+    "....OOOOssssOOOO....",
+    ".....OPPNPPNPPO.....",
+    "....OPPPPNNPPPPO....",
+    "....OPPPPNNPPPPO....",
+    "....OpPPPWWPPPSO....",
+    "....OpPPPWWPPPSO....",
+    "....OSppPWWPppOO....",
+    ".....OppppppppO.....",
+    ".....ODDDDDDDDO.....",
+    ".....ODDDOODDDO.....",
+    ".....ODDDOODDDO.....",
+    ".....OOOOOODDDO.....",
+    "..........OOOOO....."
+   ]
+  },
+  {
+   "name": "walk_down_3",
+   "from": "idle_down",
+   "bob": [
+    1,
+    21
+   ]
+  },
+  {
+   "name": "idle_up",
+   "rows": [
+    "....................",
+    "....................",
+    "......OOOOOOOO......",
+    "....OOHHHHHHHHOO....",
+    "..OOHHHHHHHDDDHHOO..",
+    ".OHHHHHHHHHHHHDHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OSSHHHHHHHHHHHHSSO.",
+    "..OOHHHHHHHHHHHHOO..",
+    "....OOOOssssOOOO....",
+    ".....OPPNNNNPPO.....",
+    "....OPPPPPPPPPPO....",
+    "....OPPPPPPPPPPO....",
+    "....OpPPPPPPPPpO....",
+    "....OpPPPPPPPPpO....",
+    "....OSppPPPPppSO....",
+    ".....OppppppppO.....",
+    ".....ODDDDDDDDO.....",
+    ".....ODDDOODDDO.....",
+    ".....ODDDOODDDO.....",
+    ".....ODDDOODDDO.....",
+    ".....OOOOOOOOOO....."
+   ]
+  },
+  {
+   "name": "walk_up_0",
+   "rows": [
+    "....................",
+    "....................",
+    "......OOOOOOOO......",
+    "....OOHHHHHHHHOO....",
+    "..OOHHHHHHHDDDHHOO..",
+    ".OHHHHHHHHHHHHDHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OSSHHHHHHHHHHHHSSO.",
+    "..OOHHHHHHHHHHHHOO..",
+    "....OOOOssssOOOO....",
+    ".....OPPNNNNPPO.....",
+    "....OPPPPPPPPPPO....",
+    "....OPPPPPPPPPPO....",
+    "....OSPPPPPPPPpO....",
+    "....OSPPPPPPPPpO....",
+    "....OOppPPPPppSO....",
+    ".....OppppppppO.....",
+    ".....ODDDDDDDDO.....",
+    ".....ODDDOODDDO.....",
+    ".....ODDDOODDDO.....",
+    ".....ODDDOOOOOO.....",
+    ".....OOOOO.........."
+   ]
+  },
+  {
+   "name": "walk_up_1",
+   "from": "idle_up",
+   "bob": [
+    1,
+    21
+   ]
+  },
+  {
+   "name": "walk_up_2",
+   "rows": [
+    "....................",
+    "....................",
+    "......OOOOOOOO......",
+    "....OOHHHHHHHHOO....",
+    "..OOHHHHHHHDDDHHOO..",
+    ".OHHHHHHHHHHHHDHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OSSHHHHHHHHHHHHSSO.",
+    "..OOHHHHHHHHHHHHOO..",
+    "....OOOOssssOOOO....",
+    ".....OPPNNNNPPO.....",
+    "....OPPPPPPPPPPO....",
+    "....OPPPPPPPPPPO....",
+    "....OpPPPPPPPPSO....",
+    "....OpPPPPPPPPSO....",
+    "....OSppPPPPppOO....",
+    ".....OppppppppO.....",
+    ".....ODDDDDDDDO.....",
+    ".....ODDDOODDDO.....",
+    ".....ODDDOODDDO.....",
+    ".....OOOOOODDDO.....",
+    "..........OOOOO....."
+   ]
+  },
+  {
+   "name": "walk_up_3",
+   "from": "idle_up",
+   "bob": [
+    1,
+    21
+   ]
+  },
+  {
+   "name": "idle_right",
+   "rows": [
+    "....................",
+    "....................",
+    ".....OOOOOOO........",
+    "....OHHHHHHHOOO.....",
+    "..OOHHHHHHDDHHHO....",
+    ".OHHHHHHHHHHHHDHOO..",
+    ".OHHHHHHHHHHHHHHOO..",
+    ".OHHHHHHHHHHHHHHOO..",
+    ".OHHHHHHHHHSSSSSOO..",
+    ".OHHHHHHHHHSSSSSOO..",
+    ".OHHHHHHHSSSSSOSOO..",
+    ".OHHHHHHHsSSSSOSOO..",
+    "..OOHHHHHSSSSSSSOO..",
+    "....OOOOOsssOOOO....",
+    "......OOPPPNPPO.....",
+    ".....OPPPpPPNNO.....",
+    ".....OPPPpPPNNO.....",
+    ".....OPPPpPPWWO.....",
+    ".....OPPPpPPWWO.....",
+    ".....OPPPSPPPPO.....",
+    ".....OppppppppO.....",
+    ".....ODDDDDDDDO.....",
+    "......OODDDDOO......",
+    "......OODDDDOO......",
+    "......OODDDDOO......",
+    "......OOOOOOOOO....."
+   ]
+  },
+  {
+   "name": "walk_right_0",
+   "rows": [
+    "....................",
+    "....................",
+    ".....OOOOOOO........",
+    "....OHHHHHHHOOO.....",
+    "..OOHHHHHHDDHHHO....",
+    ".OHHHHHHHHHHHHDHOO..",
+    ".OHHHHHHHHHHHHHHOO..",
+    ".OHHHHHHHHHHHHHHOO..",
+    ".OHHHHHHHHHSSSSSOO..",
+    ".OHHHHHHHHHSSSSSOO..",
+    ".OHHHHHHHSSSSSOSOO..",
+    ".OHHHHHHHsSSSSOSOO..",
+    "..OOHHHHHSSSSSSSOO..",
+    "....OOOOOsssOOOO....",
+    "......OOPPPNPPO.....",
+    ".....OPPPpPPNNO.....",
+    ".....OPPPpPPNNO.....",
+    ".....OPPPPpPWWO.....",
+    ".....OPPPPpPWWO.....",
+    ".....OPPPPPSPPO.....",
+    ".....OppppppppO.....",
+    ".....ODDDDDDDDO.....",
+    ".....ODDDOODDDO.....",
+    ".....ODDDOODDDO.....",
+    "....ODDDO..ODDDO....",
+    "....OOOOO..OOOOOOO.."
+   ]
+  },
+  {
+   "name": "walk_right_1",
+   "from": "idle_right",
+   "bob": [
+    1,
+    21
+   ]
+  },
+  {
+   "name": "walk_right_2",
+   "rows": [
+    "....................",
+    "....................",
+    ".....OOOOOOO........",
+    "....OHHHHHHHOOO.....",
+    "..OOHHHHHHDDHHHO....",
+    ".OHHHHHHHHHHHHDHOO..",
+    ".OHHHHHHHHHHHHHHOO..",
+    ".OHHHHHHHHHHHHHHOO..",
+    ".OHHHHHHHHHSSSSSOO..",
+    ".OHHHHHHHHHSSSSSOO..",
+    ".OHHHHHHHSSSSSOSOO..",
+    ".OHHHHHHHsSSSSOSOO..",
+    "..OOHHHHHSSSSSSSOO..",
+    "....OOOOOsssOOOO....",
+    "......OOPPPNPPO.....",
+    ".....OPPPpPPNNO.....",
+    ".....OPPPpPPNNO.....",
+    ".....OPPpPPPWWO.....",
+    ".....OPPpPPPWWO.....",
+    ".....OSSPpPPPPO.....",
+    ".....OppppppppO.....",
+    ".....ODDDDDDDDO.....",
+    ".....ODDDOODDDO.....",
+    ".....ODDDOODDDO.....",
+    "....ODDDO..ODDDO....",
+    "....OOOOO..OOOOOOO.."
+   ]
+  },
+  {
+   "name": "walk_right_3",
+   "from": "idle_right",
+   "bob": [
+    1,
+    21
+   ]
+  },
+  {
+   "name": "idle_left",
+   "flip": "idle_right"
+  },
+  {
+   "name": "walk_left_0",
+   "flip": "walk_right_0"
+  },
+  {
+   "name": "walk_left_1",
+   "flip": "walk_right_1"
+  },
+  {
+   "name": "walk_left_2",
+   "flip": "walk_right_2"
+  },
+  {
+   "name": "walk_left_3",
+   "flip": "walk_right_3"
+  }
+ ]
+}

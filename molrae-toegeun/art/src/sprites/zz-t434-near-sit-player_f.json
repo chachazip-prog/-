@@ -1,0 +1,105 @@
+{
+ "name": "zz-t434-near-sit-player_f",
+ "prefix": "player_f",
+ "group": "character",
+ "lean": true,
+ "size": [
+  32,
+  30
+ ],
+ "origin": [
+  0.5,
+  1
+ ],
+ "note": "T-434(REQ-054). 원본 생성: art/tools/t434_src.py(손으로 고치지 말 것). 글자·로고·상표·반투명 없음. #1 간발의 차 착석. 0 미끄러짐(숨 참음, 오른쪽 진행), 1 고개 돌려 '휴'(의자 포함). 의자 자리에 놓음",
+ "frames": [
+  {
+   "name": "near_sit_0",
+   "rows": [
+    "...........OOO..................",
+    "...........OHO..................",
+    "........OOOHHHO............OOOOO",
+    ".......OHHHDHHHOOO........OWWWWO",
+    ".....OOHHHDHHDDHHHO.......OWLLWO",
+    "...OHHHHHHDHHDHHHDHOO....OWWWWO.",
+    "....OHHHHDHHDHHHHHHHO....OWLLWO.",
+    "....OHHHHDHHDHHHHHHHO....OWWWWO.",
+    "....OHHHHHHDHHSHHSSSO....OOOOO..",
+    "....OHHHHHHHHHSHWWSSO...........",
+    "....OHHHHHHHHSSSWOSSO...........",
+    "....OHHHHHHHHsSSWWSSO...........",
+    "....OHHHHHHHHSSSSSOSOO..........",
+    ".OHHHHHHHHHOssOSSOSSSO..........",
+    "OHHHHHHOOHHOOPPPCPSSSO..........",
+    "OHHHHOOPPHOPPPOOOOOOO....OOO....",
+    ".OOOO.OPPOOPPPOPPPPSSO..ODDDO...",
+    ".OOOO.OMDOOPPPOppppSSOOODDDDO...",
+    "OWLWO..OMDOPPPOOOOOOODDDDDDO....",
+    "OWWO...OMDOPPPSPPPPODDDDDOO.....",
+    "OOO.....OOOOOOOOOOOOOOOOO.......",
+    "........OMMMMMMMMMMMO...........",
+    "WWWWW....OOOOOOOOOOO............",
+    ".............ODO................",
+    "..........OOOODOOOOO............",
+    ".........OMO.....OOMO...........",
+    "MMMMMMM..OOO......OOO...........",
+    "................................",
+    "..MMMMM.........................",
+    "................................"
+   ]
+  },
+  {
+   "name": "near_sit_1",
+   "rows": [
+    "..............OOOOOOOO..........",
+    "............OOWWWWWWWO..........",
+    "...........OWWLLLLWWO...........",
+    "..........OWWLLLLWWOO...........",
+    ".........OWWWWWWWOOHO...........",
+    ".........OOOOOOOOHHHO...........",
+    "..........OOHHHHHHHHHO..........",
+    "........OOHHHHDDHHHHHHOO........",
+    "......OHHHHHDDHHHHHHHHHHOO...OO.",
+    ".......OHHHHHHHHHHHHHHHHO...OWWO",
+    ".......OHHHHHHHHHHHHHHHHO....OO.",
+    ".......OHHHSSSSHSSSSSHHHO.......",
+    ".......OHHHSSSSHSSSSSHHHO.......",
+    ".......OHHHOSSOSSOSSOHHHO..OOO..",
+    ".......OHHHSOOSSSSOOSHHHO.OWWWOO",
+    ".......OHHHSSSSOOSSSSHHHO.OWWWWO",
+    ".......OHHHOOOSOOSOOOHHHO..OOOO.",
+    "......OHHHHOOOOOOOOOOHHHHO......",
+    ".......OHHOOMMMMMMMMOOHHO.......",
+    ".......OOOPOOOOOOOOOOPOOO.......",
+    "...........ODDDDDDDDO...........",
+    "...........ODMDDDDDDO...........",
+    "...........ODDDDDDDDO...........",
+    "...........OOOOOOOOOO...........",
+    "...............OO...............",
+    "...............OO...............",
+    "............OOOOOOOO............",
+    "....M.......OMO..OMO.......M....",
+    ".....M......OOO..OOO......M.....",
+    "................................"
+   ]
+  }
+ ],
+ "anims": [
+  {
+   "key": "near_sit",
+   "frames": [
+    "near_sit_0",
+    "near_sit_0",
+    "idle_up",
+    "near_sit_1",
+    "near_sit_1",
+    "near_sit_1",
+    "near_sit_1",
+    "near_sit_1",
+    "idle_up"
+   ],
+   "frameRate": 10,
+   "repeat": 0
+  }
+ ]
+}

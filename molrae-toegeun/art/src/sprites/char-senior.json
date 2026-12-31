@@ -1,0 +1,231 @@
+{
+ "name": "senior",
+ "group": "boss",
+ "base": "body-a",
+ "note": "선배(상사, 튜토리얼). 바디 A + 황갈색 가디건(안에 흰 셔츠) + 빨간 사원증 줄(D-037) + 스티커 붙은 머그(하늘색 스티커). 부드러운 인상: 구름처럼 둥글게 부푼 머리(옆으로 1px 넓음), 웃는 눈(^ ^), 볼터치(skin_sh). '…' 전조 말풍선은 UI | T-375: 20x26 이전(행 0·5·6·12·13·17, 열 2·5·10·13 복제) 후 손보정",
+ "swap": {
+  "shirt": "wood",
+  "shirt_sh": "wood_sh",
+  "$lanyard": "point"
+ },
+ "stamps": [
+  {
+   "dir": "down",
+   "clear": true,
+   "x": 0,
+   "y": 0,
+   "slot": "head",
+   "rows": [
+    "......OOO..OOO......",
+    "......OOO..OOO......",
+    "....OOHHHOOHHHOO....",
+    "..OOHHHHHHHHHHHHOO..",
+    ".OHHHDHHHHHDHHHHHHO.",
+    "OHHHHHHHHHHHHHHHHHHO",
+    "OHHHHHHHHHHHHHHHHHHO",
+    "OHHHHHHHHHHHHHHHHHHO",
+    ".OHHHSSSSSSSSSSHHHO.",
+    ".OHHHSSSSSSSSSSHHHO.",
+    ".OHHSSOOSSSSOOSSHHO.",
+    ".OSSSOSSOSSOSSOSSSO.",
+    "..OOsSSSSssSSSSsOO..",
+    "....OOOOssssOOOO...."
+   ]
+  },
+  {
+   "dir": "up",
+   "clear": true,
+   "x": 0,
+   "y": 0,
+   "slot": "head",
+   "rows": [
+    "......OOO..OOO......",
+    "......OOO..OOO......",
+    "....OOHHHOOHHHOO....",
+    "..OOHHHHHHHHHHHHOO..",
+    ".OHHHHHHHDHHHHHDHHO.",
+    "OHHHHHHHHHHHHHHHHHHO",
+    "OHHHHHHHHHHHHHHHHHHO",
+    "OHHHHHHHHHHHHHHHHHHO",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OSSHHHHHHHHHHHHSSO.",
+    "..OOHHHHHHHHHHHHOO..",
+    "....OOOOssssOOOO...."
+   ]
+  },
+  {
+   "dir": "right",
+   "clear": true,
+   "x": 0,
+   "y": 0,
+   "slot": "head",
+   "rows": [
+    ".....OOO..OO........",
+    ".....OOO..OO........",
+    "..OOOHHHOOHHOOO.....",
+    ".OHHHHHHHHHHHHHO....",
+    "OHHHDHHHHHHDHHHHOO..",
+    "OHHHHHHHHHHHHHHHOO..",
+    "OHHHHHHHHHHHHHHHOO..",
+    "OHHHHHHHHHHHHHHHOO..",
+    ".OHHHHHHHHHSSSSSOO..",
+    ".OHHHHHHHHHSSSSSOO..",
+    ".OHHHHHHHSSSSSOSOO..",
+    ".OHHHHHHHsSOSSOSOO..",
+    "..OOHHHHHSSsSSSSOO..",
+    "....OOOOOsssOOOO...."
+   ]
+  },
+  {
+   "dir": "down",
+   "x": 9,
+   "y": 14,
+   "rows": [
+    "WW"
+   ]
+  },
+  {
+   "dir": "down",
+   "x": 0,
+   "y": 15,
+   "rows": [
+    "OOOOO",
+    "OOOOO",
+    "OCWWO",
+    "OCWWO",
+    "OWWWS",
+    "OOOOO"
+   ]
+  },
+  {
+   "dir": "up",
+   "x": 15,
+   "y": 15,
+   "rows": [
+    "OOOOO",
+    "OOOOO",
+    "OWWWO",
+    "OWWWO",
+    "SWWWO",
+    "OOOOO"
+   ]
+  },
+  {
+   "dir": "right",
+   "x": 9,
+   "y": 17,
+   "rows": [
+    "OOOOO",
+    "OOOOO",
+    "OCWOO",
+    "SWWOO",
+    "OOOOO"
+   ]
+  },
+  {
+   "dir": "right",
+   "x": 0,
+   "y": 3,
+   "over": [
+    "H"
+   ],
+   "slot": "hair_detail",
+   "rows": [
+    ".....D..............",
+    "....................",
+    "....D..D............",
+    "...D..D.............",
+    "...D..D.............",
+    ".....D.............."
+   ]
+  },
+  {
+   "dir": "up",
+   "x": 0,
+   "y": 3,
+   "over": [
+    "H"
+   ],
+   "slot": "hair_detail",
+   "rows": [
+    "..........D.........",
+    "....................",
+    "......D...DD..D.....",
+    ".....D.........D....",
+    ".....D.........D...."
+   ]
+  },
+  {
+   "frames": [
+    "found_down"
+   ],
+   "x": 0,
+   "y": 14,
+   "slot": "found_arm",
+   "rows": [
+    ".............OOOOOO.",
+    "............PPPPPSSO",
+    "............pOOOOSO.",
+    ".............O______",
+    ".............O______",
+    ".............O______",
+    ".............O______"
+   ]
+  },
+  {
+   "frames": [
+    "found_down"
+   ],
+   "x": 2,
+   "y": 7,
+   "slot": "found_face",
+   "rows": [
+    "................",
+    "....OO....OO....",
+    "...SWWSSSSWWS...",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOsOOsOOO..."
+   ]
+  }
+ ],
+ "frames": [
+  {
+   "name": "lean_right",
+   "from": "idle_right",
+   "bob": [
+    2,
+    21,
+    4
+   ]
+  },
+  {
+   "name": "found_down",
+   "from": "idle_down"
+  }
+ ],
+ "anims": [
+  {
+   "key": "lean_right",
+   "frames": [
+    "lean_right"
+   ],
+   "frameRate": 1,
+   "repeat": -1
+  },
+  {
+   "key": "found",
+   "frames": [
+    "found_down"
+   ],
+   "frameRate": 1,
+   "repeat": -1
+  }
+ ],
+ "post": [
+  "thin"
+ ]
+}

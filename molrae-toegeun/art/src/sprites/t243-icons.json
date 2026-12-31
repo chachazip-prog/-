@@ -1,0 +1,136 @@
+{
+ "name": "t243-icons",
+ "flat": true,
+ "group": "ui",
+ "lean": true,
+ "size": [
+  12,
+  12
+ ],
+ "origin": [
+  0.5,
+  0.5
+ ],
+ "note": "T-243(REQ-039, D-197/198). 원본 생성: art/tools/t243_src.py. 빨강·글자·로고·반투명 없음. 12x12 중앙, flat 키 = social.json icon 값",
+ "frames": [
+  {
+   "name": "ui_icon_react_respect",
+   "rows": [
+    "...OO..OO...",
+    "..OCCOOCCO..",
+    "..OCcOOcCO..",
+    "...OCOOCO...",
+    "....OOOO....",
+    "...OYYYYO...",
+    "..OYWYYYYO..",
+    "..OYWYYYYO..",
+    "..OYYYYYtO..",
+    "...OYYYtO...",
+    "....OOOO....",
+    "............"
+   ]
+  },
+  {
+   "name": "ui_icon_react_again",
+   "rows": [
+    "...O........",
+    "..OCO.......",
+    ".OCCCOOOOOO.",
+    "OCCCCCCCCCCO",
+    ".OCCCOOOOCCO",
+    "..OCO...OCCO",
+    "...O....OCCO",
+    "........OCCO",
+    "...OOOOOOCCO",
+    "..OCCCCCCCcO",
+    "...OcccccO..",
+    "....OOOOO..."
+   ]
+  },
+  {
+   "name": "ui_icon_react_close",
+   "rows": [
+    "..OOOOOOOO..",
+    ".OLLLLLLLLO.",
+    ".OLYYOTTTTO.",
+    ".OLYYOTtTTO.",
+    ".OLYYOTTTTO.",
+    ".OLYYOTTTYO.",
+    ".OLYYOTTTTO.",
+    ".OLYYOTTTTO.",
+    ".OLYYOTtTTO.",
+    ".OLYYOTTTTO.",
+    ".OOOOOOOOOO.",
+    "............"
+   ]
+  },
+  {
+   "name": "ui_icon_react_how",
+   "rows": [
+    "..OOOOOOOO..",
+    ".OWWWOOWWWO.",
+    ".OWWOWWOWWO.",
+    ".OWWWWWOWWO.",
+    ".OWWWWOWWWO.",
+    ".OWWWOWWWWO.",
+    ".OWWWWWWWWO.",
+    ".OWWWOWWWWO.",
+    ".OOOOOOOOOO.",
+    "..OWO.......",
+    "..OO........",
+    "............"
+   ]
+  },
+  {
+   "name": "ui_icon_react_won",
+   "rows": [
+    "............",
+    "..OOOOOOOO..",
+    "..OYWYWYWO..",
+    "..OWYWYWYO..",
+    "..OYWYWYWO..",
+    "..OOOOOOOO..",
+    "..O.........",
+    "..O.........",
+    "..O.........",
+    ".OOOOOOO....",
+    ".OgGGGgO....",
+    ".OOOOOOO...."
+   ]
+  },
+  {
+   "name": "ui_icon_react_see_you",
+   "rows": [
+    ".Y...Y...Y..",
+    "............",
+    "....OOOO....",
+    "...OYYYYO...",
+    "..OYYYYYYO..",
+    "OOOOOOOOOOOO",
+    "OTTTTTTTTTTO",
+    "OttttttttttO",
+    ".OT......TO.",
+    ".OT......TO.",
+    ".OO......OO.",
+    "............"
+   ]
+  },
+  {
+   "name": "ui_icon_note_paper",
+   "rows": [
+    ".OOOOOOOOOO.",
+    ".OYYYGGYYYO.",
+    ".OYYYggYYYO.",
+    ".OYYYYYYYYO.",
+    ".OYttttttYO.",
+    ".OYYYYYYYYO.",
+    ".OYttttYYYO.",
+    ".OYYYYYYYYO.",
+    ".OYttYYYYYO.",
+    ".OYYYYYYYYO.",
+    ".OOOOOOOOOO.",
+    "............"
+   ]
+  }
+ ]
+}

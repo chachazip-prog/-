@@ -1,0 +1,180 @@
+{
+ "name": "guard",
+ "group": "npc",
+ "base": "body-b",
+ "note": "경비(NPC). 바디 B + 회청색 제복 + 검정 사원증 줄(D-037) + 챙 모자(노란 배지) + 손전등(시선 콘의 출발점). 빨강 없음 | T-375: 20x26 이전(행 0·5·6·12·13·17, 열 2·5·10·13 복제) 후 손보정",
+ "swap": {
+  "shirt": "mid",
+  "shirt_sh": "dark",
+  "$lanyard": "outline"
+ },
+ "stamps": [
+  {
+   "dir": "down",
+   "x": 0,
+   "y": 0,
+   "slot": "head",
+   "rows": [
+    "....OOOOOOOOOOOO....",
+    "....OOOOOOOOOOOO....",
+    "..OODDDDDYYDDDDDOO..",
+    ".ODDDDDDDDDDDDDDDDO.",
+    ".ODDDDDDDDDDDDDDDDO.",
+    "OOOOOOOOOOOOOOOOOOOO"
+   ]
+  },
+  {
+   "dir": "up",
+   "x": 0,
+   "y": 0,
+   "slot": "head",
+   "rows": [
+    "....OOOOOOOOOOOO....",
+    "....OOOOOOOOOOOO....",
+    "..OODDDDDDDDDDDDOO..",
+    ".ODDDDDDDDDDDDDDDDO.",
+    ".ODDDDDDDDDDDDDDDDO.",
+    ".OOOOOOOOOOOOOOOOOO."
+   ]
+  },
+  {
+   "dir": "right",
+   "x": 0,
+   "y": 0,
+   "slot": "head",
+   "rows": [
+    "..OOOOOOOOOOOO......",
+    "..OOOOOOOOOOOO......",
+    "..OODDDDDDDYDDO.....",
+    ".ODDDDDDDDDDDDDO....",
+    ".ODDDDDDDDDDDDDDOO..",
+    ".OOOOOOOOOOOOOOOOOOO"
+   ]
+  },
+  {
+   "dir": "down",
+   "x": 15,
+   "y": 17,
+   "rows": [
+    ".OOOO",
+    ".OOOO",
+    "SDDDO",
+    "ODDDO",
+    "OYYYO",
+    ".OOO.",
+    ".OOO."
+   ]
+  },
+  {
+   "dir": "up",
+   "x": 0,
+   "y": 14,
+   "rows": [
+    ".OOO.",
+    "OYYYO",
+    "OYYYO",
+    "ODDDO",
+    "ODDDO",
+    "ODDDS",
+    ".OOO."
+   ]
+  },
+  {
+   "dir": "right",
+   "x": 9,
+   "y": 17,
+   "rows": [
+    ".OOOOOOOO",
+    ".OOOOOOOO",
+    "SDDDDDYOO",
+    ".OOOOOOOO"
+   ]
+  },
+  {
+   "dir": "right",
+   "x": 0,
+   "y": 7,
+   "over": [
+    "H"
+   ],
+   "slot": "hair_detail",
+   "rows": [
+    "......D.............",
+    ".....D..............",
+    ".....D..D...........",
+    "....D..D............",
+    "....D..D............",
+    "......D............."
+   ]
+  },
+  {
+   "dir": "up",
+   "x": 0,
+   "y": 8,
+   "over": [
+    "H"
+   ],
+   "slot": "hair_detail",
+   "rows": [
+    "..........D.........",
+    ".........D..........",
+    "......D...DD..D.....",
+    ".....D.........D....",
+    ".....D.........D...."
+   ]
+  },
+  {
+   "frames": [
+    "found_down"
+   ],
+   "x": 0,
+   "y": 14,
+   "slot": "found_arm",
+   "rows": [
+    ".OOOO...............",
+    "OSSPPP..............",
+    ".OSOOp..............",
+    "____O...............",
+    "____O...............",
+    "____O...............",
+    "____O..............."
+   ]
+  },
+  {
+   "frames": [
+    "found_down"
+   ],
+   "x": 2,
+   "y": 7,
+   "slot": "found_face",
+   "rows": [
+    "................",
+    "....OO....OO....",
+    "...SWWSSSSWWS...",
+    "...SWOSSSSOWS...",
+    "...SWWSSSSWWS...",
+    "...SSSSOOSSSS...",
+    "...OOOsOOsOOO..."
+   ]
+  }
+ ],
+ "post": [
+  "thin"
+ ],
+ "frames": [
+  {
+   "name": "found_down",
+   "from": "idle_down"
+  }
+ ],
+ "anims": [
+  {
+   "key": "found",
+   "frames": [
+    "found_down"
+   ],
+   "frameRate": 1,
+   "repeat": -1
+  }
+ ]
+}

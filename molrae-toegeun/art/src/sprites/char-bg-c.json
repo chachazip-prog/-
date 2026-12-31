@@ -1,0 +1,154 @@
+{
+ "name": "bg_c",
+ "group": "background",
+ "base": "body-a",
+ "note": "배경 동료(D-049, 메카닉 없음·상호작용 없음). 사원증 줄 = 회색(mid, 배경 동료 전용 중립색). 걷기 4방향 + 앉아서 타이핑 sit_type_0/1(뒷모습, 의자 등받이 쪽에서 본 모습, 2px 낮춤). 옷은 채도가 낮은 색으로 골라 역할 캐릭터보다 덜 튀게 함. bg_c: 바디 A + 남색 후드티(목 뒤 후드, 앞 끈 2줄) | T-375: 20x26 이전(행 0·5·6·12·13·17, 열 2·5·10·13 복제) 후 손보정",
+ "swap": {
+  "shirt": "dark",
+  "shirt_sh": "hair",
+  "$lanyard": "mid"
+ },
+ "frames": [
+  {
+   "name": "sit_type_0",
+   "from": "idle_up",
+   "bob": [
+    2,
+    21
+   ]
+  },
+  {
+   "name": "sit_type_1",
+   "from": "idle_up",
+   "bob": [
+    2,
+    21
+   ]
+  }
+ ],
+ "stamps": [
+  {
+   "dir": "down",
+   "x": 5,
+   "y": 13,
+   "rows": [
+    "PPP....PPP"
+   ]
+  },
+  {
+   "dir": "down",
+   "x": 8,
+   "y": 17,
+   "rows": [
+    "W..W",
+    "W..W"
+   ]
+  },
+  {
+   "dir": "up",
+   "x": 5,
+   "y": 12,
+   "rows": [
+    ".ppPPPPpp.",
+    "PPPPPPPPPP"
+   ]
+  },
+  {
+   "dir": "right",
+   "x": 4,
+   "y": 12,
+   "rows": [
+    ".p...",
+    "PPPPP"
+   ]
+  },
+  {
+   "frames": [
+    "sit_type_0"
+   ],
+   "x": 2,
+   "y": 17,
+   "rows": [
+    "OOp",
+    "OOp"
+   ]
+  },
+  {
+   "frames": [
+    "sit_type_1"
+   ],
+   "x": 15,
+   "y": 17,
+   "rows": [
+    "pOO",
+    "pOO"
+   ]
+  },
+  {
+   "frames": [
+    "sit_type_0",
+    "sit_type_1"
+   ],
+   "x": 5,
+   "y": 19,
+   "rows": [
+    "p........p"
+   ]
+  },
+  {
+   "dir": "right",
+   "x": 0,
+   "y": 5,
+   "over": [
+    "H"
+   ],
+   "slot": "hair_detail",
+   "rows": [
+    "......D.............",
+    ".....D..............",
+    ".....D..D...........",
+    "....D..D............",
+    "....D..D............",
+    "......D............."
+   ]
+  },
+  {
+   "dir": "up",
+   "x": 0,
+   "y": 5,
+   "over": [
+    "H"
+   ],
+   "slot": "hair_detail",
+   "rows": [
+    "..........D.........",
+    ".........D..........",
+    "......D...DD..D.....",
+    ".....D.........D....",
+    ".....D.........D...."
+   ]
+  }
+ ],
+ "anims": [
+  {
+   "key": "sit_type",
+   "frames": [
+    "sit_type_0",
+    "sit_type_1"
+   ],
+   "frameRate": 4,
+   "repeat": -1
+  },
+  {
+   "key": "sit_idle",
+   "frames": [
+    "sit_type_0"
+   ],
+   "frameRate": 1,
+   "repeat": -1
+  }
+ ],
+ "post": [
+  "thin"
+ ]
+}

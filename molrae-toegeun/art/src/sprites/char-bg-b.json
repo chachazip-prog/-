@@ -1,0 +1,263 @@
+{
+ "name": "bg_b",
+ "group": "background",
+ "base": "body-b",
+ "note": "배경 동료(D-049, 메카닉 없음·상호작용 없음). 사원증 줄 = 회색(mid, 배경 동료 전용 중립색). 걷기 4방향 + 앉아서 타이핑 sit_type_0/1(뒷모습, 의자 등받이 쪽에서 본 모습, 2px 낮춤). 옷은 채도가 낮은 색으로 골라 역할 캐릭터보다 덜 튀게 함. bg_b: 바디 B + 연청색 셔츠 + 둥근 뒤통수 정수리 한 가닥 T-135: 서서 휴대폰 보기 stand_phone_<right|left>_0/1(0 = 화면 봄, 1 = 피식 웃음 + 어깨 1px 들썩). 서기 정지 = idle_<dir> | T-375: 20x26 이전(행 0·5·6·12·13·17, 열 2·5·10·13 복제) 후 손보정",
+ "swap": {
+  "shirt": "wall",
+  "shirt_sh": "wall_sh",
+  "$lanyard": "mid"
+ },
+ "frames": [
+  {
+   "name": "sit_type_0",
+   "from": "idle_up",
+   "bob": [
+    2,
+    21
+   ]
+  },
+  {
+   "name": "sit_type_1",
+   "from": "idle_up",
+   "bob": [
+    2,
+    21
+   ]
+  },
+  {
+   "name": "stand_phone_right_0",
+   "from": "idle_right"
+  },
+  {
+   "name": "stand_phone_right_1",
+   "from": "idle_right",
+   "bob": [
+    1,
+    13
+   ]
+  },
+  {
+   "name": "stand_phone_left_0",
+   "flip": "stand_phone_right_0"
+  },
+  {
+   "name": "stand_phone_left_1",
+   "flip": "stand_phone_right_1"
+  }
+ ],
+ "stamps": [
+  {
+   "dir": "down",
+   "x": 9,
+   "y": 0,
+   "rows": [
+    "O.",
+    "O.",
+    "OH"
+   ],
+   "slot": "head"
+  },
+  {
+   "dir": "up",
+   "x": 9,
+   "y": 0,
+   "rows": [
+    "O.",
+    "O.",
+    "OH"
+   ],
+   "slot": "head"
+  },
+  {
+   "dir": "right",
+   "x": 9,
+   "y": 0,
+   "rows": [
+    "O.",
+    "O.",
+    "OH"
+   ],
+   "slot": "head"
+  },
+  {
+   "frames": [
+    "sit_type_0"
+   ],
+   "x": 1,
+   "y": 17,
+   "rows": [
+    "Opp",
+    "Opp"
+   ]
+  },
+  {
+   "frames": [
+    "sit_type_1"
+   ],
+   "x": 16,
+   "y": 17,
+   "rows": [
+    "ppO",
+    "ppO"
+   ]
+  },
+  {
+   "frames": [
+    "sit_type_0",
+    "sit_type_1"
+   ],
+   "x": 4,
+   "y": 19,
+   "rows": [
+    "p..........p"
+   ]
+  },
+  {
+   "frames": [
+    "stand_phone_right_0",
+    "stand_phone_right_1"
+   ],
+   "x": 9,
+   "y": 19,
+   "rows": [
+    "P"
+   ]
+  },
+  {
+   "frames": [
+    "stand_phone_right_0"
+   ],
+   "x": 12,
+   "y": 14,
+   "rows": [
+    "..OOOO",
+    "SSOCOO",
+    "SSOCOO",
+    "SSODOO",
+    "SSODOO",
+    "..OOOO"
+   ]
+  },
+  {
+   "frames": [
+    "stand_phone_right_1"
+   ],
+   "x": 12,
+   "y": 14,
+   "rows": [
+    "..OOOO",
+    "SSOWOO",
+    "SSOWOO",
+    "SSOCOO",
+    "SSOCOO",
+    "..OOOO"
+   ]
+  },
+  {
+   "frames": [
+    "stand_phone_right_0"
+   ],
+   "x": 14,
+   "y": 10,
+   "rows": [
+    "S",
+    "O",
+    "O"
+   ]
+  },
+  {
+   "frames": [
+    "stand_phone_right_1"
+   ],
+   "x": 12,
+   "y": 10,
+   "rows": [
+    "SSS",
+    "OOO",
+    "SSs"
+   ]
+  },
+  {
+   "dir": "right",
+   "x": 0,
+   "y": 4,
+   "over": [
+    "H"
+   ],
+   "slot": "hair_detail",
+   "rows": [
+    "......D.............",
+    ".....D..............",
+    ".....D..D...........",
+    "....D..D............",
+    "....D..D............",
+    "......D............."
+   ]
+  },
+  {
+   "dir": "up",
+   "x": 0,
+   "y": 4,
+   "over": [
+    "H"
+   ],
+   "slot": "hair_detail",
+   "rows": [
+    "..........D.........",
+    ".........D..........",
+    "......D...DD..D.....",
+    ".....D.........D....",
+    ".....D.........D...."
+   ]
+  }
+ ],
+ "anims": [
+  {
+   "key": "sit_type",
+   "frames": [
+    "sit_type_0",
+    "sit_type_1"
+   ],
+   "frameRate": 4,
+   "repeat": -1
+  },
+  {
+   "key": "sit_idle",
+   "frames": [
+    "sit_type_0"
+   ],
+   "frameRate": 1,
+   "repeat": -1
+  },
+  {
+   "key": "stand_phone_right",
+   "frames": [
+    "stand_phone_right_0",
+    "stand_phone_right_0",
+    "stand_phone_right_0",
+    "stand_phone_right_1",
+    "stand_phone_right_0",
+    "stand_phone_right_1"
+   ],
+   "frameRate": 2,
+   "repeat": -1
+  },
+  {
+   "key": "stand_phone_left",
+   "frames": [
+    "stand_phone_left_0",
+    "stand_phone_left_0",
+    "stand_phone_left_0",
+    "stand_phone_left_1",
+    "stand_phone_left_0",
+    "stand_phone_left_1"
+   ],
+   "frameRate": 2,
+   "repeat": -1
+  }
+ ],
+ "post": [
+  "thin"
+ ]
+}

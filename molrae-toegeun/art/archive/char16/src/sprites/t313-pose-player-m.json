@@ -1,0 +1,123 @@
+{
+ "name": "t313-pose-player_m",
+ "prefix": "player_m",
+ "group": "character",
+ "lean": true,
+ "size": [
+  16,
+  24
+ ],
+ "origin": [
+  0.5,
+  1
+ ],
+ "note": "T-313(REQ-043·044, D-219). 원본 생성: art/tools/t313_src.py. 빨강·글자·로고·반투명 없음. 연출 포즈(정면, 16x24 = 기존 16x20 위에 4행 여유, 발밑 같음). stretch_0 = 깍지 끼고 기지개, stretch_1 = 까치발 + 눈 감고 하품, slump = 어깨 축 처짐(머리 2px 내려앉음). player_m/idle_down 에서 생성(swap 구움)",
+ "anims": [
+  {
+   "key": "stretch",
+   "frames": [
+    "stretch_0",
+    "stretch_1"
+   ],
+   "frameRate": 3,
+   "repeat": 1
+  },
+  {
+   "key": "slump",
+   "frames": [
+    "slump"
+   ],
+   "frameRate": 1,
+   "repeat": 0
+  }
+ ],
+ "frames": [
+  {
+   "name": "stretch_0",
+   "rows": [
+    "................",
+    "......OOOO......",
+    ".....OSSSSO.....",
+    "....OSSSSSSO....",
+    "...OPOOSSOOOO...",
+    "..OPPOOOOHHOPO..",
+    "..OOOHHHHHHOOO..",
+    ".OOHHHDDHHHHHOO.",
+    "OHHHHDHHHHHHHHO.",
+    ".OHHHHHHHHHHHHO.",
+    ".OHHSSSHSSSSHHO.",
+    ".OHSSOSSSSOSSHO.",
+    ".OSSSOSSSSOSSSO.",
+    ".OOSSSSssSSSSOO.",
+    ".OPOOOssssOOOPO.",
+    ".OPPOPCPPCPOPPO.",
+    "..OOPPPCCPPPOO..",
+    "...OOPPWWPPOO...",
+    "....OpPWWPpO....",
+    "....OppppppO....",
+    "....ODDDDDDO....",
+    "....ODDOODDO....",
+    "....ODDOODDO....",
+    "....OOOOOOOO...."
+   ]
+  },
+  {
+   "name": "stretch_1",
+   "rows": [
+    "......OOOO......",
+    ".....OSSSSO.....",
+    "....OSSSSSSO....",
+    "...OPOOSSOOOO...",
+    "..OPPOOOOHHOPO..",
+    "..OOOHHHHHHOOO..",
+    ".OOHHHDDHHHHHOO.",
+    "OHHHHDHHHHHHHHO.",
+    ".OHHHHHHHHHHHHO.",
+    ".OHHSSSHSSSSHHO.",
+    ".OHSSSSSSSSSSHO.",
+    ".OSSSOOSSOOSSSO.",
+    ".OOSSSSOOSSSSOO.",
+    ".OPOOOssssOOOPO.",
+    ".OPPOPCPPCPOPPO.",
+    "..OOPPPCCPPPOO..",
+    "...OOPPWWPPOO...",
+    "....OpPWWPpO....",
+    "....OppppppO....",
+    "....ODDDDDDO....",
+    "....ODDOODDO....",
+    "....ODDOODDO....",
+    "....ODDOODDO....",
+    "....OOOOOOOO...."
+   ]
+  },
+  {
+   "name": "slump",
+   "rows": [
+    "................",
+    "....M.M.M.......",
+    "....M.M.M.......",
+    "......M.........",
+    "................",
+    "................",
+    "......O..OOO....",
+    ".....OOOOHHO....",
+    "...OOHHHHHHOO...",
+    "..OHHHDDHHHHHO..",
+    "OHHHHDHHHHHHHHO.",
+    ".OHHHHHHHHHHHHO.",
+    ".OHHSSSHSSSSHHO.",
+    ".OHSSSSSSSSSSHO.",
+    ".OSSOOSSSSOOSSO.",
+    "..OSSSSOsSSSSO..",
+    "...OOOssssOOO...",
+    "...OpPPWWPPpO...",
+    "...OspPWWPpSO...",
+    "....SppppppS....",
+    "....ODDDDDDO....",
+    "....ODDOODDO....",
+    "....ODDOODDO....",
+    "....OOOOOOOO...."
+   ]
+  }
+ ]
+}

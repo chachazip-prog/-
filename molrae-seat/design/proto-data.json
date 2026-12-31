@@ -1,0 +1,352 @@
+{
+  "schemaVersion": 1,
+  "_comment": "B안 자리 시점 시제품 1판 최소 데이터 초안(S-T-001). 설명은 design/gdd.md §11. 단위: 초, m, 게이지 0~100. _why·_comment는 사람용(런타임 무시). 시제품 1판 기본 = days[0](1일차)에 protoDayOverride를 덮어쓴 값.",
+  "meta": {
+    "id": "molrae-seat-proto",
+    "version": "0.1.0",
+    "date": "2026-12-12",
+    "refs": ["S-REQ-001", "S-D-001", "S-D-002"],
+    "storage": "local_only",
+    "server": false,
+    "ads": { "inRound": false, "enabledInStage1": false },
+    "_why": "S-D-002: 1단계 서버 없음·로컬 저장, 판 도중 광고 금지"
+  },
+
+  "round": {
+    "introSec": 2.0,
+    "deskSec": 34.0,
+    "resultSec": 3.0,
+    "clock": { "start": "17:20", "end": "18:00" },
+    "targetRoundSec": [45, 55],
+    "_why": "2 + 34 + 질주 약 10 + 3 = 약 49초(S-REQ-001 약 50초)"
+  },
+
+  "desk": {
+    "views": {
+      "left":  { "yaw": -1, "camouflaged": false, "gauge": null,   "caughtMul": 0.5, "sees": ["aisle"],          "_why": "통로 확인 = 정보. 두리번은 의심 절반" },
+      "front": { "yaw": 0,  "camouflaged": true,  "gauge": "work", "caughtMul": 0.0, "sees": ["monitor", "partition_top"], "_why": "모니터 = 위장 = 업무" },
+      "right": { "yaw": 1,  "camouflaged": false, "gauge": "pack", "caughtMul": 1.0, "sees": ["bag", "senior"], "_why": "짐 싸기. 선배가 보임" }
+    },
+    "defaultView": "front",
+    "turnSec": 0.16,
+    "turnEase": "easeOutCubic",
+    "camouflageOnTurnStart": true,
+    "autoReturn": false,
+    "workPerSec": 5.0,
+    "packPerSec": 12.5,
+    "workStar": 100,
+    "suspicionDecayPerSec": 1.0,
+    "suspicionMax": 100,
+    "input": {
+      "zoneY": [250, 320],
+      "zonesX": { "left": [0, 60], "front": [60, 120], "right": [120, 180] },
+      "_why": "한 손 엄지 영역 하단 3분할"
+    }
+  },
+
+  "run": {
+    "control": "hold",
+    "_controlOptions": ["hold", "tap_toggle"],
+    "_controlWhy": "hold = 누르는 동안 멈춤(시제품 구현과 같음). PM 지시 tap_toggle은 체험 비교 후 확정(gdd §14-1)",
+    "length": 60,
+    "speed": 6.5,
+    "unpackedSpeedMul": 0.7,
+    "timeLimitSec": 16,
+    "stopPose": "paper",
+    "hideSpots": [
+      { "id": "plant",   "pos": 18, "halfWidth": 2.0, "spriteKey": "hide_plant" },
+      { "id": "copier",  "pos": 32, "halfWidth": 2.5, "spriteKey": "hide_copier" },
+      { "id": "water",   "pos": 46, "halfWidth": 2.0, "spriteKey": "hide_water" }
+    ],
+    "glance": {
+      "watchersMin": 2,
+      "watchersMax": 3,
+      "turnWarnSec": 0.6,
+      "lookSecMin": 0.9,
+      "lookSecMax": 1.4,
+      "calmSecMin": 1.0,
+      "calmSecMax": 2.6,
+      "sightRange": 9,
+      "spottedSuspicion": 34,
+      "cue": "chair_creak",
+      "_why": "돌아보기형. 멈춰 있으면 안전"
+    },
+    "approach": {
+      "enabled": false,
+      "actor": "director",
+      "startAhead": 30,
+      "walkSpeed": 4.0,
+      "minWarnToContactSec": 1.5,
+      "contactSuspicion": 30,
+      "contactDelaySec": 1.5,
+      "safeOnlyWhenHidden": true,
+      "_why": "다가오기형(5일차~). 숨을 곳에서 멈춰야 안전. 시제품 1판에는 끔"
+    },
+    "minWarnSec": 0.4
+  },
+
+  "cues": {
+    "step_shoe":     { "dirs": ["left", "back"], "distSteps": 3, "edge": true, "caption": "또각", "threat": true },
+    "step_slipper":  { "dirs": ["left"],         "distSteps": 3, "edge": true, "caption": "찍찍", "threat": false },
+    "cough":         { "dirs": ["left", "back"], "distSteps": 1, "edge": true, "caption": "흠흠", "threat": true },
+    "chair_creak":   { "dirs": ["front"],        "distSteps": 1, "edge": true, "caption": "끼익", "threat": true },
+    "chair_roll":    { "dirs": ["right"],        "distSteps": 1, "edge": true, "caption": "드르륵", "threat": true },
+    "phone_ring":    { "dirs": ["front"],        "distSteps": 1, "edge": true, "caption": "따르릉", "threat": false },
+    "door_meeting":  { "dirs": ["back"],         "distSteps": 1, "edge": true, "caption": "덜컥", "threat": true },
+    "elevator_ding": { "dirs": ["left"],         "distSteps": 1, "edge": true, "caption": "띵", "threat": true },
+    "chime_18":      { "dirs": ["all"],          "distSteps": 1, "edge": false, "caption": "딩동", "threat": false },
+    "_distLevels": [
+      { "id": "far",  "volume": 0.40, "edgePx": 2, "captionSize": "s", "stepIntervalSec": 0.55 },
+      { "id": "mid",  "volume": 0.65, "edgePx": 3, "captionSize": "m", "stepIntervalSec": 0.43 },
+      { "id": "near", "volume": 0.90, "edgePx": 4, "captionSize": "l", "stepIntervalSec": 0.32 }
+    ],
+    "_edgeBands": { "left": "x0-4", "right": "x176-180", "front": "y18-22", "back": "y206-214" },
+    "_rule": "모든 소리 예고는 같은 프레임에 가장자리 띠 + 의성어 자막(소리 끔 플레이 보장, F3). 소리는 역할 기준, 성별 무관. 모두 B안 전용 신규 제작(S-D-002)"
+  },
+
+  "actors": [
+    {
+      "id": "senior",
+      "nameKey": "actor.senior.name",
+      "kind": "glance",
+      "dir": "right",
+      "firstDay": 1,
+      "variants": ["m", "f"],
+      "casting": "rotate_2day_relative",
+      "tellCue": "chair_roll",
+      "tellSec": 1.0,
+      "lookSec": 1.2,
+      "calmSecRange": [4.0, 8.0],
+      "firstCalmMin": 4.0,
+      "fakeChance": 0.0,
+      "fakeCap": 0.20,
+      "caughtSuspicion": 30,
+      "lineKeys": ["actor.senior.caught.1", "actor.senior.caught.2", "actor.senior.caught.3"],
+      "_why": "튜토리얼 상사. 짐 싸는 쪽(오른쪽)에 있어 '짐 쌀 때 보이는 사람이 위험'을 가르침"
+    },
+    {
+      "id": "team_lead",
+      "nameKey": "actor.team_lead.name",
+      "kind": "glance",
+      "dir": "front",
+      "firstDay": 2,
+      "variants": ["m", "f"],
+      "casting": "rotate_2day_relative",
+      "tellCue": "chair_creak",
+      "tellVisual": "partition_head_rise",
+      "tellSec": 0.9,
+      "lookSec": 1.2,
+      "calmSecRange": [3.5, 7.0],
+      "firstCalmMin": 5.0,
+      "fakeChance": 0.0,
+      "fakeCap": 0.25,
+      "doubleLook": { "chance": 0.0, "cap": 0.15, "gapSec": 0.6 },
+      "phoneCall": { "chancePerCalm": 0.0, "cue": "phone_ring", "safeSec": 4.0 },
+      "suppressedBy": ["director", "ceo"],
+      "caughtSuspicion": 35,
+      "lineKeys": ["actor.team_lead.caught.1", "actor.team_lead.caught.2", "actor.team_lead.caught.3"],
+      "_why": "정면에선 정수리가 직접 보이고, 오른쪽에서 짐 쌀 땐 소리·위 띠로만 앎"
+    },
+    {
+      "id": "director",
+      "nameKey": "actor.director.name",
+      "kind": "approach",
+      "dir": "left",
+      "judgeDir": "back",
+      "firstDay": 5,
+      "variants": ["m", "f"],
+      "casting": "rotate_2day_relative",
+      "tellCue": "step_shoe",
+      "finalCue": "cough",
+      "idleMin": 6.0,
+      "idleMax": 10.0,
+      "firstIdleMin": 8.0,
+      "approachMin": 2.2,
+      "approachMax": 3.6,
+      "coughAtDist": 0.25,
+      "inspectSec": 1.4,
+      "scoldSec": 1.6,
+      "leaveSec": 1.8,
+      "passChance": 0.15,
+      "passCap": 0.30,
+      "passHasCough": false,
+      "backDoorVariant": { "fromDay": 8, "cue": "door_meeting", "tellSec": 1.0 },
+      "caughtSuspicion": 50,
+      "lineKeys": ["actor.director.caught.1", "actor.director.caught.2", "actor.director.caught.3"],
+      "_why": "개발 시제품 Boss(통로 접근형)와 같은 필드. 헛기침 = 진짜 신호, 지나갈 땐 헛기침 없음"
+    },
+    {
+      "id": "ceo",
+      "nameKey": "actor.ceo.name",
+      "kind": "event",
+      "dir": "left",
+      "firstDay": 7,
+      "variants": ["m", "f"],
+      "casting": "rotate_2day_relative",
+      "triggerAtSec": 14.0,
+      "tellCue": "elevator_ding",
+      "tellSec": 1.5,
+      "freezeSec": 4.0,
+      "freezeNonFrontSuspicion": 100,
+      "lingerSec": 6.0,
+      "lookArounds": 2,
+      "lookTellSec": 0.6,
+      "lookSec": 1.2,
+      "fakeChance": 0.25,
+      "fakeCap": 0.35,
+      "talkToLeadSec": 3.0,
+      "bgmStopDuringEvent": true,
+      "caughtSuspicion": 100,
+      "lineKeys": ["actor.ceo.caught.1", "actor.ceo.leave"],
+      "_why": "순시 생존 40~60% 목표. QA가 lingerSec·fakeChance로 보정. 정적(BGM 멈춤)으로 긴장, 큰 소리·흔들림 없음"
+    },
+    {
+      "id": "buddy",
+      "nameKey": "actor.buddy.name",
+      "kind": "noise",
+      "dir": "left",
+      "firstDay": 4,
+      "variants": ["m", "f"],
+      "casting": "rotate_2day_relative",
+      "tellCue": "step_slipper",
+      "passSec": 2.0,
+      "intervalRange": [7.0, 12.0],
+      "judges": false,
+      "_why": "무해. 찍찍(동료) vs 또각(상사) 소리 구분 연습"
+    }
+  ],
+
+  "threatToken": {
+    "maxConcurrent": 1,
+    "gapAfterJudgeSec": 0.6,
+    "_why": "예고·판정 중인 위협은 한 명(F4). 대기 중인 행위자는 줄을 섬"
+  },
+
+  "fairness": {
+    "minTellSec": 0.4,
+    "minTellBackSec": 0.8,
+    "soundBeforeAppear": true,
+    "edgeWithEverySound": true,
+    "fakeCapGlobal": 0.35,
+    "maxConsecutiveFakes": 2,
+    "runApproachMinWarnSec": 1.5,
+    "perfectBotReactionSec": 0.3,
+    "perfectBotMaxCaught": 0,
+    "muteSuccessDiffMaxPct": 5,
+    "_why": "gdd §5 F1~F8. 검사기·QA 공용"
+  },
+
+  "presentation": {
+    "strongStimulusPerRound": 1,
+    "strongStimulusKind": "sound",
+    "strongSoundMaxDb": 3,
+    "shake": { "enabled": false, "maxPx": 2, "maxSec": 0.2 },
+    "flash": false,
+    "minFadeSec": 0.5,
+    "maxLuminanceChangesPerSec": 2,
+    "closeupMaxScreenRatio": 0.6,
+    "closeupEaseSec": 0.3,
+    "caughtFreezeSec": 0.3,
+    "_why": "S-D-002 점프스케어 금지: 소리 예고 뒤 등장, 강한 자극 판당 1회(소리 또는 흔들림 중 하나), 번쩍임 없음"
+  },
+
+  "stars": {
+    "1": "escaped",
+    "2": "work>=100",
+    "3": "escaped && suspicion<30",
+    "reward": null,
+    "_why": "진행 표시만. 보상·재화 연결 없음(결과 연동 금지)"
+  },
+
+  "endings": {
+    "caught_desk":  { "lineOrder": "cycle", "stampKey": "end.caught_desk.stamp" },
+    "caught_run":   { "lineKey": "end.caught_run.line", "rewindSec": 1.5 },
+    "timeout_run":  { "lineKey": "end.timeout_run.line" },
+    "escaped":      { "lineKey": "end.escaped.line", "fadeSec": 0.8 },
+    "_why": "대사는 순서대로 돌림(무작위 아님 → 확률형 오해 방지)"
+  },
+
+  "days": [
+    { "day": 1,  "actors": ["senior"],                                   "tellSec": 1.0,  "fake": 0.0,  "workPerSec": 6.0, "packPerSec": 14.0, "runWatchers": [2, 2], "approach": false, "ceo": false, "target": [85, 95], "tutorial": true },
+    { "day": 2,  "actors": ["senior", "team_lead"],                      "tellSec": 0.9,  "fake": 0.0,  "workPerSec": 5.5, "packPerSec": 13.0, "runWatchers": [3, 3], "approach": false, "ceo": false, "target": [75, 85] },
+    { "day": 3,  "actors": ["senior", "team_lead"],                      "tellSec": 0.8,  "fake": 0.10, "workPerSec": 5.0, "packPerSec": 12.5, "runWatchers": [3, 3], "approach": false, "ceo": false, "target": [70, 80], "phoneCall": 0.25 },
+    { "day": 4,  "actors": ["senior", "team_lead", "buddy"],             "tellSec": 0.8,  "fake": 0.15, "workPerSec": 5.0, "packPerSec": 12.5, "runWatchers": [3, 3], "approach": false, "ceo": false, "target": [70, 80], "phoneCall": 0.25 },
+    { "day": 5,  "actors": ["senior", "team_lead", "buddy", "director"], "tellSec": 0.7,  "fake": 0.15, "workPerSec": 5.0, "packPerSec": 12.5, "runWatchers": [3, 3], "approach": true,  "ceo": false, "target": [65, 75], "phoneCall": 0.25 },
+    { "day": 6,  "actors": ["senior", "team_lead", "buddy", "director"], "tellSec": 0.7,  "fake": 0.20, "workPerSec": 5.0, "packPerSec": 12.5, "runWatchers": [4, 4], "approach": false, "ceo": false, "target": [65, 75], "phoneCall": 0.2 },
+    { "day": 7,  "actors": ["senior", "team_lead", "buddy", "director"], "tellSec": 0.7,  "fake": 0.20, "workPerSec": 5.0, "packPerSec": 12.5, "runWatchers": [3, 3], "approach": false, "ceo": true,  "target": [55, 65], "ceoSurvivalTarget": [40, 60] },
+    { "day": 8,  "actors": ["senior", "team_lead", "buddy", "director"], "tellSec": 0.6,  "fake": 0.25, "workPerSec": 4.8, "packPerSec": 12.0, "runWatchers": [4, 4], "approach": true,  "ceo": false, "target": [60, 70], "directorBackDoor": true, "tellBackSec": 1.0 },
+    { "day": 9,  "actors": ["senior", "team_lead", "buddy", "director"], "tellSec": 0.5,  "fake": 0.25, "workPerSec": 4.8, "packPerSec": 12.0, "runWatchers": [4, 4], "approach": false, "ceo": false, "target": [55, 65], "directorBackDoor": true, "tellBackSec": 0.9, "runSpecial": "lead_sneaking_too" },
+    { "day": 10, "actors": ["senior", "team_lead", "buddy", "director"], "tellSec": 0.45, "fake": 0.30, "workPerSec": 4.6, "packPerSec": 11.5, "runWatchers": [4, 4], "approach": true,  "ceo": true,  "target": [50, 60], "directorBackDoor": true, "tellBackSec": 0.8, "leadDoubleLook": 0.15, "ceoSurvivalTarget": [40, 60] }
+  ],
+  "_daysRule": "tellSec는 모든 glance 행위자의 tellSec를 덮어씀(≥ minTellSec). fake는 행위자 fakeChance를 덮어쓰되 각자 fakeCap으로 자름. 직급 장식: 1~3 인턴, 4~6 사원, 7~10 대리(수치 영향 없음)",
+
+  "protoDayOverride": {
+    "baseDay": 2,
+    "actors": ["senior", "team_lead", "buddy"],
+    "fake": 0.10,
+    "phoneCall": 0.25,
+    "_why": "시제품 1판: 오른쪽(선배)·정면(팀장)·왼쪽(동기 소리) 세 방향을 한 판에 체험. 본부장은 개발 시제품의 기존 접근형 Boss로 대체 가능(director 필드 그대로 씀)"
+  },
+
+  "strings": {
+    "intro.day1": "17:20. 오늘은 꼭 정시에 간다.",
+    "intro.default": "17:20. 가방은 아직 책상 밑에.",
+    "tut.pack": "오른쪽을 톡: 몰래 가방 싸기",
+    "tut.senior_tell": "드르륵 소리 = 선배가 와요. 가운데를 톡!",
+    "tut.camouflage": "모니터를 보면 일하는 척. 일도 진짜 돼요.",
+    "tut.run": "누르고 있으면 멈춰요. 고개 돌리는 사람 앞에선 멈추기!",
+    "tut.hide": "화분 뒤에서 멈추면 숨기. 다가오는 사람도 못 봐요.",
+    "hud.work": "업무",
+    "hud.pack": "짐",
+    "btn.retry": "다시",
+    "btn.next": "다음 날",
+    "actor.senior.name": "옆자리 선배",
+    "actor.team_lead.name": "팀장님",
+    "actor.director.name": "본부장님",
+    "actor.ceo.name": "대표님",
+    "actor.buddy.name": "옆 팀 동기",
+    "actor.senior.caught.1": "혹시 이 엑셀 함수… 아, 바쁘구나. 가방은 왜 열려 있어요?",
+    "actor.senior.caught.2": "어디 여행 가요? 짐이 꽤 많네.",
+    "actor.senior.caught.3": "나도 그 가방 지퍼 소리 알아. 나도 매일 내거든.",
+    "actor.team_lead.caught.1": "다들… 오늘 일찍 가요? 아니 뭐, 저도 그냥 궁금해서.",
+    "actor.team_lead.caught.2": "그 보고서, 가방 안에서 쓰는 거예요?",
+    "actor.team_lead.caught.3": "저도 퇴근하고 싶어요. 근데 우리 아직 17시잖아요.",
+    "actor.director.caught.1": "열심히들 하네~ 어, 그 가방 신상이에요?",
+    "actor.director.caught.2": "회의실 가는 길이었는데… 퇴근하는 길이었어요?",
+    "actor.director.caught.3": "젊을 때 나도 그랬지. 아, 아니 지금도 그렇지.",
+    "actor.ceo.caught.1": "편하게들 해요, 편하게. …근데 너무 편한데?",
+    "actor.ceo.leave": "다들 수고 많아요~",
+    "buddy.leave": "나 먼저 간다~",
+    "run.lead_sneaking_too": "…",
+    "player.caught_inner": "…가방이 저절로 열렸네요.",
+    "end.caught_desk.stamp": "야근 확정",
+    "end.caught_run.line": "어, 퇴근해요? 그럼 이것만 잠깐…",
+    "end.timeout_run.line": "다음 엘리베이터는… 팀장님이랑 같이 타겠네.",
+    "end.escaped.line": "오늘도 정시. 내일도 정시.",
+    "_toneNote": "공감 코미디. 상사도 퇴근하고 싶은 허당. 외모·나이·성별 언급·폭언 금지. 모든 변형 같은 대사. 이모지 없음"
+  },
+
+  "devParamsMap": {
+    "_comment": "개발 시제품 game/src/core/params.ts DEFAULT_PARAMS 필드 → 이 파일 경로",
+    "desk.roundSec": "round.deskSec",
+    "desk.turnSec": "desk.turnSec",
+    "desk.workPerSec": "desk.workPerSec",
+    "desk.packPerSec": "desk.packPerSec",
+    "desk.caughtSuspicion": "actors[].caughtSuspicion × desk.views[view].caughtMul",
+    "desk.suspicionDecayPerSec": "desk.suspicionDecayPerSec",
+    "desk.suspicionMax": "desk.suspicionMax",
+    "desk.workQuota": "desk.workStar (★2 기준, 퇴근 가능 여부와 무관)",
+    "desk.boss.*": "actors[id=director].* (idleMin·idleMax·firstIdleMin·approachMin·approachMax·inspectSec·scoldSec·leaveSec·passChance·coughAtDist), minWarnSec = fairness.minTellSec, stepInterval* = cues._distLevels",
+    "run.length": "run.length",
+    "run.speed": "run.speed",
+    "run.unpackedSpeedMul": "run.unpackedSpeedMul",
+    "run.timeLimitSec": "run.timeLimitSec",
+    "run.watchersMin/Max": "run.glance.watchersMin/Max (일차별 days[].runWatchers)",
+    "run.turnWarnSec": "run.glance.turnWarnSec",
+    "run.lookSecMin/Max": "run.glance.lookSecMin/Max",
+    "run.calmSecMin/Max": "run.glance.calmSecMin/Max",
+    "run.sightRange": "run.glance.sightRange",
+    "run.spottedSuspicion": "run.glance.spottedSuspicion",
+    "run.minWarnSec": "run.minWarnSec"
+  }
+}

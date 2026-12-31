@@ -1,0 +1,101 @@
+{
+ "name": "zz-t344-cup-accomplice_f",
+ "prefix": "accomplice_f",
+ "group": "npc",
+ "lean": true,
+ "size": [
+  20,
+  30
+ ],
+ "origin": [
+  0.5,
+  1
+ ],
+ "note": "T-344(REQ-046 B안, D-234). 원본 생성: art/tools/t344_src.py. 빨강·글자·로고·반투명 없음. 컵 건네기(정면, 16x24). cup_0 = 두 손으로 컵(prop/cafe_cup 축소형)을 가슴 앞에 듦, cup_1 = 오른팔(화면 오른쪽) 뻗어 건넴 + 김 + 노랑 반짝. 받는 사람이 왼쪽이면 flipX. anim 3fps 0→1 한 번. accomplice_f/idle_down 에서 생성 | T-375: 16x24 → 20x30(위 4행 여유 + 20x26 몸)",
+ "anims": [
+  {
+   "key": "cup",
+   "frames": [
+    "cup_0",
+    "cup_1"
+   ],
+   "frameRate": 3,
+   "repeat": 0
+  }
+ ],
+ "frames": [
+  {
+   "name": "cup_0",
+   "rows": [
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "..................O.",
+    "..................O.",
+    "......OOOOOOOO..OOHO",
+    "....OOGGGGGGGGOOHHHO",
+    "..OOGHHHHDDHHHHGOOHO",
+    ".OGGHHHHHHHHHHHHGGOO",
+    "OGGGOHHHHHHHHHHOGGGO",
+    "OGGGOHHHHHHHHHHOGGGO",
+    "OGggOSSSSSSSSSSOggGO",
+    "OGggOSSSSSSSSSSOggGO",
+    "OGggSSOOSSSSSSSSggGO",
+    ".OOOSSOOSSSWOOSSOOO.",
+    "..OOSSSSSssLSSSSOO..",
+    "....OOOOssssOOOO....",
+    "....OYYYOLLOYYYO....",
+    "....OYYYOWWOYYYO....",
+    "....OYYYOWWOYYYO....",
+    "....OYOOSTtSOOYO....",
+    "....OYOOSTtSOOYO....",
+    ".....OOOOOOOOOO.....",
+    ".....OTTTTTTTTO.....",
+    ".....ODDDDDDDDO.....",
+    ".....ODDDOODDDO.....",
+    ".....ODDDOODDDO.....",
+    ".....ODDDOODDDO.....",
+    ".....OOOOOOOOOO....."
+   ]
+  },
+  {
+   "name": "cup_1",
+   "rows": [
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+    "..................O.",
+    "..................O.",
+    "......OOOOOOOO..OOHO",
+    "....OOGGGGGGYYOOHHHO",
+    "..OOGHHHHDDHHHHGWWHO",
+    ".OGGHHHHHHHHHHHHGGLO",
+    "OGGGOHHHHHHHHHHOWWGY",
+    "OGGGOHHHHHHHHHHOWWGY",
+    "OGggOSSSSSSSSSSOLLLO",
+    "OGggOSSSSSSSSSSOLLLO",
+    "OGggSSOOSSSSSSSOWWWO",
+    ".OOOSSOOSSSOOOSOTTtO",
+    "..OOSSSSSssSSSSSOOO.",
+    "....OOOOssssOOOOOOO.",
+    "....OOYYGYYGYYOYYYSO",
+    "....OYOOYGGYOOYYOOSO",
+    "....OYOOYGGYOOYYOOSO",
+    ".....OOOYWWYOOOO..O.",
+    ".....OOOYWWYOOOO..O.",
+    ".....OTTYWWYTTO.....",
+    ".....OTTTTTTTTO.....",
+    ".....ODDDDDDDDO.....",
+    ".....ODDDOODDDO.....",
+    ".....ODDDOODDDO.....",
+    ".....ODDDOODDDO.....",
+    ".....OOOOOOOOOO....."
+   ]
+  }
+ ],
+ "post": [
+  "thin"
+ ]
+}

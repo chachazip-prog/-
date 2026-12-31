@@ -1,0 +1,462 @@
+{
+  "schemaVersion": 2,
+  "_comment": "T-337(REQ-045) 긴장 순간 연출 5종: ① 근무 시작 ② 칼퇴 성공 ③ 들킴 ④ 시야에 걸림(흠칫·벼랑 끝·안도) ⑤ 말걸기. 사양 design/tension-moments-spec.md, 스키마 design/data-schema.md §31. 🔧 개발 미구현. 그리기·소리·진동만이고 판정·전조·시간 수치는 하나도 바꾸지 않음. 카메라 효과·preFX/postFX·Light2D·트윈·컨테이너 없음(D-114 커스텀 빌드) → 그래픽스 칠·스프라이트 scale/alpha를 매 프레임 직접 보간. 켜지는 조건 = enabled && 블록.enabled",
+  "enabled": true,
+  "fairness": {
+    "_note": "검사기 대조. 슬로·정지 프레임은 판정이 끝난 뒤(②③ 결과 구간)만. ①④⑤에는 slowMo·hitstop 필드 자체를 두지 않음",
+    "judgementUnchanged": true,
+    "inputNeverBlocked": true,
+    "slowMoOnlyAfterResult": true,
+    "noCameraFx": true,
+    "noFullScreenFlash": true,
+    "maxSfxVolume": 0.5,
+    "minSfxFadeInSec": 0.05,
+    "minSfxFadeInSecInPlay": 0.1,
+    "maxPulseHz": 2.5,
+    "maxOverlayAlpha": 0.35,
+    "maxSpriteScale": 1.2,
+    "maxLetterboxPx": 16,
+    "drawBelowEdgeArrows": true,
+    "_why": "볼륨·페이드 인은 tension.fairness.noJumpScare(0.5·0.1)와 연출 사양(결과 구간 0.05)을 그대로 따름. 맥동 2.5Hz = 광과민 3Hz보다 여유. 덮개 0.35 = tension.fairness.noHorror.maxDimAlpha(라이트 모드). 가장자리 화살표(깊이 9000)·HUD(10000)보다 아래에 그림"
+  },
+  "settings": {
+    "_note": "설정 화면에 2줄 추가. 연출(cine) 설정과 별개",
+    "haptic": {
+      "storageKey": "mt.fx.haptic.v1",
+      "default": "on",
+      "labelKey": "settings.haptic",
+      "onKey": "settings.haptic.on",
+      "offKey": "settings.haptic.off",
+      "minIntervalSec": 0.5,
+      "appliesTo": [
+        "moments",
+        "fun.safe",
+        "fun.excuse"
+      ],
+      "_why": "새 순간마다 진동이 늘어 '진동 끄기'가 필요. 기존 세이프·변명 진동도 같은 스위치를 따름. 0.5초 안 연속 진동은 버림(덜덜거림 방지). 토스 SDK Device.triggerHaptic이 없거나 실패하면 조용히 생략(대체 없음, 화면·소리 신호가 이미 짝)"
+    },
+    "reduceFx": {
+      "storageKey": "mt.fx.reduce.v1",
+      "default": "os",
+      "labelKey": "settings.reduce_fx",
+      "onKey": "settings.reduce_fx.on",
+      "offKey": "settings.reduce_fx.off",
+      "whenOn": {
+        "spriteScale": false,
+        "hop": false,
+        "letterbox": false,
+        "slowMo": false,
+        "hitstopMul": 0.5,
+        "overlayAlphaMul": 0.5,
+        "pulse": false,
+        "typo": "fade"
+      },
+      "appliesTo": [
+        "moments",
+        "tension.graze.zoom"
+      ],
+      "_why": "default os = 기기 '동작 줄이기'(prefers-reduced-motion)면 켬, 아니면 끔. 사용자가 고르면 그 값. 켜면 크기 변화·튀어오름·띠·슬로·맥동을 끄고 덮개는 절반 진하기, 글자는 페이드만. 정지 프레임은 절반(움직임이 아니라 멈춤이라 남김). 기존 스침 줌(OS 값만 보던 것)도 이 설정을 따름"
+    },
+    "cineOffCondenses": [
+      "start",
+      "win"
+    ],
+    "_cineNote": "연출 설정 '끔'이면 ①②는 항상 짧은 판. ③④⑤는 플레이 신호라 연출 설정과 무관"
+  },
+  "fatigue": {
+    "storageKey": "mt.moments.v1",
+    "_rule": "기기 Storage에 순간별 누적 횟수 {start, win, caught, talkHint}. fullFirstN 회까지 전체 판, 그 뒤 짧은 판. 하루 안 상한(perDay)은 판마다 0부터. 저장 실패 = 메모리 값(전체 판으로 시작)",
+    "sameDayRetryCondensed": [
+      "start",
+      "caught"
+    ],
+    "_retryNote": "같은 날 다시 하기: ① 시작은 짧은 판(cinematics와 같은 판별 mt.cine.last.v1 재사용), ③ 그날 두 번째 들킴부터 짧은 판(빠른 재도전)"
+  },
+  "priority": [
+    "caught",
+    "win",
+    "brink",
+    "spotted",
+    "talk",
+    "relief",
+    "start"
+  ],
+  "_priorityNote": "같은 프레임에 겹치면 앞쪽만. 뒤쪽 소리·진동은 버리고(밀어 두지 않음) 그림은 앞쪽이 끝나면 다음 조건부터",
+  "start": {
+    "enabled": true,
+    "_note": "① 인트로 연출(cine) 뒤 기존 introSec 2.0초 안에서만. 길이 추가 0초. 날짜 배너를 '근무 시작' 도장으로 바꿔 끝맺음",
+    "skipFor": [
+      "practice",
+      "race"
+    ],
+    "beatFromEndSec": 0.9,
+    "_beatNote": "introSec 끝나기 0.9초 전 = 배너 1.1초 읽고(제목 1줄 15자 ≈ 1.0초) 도장 0.9초. 검사기: beatFromEndSec + 0 ≤ rules.introSec − 1.0",
+    "focusVignette": {
+      "color": "outline",
+      "alpha": 0.12,
+      "edgePx": 16,
+      "steps": 3,
+      "fadeOutSec": 0.4,
+      "_why": "인트로 동안 가장자리를 살짝 어둡게 → 근무 시작과 함께 0.4초에 걸쳐 걷힘 = '시야가 열린다'. 0.12는 라이트 모드에서 거의 회색 띠 수준"
+    },
+    "bgmDuck": {
+      "mainVol": 0.35,
+      "inSec": 0.3,
+      "restoreSec": 0.4,
+      "_why": "인트로 동안 BGM을 낮춰 '숨 고르기', 근무 시작에 원래 볼륨(calm 0.6)으로. 소리가 갑자기 커지지 않게 0.4초 페이드"
+    },
+    "stamp": {
+      "lineKeys": [
+        "moment.start.go_1",
+        "moment.start.go_2",
+        "moment.start.go_3",
+        "moment.start.go_4"
+      ],
+      "pick": "fnv1a32_fmix32",
+      "seedFormat": "moment-start-{day}",
+      "popFromScale": 1.4,
+      "popSec": 0.15,
+      "fadeOutSec": 0.3,
+      "maxAfterDayStartSec": 0.3,
+      "_why": "배너 자리(같은 좌표)에서 1.4→1.0 도장처럼 찍힘. 근무 시작 뒤 0.3초 안에 사라짐(입력은 근무 시작 프레임부터 그대로, 글자는 입력을 받지 않음). 날마다 해시로 1줄(모든 사용자 같은 줄)"
+    },
+    "sfx": "sfx_stamp",
+    "sfxNew": "sting_workstart",
+    "volume": 0.45,
+    "fadeInSec": 0.1,
+    "haptic": "tap",
+    "condensed": {
+      "vignette": false,
+      "bgmDuck": false,
+      "popFromScale": 1.0,
+      "volume": 0.3,
+      "haptic": null
+    },
+    "fullFirstN": 5,
+    "_fatigueNote": "처음 5판 전체, 그 뒤 도장 글자 + 작은 소리만(진동 없음). 직급 첫날(rankFirstDay)은 다시 전체"
+  },
+  "win": {
+    "enabled": true,
+    "_note": "② 칼퇴 확정(result leave·leave_short) 뒤 ~ 결과 연출(cine outro) 전. 판정이 끝난 뒤라 정지 프레임·슬로 허용. 기존 playClockout(팡파레·슬쩍 퇴근 소리)을 fanfareAtSec로 옮김",
+    "outcomes": [
+      "leave",
+      "leave_short"
+    ],
+    "hitstopSec": 0.12,
+    "bgmFadeOutSec": 0.15,
+    "slowMo": {
+      "animScale": 0.5,
+      "fromSec": 0.12,
+      "sec": 0.5,
+      "target": "spriteAnims",
+      "_why": "판이 끝나 움직이는 건 인물 애니메이션(걷기·엘리베이터 문)뿐 → 애니 재생 속도만 0.5배. 시뮬레이션 시간과 무관"
+    },
+    "exhale": {
+      "atSec": 0.15,
+      "sfx": "sfx_breath_hold",
+      "sfxNew": "sfx_exhale",
+      "volume": 0.4,
+      "fadeInSec": 0.05,
+      "captionKeys": [
+        "moment.win.phew_1",
+        "moment.win.phew_2",
+        "moment.win.phew_3"
+      ],
+      "shortCaptionKeys": [
+        "moment.win.phew_short"
+      ],
+      "captionSec": 0.8,
+      "pick": "fnv1a32_fmix32",
+      "seedFormat": "moment-win-{day}"
+    },
+    "spotlight": {
+      "playerScale": 1.12,
+      "playerScaleStar3": 1.15,
+      "scaleInSec": 0.3,
+      "othersAlpha": 0.6,
+      "border": {
+        "color": "green",
+        "px": 6,
+        "alpha": 0.3,
+        "inSec": 0.2,
+        "outSec": 0.4
+      }
+    },
+    "fanfareAtSec": 0.45,
+    "haptic": "success",
+    "hapticAtSec": 0.45,
+    "title": {
+      "atSec": 0.45,
+      "wordKey": "moment.win.word",
+      "wordPerfectKey": "moment.win.word_perfect",
+      "wordShortKey": "moment.win.word_short",
+      "charStaggerSec": 0.05,
+      "charPopFromScale": 1.3,
+      "charPopSec": 0.08,
+      "maxChars": 8
+    },
+    "totalSec": 1.2,
+    "condensed": {
+      "totalSec": 0.5,
+      "hitstopSec": 0,
+      "slowMo": null,
+      "spotlight": false,
+      "fanfareAtSec": 0.1,
+      "hapticAtSec": 0.1,
+      "titleAtSec": 0.1,
+      "typo": "fade"
+    },
+    "fullFirstN": 5,
+    "fullAgainOn": [
+      "firstStar3",
+      "rankFirstDay",
+      "firstEndlessResult"
+    ],
+    "_timeNote": "추가 시간 전체 1.2초·짧은 판 0.5초. 판정 끝난 뒤라 판 길이(60~90초) 통계에 포함 안 함(REQ-043과 같은 기준). 화면 탭 1번 = 바로 결과 연출로(건너뛰기, 처음 0.2초 탭 무시)"
+  },
+  "caught": {
+    "enabled": true,
+    "_note": "③ 의심 1.0 확정(floor caught) 뒤 컷인 2.0초(rules.caughtCutin) 안에서만. 길이 추가 0초. 이어하기 제안·결과 연출 흐름 불변",
+    "hitstopSec": 0.2,
+    "bgmFadeOutSec": 0.08,
+    "sfx": "sfx_caught",
+    "volume": 0.5,
+    "fadeInSec": 0.05,
+    "haptic": "basicMedium",
+    "hop": {
+      "px": 2,
+      "sec": 0.1,
+      "_why": "플레이어 '흠칫' 2px 들썩(정지 프레임 안에서도 이 한 동작만)"
+    },
+    "catcherMarkScale": 1.3,
+    "catcherMarkSec": 0.15,
+    "slowMo": {
+      "animScale": 0.5,
+      "fromSec": 0.2,
+      "sec": 0.4,
+      "target": "spriteAnims"
+    },
+    "letterbox": {
+      "px": 14,
+      "color": "outline",
+      "alpha": 0.85,
+      "fromSec": 0.2,
+      "inSec": 0.25
+    },
+    "spotlight": {
+      "dimColor": "outline",
+      "dimAlpha": 0.25,
+      "padPx": 12,
+      "fromSec": 0.2,
+      "inSec": 0.25,
+      "targets": [
+        "player",
+        "catcher"
+      ],
+      "_why": "두 사람 묶음 상자 바깥 4장 사각형만 어둡게(마스크 없이). 잡은 사람이 화면 밖이면(화면 밖 판정 없음 원칙상 드묾) 플레이어만"
+    },
+    "border": {
+      "color": "point",
+      "px": 8,
+      "alpha": 0.35,
+      "holdSec": 0.6,
+      "outSec": 0.4,
+      "pulse": false
+    },
+    "panel": {
+      "titleAtSec": 0.3,
+      "charStaggerSec": 0.05,
+      "dropPx": 6,
+      "reactionAtSec": 0.5,
+      "reactionFadeSec": 0.15,
+      "minReadSec": 1.5,
+      "_why": "리액션 대사 읽기 1.5초(rules.caughtCutin 근거) 보장: 0.5 + 1.5 = 2.0"
+    },
+    "condensed": {
+      "hitstopSec": 0.1,
+      "letterbox": false,
+      "spotlight": false,
+      "slowMo": null,
+      "titleAtSec": 0.1,
+      "reactionAtSec": 0.1
+    },
+    "fullFirstN": 3,
+    "_fatigueNote": "처음 3번 전체, 그 뒤와 같은 날 두 번째 들킴부터 짧은 판. 실패는 빨리 다시 하고 싶은 순간이라 반복할수록 짧게"
+  },
+  "spotted": {
+    "enabled": true,
+    "_note": "④-a 흠칫: 화면 안 상사·NPC 콘 안에서 의심이 오르기 시작한 첫 틱(의심 상승률 0 → >0, 위장 안착 중 노출은 해당 없음). 판 진행 중이라 정지 프레임·슬로 없음",
+    "sources": [
+      "senior",
+      "team_lead",
+      "director",
+      "ceo",
+      "hr_inspector",
+      "security_guard",
+      "snitch"
+    ],
+    "onScreenOnly": true,
+    "mark": {
+      "textKey": "moment.spotted.mark",
+      "color": "point",
+      "sec": 0.5
+    },
+    "hop": {
+      "px": 2,
+      "sec": 0.08
+    },
+    "sfx": "sfx_heartbeat",
+    "sfxNew": "sting_spotted",
+    "volume": 0.4,
+    "fadeInSec": 0.1,
+    "haptic": "tickWeak",
+    "cooldownSec": 3.0,
+    "maxFullPerDay": 4,
+    "afterCap": "markOnly",
+    "skipIfFunSafeWithinSec": 0.3,
+    "skipDuring": [
+      "caught_cutin",
+      "excuse",
+      "talk",
+      "hide",
+      "cine",
+      "ceo_greeting_qte"
+    ],
+    "_why": "📐 표시만 2px·0.08초라 조작 화면을 가리지 않음. 하루 4회 넘으면 '!'만(소리·진동 없음). 세이프(0.3초 안)와는 겹치지 않게"
+  },
+  "brink": {
+    "enabled": true,
+    "_note": "④-b 벼랑 끝: 의심 ≥ enterAt. 위협(turning·seeing) 중이면 강한 판, 아니면 옅은 판. 기존 danger 테두리를 이 비네트가 대신 그림(겹침 금지)",
+    "enterAt": 0.8,
+    "exitAt": 0.75,
+    "_thresholdNote": "📐 걷는 중 상승 0.45/초 → 0.8에서 1.0까지 약 0.44초 = '마지막 반 박자'. 기존 danger 0.7과 겹치지 않게 그 위. 감쇠 0.02/초라 위협이 없을 때도 오래 머물 수 있어 그때는 옅은 판(alphaIdle)만",
+    "vignette": {
+      "color": "point",
+      "alpha": 0.3,
+      "alphaIdle": 0.12,
+      "edgePx": 14,
+      "steps": 3,
+      "pulseWithHeartbeat": true
+    },
+    "bgmDuck": {
+      "mainVol": 0.3,
+      "inSec": 0.2,
+      "outSec": 0.5,
+      "_why": "메인 스템만 낮추고 긴장 스템·심장(130bpm, fun.tensionAudio)은 그대로 → 주변이 멀어지고 심장만 들림"
+    },
+    "haptic": "tickMedium",
+    "hapticOncePerEnter": true,
+    "replacesDangerBorder": true
+  },
+  "relief": {
+    "enabled": true,
+    "_note": "④-c 안도: 위협이 끝났는데(시선 0, turning 없음) 그 노출의 최고 의심 ≥ peakMin이고 아직 안 들킴. 0.3초 안에 표시",
+    "peakMin": 0.6,
+    "withinSec": 0.3,
+    "sfx": null,
+    "sfxNew": "sfx_exhale",
+    "volume": 0.25,
+    "fadeInSec": 0.1,
+    "captionKeys": [
+      "moment.relief_1",
+      "moment.relief_2",
+      "moment.relief_3"
+    ],
+    "captionSec": 0.8,
+    "cooldownSec": 6.0,
+    "maxPerDay": 3,
+    "skipIfFunSafeWithinSec": 1.5,
+    "_why": "긴장 뒤 이완이 있어야 다음 긴장이 다시 섬. 세이프 도장이 막 나왔으면 생략(같은 뜻 중복). 새 소리 전까지는 캡션만"
+  },
+  "talk": {
+    "enabled": true,
+    "_note": "⑤ 말걸기(team_lead INT-01·senior INT-02·hr_inspector INT-06·security_guard INT-07, 같이 퇴근 수다 coWalk.chat). 전조(talkWarn)·붙잡힘(talk)·피함(talkCancel) 3단계. 말걸기 시간·반경·전조 불변",
+    "warn": {
+      "bubblePopFromScale": 0.6,
+      "bubblePopSec": 0.12,
+      "bgmDuck": {
+        "mainVol": 0.45,
+        "inSec": 0.2
+      },
+      "haptic": "tickWeak",
+      "_why": "전조는 피할 수 있는 시간이라 '알아채게'만: 말풍선 튀어나옴 + BGM 살짝 낮춤 + 약한 진동. 플레이어 쪽 새 표시 없음(정보 추가 = 난이도 변화라 안 함)"
+    },
+    "hold": {
+      "letterbox": {
+        "px": 8,
+        "color": "outline",
+        "alpha": 0.5,
+        "inSec": 0.2,
+        "outSec": 0.2
+      },
+      "bgmDuck": {
+        "mainVol": 0.35,
+        "inSec": 0.2
+      },
+      "timerBar": {
+        "widthPx": 16,
+        "heightPx": 2,
+        "color": "point2",
+        "anchor": "bubbleBottom"
+      },
+      "clockPulse": {
+        "color": "point",
+        "pulseHz": 1.0
+      },
+      "nodButtonPulseHz": 2.0,
+      "nodFeedback": {
+        "bubbleSquashSec": 0.1,
+        "haptic": "tap"
+      },
+      "hintKey": "moment.talk.hint",
+      "hintFirstN": 3,
+      "_why": "붙잡혀 있는 시간 = 퇴근이 늦어지는 시간 → HUD 시계가 1Hz로 붉게 깜빡이고 말풍선 아래 남은 시간 막대. '네네'(맞장구, 기존 nodShortenSec) 버튼 2Hz 맥동 + 처음 3번만 안내 1줄. 띠는 8px·반투명·화살표 아래라 다른 위협 정보를 가리지 않음"
+    },
+    "release": {
+      "bgmRestoreSec": 0.4
+    },
+    "dodged": {
+      "captionKeys": [
+        "moment.talk.dodge_1",
+        "moment.talk.dodge_2"
+      ],
+      "captionSec": 0.7,
+      "cooldownSec": 8.0,
+      "_why": "피했을 때 플레이어 머리 위 짧은 혼잣말(NPC 혼잣말 dodgedLineKey와 동시에, 플레이어는 위·NPC는 그대로)"
+    },
+    "letterboxFirstPerDay": 1,
+    "_fatigueNote": "띠는 그날 첫 붙잡힘만. 두 번째부터 BGM 낮춤·남은 시간 막대·시계 깜빡임만"
+  },
+  "newSfx": [
+    {
+      "key": "sting_workstart",
+      "sec": 0.7,
+      "_use": "start",
+      "_feel": "벽시계 째깍 2번 + 마림바 짧은 상승 3음. 밝고 가볍게 '자, 시작'",
+      "fallback": "sfx_stamp"
+    },
+    {
+      "key": "sting_spotted",
+      "sec": 0.35,
+      "_use": "spotted",
+      "_feel": "피치카토 2음 하강 + 아주 짧은 휘슬 내림. 코믹한 '흠칫', 낮은 굉음·불협화음 금지",
+      "fallback": "sfx_heartbeat"
+    },
+    {
+      "key": "sfx_exhale",
+      "sec": 0.6,
+      "_use": "win·relief",
+      "_feel": "안도의 '후우~' 숨(목소리 아님, 부드러운 바람 노이즈 스윕). sfx_breath_hold와 짝, 성별 구분 없는 소리",
+      "fallback": "sfx_breath_hold"
+    }
+  ],
+  "targets": {
+    "_note": "QA 검증 기준(사양 §8)",
+    "sameSeedJudgementDiff": 0,
+    "addedPlaySec": 0,
+    "winAddedSecMax": 1.2,
+    "caughtWithinCutin": true,
+    "spottedPerDayFullMax": 4,
+    "maxBlinkHz": 2.5
+  }
+}

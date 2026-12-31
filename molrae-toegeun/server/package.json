@@ -1,0 +1,12 @@
+{
+  "name": "molrae-toegeun-server",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "description": "몰래퇴근 보조 서버(Cloudflare Workers 무료 플랜, D-182). 의존성 설치 없이 game/node_modules의 tsc·esbuild를 빌려 검사한다",
+  "scripts": {
+    "typecheck": "../game/node_modules/.bin/tsc -p tsconfig.json",
+    "test": "../game/node_modules/.bin/esbuild tests/server.test.ts --bundle --platform=node --format=esm --log-level=warning --outfile=.cache/server.test.mjs && node --no-warnings .cache/server.test.mjs",
+    "bundle": "../game/node_modules/.bin/esbuild src/index.ts --bundle --format=esm --platform=neutral --minify --log-level=warning --outfile=.cache/worker.js"
+  }
+}

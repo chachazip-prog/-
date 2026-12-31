@@ -1,0 +1,35 @@
+{
+ "name": "t178-star6",
+ "prefix": "ui",
+ "group": "ui",
+ "lean": true,
+ "size": [
+  6,
+  6
+ ],
+ "note": "T-178(design/features-v4.md §13-1, D-140~D-146). 원본 생성: art/tools/t178_src.py. 빨강·글자·로고·반투명 없음. 출근부 칸 별 6x6: star_full 노랑 + 남색 외곽 / star_empty 흰 + 회색 외곽",
+ "frames": [
+  {
+   "name": "star_full",
+   "rows": [
+    "..OO..",
+    "OOYYOO",
+    "OYYYTO",
+    ".OYTO.",
+    "OTOOTO",
+    "OO..OO"
+   ]
+  },
+  {
+   "name": "star_empty",
+   "rows": [
+    "..MM..",
+    "MMWWMM",
+    "MWWWWM",
+    ".MWWM.",
+    "MWMMWM",
+    "MM..MM"
+   ]
+  }
+ ]
+}

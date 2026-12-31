@@ -1,0 +1,38 @@
+{
+ "name": "zz-t344-prop",
+ "prefix": "cine/prop",
+ "group": "ui",
+ "lean": true,
+ "size": [
+  16,
+  16
+ ],
+ "origin": [
+  0.5,
+  1
+ ],
+ "note": "T-344(REQ-046 B안, D-234). 원본 생성: art/tools/t344_src.py. 빨강·글자·로고·반투명 없음. 야식 봉지: 흰 비닐봉지(손잡이 묶음) + 위로 보이는 포장 용기 뚜껑, 노랑 동그라미 스티커(글자 없음)",
+ "frames": [
+  {
+   "name": "snack_bag",
+   "rows": [
+    "................",
+    "....OO....OO....",
+    "...O..O..O..O...",
+    "...O..O..O..O...",
+    "...OO.OOOO.OO...",
+    "..OTOOTTTOOOTO..",
+    "..OWOTTtTTOLWO..",
+    ".OWWOOOOOOOWWWO.",
+    ".OWWWWWWWWWWLWO.",
+    ".OWLWWWWWWWWLWO.",
+    ".OWWWWWYYWWWLWO.",
+    ".OWWWWYWWYWWLWO.",
+    ".OWWWWWYYWWWLLO.",
+    ".OWWWWWWWWWWLLO.",
+    "..OLLLLLLLLLLO..",
+    "...OOOOOOOOOO..."
+   ]
+  }
+ ]
+}

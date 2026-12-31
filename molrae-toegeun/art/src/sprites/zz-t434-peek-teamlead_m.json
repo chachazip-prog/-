@@ -1,0 +1,100 @@
+{
+ "name": "zz-t434-peek-teamlead_m",
+ "prefix": "teamlead_m",
+ "group": "boss",
+ "lean": true,
+ "size": [
+  28,
+  26
+ ],
+ "origin": [
+  0.6428571428571429,
+  1
+ ],
+ "note": "T-434(REQ-054). 원본 생성: art/tools/t434_src.py(손으로 고치지 말 것). 글자·로고·상표·반투명 없음. #2 자리 확인. 의자는 화면 왼쪽. 0 갸웃, 1 발견(든 손 = 그림 왼쪽 위에서 x 2~7, y 4~7)",
+ "frames": [
+  {
+   "name": "peek_seat_0",
+   "rows": [
+    "............................",
+    "............................",
+    "............................",
+    "............................",
+    "......OOOOOOOOOOOOOOOO......",
+    "......OHHHHHMHHHHHHHHO......",
+    "......OHHHHHHMHHDDDHHHHO....",
+    "......OHHHHHHHHHHHHHHHHO....",
+    "......OHHHSSSSSSSSSSHHHO....",
+    "......OHHHSSSSSSSHHHHHHO....",
+    "......OHHSHSSSSSSSSSSHHO....",
+    ".......OHHSSSSSSSSSSSSHHO...",
+    ".......OSSOOWSSSSOOWSSSSO...",
+    ".......OSSOOWSSSSOOWSSSSO...",
+    ".......OSSSSSSOOSSSSSSSSO...",
+    "........OOOOOOssssOOOOOOOOOO",
+    ".....OOOOBBBBBBBBRRBBBBBOOtO",
+    ".....SSOSbbbbbBBBWWBBBBbOOtO",
+    ".....SSSOOOOOOBBBWWBBBBbOOtO",
+    ".....OOOO...SbOBBWWBBBbSOOtO",
+    "............ObOBbbbbbbbOOOtO",
+    "............ODDDDDDDDDDOOOtO",
+    "............ODDDDOODDDDOOOtO",
+    "............ODDDDOODDDDOOOOO",
+    "............ODDDDOODDDDO....",
+    "............OOOOOOOOOOOO...."
+   ]
+  },
+  {
+   "name": "peek_seat_1",
+   "rows": [
+    "..M...M.....................",
+    "...M.M......................",
+    "..........OOOOOOOOOOOOOOOOO.",
+    "..........OOHHHHHMHHHHHHHHO.",
+    "...OOOO..OOHHHHHHMHHDDDHHHHO",
+    "..OSSSSO.OOHHHHHHHHHHHHHHHHO",
+    "..OSSSSO.OOHHHSSSSSSSSSSHHHO",
+    "..OSSSSO.OOHHHHHHSSSSHHHHHHO",
+    "...ObbO..OOHHSSSSSSSSSSSSHHO",
+    "...OBBO..OOHHSSWWSSSSWWSSHHO",
+    "...OBBO..OOSSSSWOSSSSOWSSSSO",
+    "...OBBBO.OOSSSSWWSOOSWWSSSSO",
+    "....OBBO.OOSSSSSSOOOOSSSSSSO",
+    "....OBBBO.OOOOOOOOssOOOOOOO.",
+    ".....OBBBOO.OBBBRWWRBBBO....",
+    ".....OBBBBBOBBBBBRRBBBBBOOOO",
+    "......OBBBBOBBBBBRRBBBBBOOtO",
+    ".......OOOOOBBBBBWWBBBBbOOtO",
+    "...........OBBBBBWWBBBBbOOtO",
+    "...........ObBBBBWWBBBbSOOtO",
+    "............ObbbbbbbbbbOOOtO",
+    "............ODDDDDDDDDDOOOtO",
+    "............ODDDDOODDDDOOOtO",
+    "............ODDDDOODDDDOOOOO",
+    "............ODDDDOODDDDO....",
+    "............OOOOOOOOOOOO...."
+   ]
+  }
+ ],
+ "anims": [
+  {
+   "key": "peek_seat",
+   "frames": [
+    "idle_left",
+    "peek_seat_0",
+    "peek_seat_0",
+    "peek_seat_0",
+    "peek_seat_0",
+    "peek_seat_1",
+    "peek_seat_1",
+    "peek_seat_1",
+    "peek_seat_1",
+    "peek_seat_1",
+    "peek_seat_1",
+    "peek_seat_1"
+   ],
+   "frameRate": 10,
+   "repeat": 0
+  }
+ ]
+}

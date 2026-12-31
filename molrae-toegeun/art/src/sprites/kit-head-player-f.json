@@ -1,0 +1,293 @@
+{
+ "name": "kit-head-player-f",
+ "kit": true,
+ "note": "T-154 머리 키트(바디 A, 머리 길이 L): 플레이어 여: 어깨에 닿는 단발(끝이 바깥으로 뻗침) + 정수리 갈고리 삐침·옆머리 삐침(플레이어 표지) 유지. D-101: 남녀가 머리 모양으로 한눈에 갈리게. D-093: 체형·피부·옷·소품·줄 색은 역할 원본과 같음 | T-375: 20x26 이전(행 0·5·6·12·13·17, 열 2·5·10·13 복제) 후 손보정",
+ "stamps": [
+  {
+   "dir": "down",
+   "clear": true,
+   "x": 0,
+   "y": 0,
+   "rows": [
+    "........O..OOOO.....",
+    "........O..OOOO.....",
+    "......OOOOOHHHO.....",
+    "....OOHHHHHHHHOO....",
+    "..OOHHHHDDHHHHHHOO..",
+    "OHHHHHDDHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHSSSSHSSSSSHHHO.",
+    ".OHHHSSSSHSSSSSHHHO.",
+    ".OHHHSOOSSSSOOSHHHO.",
+    ".OHHHSOOSSSSOOSHHHO.",
+    ".OHHHSSSSssSSSSHHHO.",
+    ".OHHHOOOssssOOOHHHO."
+   ]
+  },
+  {
+   "frames": [
+    "idle_down",
+    "walk_down_0",
+    "walk_down_1",
+    "walk_down_2",
+    "walk_down_3",
+    "pose_drink_water_down_0",
+    "pose_drink_water_down_1",
+    "pose_copying_down_0",
+    "pose_copying_down_1",
+    "pose_water_plant_down_0",
+    "pose_water_plant_down_1",
+    "pose_check_phone_down_0",
+    "pose_check_phone_down_1",
+    "carry_box_down",
+    "carry_box_down_0",
+    "carry_box_down_1",
+    "pose_hold_box_down_0",
+    "pose_hold_box_down_1",
+    "carry_paper_down",
+    "carry_paper_down_0",
+    "carry_paper_down_1",
+    "pose_hold_paper_down_0",
+    "pose_hold_paper_down_1",
+    "carry_cup_down",
+    "carry_cup_down_0",
+    "carry_cup_down_1",
+    "pose_hold_cup_down_0",
+    "pose_hold_cup_down_1",
+    "pose_nap_on_sofa_down_0",
+    "pose_nap_on_sofa_down_1",
+    "disguise_step_back_down_0",
+    "disguise_step_back_down_1",
+    "found_down"
+   ],
+   "x": 0,
+   "y": 14,
+   "_note": "머리 아래(11행~) 옆머리·묶음 끝. '.'은 몸·소품 그대로",
+   "rows": [
+    "OHHHH..........HHHHO",
+    ".OOOO..........OOOO.",
+    ".OOOO..........OOOO."
+   ]
+  },
+  {
+   "dir": "up",
+   "clear": true,
+   "x": 0,
+   "y": 0,
+   "rows": [
+    ".....OOOO..O........",
+    ".....OOOO..O........",
+    ".....OHHHOOOOO......",
+    "....OOHHHHHHHHOO....",
+    "..OOHHHHHHHDDDHHOO..",
+    ".OHHHHHHHHHHHHDHHHHO",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO."
+   ]
+  },
+  {
+   "frames": [
+    "idle_up",
+    "walk_up_0",
+    "walk_up_1",
+    "walk_up_2",
+    "walk_up_3",
+    "carry_box_up",
+    "carry_box_up_0",
+    "carry_box_up_1",
+    "carry_paper_up",
+    "carry_paper_up_0",
+    "carry_paper_up_1",
+    "carry_cup_up",
+    "carry_cup_up_0",
+    "carry_cup_up_1",
+    "pose_nod_up_0",
+    "pose_nod_up_1",
+    "disguise_step_back_up_0",
+    "disguise_step_back_up_1"
+   ],
+   "x": 0,
+   "y": 14,
+   "_note": "머리 아래(11행~) 옆머리·묶음 끝. '.'은 몸·소품 그대로",
+   "rows": [
+    "OHHHH..........HHHHO",
+    ".OOOO..........OOOO.",
+    ".OOOO..........OOOO."
+   ]
+  },
+  {
+   "dir": "right",
+   "clear": true,
+   "x": 0,
+   "y": 0,
+   "rows": [
+    "........OOO.........",
+    "........OOO.........",
+    ".....OOOHHOO........",
+    "....OHHHHHHHOOO.....",
+    "..OOHHHHHHDDHHHO....",
+    "OHHHHHHHHHHHHHDHOO..",
+    ".OHHHHHHHHHHHHHHOO..",
+    ".OHHHHHHHHHHHHHHOO..",
+    ".OHHHHHHHHHSHHSSOO..",
+    ".OHHHHHHHHHSHHSSOO..",
+    ".OHHHHHHHHSSSSOSOO..",
+    ".OHHHHHHHHsSSSOSOO..",
+    ".OHHHHHHHHSSSSSSOO..",
+    ".OHHHHHHOsssOOOO...."
+   ]
+  },
+  {
+   "frames": [
+    "idle_right",
+    "walk_right_0",
+    "walk_right_1",
+    "walk_right_2",
+    "walk_right_3",
+    "pose_read_document_right",
+    "pose_drink_water_right_0",
+    "pose_drink_water_right_1",
+    "pose_copying_right_0",
+    "pose_copying_right_1",
+    "pose_water_plant_right_0",
+    "pose_water_plant_right_1",
+    "pose_check_phone_right_0",
+    "pose_check_phone_right_1",
+    "carry_box_right",
+    "carry_box_right_0",
+    "carry_box_right_1",
+    "pose_hold_box_right_0",
+    "pose_hold_box_right_1",
+    "carry_paper_right",
+    "carry_paper_right_0",
+    "carry_paper_right_1",
+    "pose_hold_paper_right_0",
+    "pose_hold_paper_right_1",
+    "carry_cup_right",
+    "carry_cup_right_0",
+    "carry_cup_right_1",
+    "pose_hold_cup_right_0",
+    "pose_hold_cup_right_1",
+    "pose_breath_right_0",
+    "pose_breath_right_1",
+    "disguise_step_back_right_0",
+    "disguise_step_back_right_1"
+   ],
+   "x": 0,
+   "y": 14,
+   "_note": "머리 아래(11행~) 옆머리·묶음 끝. '.'은 몸·소품 그대로",
+   "rows": [
+    "OHHHHH..............",
+    ".OOOOO..............",
+    ".OOOOO.............."
+   ]
+  },
+  {
+   "frames": [
+    "disguise"
+   ],
+   "clear": true,
+   "x": 0,
+   "y": 0,
+   "_note": "위장(서류로 얼굴 아래 가림, T-158: 서류가 9행부터): 머리 0~8행 = 정면 머리 그대로(옆머리가 얼굴 양옆에 보임)",
+   "rows": [
+    "........O..OOOO.....",
+    "........O..OOOO.....",
+    "......OOOOOHHHO.....",
+    "....OOHHHHHHHHOO....",
+    "..OOHHHHDDHHHHHHOO..",
+    "OHHHHHDDHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHSSSSHSSSSSHHHO.",
+    ".OHHHSSSSHSSSSSHHHO.",
+    ".OHHHSOOSSSSOOSHHHO.",
+    ".OHHHSOOSSSSOOSHHHO."
+   ]
+  },
+  {
+   "frames": [
+    "disguise"
+   ],
+   "x": 0,
+   "y": 12,
+   "_note": "위장: 서류 양옆으로 내려온 머리(손 위·아래로 보임, 끝이 바깥으로 뻗침)",
+   "rows": [
+    "OH................HO",
+    "....................",
+    "....................",
+    "OH................HO",
+    "OH................HO",
+    ".O................O.",
+    ".O................O."
+   ]
+  },
+  {
+   "frames": [
+    "caught"
+   ],
+   "clear": true,
+   "x": 0,
+   "y": 0,
+   "_note": "들킴: 머리카락 곤두섬 + 흰자 눈 + 벌린 입(손은 원본 그대로). 옆머리는 10행까지",
+   "rows": [
+    "....O...O..OOOO.OO..",
+    "....O...O..OOOO.OO..",
+    ".....OOOOOOHHHOO....",
+    "....OOHHHHHHHHOO....",
+    "..OOHHHHDDHHHHHHOO..",
+    "OHHHHHDDHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHSSSSHSSSSSHHHO.",
+    ".OHHHSSSSHSSSSSHHHO.",
+    ".OHHHWWWSSSSWWWHHHO.",
+    ".OHHHWOOSSSSOOWHHHO.",
+    ".OHHHSSSSOOSSSSHHHO.",
+    "OOHHHOOOssssOOOHHHOO"
+   ]
+  },
+  {
+   "frames": [
+    "caught"
+   ],
+   "x": 0,
+   "y": 14,
+   "rows": [
+    "....H..........H....",
+    "....O..........O....",
+    "....O..........O...."
+   ]
+  },
+  {
+   "frames": [
+    "hide"
+   ],
+   "x": 0,
+   "y": 14,
+   "clear": true,
+   "rows": [
+    "........O..OOOO.....",
+    "......OOOOOHHHO.....",
+    "......OOOOOHHHO.....",
+    "....OOHHHHHHHHOO....",
+    "....OOHHHHHHHHOO....",
+    "..OOHHHHDDHHHHHHOO..",
+    "OHHHHHDDHHHHHHHHHHO.",
+    ".OHHHHHHHHHHHHHHHHO.",
+    ".OHHHSSSSHSSSSSHHHO.",
+    ".OHHHSSSSHSSSSSHHHO.",
+    ".OHHHSOOSSSSOOSHHHO.",
+    ".OOOOOOOOOOOOOOOOO.."
+   ],
+   "_note": "T-290 숨음: 여 머리끝(단발 옆머리)"
+  }
+ ]
+}

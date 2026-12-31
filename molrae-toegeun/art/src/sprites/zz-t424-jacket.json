@@ -1,0 +1,70 @@
+{
+ "name": "zz-t424-jacket",
+ "group": "ui",
+ "prefix": "ui",
+ "lean": true,
+ "size": [
+  16,
+  16
+ ],
+ "origin": [
+  0.5,
+  1
+ ],
+ "note": "T-424(REQ-052). 원본 생성: art/tools/t424_src.py. 빨강·글자·로고·반투명 없음.",
+ "frames": [
+  {
+   "name": "jacket_on_chair_0",
+   "rows": [
+    "................",
+    "................",
+    "....OOOOOOOO....",
+    "...OPPppppPPO...",
+    "..OPPPPppPPPPO..",
+    ".OPPPPPPpPPPCPO.",
+    ".OPOPPPPpPPPOCO.",
+    ".OPOPPPPpPPPOCO.",
+    ".OPOPPPPpPPOWWO.",
+    ".OpOPPPPpPPOWWO.",
+    ".OOOppppOpppOOO.",
+    "...OOOOOOOOOO...",
+    "....OOOOOOOO....",
+    "....OMO..OMO....",
+    "....OOO..OOO....",
+    "................"
+   ]
+  },
+  {
+   "name": "jacket_on_chair_1",
+   "rows": [
+    "................",
+    "................",
+    "................",
+    "...OOOOOOO......",
+    "...OMMMMMMOOOO..",
+    "...ODDDOOPPPPPO.",
+    "...ODOOPPPppPCPO",
+    "...OOPPPPPpPOCPO",
+    "..OPPOPPPpPPOCPO",
+    "..OPOPPPPpPPOCPO",
+    "..OPOPPPpPPPOWWO",
+    "..OpOOPPpPPOOWWO",
+    "..OOOOOpppOOOpPO",
+    "....OMO.OOOO.OpO",
+    "....OOO..OOO.OOO",
+    "................"
+   ]
+  }
+ ],
+ "anims": [
+  {
+   "key": "jacket_on_chair_low",
+   "frames": [
+    "jacket_on_chair_0",
+    "jacket_on_chair_1"
+   ],
+   "frameRate": 3,
+   "repeat": -1
+  }
+ ]
+}

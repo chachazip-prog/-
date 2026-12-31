@@ -1,0 +1,220 @@
+{
+  "schemaVersion": 2,
+  "_comment": "T-423(REQ-052·D-273) 핵심 루프 A안 '빈자리 들키기(재킷 걸어두기)' 시험판. 개발·미리보기 빌드에서 URL ?proto=seat일 때만 enabled가 켜짐(src/content/protoSeat.ts). 출시 빌드·쿼리 없는 판은 이 파일을 읽지 않음(콘텐츠 불변). 시제품이 통과하면 기획이 data-schema.md에 정식 기재(design/core-loop-rework.md §4-2)",
+  "seat": {
+    "enabled": false,
+    "days": [
+      11,
+      25
+    ],
+    "_daysNote": "시험판 대상 일차. 목록 밖 일차는 ?proto=seat여도 기존 판 그대로. 11일 = 9~15일 중 자리를 떠나는 미션 2개(커피 3초·화장실 9초 열림)가 가장 이른 날(8일 대체, PM T-423 2차)",
+    "barSecByDay": {
+      "11": 10,
+      "25": 9
+    },
+    "barSecDefault": 12,
+    "_barNote": "재킷 막대(초). 자리를 비운 동안(근무 구간, 시계·얼음·추궁 중 제외) 1초에 1씩 줄어듦. 📐 11일 10초: 봇 30시드 12·10·9초 비교에서 자리 확인이 판마다 1회 걸리고 위장 봇이 미끼로 구하는 경우가 가장 많은 값(12초는 세이프 위주, 9초는 위장 봇 ★2+ 하락). 25일 9초 = 미션마다 돌아와야 함(core-loop-rework §4-2)",
+    "refillSitSec": 1.0,
+    "_refillNote": "자리에 멈춰 이 시간 앉아 있으면 막대가 가득 참(재킷 다시 걸기)",
+    "lowRatio": 0.3,
+    "_lowNote": "막대 비율이 이 값 이하면 재킷·막대 깜빡임 + 경고음 1회(자리를 뜰 때마다 1회)",
+    "lowSfx": "sfx_heartbeat",
+    "check": {
+      "leadActorId": "team_lead",
+      "seatPatrolId": "p_tl_seat",
+      "trigger": "bar_empty",
+      "_triggerNote": "bar_empty(기본) = 막대가 0이 되고 자리가 비어 있으면 즉시 자리 확인 시작(팀장이 자리에 앉아 평소 상태일 때만. 말걸기·통화·회의·대표님 얼음·인사 중이면 끝날 때까지 기다림). look_sees_seat = 팀장 돌아보기 콘이 내 자리 칸을 덮을 때(T-423 1차). 팀장이 화면 밖이어도 시작하며 화면 아래 배너 + 내 자리 방향 화살표로 알림(의심은 팀장이 자리에 도착했을 때만 오름)",
+      "noticeSec": 1.0,
+      "_noticeNote": "'?' 말풍선 + 의자 소리. 이 동안 팀장 콘 꺼짐(돌아보기를 확인으로 바꿈). 전조 0.4초 이상 규칙보다 넉넉하게",
+      "speedTilesPerSec": 1.8,
+      "arriveHoldSec": 1.2,
+      "_arriveNote": "내 자리 옆 칸에 도착하면 그 순간 판정: 내가 자리 칸에 있으면 세이프, 없으면 의심 + emptySeatSuspicion. 그 뒤 arriveHoldSec 서 있다가 자리로 돌아감(걷는 동안 콘 꺼짐, 길막 없음)",
+      "emptySeatSuspicion": 0.45,
+      "_suspicionNote": "두 번 들키면 위험, 세 번이면 적발(기존 v1 원칙 2~3번과 같은 크기)",
+      "cooldownSec": 3.0,
+      "_cooldownNote": "팀장이 자리에 다시 앉은 뒤 이 시간 동안 다음 자리 확인 없음",
+      "minDayLeftMarginSec": 0.5,
+      "_marginNote": "퇴근(17:48) 전에 팀장이 내 자리에 도착할 수 있을 때만 확인 시작: 남은 근무 ≥ 확인 예고 + 가는 걸음 + 이 여유. 도착 전에 퇴근이 시작되면 판정 없이 돌아감",
+      "noticeSfx": "sfx_puzzled_team_lead",
+      "standSfx": "sfx_chair_push",
+      "safeSfx": "sfx_safe",
+      "emptySfx": "sfx_gasp"
+    },
+    "lure": {
+      "addSec": 6,
+      "perDay": 1,
+      "atSeatOnly": false,
+      "_lureNote": "미끼 소품(모니터에 표 계산 화면 원격 켜기). 어디서나 행동 버튼(다른 행동이 없을 때, 자리 확인 중에는 미션 사용보다 먼저). 하루 perDay회. 자리에서 쓰면 막대 = 가득 + addSec, 자리 밖에서 쓰면 남은 막대 + addSec. 자리 확인 중(팀장 도착 전)에 쓰면 팀장이 되돌아감(확인 취소, 판정 없음). 구매·광고 획득 아님(고정 지급)"
+    },
+    "off": {
+      "workQuota": true,
+      "_workQuotaNote": "업무 할당량 0(★ 판정에서 할당량 조건 제외, 퇴근하면 ★2 이상). 슬쩍 퇴근은 필수 미션·시각(16:30) 조건만 남음",
+      "fun": [
+        "journal",
+        "rumor",
+        "fridayLead",
+        "challenge",
+        "combo"
+      ],
+      "tension": [
+        "overtimeReturn",
+        "waitCall"
+      ],
+      "bossTours": true,
+      "_bossToursNote": "팀장 순회(자리 비움 6~16초)를 끔. 근무 구간 30초 중 절반을 팀장이 자리에 없어 자리 확인이 거의 안 생김(T-423 측정: 25일 직진 봇 확인 0.13회/판)"
+    },
+    "stringsKo": {
+      "proto.seat.label": "재킷",
+      "proto.seat.lure": "표 띄우기",
+      "proto.seat.huh": "어? 어디 갔지?",
+      "proto.seat.coming": "팀장님이 내 자리로 온다!",
+      "proto.seat.safe_lead": "…아, 계셨네.",
+      "proto.seat.safe": "세이프!",
+      "proto.seat.empty_lead": "자리 비웠네?",
+      "proto.seat.empty": "자리 비움 들킴! 의심 +{n}%",
+      "proto.seat.low": "재킷 효과가 곧 끝나요!",
+      "proto.seat.lure_on": "모니터에 표 띄움 +{n}초",
+      "proto.seat.intro": "재킷이 대신 앉아 있어요. 막대가 끝나기 전에 자리로!",
+      "proto.seat.recall_lead": "아, 일하고 있었네.",
+      "proto.seat.recall": "미끼 성공! 팀장님이 돌아가요"
+    }
+  },
+  "retry": {
+    "enabled": false,
+    "_note": "T-441(REQ-054·D-277) 첫 번째 재도전 시험판: 바로 다시(R1)·다른 팀장(R2)·3연속 들킴 보조·손맛 1단계. 개발·미리보기 빌드의 ?proto=retry에서만 enabled가 켜짐(src/content/protoRetry.ts). seat 시험판(11·25일차) 위에 얹음. 사양 design/replay-spec.md §1·§2, rules-polish-spec.md §4·§6 1단계",
+    "quick": {
+      "cutinSec": 0.8,
+      "introAfterSec": 0,
+      "mapAllSec": 0.5,
+      "_quickNote": "들킴 컷인 길이(rules.caughtCutin 대신), 바로 다시 때 지도가 닫힌 뒤 근무 시작까지(rules.prologue.introAfterSec 대신). 지도는 rules.prologue.retry의 전체 보기 0.6초 대신 mapAllSec, 오므라드는 0.4초는 그대로(누른 뒤 1.5초 안 목표)"
+    },
+    "assist": true,
+    "_assistNote": "rules.assist 값(3연속·×0.85)을 실제로 적용할지. 저장 mt.caughtrun.v1",
+    "rhythm": {
+      "leadActorId": "team_lead",
+      "lookClampSec": [
+        1.0,
+        2.0
+      ],
+      "barMinSec": 6,
+      "chipSec": 4,
+      "list": [
+        {
+          "id": "usual"
+        },
+        {
+          "id": "slow",
+          "idleMul": 1.35,
+          "lookAddSec": 0.4,
+          "barAddSec": 0,
+          "doubleChance": 0
+        },
+        {
+          "id": "busy",
+          "idleMul": 0.7,
+          "lookAddSec": -0.3,
+          "barAddSec": -1,
+          "doubleChance": 0
+        },
+        {
+          "id": "twice",
+          "doubleChance": 0.5,
+          "secondTellAddSec": 0.1
+        }
+      ],
+      "_rhythmNote": "j = 도전 횟수 k mod 4. 값이 없으면 지금 값 그대로. 두리번(twice) 0.5는 시험판에만 허용(D-277, 정식 상한 0.25). 전조를 줄이는 값은 없음. 느긋 barAddSec 2 → 0(D-284): 11일 ★2+ 98% → 73%(평소 63%)"
+    },
+    "feel": {
+      "nearSitSec": 0.7,
+      "nearBarRatio": 0.1,
+      "fullPerRound": 2,
+      "windowRect": [
+        6,
+        46,
+        48,
+        34
+      ],
+      "_feelNote": "손맛 1단계(#1 간발의 차, #2 내 자리 창, #4 들킬 뻔, #7 재킷 흘러내림, #10 되감기). 표시 전용, 판정 불변"
+    },
+    "stringsKo": {
+      "proto.retry.again": "바로 다시",
+      "proto.retry.prep": "준비",
+      "proto.retry.select": "출근부",
+      "proto.retry.detail": "자세히",
+      "proto.retry.ad_notice": "다시 하기 전에 광고가 나와요",
+      "proto.retry.gap": "내 최고까지 {n}점",
+      "proto.retry.best": "내 최고 기록!",
+      "proto.retry.why_seat": "빈자리를 들켰어요",
+      "proto.retry.why_gaze": "{name} 눈에 띄었어요",
+      "proto.retry.why_gaze_any": "눈에 띄었어요",
+      "proto.retry.why_excuse": "변명이 안 통했어요",
+      "proto.retry.why_missions": "할 일이 {n}개 남았어요",
+      "proto.retry.why_quota": "업무가 {n}% 모자랐어요",
+      "proto.retry.why_late": "퇴근 시간을 놓쳤어요",
+      "proto.retry.assist": "오늘은 의심이 조금 덜 올라요",
+      "proto.retry.r_usual": "평소",
+      "proto.retry.r_usual_line": "평소의 팀장님",
+      "proto.retry.r_slow": "느긋",
+      "proto.retry.r_slow_line": "드물게, 길게 봐요",
+      "proto.retry.r_busy": "바쁨",
+      "proto.retry.r_busy_line": "자주, 짧게 봐요",
+      "proto.retry.r_twice": "두리번",
+      "proto.retry.r_twice_line": "두 번 볼 때가 많아요",
+      "proto.retry.chip": "오늘 팀장님: {name}",
+      "proto.retry.near": "{n}초 전!",
+      "proto.retry.safe": "세이프!"
+    }
+  },
+  "more": {
+    "enabled": false,
+    "_note": "T-443(REQ-054·D-277) 두 번째 재도전 시험판 '한 건만 더'(design/replay-spec.md §3). 개발·미리보기 빌드의 ?proto=more에서만 켜짐(src/content/protoMore.ts). seat + retry 시험판(11·25일차) 위에 얹음",
+    "mul": [
+      1.5,
+      2,
+      2.5
+    ],
+    "barSub": [
+      1.5,
+      3,
+      4
+    ],
+    "minBarSec": 6,
+    "marginSec": 1.5,
+    "fastForward": 4,
+    "_mulNote": "mul = 끝낸 추가 업무 1·2·3건 이상일 때 추가분 전체 배율. barSub = 1·2·3번째로 고를 때 재킷 막대에서 빼는 초(누적 아님, 최소 minBarSec). marginSec = 남은 근무가 예상 시간 + 이 값 이상일 때만 [한 건 더] 표시",
+    "actSec": {
+      "fetch_carry": 2,
+      "remote_start_fetch": 3.5,
+      "queue_wait_tap": 4,
+      "pour_tap_stop": 2.5,
+      "trip_safe_zone": 5.5,
+      "nap_tap_toggle": 6,
+      "screen_swap_tap": 8.5,
+      "rhythm_tap": 6
+    },
+    "actDefaultSec": 6,
+    "_actNote": "행동 예상 시간(QA 봇 추정값과 같음). 이동 시간은 지금 위치에서 길 찾기로 계산",
+    "off": {
+      "fun": [
+        "combo",
+        "backPass",
+        "sneakLeave"
+      ]
+    },
+    "stringsKo": {
+      "proto.more.prep": "퇴근 준비",
+      "proto.more.prep_n": "+{n}점 챙기기",
+      "proto.more.more": "한 건 더",
+      "proto.more.cond": "×{m} 막대-{s}초",
+      "proto.more.cond0": "×{m}",
+      "proto.more.fast": "빨리 감기",
+      "proto.more.fast_on": "빨리 감는 중",
+      "proto.more.pending": "추가 +{n}",
+      "proto.more.hint": "더 하면 점수가 커져요. 들키면 추가분은 사라져요",
+      "proto.more.short": "퇴근까지 시간이 모자라요",
+      "proto.more.lost": "추가 점수 {n}점이 사라졌어요",
+      "proto.more.lost0": "한 건 더 하다가 멈췄어요",
+      "proto.more.result": "한 건 더 {k}건 ×{m} = +{n}점"
+    }
+  }
+}

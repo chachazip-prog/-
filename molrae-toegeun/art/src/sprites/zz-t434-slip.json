@@ -1,0 +1,80 @@
+{
+ "name": "zz-t434-slip",
+ "prefix": "ui",
+ "group": "ui",
+ "lean": true,
+ "size": [
+  20,
+  16
+ ],
+ "origin": [
+  0.5,
+  1
+ ],
+ "note": "T-434(REQ-054). 원본 생성: art/tools/t434_src.py(손으로 고치지 말 것). 글자·로고·상표·반투명 없음. #7 재킷 흘러내림 3단계. furn/chair 와 바꿔 끼움",
+ "frames": [
+  {
+   "name": "jacket_slip_0",
+   "rows": [
+    "....................",
+    "....................",
+    "........OOOOOOO.....",
+    ".....OOOPPppPPPO....",
+    ".....OMOPPPppPPPO...",
+    "....OOOPPPPpPPPCPO..",
+    "...OPPPPPPPpPPPOCO..",
+    "...OPOPPPPPpPPPOCO..",
+    "...OPOPPPPpPPPOWWO..",
+    "...OPOPPPPpPPPOWWO..",
+    "...OpOOppppOppOOOO..",
+    "...OOOOOOOOOOOO.....",
+    "......OOOOOOOO......",
+    "......OMO..OMO......",
+    "......OOO..OOO......",
+    "...................."
+   ]
+  },
+  {
+   "name": "jacket_slip_1",
+   "rows": [
+    "....................",
+    "....................",
+    "....................",
+    ".....OOOOOOOO.......",
+    ".....OMMMMMOOOO.....",
+    ".....OOOOOOPPPPO....",
+    ".....ODDDOPPppPPO...",
+    ".....ODDOPPPPpPPCO..",
+    ".....ODDOPPPPpPPOCO.",
+    ".....OOOPPPPpPPPOCO.",
+    "......OOPOPPpPPPOWWO",
+    "......OOPOPPpPPOOWWO",
+    "......OOPOPpppPOOOOO",
+    "......OMOpOOOppO....",
+    "......OOOOOOOOOO....",
+    "...................."
+   ]
+  },
+  {
+   "name": "jacket_slip_2",
+   "rows": [
+    "....................",
+    "....................",
+    "....................",
+    ".....OOOOOOOOOO.....",
+    ".....OMMMMMMMPPO....",
+    ".....OOOOOOOOOPO....",
+    ".....ODDDDDDDOPO....",
+    ".....ODMDDDDDOPO....",
+    ".....ODDDDDDDOPO....",
+    ".....OOOOOOOOOpO....",
+    ".........OO..OPPOO..",
+    ".........OO.OPPPPPO.",
+    "......OOOOOOPPpPPCPO",
+    "......OMO.OPPPppPPCO",
+    "......OOO.OppPPppWWO",
+    "..........OOOOOOOOOO"
+   ]
+  }
+ ]
+}
