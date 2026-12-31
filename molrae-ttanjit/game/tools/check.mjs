@@ -1,11 +1,9 @@
-import * as S from '../src/sim.js';
-let bad = 0;
-for (const l of [1, 2, 3, 4, 5, 6, 7, 10]) { const o = [];
-  for (const [n, sk] of [['처음', 0.05], ['보통', 0.5], ['잘함', 0.95]]) { let win = 0, out = 0; const v = [], N = 500; let b = 0, t = 0, near = 0;
-    for (let i = 0; i < N; i++) { const p = S.plan(500 + i, l), q = S.bot(p, i * 7 + 1, sk), a = S.replay(S.plan(500 + i, l), q.log); if (a.bank !== q.end.bank || a.n !== q.end.n || a.hearts !== q.end.hearts) bad++; win += S.won(q.end); out += q.end.out; v.push(q.end.bank); b += JSON.stringify(q.log).length; t += p.end; near += q.end.near; }
-    v.sort((a, c) => a - c); o.push(`${n} 성공 ${(win / N * 100).toFixed(0)}% 탈락 ${(out / N * 100).toFixed(0)}% 층 ${v[50]}~${v[250]}~${v[450]} 간발 ${(near / N).toFixed(1)}`); if (sk === 0.95) o.push(`${(t / N).toFixed(0)}초 ${(b / N).toFixed(0)}B`); }
-  console.log(`${l}교시(목표 ${S.goal(l)}) | ` + o.join(' | ')); }
-for (const [n, f] of [['계속 누르기', () => 1], ['가만히', () => 0], ['예고 전에 미리 떼기', (s) => S.phase(s) === 'write' && S.cur(s).b - s.t > 0.4]]) { let w = 0, v = 0; for (let i = 0; i < 300; i++) { const s = S.create(S.plan(i, 3)); while (!s.over) S.step(s, { hold: f(s) }); w += S.won(s); v += s.bank; } console.log(n, `성공 ${(w / 3).toFixed(0)}% 평균 ${(v / 300).toFixed(0)}층`); }
-// 버튼이 빨개진 뒤 사람 반응 시간(평균 0.28초, 흔들림 0.07)에 떼는 사람
-for (const l of [1, 2, 4, 6, 10]) { let w = 0, o = 0, nr = 0, cr = 0, sum = 0; const N = 400; for (let i = 0; i < N; i++) { const r = S.rng(i + 5), s = S.create(S.plan(i, l)); let q = null, rt = 0; while (!s.over) { const c = S.cur(s); if (c !== q) { q = c; rt = 0.28 + (r() + r() + r() - 1.5) * 0.14; } let h = c.k === 'write' && s.t - c.a > 0.25; if (c.k !== 'write' && s.hold) { h = true; if (S.turn(s) >= S.RED || c.k === 'look') { rt -= 1 / 30; if (rt <= 0) h = false; } } S.step(s, { hold: h }); if (s.ev.includes('crash')) cr++; } w += S.won(s); o += s.out; nr += s.near; sum += s.bank; } console.log(`빨강 보고 떼기 ${l}교시: 성공 ${(w / N * 100).toFixed(0)}% 탈락 ${(o / N * 100).toFixed(0)}% 간발 ${(nr / N).toFixed(1)} 무너짐 ${(cr / N).toFixed(1)} 평균 ${(sum / N).toFixed(0)}층`); }
-let mt = 9; for (let i = 0; i < 2000; i++) for (const g of S.plan(i, 1 + i % 12).seg) if (g.k === 'tell' && !g.fake) mt = Math.min(mt, g.b - g.a); console.log('가장 짧은 예고', mt.toFixed(2) + '초', '| 다시 돌리기 불일치', bad);
+// 규칙 점검: 기록을 다시 돌렸을 때 점수가 같은지(서버 확인용)와 조각마다 실제로 다르게 작동하는지
+import { readFileSync } from 'node:fs';
+import * as S from '../src/sim.js'; import { KINDS, FEEL, ITEMS } from '../src/pieces.js';
+const D = JSON.parse(readFileSync(new URL('../../data/missions.json', import.meta.url))), M = D.m.map((m, i) => ({ i, c: m.slice(0, 5), goal: m.slice(5) })); let bad = 0, big = 0, order = 0, notes = 0;
+for (const m of M) { const q = S.bot(S.plan(m), m.i + 7, 0.6), a = S.replay(S.plan(m), JSON.parse(JSON.stringify(q.log))); if (a.bank !== q.end.bank || a.n !== q.end.n || a.hearts !== q.end.hearts) bad++; big = Math.max(big, JSON.stringify(q.log).length); if (!(m.goal[0] < m.goal[1] && m.goal[1] <= m.goal[2])) order++; for (const n of S.plan(m).notes) if (S.plan(m).seg.some((s) => s.k === 'look' && s.a < n.b - 0.31 && s.b > n.a)) notes++; }
+console.log('미션', M.length, '| 다시 돌리기 불일치', bad, '| 가장 큰 기록', big + 'B', '| 별 순서 오류', order, '| 돌아선 동안 걸친 부탁', notes);
+// 같은 시간표에서 조각 하나만 바꿨을 때 결과가 달라지는가
+const base = [0, 0, 0, 0, 0], v = (c) => { let o = ''; for (const i of [200, 201, 202]) { const p = S.plan({ i, c, goal: [0] }), e = S.bot(p, 5, 0.6).end; o += `${e.bank},${e.n},${p.seg.map((s) => s.k[0] + s.b.toFixed(2) + s.dark + s.grow).join('')},${p.notes.length},${p.gift},${p.hearts},${p.banks};`; } return o; };
+Object.keys(KINDS).forEach((k, a) => { const seen = {}; KINDS[k].forEach((q, j) => { if (a === 0 && j >= Object.keys(FEEL).length) return; const c = base.slice(); c[a] = j; const o = v(c); (seen[o] ??= []).push(q ? q.n || q[0] : '없음'); }); const same = Object.values(seen).filter((x) => x.length > 1); console.log(k, '결과가 똑같은 조각', same.length ? JSON.stringify(same) : '없음'); });

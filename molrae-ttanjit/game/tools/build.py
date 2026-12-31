@@ -6,14 +6,14 @@ from fontTools.ttLib import TTFont
 G = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); M = G + '/../../molrae-toegeun/game'
 F = json.load(open(M + '/assets/sprites/sheet.json'))['frames']; A = Image.open(M + '/assets/sprites/sheet.png').convert('RGBA')
 who = ['bg_c_f', 'bg_a_m', 'player_f_h1', 'snitch_m', 'player_m', 'bg_b_f', 'helper_m', 'accomplice_m']
-names = [f'head/{w}_front' for w in who] + ['head/hr_f_front', 'head/hr_f_back', 'head/hr_f_side', 'acc/glasses'] + ['mood/' + m for m in 'calm sleepy yum happy look tense poker panic found suspect'.split()] + [f'emo/{e}_{i}' for e in ('sweat', 'note') for i in (0, 1)]
+names = [f'head/{w}_front' for w in who] + [f'head/{w}_{d}' for w in ('hr_f', 'teamlead_m', 'senior_f', 'senior_m', 'teamlead_f', 'exec_m', 'guard_m', 'exec_f', 'hr_m', 'ceo_f', 'guard_f', 'ceo_m') for d in ('front', 'back', 'side')] + ['acc/glasses'] + ['mood/' + m for m in 'calm sleepy yum happy look tense poker panic found suspect'.split()] + [f'emo/{e}_{i}' for e in ('sweat', 'note') for i in (0, 1)]
 im = Image.new('RGBA', (256, 256)); x = y = h = 0; out = {}
 for n in names:
     q = F[n]['frame']; a = F[n]['anchor']; s = A.crop((q['x'], q['y'], q['x'] + q['w'], q['y'] + q['h']))
     if x + s.width > 256: x = 0; y += h + 1; h = 0
     im.paste(s, (x, y)); out[n] = [x, y, s.width, s.height, a['x'], a['y']]; x += s.width + 1; h = max(h, s.height)
 b = io.BytesIO(); im.crop((0, 0, 256, y + h)).save(b, 'PNG', optimize=True)
-sim = open(G + '/src/sim.js').read(); js = open(G + '/src/game.js').read()
+sim = open(G + '/src/sim.js').read(); js = open(G + '/src/game.js').read() + open(G + '/src/pieces.js').read()
 f = TTFont(M + '/public/fonts/mt-ui.woff2'); o = subset.Options(); o.flavor = 'woff2'; ss = subset.Subsetter(o); txt = ''.join(sorted(set(sim + js + ''.join(chr(c) for c in range(32, 127))))); miss = [c for c in re.sub(r'//.*', '', js + sim) if ord(c) > 0x2000 and ord(c) not in f.getBestCmap()]
 print('글꼴에 없는 글자', sorted(set(miss))); ss.populate(text=txt); ss.subset(f); fb = io.BytesIO(); f.flavor = 'woff2'; f.save(fb)
 os.makedirs(G + '/dist', exist_ok=True); code = subprocess.run([M + '/node_modules/.bin/esbuild', G + '/src/game.js', '--bundle', '--minify', '--format=iife', '--charset=utf8'], capture_output=True, text=True, check=True).stdout
