@@ -27,6 +27,8 @@ export class Mash {
   private clock = 0;
   private idle = 0;
   private safe = 0;
+  /** 매점에서 사 온 빵 힘: 덜 지침 */
+  private get bread(): boolean { return this.sim.finished('coffee'); }
   taps = 0;
   slips = 0;
   constructor(scene: Phaser.Scene, private readonly sim: DaySim, private readonly offsetX: number) {
@@ -73,7 +75,7 @@ export class Mash {
     if (!this.go && (this.idle += dt) > 1.2) this.go = true; // 안 눌러도 걷기는 함
     this.clock += dt; this.press -= dt; this.safe -= dt; this.stun = Math.max(0, this.stun - dt);
     const w = this.wet, p = f.player;
-    if (!w) this.e = Math.max(0, this.e - FADE * dt);
+    if (!w) this.e = Math.max(0, this.e - FADE * (this.bread ? 0.78 : 1) * dt);
     f.playerSpeedMul = this.stun > 0 ? 0.02 : SLOW + FAST * this.e;
     if (this.go && p.mode !== 'moving' && (this.retry -= dt) <= 0) { this.retry = 0.25; this.sim.tapChip('leave'); }
     const px = this.offsetX + p.x * TILE, py = p.y * TILE + 7;
@@ -88,7 +90,7 @@ export class Mash {
     g.fillStyle(color('outline'), 1).fillRect(X + 1, y, W - 2, H).fillRect(X, y + 1, W, H - 2).fillStyle(w ? 0xc89a10 : 0x8b93b5, 1).fillRect(X + 1, y + H - 5, W - 2, 4);
     g.fillStyle(face, 1).fillRect(X + 1, y + 1 + dn, W - 2, H - 6);
     g.fillStyle(0xc3cade, 1).fillRect(X + 8, y + 26 + dn, W - 16, 4).fillStyle(this.e > 0.7 ? color('point') : color('green_sh'), 1).fillRect(X + 8, y + 26 + dn, Math.round((W - 16) * this.e), 4);
-    setPixelText(this.text, this.stun > 0 ? '으악!' : w ? '젖은 바닥! 손 떼!' : this.home ? '책 덮으러 자리로!' : this.taps ? '다다다다다!' : '다다다 눌러서 달려!');
+    setPixelText(this.text, this.stun > 0 ? '으악!' : w ? '젖은 바닥! 손 떼!' : this.home ? '책 덮으러 자리로!' : this.taps ? (this.bread ? '빵 힘으로 다다다!' : '다다다다다!') : '다다다 눌러서 달려!');
     placeText(this.text, LOGICAL_WIDTH / 2, y + 14 + dn, 0.5, 0.5);
   }
 }

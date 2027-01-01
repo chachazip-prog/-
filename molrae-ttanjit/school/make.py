@@ -49,14 +49,14 @@ p = G / 'data/hide.json'; H = json.loads(p.read_text())
 L = H['sections']['lobby'][0]; L['rows'][1] = '#...EEE...#'; L['rows'][2] = '#MM.eee.MM#'; L['rows'][3] = '#MM.....MM#'; L['rows'][6] = '#T.......T#'
 L['hide'] = [[2, 6], [7, 6]]
 R = H['sections']['rooms'][0]
-R['rows'] = ['########..#', '#SSrrrr#..#', '#rrrrrr=..#', '#SSrrrr#..#', '#rrrrrr#..#', '########..#']
-R['spots'] = {'restroom_door': [7, 2], 'restroom_stall': [1, 1, 'up'], 'nap_chair': [6, 4, 'up'], 'meeting_door_w': [8, 3], 'meeting_door_n': [8, 0], 'meeting_door_s': [8, 5], 'meeting_inside': [9, 1, 'left']}
+R['rows'] = ['########..#', '#rDDDrr#..#', '#rrrrrr=..#', '#rrrrrr#..#', '#rrrrrr#..#', '########..#']
+R['spots'] = {'restroom_door': [7, 2], 'restroom_stall': [3, 2, 'up'], 'nap_chair': [6, 4, 'up'], 'meeting_door_w': [8, 3], 'meeting_door_n': [8, 0], 'meeting_door_s': [8, 5], 'meeting_inside': [9, 1, 'left']}
 R['zones'] = [['restroom', 1, 1, 6, 4]]; R['hide'] = [[9, 1], [9, 4]]
 M = H['sections']['team'][0]
 M['rows'] = ['#......#..#', '#..D...#..#', '#......#..#', '#D.D.D.#..#', '#h.h.h.#..#', '#......#..#', '#D.D.D.#..#', '#h.@.h.#..#', '#......#..#', '#D.D.D.#..#', '#h.h.h.#..#', '#.C....=..#', '########..#']
 M['spots'] = {'player_seat': [3, 7, 'up'], 'tl_seat': [3, 0, 'up'], 'tl_greet_spot': [4, 0, 'down'], 'snitch_seat': [5, 7, 'up'], 'accomplice_seat': [1, 10, 'up'], 'hr_inspect_spot': [2, 5, 'up'], 'ceo_greet_spot': [2, 5, 'up'], 'ceo_talk_spot': [4, 2, 'up'], 'snitch_report_spot': [4, 2, 'up']}
 M['nodes'] = {'aisle': [2, 5], 'south': [2, 8]}; M['hide'] = [[6, 5], [6, 8], [4, 11], [1, 11], [9, 3], [9, 9]]
-H['guardGaze'] = 0.4; H['rageSec']['2'] = 45; H['ramp']['sec'][1][1] = 115
+H['guardGaze'] = 0.4; H['rageSec']['2'] = 75; H['ramp']['sec'][1][1] = 115
 p.write_text(json.dumps(H, ensure_ascii=False))
 patch('src/content/hideDay.ts',
       ("{ id: 'corridor_mid', nameKey: 'zone.corridor_mid', rect: [5, rooms.y0, 1, 6] }, { id: 'team', rect: [1, team.y0, 9, 12] }", "{ id: 'corridor_mid', nameKey: 'zone.corridor_mid', rect: [8, rooms.y0, 2, 19] }, { id: 'team', rect: [1, team.y0, 6, 12] }"),
@@ -73,6 +73,10 @@ patch('src/content/hideDay.ts',
       # 음악 선생님은 피아노 앞에 앉아 있고, 나머지는 칠판 앞을 옮겨 다님
       ("[3, 5, 2, 4, 1].map(", "(today.w.kind === 'piano' ? [1, 1, 1] : [3, 5, 2, 4, 1]).map("))
 patch('src/content/index.ts', ("const key = `${day}|${dev.key}", "const key = `${today.stage}|${day}|${dev.key}"), ("const cache = new Map<string, DayContent>();", "import { today } from './quizData';\nconst cache = new Map<string, DayContent>();"))
+p = G / 'data/events.json'; E0 = json.loads(p.read_text())
+for m in E0['events']:
+    if m['id'] in ('coffee', 'restroom'): m['timeLimitSec'] = 60
+p.write_text(json.dumps(E0, ensure_ascii=False))
 p = G / 'data/rules.json'; R0 = json.loads(p.read_text()); R0['continueAd']['resumeSuspicion'] = 0.3; p.write_text(json.dumps(R0, ensure_ascii=False))
 
 p = G / 'data/npcs.json'; N = json.loads(p.read_text())
@@ -101,11 +105,14 @@ art(SRC / 'game/assets/sprites', G / 'school-sprites')
 
 # 4) 화면: 직급·일차·랭킹·초대·광고를 빼고, 급식실 달리기와 등수를 넣음
 shutil.copy(HERE / 'race.ts', G / 'src/scenes/lunchRace.ts')
-for f in ('mash.ts', 'classLook.ts'): shutil.copy(HERE / f, G / 'src/scenes' / f)
+for f in ('mash.ts', 'classLook.ts', 'errand.ts', 'tune.ts', 'rooms.ts'): shutil.copy(HERE / f, G / 'src/scenes' / f)
 # 급식실 문 = 게이트 대신 선생님 퀴즈. 메뉴는 판마다 바뀜(글 속 '돈가스'를 오늘 메뉴로)
 shutil.copy(HERE / 'quiz.ts', G / 'src/scenes/quiz.ts'); shutil.copy(HERE / 'quizData.ts', G / 'src/content/quizData.ts')
 patch('src/scenes/thumbFx.ts', ("show = !busy && sim.phase !== 'ended'", "show = !busy && sim.phase !== 'ended' && !(sim.phase === 'leave' && (sim.leaveStage === 'walk' || !sim.playerAtSeat))"))
 patch('src/ui/hud.ts', ("(sim.leaveStage === 'pack' || sim.leaveStage === 'gate')", "sim.leaveStage === 'pack'"), ("else if (sim.phase === 'leave' && sim.leaveStage === 'gate') {", "else if (sim.phase === 'leave' && sim.leaveStage === 'gate' && y0 < 0) {"))
+# 매점·방송실: 카드 화면(errand.ts)이 끝낼 때까지 진행 중
+patch('src/core/day/daySim.ts', ("    const fx = m === this.joinedMission ? m.def.accompliceEffect : undefined;", "    if (m.def.id === 'coffee' || m.def.id === 'restroom') { const job = (this.errandJob = { id: m.def.id, done: false }); return { mechanic: m.def.mechanic, posture: m.def.id === 'restroom' ? 'safe' : 'activity', activityScale: 1, tick: () => (job.done ? 'success' : 'running'), tap: () => 'running', view: () => ({ kind: 'fetch', progress: 0, total: 1, paused: false }) }; }\n    const fx = m === this.joinedMission ? m.def.accompliceEffect : undefined;"),
+      ("  private makeActivity(", "  private errandJob: { id: string; done: boolean } | null = null;\n  /** 학교편: 지금 하는 심부름 */\n  get errand(): { id: string; done: boolean } | null { return this.activity && this.errandJob && this.activeMission?.def.id === this.errandJob.id ? this.errandJob : null; }\n  finished(id: string): boolean { return this.missions.some((m) => m.def.id === id && m.state === 'done'); }\n  private makeActivity("))
 patch('src/core/day/daySim.ts', ('  private gateTap(): void {\n', '''  private quizOk = false;
   /** 학교편: 퀴즈 정답 = 문 통과 */
   quizPass(): void { this.quizOk = true; this.gateMarker = this.content.leave.gate.windowCenter ?? 0.5; this.gateTap(); }
@@ -162,7 +169,9 @@ patch(g,
       ('    this.syncView(dt);\n    // T-312', "    this.syncView(dt);\n    this.race.update(dt, this.overlay === 'none' && this.cine === null);\n    // T-312"),
       ("const full = [titleName ? ' ' : '', str.t(r.titleKey), gm", "const lr = r.outcome === 'caught' ? null : this.race.result;\n      const full = [titleName ? ' ' : '', lr ? `급식실 ${lr.rank}등!` : str.t(r.titleKey), lr ? `종 치고 ${lr.sec.toFixed(1)}초 · 내 최고 ${lr.best}등` : '', lr ? `${RIVAL}${lr.won ? '을 이겼다!' : '에게 졌다…'} (${lr.win}승 ${lr.lose}패)` : '', gm"),
       ("res.promotedTo ? '' : teaserLine(getDataTables(), this.day, str)]", "lr && WEEK[today.stage + 1] ? `내일은 ${WEEK[today.stage + 1]!.subject}! ${WEEK[today.stage + 1]!.tip}` : lr && lr.rank > 1 ? `${lr.rank - 1}명만 더 제치면 1등!` : lr ? `${today.menu} 제일 큰 걸로 받았다!` : '한 판 더 하면 되지!']"),
-      ("    // ⓪ 엄지 버튼(T-463)", "    if (this.race.quiz.tap(x, y) || this.race.mash.tap(x, y)) return;\n    // ⓪ 엄지 버튼(T-463)"),
+      ("    // ⓪ 엄지 버튼(T-463)", "    if (this.race.errand.tap(x, y) || this.race.quiz.tap(x, y) || this.race.mash.tap(x, y)) return;\n    // ⓪ 엄지 버튼(T-463)"),
+      ("        this.showToast(str.t('hud.mission_done'));", "        this.showToast(e.id === 'coffee' ? '빵 힘 충전!' : e.id === 'restroom' ? '신청곡 예약 완료!' : str.t('hud.mission_done'));"),
+      ("const hidden = sim.activity?.mechanic === 'trip_safe_zone';", "const hidden = false as boolean;"),
       # 들켜도 한 번은 칠판 문제로 봐줌. 맞히면 자리에서 이어서
       ("    if (this.modal) { this.modal.hit(pointer.x, pointer.y); return; }\n    // T-438", "    if (this.race.quiz.chancing) { this.race.quiz.tap(pointer.x, pointer.y); return; }\n    if (this.modal) { this.modal.hit(pointer.x, pointer.y); return; }\n    // T-438"),
       ("    // ⑥ 광고 미지원·하루 상한이면", "    if (sim.canContinue) {\n      this.clearOverlay(); this.overlay = 'busy';\n      const ok = await this.race.quiz.chance();\n      if (!this.scene.isActive()) return;\n      if (ok && sim.continueFromCheckpoint()) { this.overlay = 'none'; this.result = null; this.outroDone = false; return; }\n    }\n    // ⑥ 광고 미지원·하루 상한이면"),

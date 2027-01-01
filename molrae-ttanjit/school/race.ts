@@ -5,6 +5,7 @@
  * - 내 달리기: 버튼을 다다다 누를수록 빨라짐. 젖은 바닥에서는 손을 떼야 안 미끄러짐
  */
 import Phaser from 'phaser';
+import { audio } from '../audio/audio';
 import type { DaySim } from '../core';
 import { LOGICAL_WIDTH } from '../config/display';
 import { TILE } from '../render/tilemap';
@@ -14,11 +15,16 @@ import { ATLAS_KEY } from '../render/sprites';
 import { rec, today } from '../content/quizData';
 import { ClassLook } from './classLook';
 import { Mash } from './mash';
+import { Errand } from './errand';
+import { drawRooms } from './rooms';
+import { Song } from './tune';
 import { GateQuiz, TEACHER } from './quiz';
 
 const CLASS_Y = 13; // 교실 첫 줄(칠판은 바로 위 줄)
 /** 급식실 문에 닿는 시각(종 친 뒤 초). 첫째 = 라이벌(요일마다 다름), 앞 6명 = 우리 반, 뒤 3명 = 아래쪽 복도에서 오는 옆 반 */
-const REST = [12.6, 14, 15.4, 17, 18.6, 13.2, 16.2, 19.6] as const;
+const REST = [12, 13.4, 14.8, 16.4, 18, 12.6, 15.6, 19] as const;
+/** 신청곡이 나오면 친구들이 춤추는 시간(초) */
+const DANCE = 1;
 export const RIVAL = '나일등';
 const FROM: readonly (readonly [number, number])[] = [[5, 10], [3, 10], [1, 7], [5, 4], [3, 4], [1, 4]];
 const WHO = ['bg_a_m', 'bg_b_f', 'bg_c_m', 'bg_a_f', 'bg_buddy_m', 'bg_b_m', 'bg_c_f', 'bg_buddy_f', 'bg_a_m'] as const;
@@ -35,7 +41,10 @@ export class LunchRace {
   private done = 0;
   private clock = 0;
   private chalk = today.w.kind === 'chalk' ? 0 : 99;
-  private readonly arrive = [today.w.rival, ...REST];
+  private arrive: number[] = [today.w.rival, ...REST];
+  readonly errand: Errand;
+  private readonly song: Song;
+  private dance = 0;
   private readonly look: ClassLook;
   readonly mash: Mash;
   private readonly band: Phaser.GameObjects.Graphics;
@@ -58,6 +67,9 @@ export class LunchRace {
     this.ink = scene.add.graphics().setDepth(-940);
     this.note = addPixelText(scene, 0, 0, '', { role: 'label', color: 0xffffff }).setDepth(-939);
     this.quiz = new GateQuiz(scene, sim);
+    this.errand = new Errand(scene, sim);
+    this.song = new Song(scene);
+    drawRooms(scene, offsetX);
     this.look = new ClassLook(scene, sim, offsetX);
     this.mash = new Mash(scene, sim, offsetX);
     this.band = scene.add.graphics();
@@ -128,32 +140,47 @@ export class LunchRace {
   }
   update(dt: number, clear: boolean): void {
     this.quiz.update(dt, clear || this.quiz.chancing);
+    this.errand.update(dt, clear);
     this.look.update(dt, clear && this.t < 0);
     this.mash.update(dt, clear);
-    if (this.sim.phase === 'leave' && this.t < 0) { this.t = 0; this.bell(); this.classOver(); this.talk('내가 1등이지!'); }
+    if (this.sim.phase === 'leave' && this.t < 0) { this.t = 0; this.bell(); this.classOver(); this.talk('내가 1등이지!'); this.songOn(); }
     this.text.setVisible(clear && this.t >= 0 && !this.done); this.box.setVisible(this.text.visible);
     if (!clear) return;
     this.clock += dt; this.tag(dt);
     if (this.t < 0) { this.write(dt); this.runners.forEach((r, i) => { if (FROM[i]) this.place(r, r.path[0]!, false, i); }); return; }
     this.t += dt;
+    if (this.dance && this.t > 1.1 && !this.done) this.song.update(dt);
     const st = this.sim.leaveStage;
     if (!this.done && (st === 'lobby' || st === 'elevator' || st === 'done')) this.done = this.t;
     // 나보다 문에 가까운 친구 수 = 지금 등수
-    if ((this.tick -= dt) <= 0) { this.tick = 0.12; const g = this.sim.content.leave.gate.spot, p = this.sim.floor.player.tile; this.mine = this.sim.leaveStage === 'gate' ? 0 : p.x === g.x && p.y === g.y ? 0 : this.sim.floor.pathTo(g)?.length ?? 99; }
+    if ((this.tick -= dt) <= 0) { this.tick = 0.12; const g = this.sim.content.leave.gate.spot, p = this.sim.floor.player.tile; this.mine = this.sim.leaveStage === 'gate' ? 0 : p.x === g.x && p.y === g.y ? 0 : this.sim.floor.pathTo(g)?.length || this.mine; }
     const rank = this.done ? this.rankAt(this.done) : 1 + this.runners.filter((r) => r.at < this.t || r.left < this.mine - 0.3).length;
     const lead = this.runners[0]!.at >= this.t && this.runners[0]!.left > this.mine + 0.5;
     if (!this.done && this.t > 1.5 && lead === this.ahead) { this.ahead = !lead; this.talk(lead ? '앗, 잠깐만!' : '먼저 간다~'); }
     if (rank !== this.shown) { this.shown = rank; setPixelText(this.text, `지금 ${rank}등`); placeText(this.text, LOGICAL_WIDTH / 2, 34, 0.5, 0.5); fitPanel(this.box, this.text, 5, 2); }
+    const party = this.dance > 0 && this.t < this.dance + 0.3;
     this.runners.forEach((r, i) => {
       // at = 문을 지나는 때. 그 1초 전 문 앞에 닿아 답을 말하고, 지난 뒤 줄을 섬
       const b = r.path[r.path.length - 1]!, run = r.len - r.tail, u = this.t - r.at;
       const d = u > 0 ? run + u * RUN : run * Math.min(1, (this.t - r.from) / (r.at - ASK - r.from));
       r.left = run - d;
-      if (d <= 0) { if (FROM[i]) this.place(r, r.path[0]!, false, i); return; }
+      if (d <= 0) { if (FROM[i]) { this.place(r, r.path[0]!, false, i); if (party) this.groove(r, i); } return; }
       if (d >= r.len) { this.place(r, b, false, i); return; }
       const q = this.along(r, d);
       this.place(r, q.p, true, i, q.dir);
     });
+  }
+  /** 신청곡: 친구들 모두 그만큼 늦게 출발 */
+  private songOn(): void {
+    if (!this.sim.finished('restroom')) return;
+    this.dance = DANCE; this.arrive = this.arrive.map((a) => a + DANCE);
+    for (const r of this.runners) { r.at += DANCE; r.from += DANCE; }
+    audio.duckMain('song', 0, 0.2); this.scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => audio.unduckMain('song', 0.1));
+    this.talk('이 노래 뭐야?!');
+  }
+  private groove(r: Runner, i: number): void {
+    const k = this.clock * 9 + i, y = Math.round(Math.abs(Math.sin(k)) * 5), x = Math.round(Math.sin(k / 2) * 3);
+    r.s.setPosition(r.s.x + x, r.s.y - y); r.h.setPosition(r.h.x + x * 1.5, r.h.y - y);
   }
   private talk(t: string): void { setPixelText(this.name, t); this.say = 1.4; }
   /** 라이벌: 빨간 머리띠와 이름표 */

@@ -14,29 +14,306 @@
   "int.guard_early_question.tell": "어, 잠깐만~",
   "int.guard_early_question.name": "\"지금 수업 시간 아니야?\"",
   "talk.dodged_guard": "어… 급한가 보네. 천천히 가~",
-  "ui.title": "몰래급식", "company.default": "눈치고등학교", "stage.go": "4교시 시작", "ui.retry": "한 판 더", "result.replay": "한 판 더",
-  "charsel.title": "누구로 등교할까요?", "charsel.option.m": "남학생", "charsel.option.f": "여학생", "charsel.confirm": "등교하기", "charsel.note": " ",
-  "hud.day_counter": "4교시", "hud.work": "필기", "hud.leave_start": "종 쳤다! 급식실로!", "event.leave.pack": "교과서 덮는 중", "event.leave.gate": "선생님 퀴즈!", "event.leave.elevator": "식판 받는 중…",
-  "event.leave.early_bonus": "급식실 도착!", "day.intro": "4교시", "today.day": "4교시", "prol.title": "4교시", "day.3.title": "4교시",
-  "event.coffee.name": "매점 슬러시", "event.coffee.carry": "슬러시 들고 자리로", "event.restroom.name": "화장실 피신", "prol.exit": "파란 점이 나, 초록이 급식실",
-  "moment.start.go_1": "4교시 시작. 오늘 급식 돈가스래!", "moment.start.go_2": "4교시 시작. 오늘 급식 돈가스래!", "moment.start.go_3": "4교시 시작. 오늘 급식 돈가스래!", "moment.start.go_4": "4교시 시작. 오늘 급식 돈가스래!",
-  "zone.pantry": "매점", "zone.team": "우리 반", "zone.next_team": "옆 반", "zone.meeting_room": "옆 반", "zone.corridor_mid": "복도", "zone.gate_hall": "급식실 앞", "zone.lobby": "급식실", "zone.exit": "급식실",
-  "player.mode.disguised": "교과서 보는 척", "hud.extra_work": "추가 필기 +{n}", "action.tag": "찍기", "hud.gate_attempts_left": "정답을 톡!", "title.overtime_memory.name": "꼴찌도 추억", "title.caught_laugh.name": "들켜도 웃음", "stage.advance_hold": "한 판 더 하면 되지!", "album.early": "시작하자마자", "album.foot": "몰래급식 · 사진첩 {n}/{total}", "album.guard.tip": "복도에서 걸리면 찍혀요", "album.leave": "뛰다가 딱", "album.leave.tip": "급식실로 뛰다 걸리면…", "album.cup": "슬러시 친구", "album.cup.tip": "슬러시 생각뿐인 날에…", "hud.gate_ok": "맛있게 먹어~",
-  "moment.win.word": "급식이다!", "moment.win.word_perfect": "급식이다!", "moment.win.word_short": "일단… 급식!", "stage.advance": "오늘의 급식",
-  "goal.leave": "급식실 도착", "goal.work": "필기 {n}%", "goal.slack": "몰래 할 일 {n}개",
-  "cine.out.perfect": "돈가스 두 개 받았다!", "cine.out.short_a": "앗, 그거 안 했다…", "cine.out.short_b": "친구: '내일은 같이 뛰자'", "cine.out.overtime_a": "돈가스가… 다 떨어졌다…", "cine.out.caught": "(줄 맨 뒤로 갔다) 내일은 꼭…", "cine.out.caught_peer": "(친구가 우유를 나눠 줬다)", "cine.out.caught_other": "(줄 맨 뒤로…) 내일은 꼭…",
-  "result.title_leave": "급식실 도착!", "result.title_leave_short": "급식실 도착!", "result.title_overtime": "급식 줄 맨 끝…", "result.title_caught": "들켰다!",
-  "boss.senior.name": "담임 선생님", "boss.team_lead.name": "담임 선생님", "npc.security_guard.name": "당번 선생님", "npc.security_guard.early": "뛰지 말고 천천히~", "npc.security_guard.ok": "맛있게 먹어요!",
-  "react.senior.caught": ["{name}, 어디 가니? 자리에 앉자~", "{name}! 급식은 도망 안 간다~"], "react.team_lead.caught": ["{name}, 어디 가니? 자리에 앉자~", "{name}! 급식은 도망 안 간다~"],
-  "react.team_lead.snitched": "{name}, 어디 가니? 자리에 앉자~", "react.team_lead.bag_spotted": "아직 종 안 쳤는데~?", "react.leave.gate_fail": "학생증이 안 찍힌다… 다시!", "react.leave.overtime": "돈가스가 다 떨어졌다… 내일은 꼭 1등!",
-  "react.coffee.overflow": "앗, 넘친다! …아무 일도 없었던 척.", "react.restroom.exposed": "(복도에서 눈이 마주쳤다) …손 씻고 왔어요.", "react.restroom.timeout": "너무 오래 자리를 비웠다…", "react.security_guard.gate_fail": "어? 지금 수업 시간인데? 교실로 가자~",
-  "shrug.senior.1": "(배가 많이 고픈가…)", "shrug.senior.2": "…응? 아, 필기하는구나.", "shrug.senior.3": "방금 엄청 빨랐던 것 같은데… 착각인가?", "shrug.senior.4": "(교과서가 거꾸로인데…?)", "shrug.senior.5": "흠… 오늘따라 다들 조용하네.",
-  "boom.paper": "교과서는?\n사람은?!", "boom.phone": "어디 갔지?!", "title.first_leave.name": "급식 새내기", "npc.snitch.name": "반 친구", "npc.accomplice.name": "짝꿍"
+  "ui.title": "몰래급식",
+  "company.default": "눈치고등학교",
+  "stage.go": "4교시 시작",
+  "ui.retry": "한 판 더",
+  "result.replay": "한 판 더",
+  "charsel.title": "누구로 등교할까요?",
+  "charsel.option.m": "남학생",
+  "charsel.option.f": "여학생",
+  "charsel.confirm": "등교하기",
+  "charsel.note": " ",
+  "hud.day_counter": "4교시",
+  "hud.work": "필기",
+  "hud.leave_start": "종 쳤다! 급식실로!",
+  "event.leave.pack": "교과서 덮는 중",
+  "event.leave.gate": "선생님 퀴즈!",
+  "event.leave.elevator": "식판 받는 중…",
+  "event.leave.early_bonus": "급식실 도착!",
+  "day.intro": "4교시",
+  "today.day": "4교시",
+  "prol.title": "4교시",
+  "day.3.title": "4교시",
+  "event.coffee.name": "매점 다녀오기",
+  "event.coffee.carry": "봉지 들고 자리로",
+  "event.restroom.name": "방송실 신청곡",
+  "prol.exit": "파란 점이 나, 초록이 급식실",
+  "moment.start.go_1": "4교시 시작. 오늘 급식 돈가스래!",
+  "moment.start.go_2": "4교시 시작. 오늘 급식 돈가스래!",
+  "moment.start.go_3": "4교시 시작. 오늘 급식 돈가스래!",
+  "moment.start.go_4": "4교시 시작. 오늘 급식 돈가스래!",
+  "zone.pantry": "매점",
+  "zone.team": "우리 반",
+  "zone.next_team": "옆 반",
+  "zone.meeting_room": "옆 반",
+  "zone.corridor_mid": "복도",
+  "zone.gate_hall": "급식실 앞",
+  "zone.lobby": "급식실",
+  "zone.exit": "급식실",
+  "player.mode.disguised": "교과서 보는 척",
+  "hud.extra_work": "추가 필기 +{n}",
+  "action.tag": "찍기",
+  "hud.gate_attempts_left": "정답을 톡!",
+  "title.overtime_memory.name": "꼴찌도 추억",
+  "title.caught_laugh.name": "들켜도 웃음",
+  "stage.advance_hold": "한 판 더 하면 되지!",
+  "album.early": "시작하자마자",
+  "album.foot": "몰래급식 · 사진첩 {n}/{total}",
+  "album.guard.tip": "복도에서 걸리면 찍혀요",
+  "album.leave": "뛰다가 딱",
+  "album.leave.tip": "급식실로 뛰다 걸리면…",
+  "album.cup": "매점 친구",
+  "album.cup.tip": "매점 생각뿐인 날에…",
+  "hud.gate_ok": "맛있게 먹어~",
+  "moment.win.word": "급식이다!",
+  "moment.win.word_perfect": "급식이다!",
+  "moment.win.word_short": "일단… 급식!",
+  "stage.advance": "오늘의 급식",
+  "goal.leave": "급식실 도착",
+  "goal.work": "필기 {n}%",
+  "goal.slack": "몰래 할 일 {n}개",
+  "cine.out.perfect": "돈가스 두 개 받았다!",
+  "cine.out.short_a": "앗, 그거 안 했다…",
+  "cine.out.short_b": "친구: '내일은 같이 뛰자'",
+  "cine.out.overtime_a": "돈가스가… 다 떨어졌다…",
+  "cine.out.caught": "(줄 맨 뒤로 갔다) 내일은 꼭…",
+  "cine.out.caught_peer": "(친구가 우유를 나눠 줬다)",
+  "cine.out.caught_other": "(줄 맨 뒤로…) 내일은 꼭…",
+  "result.title_leave": "급식실 도착!",
+  "result.title_leave_short": "급식실 도착!",
+  "result.title_overtime": "급식 줄 맨 끝…",
+  "result.title_caught": "들켰다!",
+  "boss.senior.name": "담임 선생님",
+  "boss.team_lead.name": "담임 선생님",
+  "npc.security_guard.name": "당번 선생님",
+  "npc.security_guard.early": "뛰지 말고 천천히~",
+  "npc.security_guard.ok": "맛있게 먹어요!",
+  "react.senior.caught": [
+   "{name}, 어디 가니? 자리에 앉자~",
+   "{name}! 급식은 도망 안 간다~"
+  ],
+  "react.team_lead.caught": [
+   "{name}, 어디 가니? 자리에 앉자~",
+   "{name}! 급식은 도망 안 간다~"
+  ],
+  "react.team_lead.snitched": "{name}, 어디 가니? 자리에 앉자~",
+  "react.team_lead.bag_spotted": "아직 종 안 쳤는데~?",
+  "react.leave.gate_fail": "학생증이 안 찍힌다… 다시!",
+  "react.leave.overtime": "돈가스가 다 떨어졌다… 내일은 꼭 1등!",
+  "react.coffee.overflow": "앗, 들킬 뻔…",
+  "react.restroom.exposed": "방송부 심부름이요…",
+  "react.restroom.timeout": "너무 오래 자리를 비웠다…",
+  "react.security_guard.gate_fail": "어? 지금 수업 시간인데? 교실로 가자~",
+  "shrug.senior.1": "(배가 많이 고픈가…)",
+  "shrug.senior.2": "…응? 아, 필기하는구나.",
+  "shrug.senior.3": "방금 엄청 빨랐던 것 같은데… 착각인가?",
+  "shrug.senior.4": "(교과서가 거꾸로인데…?)",
+  "shrug.senior.5": "흠… 오늘따라 다들 조용하네.",
+  "boom.paper": "교과서는?\n사람은?!",
+  "boom.phone": "어디 갔지?!",
+  "title.first_leave.name": "급식 새내기",
+  "npc.snitch.name": "반 친구",
+  "npc.accomplice.name": "짝꿍",
+  "event.coffee.desc": "친구들 주문을 외워서 사 와요. 자리로 돌아오면 완료.",
+  "event.restroom.desc": "음표에 맞춰 톡! 종이 치면 신청곡이 나와요.",
+  "zone.restroom": "방송실",
+  "day.2.title": "종 치기 전에 준비하자",
+  "event.restroom.inside": "방송실",
+  "event.restroom.leave_hint": "방송실",
+  "prol.need_chain": "빵은 힘! 신청곡은 친구들 춤!",
+  "tutorial.tut_coffee": "친구들 주문을 외워서 골라요.",
+  "tutorial.tut_restroom": "음표가 동그라미에 오면 톡!",
+  "tutorial.tut_use": "매점에서 친구들 주문을 사요.",
+  "tap.tut_use": "매점을 톡 하면 걸어가요.",
+  "tap.tut_coffee": "친구들 주문을 외워서 골라요.",
+  "tutorial.tut_gender_restroom": "방송실은 위층 쪽이에요.",
+  "tutorial.tut_director_restroom": "발소리가 나면 잠깐 기다려요.",
+  "chal.coffee": "매점 다녀오고 급식 1등",
+  "pace.tut.coffee_optional": "매점은 덤이에요. 급식 1등만 해도 성공!",
+  "title.coffee_ghost.desc": "매점에 다녀오고도 최고 의심 10% 이하로 급식 1등",
+  "note.p.coffee": "간식은 여기서 충전"
  },
- "swap": [["팀장님", "선생님"], ["팀장", "선생님"], ["본부장님", "교감 선생님"], ["본부장", "교감 선생님"], ["대표님", "교장 선생님"], ["선배", "선생님"], ["상사", "선생님"], ["칼퇴", "급식 1등"], ["퇴근", "급식"], ["출근", "등교"], ["야근", "급식 꼴찌"], ["사무실", "교실"], ["회사원", "학생"], ["회사", "학교"], ["회의실", "옆 반"], ["회의", "발표"], ["업무", "필기"], ["근무", "수업"], ["서류", "교과서"], ["보고서", "숙제"], ["탕비실", "매점"], ["커피", "슬러시"], ["동료", "친구"], ["사원증", "학생증"], ["인턴", "1학년"], ["사원", "학생"], ["엘리베이터", "배식대"], ["게이트", "급식실 문"], ["월급", "급식 점수"], ["{name} 씨", "{name}"], ["닢", "점"]],
+ "swap": [
+  [
+   "팀장님",
+   "선생님"
+  ],
+  [
+   "팀장",
+   "선생님"
+  ],
+  [
+   "본부장님",
+   "교감 선생님"
+  ],
+  [
+   "본부장",
+   "교감 선생님"
+  ],
+  [
+   "대표님",
+   "교장 선생님"
+  ],
+  [
+   "선배",
+   "선생님"
+  ],
+  [
+   "상사",
+   "선생님"
+  ],
+  [
+   "칼퇴",
+   "급식 1등"
+  ],
+  [
+   "퇴근",
+   "급식"
+  ],
+  [
+   "출근",
+   "등교"
+  ],
+  [
+   "야근",
+   "급식 꼴찌"
+  ],
+  [
+   "사무실",
+   "교실"
+  ],
+  [
+   "회사원",
+   "학생"
+  ],
+  [
+   "회사",
+   "학교"
+  ],
+  [
+   "회의실",
+   "옆 반"
+  ],
+  [
+   "회의",
+   "발표"
+  ],
+  [
+   "업무",
+   "필기"
+  ],
+  [
+   "근무",
+   "수업"
+  ],
+  [
+   "서류",
+   "교과서"
+  ],
+  [
+   "보고서",
+   "숙제"
+  ],
+  [
+   "탕비실",
+   "매점"
+  ],
+  [
+   "커피",
+   "슬러시"
+  ],
+  [
+   "동료",
+   "친구"
+  ],
+  [
+   "사원증",
+   "학생증"
+  ],
+  [
+   "인턴",
+   "1학년"
+  ],
+  [
+   "사원",
+   "학생"
+  ],
+  [
+   "엘리베이터",
+   "배식대"
+  ],
+  [
+   "게이트",
+   "급식실 문"
+  ],
+  [
+   "월급",
+   "급식 점수"
+  ],
+  [
+   "{name} 씨",
+   "{name}"
+  ],
+  [
+   "닢",
+   "점"
+  ],
+  [
+   "화장실",
+   "방송실"
+  ]
+ ],
  "code": {
-  "src/scenes/hideFx.ts": [["커피 아이콘을", "슬러시 아이콘을"], ["위쪽 출구로!", "달려! 급식실로!"], ["업무 화면으로", "교과서로"], ["일하는 척", "공부하는 척"], ["퇴근까지 빨리 감기", "종 칠 때까지 빨리 감기"], ["업무 막대를", "필기 막대를"]],
-  "src/scenes/thumbFx.ts": [["coffee: '커피'", "coffee: '슬러시'"], ["'출구로' : '퇴근'", "'급식실!' : '급식실!'"]],
-  "src/scenes/lessonFx.ts": [["선배가", "선생님이"], ["팀장님이", "선생님이"]]
+  "src/scenes/hideFx.ts": [
+   [
+    "커피 아이콘을",
+    "슬러시 아이콘을"
+   ],
+   [
+    "위쪽 출구로!",
+    "달려! 급식실로!"
+   ],
+   [
+    "업무 화면으로",
+    "교과서로"
+   ],
+   [
+    "일하는 척",
+    "공부하는 척"
+   ],
+   [
+    "퇴근까지 빨리 감기",
+    "종 칠 때까지 빨리 감기"
+   ],
+   [
+    "업무 막대를",
+    "필기 막대를"
+   ]
+  ],
+  "src/scenes/thumbFx.ts": [
+   [
+    "coffee: '커피'",
+    "coffee: '매점'"
+   ],
+   [
+    "'출구로' : '퇴근'",
+    "'급식실!' : '급식실!'"
+   ],
+   [
+    "restroom: '화장실'",
+    "restroom: '방송실'"
+   ]
+  ],
+  "src/scenes/lessonFx.ts": [
+   [
+    "선배가",
+    "선생님이"
+   ],
+   [
+    "팀장님이",
+    "선생님이"
+   ]
+  ]
  }
 }

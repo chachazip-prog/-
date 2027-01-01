@@ -123,13 +123,8 @@ def art(src, out):
             g.rectangle((x + 1, 13, x + 4, 15), fill=WHITE); g.rectangle((x + 6, 13, x + 9, 15), fill='#ff7a3d'); g.rectangle((x + 2, 10, x + 3, 11), fill='#58b368'); g.rectangle((x + 6, 10, x + 8, 11), fill='#c8401f')
     put('big32/meet_table', table); put('booth/guard', table)
 
-    # 매점 슬러시 기계
-    def slush(g, w, h):
-        g.rectangle((1, 1, 14, 23), fill=INK); g.rectangle((2, 2, 13, 11), fill='#cfeef5')
-        g.rectangle((3, 4, 7, 10), fill='#ff5c8a'); g.rectangle((9, 4, 12, 10), fill='#3dd3e6'); g.point((4, 5), fill=WHITE); g.point((10, 5), fill=WHITE)
-        g.rectangle((2, 12, 13, 16), fill=WHITE); g.rectangle((5, 13, 6, 15), fill=INK); g.rectangle((10, 13, 11, 15), fill=INK)
-        g.rectangle((2, 17, 13, 22), fill='#ff5c8a'); g.rectangle((4, 18, 11, 20), fill=WHITE); g.line((5, 19, 10, 19), fill='#ff5c8a')
-    put('tall/coffee', slush)
+    # 매점 진열대는 rooms.ts가 그림
+    for k in ('tall/coffee', 'tall/water'): put(k, lambda g, w, h: None)
     # 청소도구함
     def broom(g, w, h):
         g.rectangle((1, 2, 14, 23), fill=INK); g.rectangle((2, 3, 13, 21), fill=STEEL); g.line((2, 3, 13, 3), fill=WHITE); g.line((7, 4, 7, 21), fill=STEEL_D); g.line((8, 4, 8, 21), fill=INK)
@@ -137,10 +132,12 @@ def art(src, out):
         g.rectangle((5, 13, 6, 14), fill=INK); g.rectangle((9, 13, 10, 14), fill=INK); g.rectangle((2, 22, 13, 22), fill=STEEL_D)
     put('tall/copier', broom)
 
-    def cup(g, w, h):
-        g.line((7, 0, 6, 4), fill='#2f9bff'); g.rectangle((2, 3, 9, 5), fill=INK); g.rectangle((3, 3, 8, 4), fill='#ff9db0')
-        g.polygon([(2, 5), (9, 5), (8, 11), (3, 11)], fill=INK); g.rectangle((3, 6, 8, 9), fill='#ff5c8a'); g.rectangle((4, 10, 7, 10), fill='#e03a6a'); g.line((4, 6, 4, 8), fill=WHITE)
-    put('icon_coffee', cup)
+    def bread(g, w, h):
+        g.rectangle((0, 3, 11, 10), fill=INK); g.rectangle((2, 1, 9, 11), fill=INK); g.rectangle((1, 4, 10, 8), fill='#d98a3d'); g.rectangle((3, 2, 8, 4), fill='#e8a85a'); g.rectangle((3, 9, 8, 10), fill='#8a5528'); g.line((3, 5, 4, 3), fill='#fff0c8'); g.rectangle((5, 5, 7, 6), fill='#5a2d18')
+    put('icon_coffee', bread)
+    def mic(g, w, h):
+        g.ellipse((3, 0, 8, 6), fill=INK); g.ellipse((4, 1, 7, 5), fill='#ff5c8a'); g.point((5, 2), fill=WHITE); g.line((1, 4, 1, 7), fill=INK); g.line((10, 4, 10, 7), fill=INK); g.line((2, 8, 9, 8), fill=INK); g.rectangle((5, 7, 6, 10), fill=INK); g.line((3, 11, 8, 11), fill=INK)
+    put('icon_restroom', mic)
     def tray(g, w, h):
         g.rectangle((0, 2, 11, 10), fill=INK); g.rectangle((1, 3, 10, 9), fill=STEEL_L)
         g.rectangle((1, 7, 4, 9), fill=WHITE); g.rectangle((6, 7, 10, 9), fill='#ff7a3d'); g.rectangle((1, 3, 3, 5), fill='#58b368'); g.rectangle((5, 3, 7, 5), fill='#c8401f'); g.rectangle((9, 3, 10, 5), fill='#ffd21f')
