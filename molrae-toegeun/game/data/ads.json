@@ -60,6 +60,8 @@
         "onAdUnavailable": "skip_offer_screen",
         "submitScoreToLeaderboard": false,
         "freeWhenEntitled": "remove_ads",
+        "freeWhenNoAds": true,
+        "_freeWhenNoAdsNote": "D-305: 광고가 안 나오는 기기·기간에는 광고 없이 하루 1번(위 maxPerDay를 함께 씀). 광고를 한 번 불러오면 자동으로 광고 이어하기로 바뀜",
         "freeLabelKey": "continue.free",
         "freeDescKey": "continue.free_desc",
         "freeLeaderboardNoteKey": "continue.ranked_note",

@@ -102,6 +102,12 @@ const S = {
   async noad(br) {
     for (const [n, seed, d] of [['ok', 11, 3], ['fail', 5, 9]]) { const a = await open(br, 'na-' + n, { st: P(12), q: `&qaBot=1&adResult=nofill&seed=${seed}` }); console.log(await a.play(d)); await a.go(2500); await a.shot(`noad-${n}-1`); await a.tapT(/^닫기$/); await a.go(1200); await a.tapT(/^닫기$/); await a.go(900); await a.shot(`noad-${n}-2`); ok(n + ' 광고 문구 없음', !(await a.texts()).some((t) => /광고/.test(t))); ok('오류 없음', !a.errs.length, a.errs); await a.ctx.close(); }
   },
+  // D-305: 광고 없는 기간 무료 이어하기 하루 1번
+  async free(br) {
+    const a = await open(br, 'fr-a', { st: P(12), q: '&qaBot=1&seed=5&adResult=nofill' }); await a.play(9); const t = await a.texts(); await a.shot('free-offer'); ok('무료 이어하기 보임, 광고 문구 없음', t.includes('바로 이어하기') && !t.some((x) => /광고/.test(x)), t);
+    const s0 = await a.ev(() => window.__mtScene.sim.result?.outcome); await a.tapT(/^바로 이어하기$/); await a.go(300); const s1 = await a.ev(() => [window.__mtScene.overlay, window.__mtScene.sim.phase, window.__mtScene.sim.result?.outcome ?? null]); await a.shot('free-resume'); ok('눌러서 판이 이어짐', s0 === 'caught' && s1[0] === 'none' && s1[1] !== 'ended', [s0, s1]);
+    const b = await open(br, 'fr-a', { ctx: a.ctx, q: '&qaBot=1&seed=5&adResult=nofill' }); await b.play(9); await b.go(1500); ok('같은 날 두 번째는 없음', !(await b.texts()).includes('바로 이어하기')); ok('오류 없음', !a.errs.length && !b.errs.length, [a.errs, b.errs]);
+  },
   async down(br) {
     await fetch(SRV + '/__down?on=1'); const a = await open(br, 'dn-a', { st: P(12), q: '&qaBot=1' }); const r = await a.play(3); await a.shot('down-result'); ok('서버 끊김: 한 판 끝까지', !!r, [r, a.net.slice(0, 4)]); ok('서버 끊김: 오류 없음', !a.errs.length, a.errs); ok('서버 끊김: 도전장·쪽지 버튼 숨김', !(await a.texts()).some((t) => /도전장|쪽지/.test(t))); ok('진행은 기기에 저장', (await a.ls('mt.progress.v1')).unlockedDay >= 12);
     await a.ev(() => { for (const s of window.__mtGame.scene.getScenes(true)) s.scene.stop(); window.__mtGame.scene.start('StageSelect', {}); }); await a.go(1500); await a.tapT(/참가하기/); await a.go(1500); await a.shot('down-league');

@@ -914,7 +914,8 @@ export class DaySim {
   get clockMin(): number {
     const c = this.content.clock;
     if (this.phase === 'intro') return c.startMin;
-    if (this.phase === 'day') return c.startMin + (Math.min(this.dayTime, this.content.dayPhaseSec) / this.content.dayPhaseSec) * (c.dayEndMin - c.startMin);
+    // 근무 중 들키면 그 시각에서 멈춤(전에는 17:48로 뛰어 보였음)
+    if (this.phase === 'day' || (this.phase === 'ended' && this.endedFrom?.phase === 'day')) return c.startMin + (Math.min(this.dayTime, this.content.dayPhaseSec) / this.content.dayPhaseSec) * (c.dayEndMin - c.startMin);
     if (this.sneakStartClock !== null) return this.sneakClock();
     return c.leaveStartMin + this.leaveTime * c.leaveMinPerSec;
   }

@@ -148,6 +148,8 @@ export interface RewardedPlacement {
   readonly declineButtonSameSize?: boolean;
   readonly autoCountdown?: boolean;
   readonly buttonOnlyNoPopup?: boolean;
+  /** D-305 광고가 안 나오는 동안 광고 없이 제공 */
+  freeWhenNoAds?: boolean;
   /** 보상 미수령 시 처리(continue = go_to_result_no_retry, ceo_pass = keep_visit_button_reenabled, T-136) */
   readonly onNotEarned?: string;
 }
@@ -172,7 +174,7 @@ export function parseRewardedRules(ads: Readonly<Record<string, unknown>>): Rewa
       id, screen: typeof p['screen'] === 'string' ? p['screen'] : '', labelKey: typeof p['labelKey'] === 'string' ? p['labelKey'] : id,
       maxPerDay: typeof p['maxPerDay'] === 'number' ? p['maxPerDay'] : 1,
       ...s('descKey'), ...s('declineLabelKey'), ...s('notCompletedKey'), ...s('unavailableKey'), ...s('onNotEarned'),
-      ...b('declineButtonSameSize'), ...b('autoCountdown'), ...b('buttonOnlyNoPopup'),
+      ...b('declineButtonSameSize'), ...b('autoCountdown'), ...b('buttonOnlyNoPopup'), ...b('freeWhenNoAds'), ...s('freeLabelKey'), ...s('freeDescKey'),
     } as RewardedPlacement;
   }
   return {

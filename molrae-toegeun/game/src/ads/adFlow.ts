@@ -114,6 +114,12 @@ export class AdFlow {
     return (c.rewardedByPlacementToday['continue'] ?? 0) < p.maxPerDay;
   }
 
+  /** D-305: 이 기기에 보상형 광고가 안 나오는 동안인가(ads.json continue.freeWhenNoAds가 켜졌을 때만 true) */
+  async freeBecauseNoAds(): Promise<boolean> {
+    if (this.rewarded.placements['continue']?.freeWhenNoAds !== true) return false;
+    return !this.platform.ads.isSupported('rewarded') || !(await this.proven());
+  }
+
   async recordFreeContinue(): Promise<void> {
     const now = Date.now();
     const c = rollDay(await loadAdCounters(this.platform.storage, now), now);

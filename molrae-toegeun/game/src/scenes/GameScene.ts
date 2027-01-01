@@ -2069,7 +2069,7 @@ export class GameScene extends Phaser.Scene {
     const sim = this.sim;
     // ⑥ 광고 미지원·하루 상한이면 제안 화면을 건너뜀(누를 수 없는 버튼 금지)
     // T-175(D-138): 광고 제거 권리자는 광고 없이 '바로 이어하기'(하루 한도는 이어하기 자리와 공유)
-    const free = !this.practice && sim.canContinue && (await removeAdsEntitled());
+    const free = !this.practice && sim.canContinue && ((await removeAdsEntitled()) || (await this.ads.freeBecauseNoAds())); // D-305: 광고가 안 나오는 기간도 하루 1번 무료
     const can = !this.practice && sim.canContinue && (free ? await this.ads.canFreeContinue() : await this.ads.canOffer('continue'));
     if (!this.scene.isActive()) return;
     this.clearOverlay();
