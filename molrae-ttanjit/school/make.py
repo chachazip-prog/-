@@ -56,7 +56,7 @@ M = H['sections']['team'][0]
 M['rows'] = ['#......#..#', '#..D...#..#', '#......#..#', '#D.D.D.#..#', '#h.h.h.#..#', '#......#..#', '#D.D.D.#..#', '#h.@.h.#..#', '#......#..#', '#D.D.D.#..#', '#h.h.h.#..#', '#.C....=..#', '########..#']
 M['spots'] = {'player_seat': [3, 7, 'up'], 'tl_seat': [3, 0, 'up'], 'tl_greet_spot': [4, 0, 'down'], 'snitch_seat': [5, 7, 'up'], 'accomplice_seat': [1, 10, 'up'], 'hr_inspect_spot': [2, 5, 'up'], 'ceo_greet_spot': [2, 5, 'up'], 'ceo_talk_spot': [4, 2, 'up'], 'snitch_report_spot': [4, 2, 'up']}
 M['nodes'] = {'aisle': [2, 5], 'south': [2, 8]}; M['hide'] = [[6, 5], [6, 8], [4, 11], [1, 11], [9, 3], [9, 9]]
-H['guardGaze'] = 0.5; H['rageSec']['2'] = 45; H['ramp']['sec'][1][1] = 115
+H['guardGaze'] = 0.4; H['rageSec']['2'] = 45; H['ramp']['sec'][1][1] = 115
 p.write_text(json.dumps(H, ensure_ascii=False))
 patch('src/content/hideDay.ts',
       ("{ id: 'corridor_mid', nameKey: 'zone.corridor_mid', rect: [5, rooms.y0, 1, 6] }, { id: 'team', rect: [1, team.y0, 9, 12] }", "{ id: 'corridor_mid', nameKey: 'zone.corridor_mid', rect: [8, rooms.y0, 2, 19] }, { id: 'team', rect: [1, team.y0, 6, 12] }"),
@@ -66,7 +66,7 @@ patch('src/content/hideDay.ts',
       # 복도 당번 선생님: 급식실 앞 ↔ 매점 앞
       ("p_guard_gatehall: src('p_guard_gatehall').map((w, i) => { const [x, y] = at(lobby, lobby.s.guard![i % 3]!); return { ...w, x, y }; }),",
        "p_guard_gatehall: [[lobby.y0 + 6, 'down'], [rooms.y0 + 3, 'down'], [team.y0 + 6, 'down'], [pantry.y0, 'down'], [team.y0 + 6, 'up'], [rooms.y0 + 3, 'up']].map(([y, d]) => ({ x: 8, y, waitSec: 0.8, lookChance: 1, lookDirs: [d] })),"),
-      ("coneActiveIn: ['walk', 'look'],", "coneActiveIn: ['look'],"), ("range: Math.round(r2('range') * 2) / 2 }", "range: 13, halfAngleDeg: 48 }"), ("lookSecRange: [1, r2('lookMax')]", "lookSecRange: [1.3, 2.2]"), ("idleSecRange: [r2('idleMin'), r2('idleMax')]", "idleSecRange: [3.8, 6]"))
+      ("coneActiveIn: ['walk', 'look'],", "coneActiveIn: ['look'],"), ("range: Math.round(r2('range') * 2) / 2 }", "range: 13, halfAngleDeg: 48 }"), ("lookSecRange: [1, r2('lookMax')]", "lookSecRange: [1.3, 2]"), ("gazeMultiplier: 1, speed", "gazeMultiplier: 0.7, speed"), ("idleSecRange: [r2('idleMin'), r2('idleMax')]", "idleSecRange: [4.4, 6.5]"))
 
 p = G / 'data/npcs.json'; N = json.loads(p.read_text())
 for n in N['npcs']:
@@ -78,6 +78,7 @@ p = G / 'data/cinematics.json'; C = json.loads(p.read_text())
 for o in C['outro']:
     for c in o['cuts']:
         if c.get('scene') == 'transit' and str(c.get('prop', '')).startswith(('bus', 'home')): c['scene'] = 'street'; c.pop('prop')
+    if len(o['cuts']) > 1: o['cuts'] = [c for c in o['cuts'] if c.get('scene') != 'transit']  # 회사 게이트 장면
 p.write_text(json.dumps(C, ensure_ascii=False))
 
 # 담임: 먼저 판서(등 돌림)하고, 다 쓰면 돌아봄. 원본의 '앉은 사람' 순서를 칠판 앞에서도 씀
@@ -93,6 +94,18 @@ art(SRC / 'game/assets/sprites', G / 'school-sprites')
 
 # 4) 화면: 직급·일차·랭킹·초대·광고를 빼고, 급식실 달리기와 등수를 넣음
 shutil.copy(HERE / 'race.ts', G / 'src/scenes/lunchRace.ts')
+# 급식실 문 = 게이트 대신 선생님 퀴즈. 메뉴는 판마다 바뀜(글 속 '돈가스'를 오늘 메뉴로)
+shutil.copy(HERE / 'quiz.ts', G / 'src/scenes/quiz.ts'); shutil.copy(HERE / 'quizData.ts', G / 'src/content/quizData.ts')
+patch('src/ui/hud.ts', ("(sim.leaveStage === 'pack' || sim.leaveStage === 'gate')", "sim.leaveStage === 'pack'"), ("else if (sim.phase === 'leave' && sim.leaveStage === 'gate') {", "else if (sim.phase === 'leave' && sim.leaveStage === 'gate' && y0 < 0) {"))
+patch('src/core/day/daySim.ts', ('  private gateTap(): void {\n', '''  private quizOk = false;
+  /** 학교편: 퀴즈 정답 = 문 통과 */
+  quizPass(): void { this.quizOk = true; this.gateMarker = this.content.leave.gate.windowCenter ?? 0.5; this.gateTap(); }
+  private gateTap(): void {
+    if (!this.quizOk) return;
+'''))
+patch('src/content/strings.ts', ('  t(key: string, vars', '  t(key: string, vars?: Vars, variant = 0): string { return this.t0(key, vars, variant).split("돈가스").join(today.menu); }\n  private t0(key: string, vars'))
+q = G / 'src/content/strings.ts'; q.write_text("import { today } from './quizData';\n" + q.read_text())
+patch('src/render/tilemap.ts', ("objects.push({ frame: i % 2 === 0 ? 'furn/gate_l' : 'furn/gate_r',", "if (i !== 1) objects.push({ frame: i === 0 ? 'furn/gate_l' : 'furn/gate_r',"))
 patch('src/render/tilemap.ts', ("          const deco = wallDecor.get(y * W + x);", "          if (southOpen && y > 8 && zoneOf(x, y + 1) === 'team') g = x === 1 ? 'tile2/wall_plaque_l' : x === 6 ? 'tile2/wall_plaque_r' : 'tile2/wall_plaque_m';\n          const deco = wallDecor.get(y * W + x);"))
 patch('src/render/tilemap.ts', ("const frame = south === 'tl_seat' ||", "const frame = spotAt(x, y - 1) === 'tl_seat' || south === 'tl_seat' ||"))
 patch('src/ui/hud.ts', ('const min = Math.floor(clockMin);', 'const min = Math.floor(clockMin < 1068 ? 690 + (clockMin - 540) * 50 / 528 : 740 + clockMin - 1068);'),
@@ -118,12 +131,13 @@ s = s[:a] + s[b:]
 s = s.replace('if (lp) lp.setSize(lp.width,', 'if (lp) lp.setX(14).setSize(LOGICAL_WIDTH - 28,')
 (G / g).write_text(s)
 patch(g,
-      ("import Phaser from 'phaser';", "import Phaser from 'phaser';\nimport { LunchRace } from './lunchRace';"),
+      ("import Phaser from 'phaser';", "import Phaser from 'phaser';\nimport { LunchRace } from './lunchRace';\nimport { rollToday, today } from '../content/quizData';"),
       ('  private cones!: Phaser.GameObjects.Graphics;', '  private cones!: Phaser.GameObjects.Graphics;\n  private race!: LunchRace;'),
-      ('    audio.startBgm();\n', '    audio.startBgm();\n    this.race = new LunchRace(this, this.sim, this.offsetX);\n'),
+      ('    audio.startBgm();\n', '    audio.startBgm();\n    rollToday();\n    this.race = new LunchRace(this, this.sim, this.offsetX);\n'),
       ('    this.syncView(dt);\n    // T-312', "    this.syncView(dt);\n    this.race.update(dt, this.overlay === 'none' && this.cine === null);\n    // T-312"),
       ("const full = [titleName ? ' ' : '', str.t(r.titleKey), gm", "const lr = r.outcome === 'caught' ? null : this.race.result;\n      const full = [titleName ? ' ' : '', lr ? `급식실 ${lr.rank}등!` : str.t(r.titleKey), lr ? `종 치고 ${lr.sec.toFixed(1)}초 · 내 최고 ${lr.best}등` : '', gm"),
-      ("res.promotedTo ? '' : teaserLine(getDataTables(), this.day, str)]", "lr && lr.rank > 1 ? `${lr.rank - 1}명만 더 제치면 1등!` : lr ? '돈가스 제일 큰 걸로 받았다!' : '한 판 더 하면 되지!']"),
+      ("res.promotedTo ? '' : teaserLine(getDataTables(), this.day, str)]", "lr && lr.rank > 1 ? `${lr.rank - 1}명만 더 제치면 1등!` : lr ? `${today.menu} 제일 큰 걸로 받았다!` : '한 판 더 하면 되지!']"),
+      ("    // ⓪ 엄지 버튼(T-463)", "    if (this.race.quiz.tap(x, y)) return;\n    // ⓪ 엄지 버튼(T-463)"),
       ("str.t('result.salary', { n: this.salaryNow() })", "''"),
       ('if (share.saveImage) {\n      const save', 'if (LOGICAL_WIDTH < 0 && share.saveImage) {\n      const save'),
       ('const can = !this.practice && sim.canContinue', 'const can = this.day < 0 && !this.practice && sim.canContinue'),

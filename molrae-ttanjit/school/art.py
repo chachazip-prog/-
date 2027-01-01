@@ -107,6 +107,14 @@ def art(src, out):
         for k in (f'tile/elev_{p}', f'tile/elev_open_{p}'): put(k, serve(p))
 
     # 급식실 식탁(회의 탁자·경비 부스 자리)
+    # 급식실 문: 활짝 열린 여닫이문
+    def door(left):
+        def d(g, w, h):
+            x = 0 if left else 10
+            g.rectangle((x, 0, x + 5, 15), fill='#2b2440'); g.rectangle((x + 1, 1, x + 4, 14), fill='#c98a4b')
+            g.rectangle((x + 2, 3, x + 3, 7), fill='#bfe9ff'); g.point((x + (4 if left else 1), 10), fill='#ffe27a')
+        return d
+    put('furn/gate_l', door(True)); put('furn/gate_r', door(False))
     def table(g, w, h):
         g.rectangle((0, 6, w - 1, h - 6), fill=INK); g.rectangle((1, 7, w - 2, h - 9), fill='#f1e2c2'); g.line((1, 7, w - 2, 7), fill=WHITE); g.line((1, h - 8, w - 2, h - 8), fill='#dcc79c')
         g.rectangle((3, h - 5, 5, h - 1), fill=STEEL_D); g.rectangle((w - 6, h - 5, w - 4, h - 1), fill=STEEL_D)

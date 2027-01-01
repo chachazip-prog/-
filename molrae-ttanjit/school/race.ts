@@ -1,6 +1,6 @@
 /**
  * 학교편 시험판 화면 꾸밈(판정 무관).
- * - 수업 중: 앉아 있는 반 친구들, 담임이 등을 돌린 동안 칠판에 늘어나는 글씨
+ * - 수업 중: 앉아 있는 반 친구들, 담임이 등을 돌린 동안 칠판에 오늘의 문제(급식실 퀴즈)가 적힘
  * - 4교시 종: 친구들이 뒷문·복도로 급식실까지 달림 + 지금 등수
  */
 import Phaser from 'phaser';
@@ -10,13 +10,16 @@ import { TILE } from '../render/tilemap';
 import { color } from '../render/palette';
 import { addPixelText, fitPanel, placeText, setPixelText, type UIText } from '../ui/pixelText';
 import { ATLAS_KEY } from '../render/sprites';
+import { today } from '../content/quizData';
+import { GateQuiz, TEACHER } from './quiz';
 
 const CLASS_Y = 13; // 교실 첫 줄(칠판은 바로 위 줄)
 /** 급식실 문에 닿는 시각(종 친 뒤 초). 앞 6명 = 우리 반, 뒤 3명 = 아래쪽 복도에서 오는 옆 반 */
-const ARRIVE = [12.4, 13.2, 14, 15, 16, 17.2, 13.6, 15.6, 18.6] as const;
+const ARRIVE = [13.8, 15, 16.2, 17.4, 18.6, 19.8, 14.6, 18, 20.8] as const;
 const FROM: readonly (readonly [number, number])[] = [[5, 10], [3, 10], [1, 7], [5, 4], [3, 4], [1, 4]];
 const WHO = ['bg_a_m', 'bg_b_f', 'bg_c_m', 'bg_a_f', 'bg_buddy_m', 'bg_b_m', 'bg_c_f', 'bg_buddy_f', 'bg_a_m'] as const;
 const RUN = 5.2; // 칸/초
+const ASK = 1; // 퀴즈에 답하는 시간(초)
 const KEY = 'school.best';
 type P = readonly [number, number];
 interface Runner { s: Phaser.GameObjects.Sprite; h: Phaser.GameObjects.Image; at: number; k: string; path: P[]; len: number }
@@ -26,9 +29,9 @@ export class LunchRace {
   private shown = 0;
   private done = 0;
   private clock = 0;
-  private chalk: { x: number; y: number; w: number; c: number }[] = [];
-  private pen: P | null = null;
-  private penX = 0;
+  private chalk = 0;
+  private readonly note: UIText;
+  readonly quiz: GateQuiz;
   private readonly ink: Phaser.GameObjects.Graphics;
   private readonly runners: Runner[];
   private readonly text: UIText;
@@ -37,6 +40,13 @@ export class LunchRace {
     this.box = scene.add.rectangle(0, 0, 1, 1, 0xffffff, 1).setStrokeStyle(1, color('outline')).setScrollFactor(0).setDepth(9989).setVisible(false);
     this.text = addPixelText(scene, 0, 0, '', { role: 'body', color: color('point') }).setScrollFactor(0).setDepth(9990).setVisible(false);
     this.ink = scene.add.graphics().setDepth(-940);
+    this.note = addPixelText(scene, 0, 0, '', { role: 'label', color: 0xffffff }).setDepth(-939);
+    this.quiz = new GateQuiz(scene, sim);
+    // 급식실 문 옆에 선 급식 선생님(판정 없음)
+    const gx = offsetX + 6.35 * TILE + TILE / 2, gy = 5.7 * TILE;
+    scene.add.image(gx, gy, ATLAS_KEY, `${TEACHER}/idle_down`).setOrigin(0.5, 1).setDepth(gy);
+    scene.add.image(gx, gy - 10, ATLAS_KEY, `head/${TEACHER}_front`).setOrigin(0.5, 1).setDepth(gy + 0.5);
+    scene.add.image(gx, gy - 10, ATLAS_KEY, 'mood/calm').setOrigin(0.5, 1).setDepth(gy + 0.6);
     this.runners = ARRIVE.map((at, i) => {
       const k = WHO[i]!, seat = FROM[i], side = i % 2 ? 0.35 : -0.35;
       const lineX = i % 2 ? 3.4 - (i >> 1) * 0.5 : 6.6 + (i >> 1) * 0.5;
@@ -78,22 +88,21 @@ export class LunchRace {
     try { best = Math.min(rank, Number(localStorage.getItem(KEY)) || 99); localStorage.setItem(KEY, String(best)); } catch { /* 저장 불가 */ }
     return { rank, sec: this.done, best };
   }
-  /** 담임이 칠판을 보고 서 있는 동안 글씨가 늘어남. 칠판이 차면 지우고 다시 */
+  /** 담임이 칠판을 보고 서 있는 동안 오늘의 문제를 한 글자씩 적고, 다 쓰면 밑줄을 그음 */
   private write(dt: number): void {
     const boss = this.sim.floor.npcs.find((n) => n.def.actorId === 'senior' || n.def.actorId === 'team_lead');
-    if (!boss || boss.mode !== 'wait' || Math.sin(boss.facing) > -0.5) { this.pen = null; return; }
-    if (!this.pen) {
-      const row = this.chalk.length % 3, x = Math.max(1, boss.x - 1.6) * TILE;
-      if (this.chalk.length >= 9) this.chalk = [];
-      this.pen = [x, (CLASS_Y - 1) * TILE + 3 + row * 3]; this.penX = 0;
-      this.chalk.push({ x, y: this.pen[1], w: 0, c: [0xffffff, 0xffe27a, 0xffffff, 0xffb3c6][this.chalk.length % 4]! });
-    }
-    this.penX += dt * 11;
-    this.chalk[this.chalk.length - 1]!.w = Math.min(46, this.penX);
+    if (!boss || boss.mode !== 'wait' || Math.sin(boss.facing) > -0.5) return;
+    const line = today.quiz.board ?? '', was = Math.floor(this.chalk);
+    this.chalk += dt * 2.6;
+    const n = Math.floor(this.chalk), x = this.offsetX + 6.85 * TILE, y = (CLASS_Y - 1) * TILE + 6;
+    if (n === was) return;
+    setPixelText(this.note, line.slice(0, n)); placeText(this.note, x, y, 1, 0.5);
+    const k = Math.min(1, (n - line.length) / 6);
     this.ink.clear();
-    for (const q of this.chalk) for (let x = 0; x < q.w; x++) if ((x * 7 + q.y) % 9 > 1) this.ink.fillStyle(q.c, 1).fillRect(Math.round(this.offsetX + q.x + x), q.y + ((x * 5) % 3 === 0 ? 1 : 0), 1, 1);
+    if (k > 0) this.ink.fillStyle(0xffe27a, 1).fillRect(Math.round(x - this.note.displayWidth), y + 5, Math.round(this.note.displayWidth * k), 1);
   }
   update(dt: number, clear: boolean): void {
+    this.quiz.update(dt, clear);
     if (this.sim.phase === 'leave' && this.t < 0) { this.t = 0; this.bell(); this.classOver(); }
     this.text.setVisible(clear && this.t >= 0 && !this.done); this.box.setVisible(this.text.visible);
     if (!clear) return;
@@ -107,7 +116,8 @@ export class LunchRace {
     this.runners.forEach((r, i) => {
       // at = 문 칸에 닿는 때. 마지막 구간(줄 서기)은 그 뒤
       const a = r.path[r.path.length - 2]!, b = r.path[r.path.length - 1]!, tail = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      const d = r.len - tail + (this.t - r.at) * RUN;
+      // 친구들도 문 앞에서 잠깐 멈춰 답을 말하고 들어감
+      const u = this.t - r.at, d = r.len - tail + (u > 0 ? u : Math.min(0, u + ASK)) * RUN;
       if (d <= 0) { if (FROM[i]) this.place(r, r.path[0]!, false, i); return; }
       if (d >= r.len) { this.place(r, b, false, i); return; }
       const q = this.along(r, d);
