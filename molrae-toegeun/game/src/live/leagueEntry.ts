@@ -10,7 +10,7 @@ import { helperNickKey } from '../meta/invite';
 import { color } from '../render/palette';
 import { v4 } from '../state/v4';
 import { UiButton } from '../ui/button';
-import { addPixelText, placeText, setWrap } from '../ui/pixelText';
+import { addPixelText, placeText, setWrap, textBox } from '../ui/pixelText';
 import { addArt, modalPanel, tk } from '../ui/v4ui';
 import { dayScore, standings, titleFor, visibleRows } from './league';
 import { join, leagueCfg, loadOptIn, loadView, saveOptIn } from './leagueNet';
@@ -70,7 +70,7 @@ export function openLeague(scene: Phaser.Scene, onClose: () => void, depth = 300
   void loadView().then((v) => {
     if (!alive || !scene.scene.isActive()) return;
     let y = top + 30;
-    const line = (s: string, col = color('outline')) => { if (s) { const t = text(s, cx, y, 0.5, 'label', col); setWrap(t, LOGICAL_WIDTH - 28); y += 12; } };
+    const line = (s: string, col = color('outline')) => { if (s) { const t = text(s, cx, y, 0.5, 'label', col); setWrap(t, LOGICAL_WIDTH - 36); placeText(t, cx, y - 6, 0.5, 0); y += Math.max(12, Math.ceil(textBox(t).h) + 1); } }; // T-469: 두 줄이 되는 글도 겹치지 않게 실제 높이만큼 내림
     const mySlot = v.state.cur?.s ?? null;
     const cur = v.cur ? standings(C, v.cur) : null;
     const mine = cur?.find((r) => r.s === mySlot) ?? null;
@@ -91,7 +91,7 @@ export function openLeague(scene: Phaser.Scene, onClose: () => void, depth = 300
     if (cur.length < C.minMembersForTop) line(tk(str, 'live.league.small_group'), color('dark'));
     // 이번 주에 보일 내 칭호 = 지난주 결과(다음 한 주 동안 내 줄에만)
     const myTitle = v.prev && v.state.prev ? titleFor(C, v.prev, v.state.prev.s, v.state.prev.days) : null;
-    const { rows, gapBeforeLast } = visibleRows(cur, mySlot, MAX_ROWS);
+    const { rows, gapBeforeLast } = visibleRows(cur, mySlot, Math.max(3, Math.min(MAX_ROWS, Math.floor((top + height - 36 - y) / ROW_H))));
     const V = v4();
     rows.forEach((r, i) => {
       if (gapBeforeLast && i === rows.length - 1) { text('…', cx, y, 0.5); y += ROW_H - 4; }

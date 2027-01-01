@@ -368,14 +368,17 @@ function listModal(scene: Phaser.Scene, title: string, rows: readonly Row[], onP
 function mapModal(scene: Phaser.Scene, title: string, f: { width: number; height: number; walkable: Uint8Array }, visited: ReadonlyMap<number, number>,
   spots: { allowed: readonly number[]; candidates: readonly number[] }, onTile: (k: number) => boolean, closeLabel: string, onClose: () => void, depth: number): Modal {
   const objs: Phaser.GameObjects.GameObject[] = [];
-  const s = Math.max(2, Math.min(6, Math.floor((LOGICAL_WIDTH - 24) / f.width), Math.floor((LOGICAL_HEIGHT - 80) / f.height)));
+  // T-469: 제목이 두세 줄이 돼도 지도와 겹치지 않게 제목 높이를 먼저 잼
+  const tt = addPixelText(scene, 0, 0, title, { role: 'label', color: color('outline'), align: 'center', lineSpacing: 2 }).setDepth(depth + 2).setScrollFactor(0);
+  setWrap(tt, LOGICAL_WIDTH - 32);
+  const head = Math.max(28, Math.ceil(textBox(tt).h) + 10);
+  const s = Math.max(2, Math.min(6, Math.floor((LOGICAL_WIDTH - 24) / f.width), Math.floor((LOGICAL_HEIGHT - 52 - head) / f.height)));
   const mw = f.width * s, mh = f.height * s;
-  const height = mh + 64;
+  const height = mh + head + 36;
   const top = Math.max(4, Math.round((LOGICAL_HEIGHT - height) / 2));
   objs.push(...modalPanel(scene, top, height, depth));
-  const tt = addPixelText(scene, 0, 0, title, { role: 'label', color: color('outline'), align: 'center', lineSpacing: 2 }).setDepth(depth + 2).setScrollFactor(0);
-  setWrap(tt, LOGICAL_WIDTH - 32); placeText(tt, LOGICAL_WIDTH / 2, top + 4, 0.5, 0); objs.push(tt);
-  const ox = Math.round((LOGICAL_WIDTH - mw) / 2), oy = top + 28;
+  placeText(tt, LOGICAL_WIDTH / 2, top + 4, 0.5, 0); objs.push(tt);
+  const ox = Math.round((LOGICAL_WIDTH - mw) / 2), oy = top + head;
   const g = scene.add.graphics().setScrollFactor(0).setDepth(depth + 2);
   objs.push(g);
   const allowed = new Set(spots.allowed), cands = new Set(spots.candidates);

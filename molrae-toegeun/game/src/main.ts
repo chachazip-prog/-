@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH, integerZoomFor, setDeckLiftPx, setTopLiftPx } from './config/display';
 import { loadControlHand } from './state/controlHand';
 import { audio } from './audio/audio';
+import { AdFlow } from './ads/adFlow';
 import { initPlatform } from './platform';
 import { loadProgress } from './state/progress';
 import { applyHiRes } from './render/hiRes';
@@ -48,8 +49,10 @@ import { awaitFirstStorage } from './boot/stallNotice';
 const PARENT_ID = 'game';
 
 async function start(): Promise<void> {
-  // 광고 단위 ID는 콘솔 발급 후 주입 (현재 비어 있음 → 토스 환경에서도 광고는 not_loaded)
-  const platform = await initPlatform({});
+  // T-470: 광고 ID는 콘솔 발급 후 빌드 환경 변수로 넣는다. 비어 있으면 그 종류의 광고 버튼·전면광고가 아예 나오지 않음
+  const adId = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+  const rewarded = adId(import.meta.env.VITE_AD_REWARDED), interstitial = adId(import.meta.env.VITE_AD_INTERSTITIAL);
+  const platform = await initPlatform({ ...(rewarded ? { rewarded } : {}), ...(interstitial ? { interstitial } : {}) });
   console.info(`[platform] ${platform.name}`);
   // T-331(D-228): Storage 첫 응답 확인(읽기만). 약 8초 안에 안 오면 '연결 중' 안내 + [다시 시도], 오면 그대로 부팅 계속
   await awaitFirstStorage(platform.storage.getItem('mt.progress.v1'));
@@ -95,6 +98,7 @@ async function start(): Promise<void> {
   await intakeInviteLink().catch(() => null);
   await refreshCompanyName().catch(() => null);
   void startupIap().catch((e) => console.warn('[iap] 시작 처리 실패', e));
+  new AdFlow(platform).warmUp();
   cloudStartBackground(); // 설정 받기·진행 동기화·초대 짝(백그라운드, 실패해도 로컬로 계속)
   {
     const pw = parent.clientWidth || window.innerWidth, ph = parent.clientHeight || window.innerHeight;

@@ -32,7 +32,10 @@ class TossAds implements AdsAdapter {
   private loaded = new Set<AdKind>();
   constructor(private readonly units: AdUnitConfig) {}
 
-  isSupported() {
+  readonly needsProof = true;
+
+  isSupported(kind?: AdKind) {
+    if (kind ? !this.units[kind] : !this.units.rewarded && !this.units.interstitial) return false;
     try { return loadFullScreenAd.isSupported() && showFullScreenAd.isSupported(); } catch { return false; }
   }
   isLoaded(kind: AdKind) { return this.loaded.has(kind); }

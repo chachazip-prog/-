@@ -6,6 +6,7 @@
 import { spendWrite, dayOf } from '../budget';
 import { num, type Env } from '../env';
 import { HttpError, isInt, isStr } from '../http';
+import { identityOf } from './social';
 
 const TOKEN_RE = /^\d{10}$/;
 
@@ -50,10 +51,11 @@ export async function acceptInvite(env: Env, userId: string, input: Record<strin
   if (dup) return { result: 'duplicate' };
   const cnt = await env.DB.prepare('SELECT COUNT(*) AS n FROM invite_pairs WHERE token = ?1').bind(token).first<{ n: number }>();
   if ((cnt?.n ?? 0) >= num(env.INVITE_MAX_ACCEPTS, 20)) return { result: 'full' };
-  const code = codeOf(input['code']);
+  // D-184: 자기 동료를 정한 적 없으면 가명 id로 정한 기본 모습·별명(보낸 사람 쪽에 표시)
+  const code = codeOf(input['code']) ?? identityOf(userId, {});
   await spendWrite(env, nowSec);
   const r = await env.DB.prepare('INSERT OR IGNORE INTO invite_pairs(token, invitee_id, look, nick, created_at) VALUES(?1, ?2, ?3, ?4, ?5)')
-    .bind(token, userId, code?.look ?? null, code?.nick ?? null, nowSec).run();
+    .bind(token, userId, code.look, code.nick, nowSec).run();
   return { result: r.meta.changes > 0 ? 'added' : 'duplicate' };
 }
 

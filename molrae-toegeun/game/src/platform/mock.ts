@@ -24,10 +24,11 @@ export class MockStorage implements StorageAdapter {
 
 class MockAds implements AdsAdapter {
   private loaded = new Set<AdKind>();
-  constructor(private readonly supported: boolean, private readonly outcome: 'reward' | 'dismiss' | 'fail' = 'reward') {}
+  constructor(private readonly supported: boolean, private readonly outcome: 'reward' | 'dismiss' | 'fail' | 'nofill' = 'reward') { this.needsProof = outcome === 'nofill'; }
+  readonly needsProof: boolean;
   isSupported() { return this.supported; }
   async preload(kind: AdKind) {
-    if (!this.supported) return false;
+    if (!this.supported || this.outcome === 'nofill') return false;
     this.loaded.add(kind);
     return true;
   }
@@ -123,8 +124,8 @@ class MockIap implements IapAdapter {
 export interface MockOptions {
   /** 광고 미지원 기기 시뮬레이션: URL에 ?ads=off */
   adsSupported?: boolean;
-  /** 가상 광고 결과(QA): URL ?adResult=dismiss(중도 종료) | fail(노출 실패). 기본 reward */
-  adResult?: 'reward' | 'dismiss' | 'fail';
+  /** 가상 광고 결과(QA): URL ?adResult=dismiss(중도 종료) | fail(노출 실패) | nofill(불러올 광고 없음, 출시 직후). 기본 reward */
+  adResult?: 'reward' | 'dismiss' | 'fail' | 'nofill';
   /** 가상 결제 결과(QA): URL ?iapResult=fail | pending | refund */
   iapResult?: string | null;
 }

@@ -36,7 +36,7 @@ export async function initPlatform(units: AdUnitConfig = {}): Promise<Platform> 
   }
   // 여기부터 mock: 개발 서버, VITE_PLATFORM=mock 빌드, 토스 밖 웹 미리보기(브리지 없음)만
   const ar = params.get('adResult');
-  current = createMockPlatform({ adsSupported: params.get('ads') !== 'off', ...(ar === 'dismiss' || ar === 'fail' ? { adResult: ar } : {}), iapResult: params.get('iapResult') });
+  current = createMockPlatform({ adsSupported: params.get('ads') !== 'off', ...(ar === 'dismiss' || ar === 'fail' || ar === 'nofill' ? { adResult: ar } : {}), iapResult: params.get('iapResult') });
   return current;
 }
 

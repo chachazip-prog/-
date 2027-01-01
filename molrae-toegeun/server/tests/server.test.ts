@@ -117,7 +117,7 @@ async function main(): Promise<void> {
     check('잘못된 토큰 = invalid', (await call(env, '/v1/invites/accept', { token: '12ab' }, b)).j['result'] === 'invalid');
     const m = await call(env, '/v1/invites/mine', { since: 0 }, a);
     const acc = m.j['accepts'] as { look: number; nick: number }[];
-    check('보낸 사람이 받은 사람 코드 받음(코드 없는 사람 제외)', acc.length === 1 && acc[0]?.look === 3 && acc[0]?.nick === 4);
+    check('보낸 사람이 받은 사람 코드 받음(코드 없는 사람은 기본 모습·별명)', acc.length === 2 && acc.some((x) => x.look === 3 && x.nick === 4) && acc.every((x) => x.look >= 1 && x.look <= 6 && x.nick >= 1 && x.nick <= 20));
     const m2 = await call(env, '/v1/invites/mine', { since: m.j['cursor'] }, a);
     check('커서 이후 새 항목 없음', (m2.j['accepts'] as unknown[]).length === 0);
     check('잘못된 코드 400', (await call(env, '/v1/invites/create', { code: { look: 0, nick: 1 } }, a)).status === 400);

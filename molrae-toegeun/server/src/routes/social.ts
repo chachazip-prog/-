@@ -37,7 +37,7 @@ function newGhostId(): string {
 }
 
 /** 내 모습·별명(보낸 값이 있으면 그것, 없으면 가명 id 해시로 기본값 — 다른 사람에게는 번호만 보임) */
-function identityOf(userId: string, input: Record<string, unknown>): { look: number; nick: number } {
+export function identityOf(userId: string, input: Record<string, unknown>): { look: number; nick: number } {
   const look = input['look'], nick = input['nick'];
   if (isInt(look, 1, 999) && isInt(nick, 1, 999)) return { look, nick };
   const h = (i: number) => parseInt(userId.slice(i, i + 4), 16) || 0;

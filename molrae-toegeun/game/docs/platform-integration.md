@@ -53,6 +53,8 @@
 | 적발 컷인 2초 뒤 | `continue` | 컷인(플레이 상태) 동안은 제안 없음. 지원·상한이 안 되면 제안 화면 생략(⑥). 두 버튼 같은 크기·같은 스타일(②), 카운트다운 없음(③). 버튼을 누른 뒤에만 로드·노출(①). 보상 수령 때만 재개, 중도 종료·실패 = 결과 + 안내(⑤) |
 | 결과 | `salary_double` | 버튼만(팝업 없음, ⑧). 보상 수령 시 이번 판 월급 2배(게임 속 재화) |
 | 결과 → 다음 날 | 전면 | `decideInterstitial` → 노출 대상이면 `ad.interstitial_notice`를 `noticeSec` 동안 예고 후 노출. 이 판에 보상형을 봤으면 건너뜀 |
+- 광고 ID: 빌드 환경값 `VITE_AD_REWARDED`·`VITE_AD_INTERSTITIAL`. 없으면 그 종류는 미지원(버튼 없음).
+- 광고가 안 나오는 기간(D-304): 토스에서는 이 기기에서 보상형을 한 번 불러온 뒤에만 버튼이 보임(`ad.rewardedProof`). 불러오기 실패 시 다시 숨김. 확인: `?adResult=nofill`, `tests/run-t470.sh`.
 - 카운터(`AdCounters.rewardedShownToday`, `rewardedByPlacementToday`)는 보상 수령 때만 올림.
 - 로컬 검증: `?ads=off`(미지원), `?adResult=dismiss`(중도 종료), `?adResult=fail`(노출 실패).
 - 리더보드: 결과 → 다음 날 때 `continued`가 아니면 `submitScore(땡땡이 점수)`.

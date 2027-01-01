@@ -21,7 +21,10 @@ export type AdResult =
 
 export interface AdsAdapter {
   /** 환경이 전면형 광고(전면/보상형 공통 API)를 지원하는지. false면 광고 UI 자체를 숨긴다. */
-  isSupported(): boolean;
+  /** kind를 주면 그 종류의 광고 ID까지 있어야 true(T-470) */
+  isSupported(kind?: AdKind): boolean;
+  /** T-470: true면 이 기기에서 광고를 한 번이라도 불러온 뒤에만 버튼을 보임(출시 직후 광고가 안 나오는 기간에 누를 수 없는 버튼 방지) */
+  readonly needsProof?: boolean;
   /** 광고 미리 로드. 플레이 시작 전·결과 화면 진입 시 호출 권장 */
   preload(kind: AdKind): Promise<boolean>;
   isLoaded(kind: AdKind): boolean;
