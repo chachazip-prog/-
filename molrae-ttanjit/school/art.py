@@ -35,26 +35,11 @@ def art(src, out):
                 if p[3] and p[:3] in t:
                     A.putpixel((q['x'] + x, q['y'] + y), t[p[:3]])
 
-    def cook(k, rows):
-        q = F[k]['frame']
-        for y in range(rows):
-            for x in range(q['w']):
-                r, g, b, a = A.getpixel((q['x'] + x, q['y'] + y))
-                if a and b > r + 14 and b > 60 and not (r < 45 and g < 45):
-                    v = 255 if b > 110 else 232 if b > 88 else 205
-                    A.putpixel((q['x'] + x, q['y'] + y), (v, v, min(255, v + 8), 255))
-                elif rows < q['h'] and (r, g, b) == (255, 210, 31):
-                    A.putpixel((q['x'] + x, q['y'] + y), (255, 255, 255, 255))
-
     for k in F:
         who = k.split('/')[0]
         h = F[k]['frame']['h']
         if re.match(r'(snitch|accomplice|bg_[a-z]+)(_[mf])?$', who) and h >= 24:
             remap(k, TOP, h - 11)
-        if re.match(r'guard(_[mf])?$', who):  # 배식 조리사: 흰옷·흰 모자
-            cook(k, F[k]['frame']['h'])
-        if re.match(r'head/guard', k):
-            cook(k, 10)
 
     # 책상: 나무 상판 + 교과서·공책 / 교탁
     def desk(kind):
@@ -104,9 +89,8 @@ def art(src, out):
             g.rectangle((a, 1, b, 12), fill=WOOD_D)
             g.rectangle((a + (1 if part == 'l' else 0), 2, b - (1 if part == 'r' else 0), 10), fill=GREEN)
             g.line((a, 11, b, 11), fill=WOOD_L)
-            if part == 'l': g.line((4, 4, 12, 4), fill=WHITE); g.line((4, 7, 9, 7), fill='#ffd21f')
-            if part == 'm': g.line((2, 5, 5, 5), fill=WHITE); g.ellipse((8, 3, 13, 8), outline=WHITE); g.rectangle((3, 11, 6, 11), fill=WHITE)
-            if part == 'r': g.line((2, 4, 9, 4), fill=WHITE); g.line((2, 7, 6, 7), fill='#ff9db0'); g.rectangle((8, 9, 11, 10), fill='#f1e2c2')
+            if part == 'm': g.rectangle((3, 11, 6, 11), fill=WHITE)
+            if part == 'r': g.rectangle((8, 9, 11, 10), fill='#f1e2c2')
         return d
     for p in 'lmr': put(f'tile2/wall_plaque_{p}', board(p))
 

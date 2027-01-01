@@ -44,19 +44,33 @@ J['strings'] = {k: W['exact'].get(k, swap(v)) for k, v in J['strings'].items()}
 p.write_text(json.dumps(J, ensure_ascii=False))
 for f, pairs in W['code'].items(): patch(f, *pairs)
 
-# 2) 교실 층: 옆 반(회의실 자리)·급식실 식탁, 칸막이 = 사물함, 조리사는 눈감아 줌
+# 2) 층: 수업 중인 교실(앞 = 칠판, 뒤 = 뒷문) + 오른쪽 복도. 담임은 칠판 앞에서만 움직임
 p = G / 'data/hide.json'; H = json.loads(p.read_text())
-L = H['sections']['lobby'][0]['rows']; L[1] = '#...EEE...#'; L[2] = '#MM.eee.MM#'; L[3] = '#MM.....MM#'; L[6] = '#T.......T#'
-H['sections']['rooms'][0]['rows'] = ['#####.#####', '#SSr#.gDDD#', '#rrr=.ghhh#', '#SSr#.=DDD#', '#rrr#.ghhh#', '#####.#####']
-H['guardGaze'] = 0
+L = H['sections']['lobby'][0]; L['rows'][1] = '#...EEE...#'; L['rows'][2] = '#MM.eee.MM#'; L['rows'][3] = '#MM.....MM#'; L['rows'][6] = '#T.......T#'
+L['hide'] = [[2, 6], [7, 6]]
+R = H['sections']['rooms'][0]
+R['rows'] = ['########..#', '#SSrrrr#..#', '#rrrrrr=..#', '#SSrrrr#..#', '#rrrrrr#..#', '########..#']
+R['spots'] = {'restroom_door': [7, 2], 'restroom_stall': [1, 1, 'up'], 'nap_chair': [6, 4, 'up'], 'meeting_door_w': [8, 3], 'meeting_door_n': [8, 0], 'meeting_door_s': [8, 5], 'meeting_inside': [9, 1, 'left']}
+R['zones'] = [['restroom', 1, 1, 6, 4]]; R['hide'] = [[9, 1], [9, 4]]
+M = H['sections']['team'][0]
+M['rows'] = ['#......#..#', '#..D...#..#', '#......#..#', '#D.D.D.#..#', '#h.h.h.#..#', '#......#..#', '#D.D.D.#..#', '#h.@.h.#..#', '#......#..#', '#D.D.D.#..#', '#h.h.h.#..#', '#.C....=..#', '########..#']
+M['spots'] = {'player_seat': [3, 7, 'up'], 'tl_seat': [3, 0, 'up'], 'tl_greet_spot': [4, 0, 'down'], 'snitch_seat': [5, 7, 'up'], 'accomplice_seat': [1, 10, 'up'], 'hr_inspect_spot': [2, 5, 'up'], 'ceo_greet_spot': [2, 5, 'up'], 'ceo_talk_spot': [4, 2, 'up'], 'snitch_report_spot': [4, 2, 'up']}
+M['nodes'] = {'aisle': [2, 5], 'south': [2, 8]}; M['hide'] = [[6, 5], [6, 8], [4, 11], [1, 11], [9, 3], [9, 9]]
+H['guardGaze'] = 0.5; H['rageSec']['2'] = 45; H['ramp']['sec'][1][1] = 115
 p.write_text(json.dumps(H, ensure_ascii=False))
-
-patch('src/ui/albumUi.ts', ('save: o.share.saveImage ?', 'save: LOGICAL_WIDTH < 0 && o.share.saveImage ?'))
-patch('src/content/hideDay.ts', ('scale: 2.5, attempts: 3', 'scale: 2.5, attempts: 9'))
+patch('src/content/hideDay.ts',
+      ("{ id: 'corridor_mid', nameKey: 'zone.corridor_mid', rect: [5, rooms.y0, 1, 6] }, { id: 'team', rect: [1, team.y0, 9, 12] }", "{ id: 'corridor_mid', nameKey: 'zone.corridor_mid', rect: [8, rooms.y0, 2, 19] }, { id: 'team', rect: [1, team.y0, 6, 12] }"),
+      # 담임: 판서(등 돌림) → 예고 → 돌아보기 → 칠판 앞에서 한두 걸음 옮겨 다시 판서
+      ("const loop = [SEAT,", "const loop = LOOP_OLD ? [SEAT,"), ("stopId: 'habit_cup' }] : [])];", "stopId: 'habit_cup' }] : [])] : [3, 5, 2, 4, 1].map((x) => ({ ...SEAT, x, y: team.y0 }));"),
+      ("const px = (p: Placed", "const LOOP_OLD = false as boolean;\nconst px = (p: Placed"),
+      # 복도 당번 선생님: 급식실 앞 ↔ 매점 앞
+      ("p_guard_gatehall: src('p_guard_gatehall').map((w, i) => { const [x, y] = at(lobby, lobby.s.guard![i % 3]!); return { ...w, x, y }; }),",
+       "p_guard_gatehall: [[lobby.y0 + 6, 'down'], [rooms.y0 + 3, 'down'], [team.y0 + 6, 'down'], [pantry.y0, 'down'], [team.y0 + 6, 'up'], [rooms.y0 + 3, 'up']].map(([y, d]) => ({ x: 8, y, waitSec: 0.8, lookChance: 1, lookDirs: [d] })),"),
+      ("coneActiveIn: ['walk', 'look'],", "coneActiveIn: ['look'],"), ("range: Math.round(r2('range') * 2) / 2 }", "range: 13, halfAngleDeg: 48 }"), ("lookSecRange: [1, r2('lookMax')]", "lookSecRange: [1.3, 2.2]"), ("idleSecRange: [r2('idleMin'), r2('idleMax')]", "idleSecRange: [3.8, 6]"))
 
 p = G / 'data/npcs.json'; N = json.loads(p.read_text())
 for n in N['npcs']:
-    if n['id'] == 'security_guard': n['sim']['cone']['range'] = 0
+    if n['id'] == 'security_guard': n['sim']['cone'] = {'range': 4, 'halfAngleDeg': 30}; n['spriteKey'] = 'exec'; [v.update(spriteKey=f"exec_{v['id']}") for v in n['variants']]
 p.write_text(json.dumps(N, ensure_ascii=False))
 
 # 끝 장면: 버스·집 대신 급식실
@@ -66,12 +80,21 @@ for o in C['outro']:
         if c.get('scene') == 'transit' and str(c.get('prop', '')).startswith(('bus', 'home')): c['scene'] = 'street'; c.pop('prop')
 p.write_text(json.dumps(C, ensure_ascii=False))
 
+# 담임: 먼저 판서(등 돌림)하고, 다 쓰면 돌아봄. 원본의 '앉은 사람' 순서를 칠판 앞에서도 씀
+patch('src/core/patrol.ts', ('    if (this.def.seated) {\n      // X1', '    if (this.def.seated || wp.useActorIdle) {\n      // X1'),
+      ('if (this.def.seated && this.seatLookPending) { this.endSeatWait(rng); return; }', 'if (this.seatLookPending) { this.endSeatWait(rng); return; }'))
+# 수업 중에는 교실 전체(칠판~뒷문)가 한 화면에 보이게 고정
+patch('src/core/camera.ts', ('    // clampToMap: 지도', '    if (this.focusY > 13.4 && this.focusY < 26.2) t = 11.5 - this.view.insetTopTiles;\n    // clampToMap: 지도'))
+patch('src/render/tilemap.ts', ("  lobby: 'tile/floor_lobby',", "  lobby: 'tile/floor_lobby',\n  corridor_mid: 'tile2/floor_team2_b',"))
+patch('src/render/sprites.ts', ("security_guard: 'guard'", "security_guard: 'exec'"))
+
 # 3) 그림
 art(SRC / 'game/assets/sprites', G / 'school-sprites')
 
 # 4) 화면: 직급·일차·랭킹·초대·광고를 빼고, 급식실 달리기와 등수를 넣음
 shutil.copy(HERE / 'race.ts', G / 'src/scenes/lunchRace.ts')
-patch('src/render/tilemap.ts', ("          const deco = wallDecor.get(y * W + x);", "          if (southOpen && y > 8 && zoneOf(x, y + 1) === 'team') g = x < 5 ? 'tile2/wall_team2' : x === 6 ? 'tile2/wall_plaque_l' : x === 9 ? 'tile2/wall_plaque_r' : 'tile2/wall_plaque_m';\n          const deco = wallDecor.get(y * W + x);"))
+patch('src/render/tilemap.ts', ("          const deco = wallDecor.get(y * W + x);", "          if (southOpen && y > 8 && zoneOf(x, y + 1) === 'team') g = x === 1 ? 'tile2/wall_plaque_l' : x === 6 ? 'tile2/wall_plaque_r' : 'tile2/wall_plaque_m';\n          const deco = wallDecor.get(y * W + x);"))
+patch('src/render/tilemap.ts', ("const frame = south === 'tl_seat' ||", "const frame = spotAt(x, y - 1) === 'tl_seat' || south === 'tl_seat' ||"))
 patch('src/ui/hud.ts', ('const min = Math.floor(clockMin);', 'const min = Math.floor(clockMin < 1068 ? 690 + (clockMin - 540) * 50 / 528 : 740 + clockMin - 1068);'),
       ('if (bar && !bar.model.endless) {', 'if (bar && !bar.model.endless && bar.heightPx < 0) {'))
 patch('src/scenes/CharSelectScene.ts', ('const steps = evo ? evo.previewRanks', 'const steps = evo && LOGICAL_WIDTH < 0 ? evo.previewRanks'), ('const big = evo && steps[0] ? evoTexture(this, `player_${v}`, evo, steps[0]) : null;', 'const l0 = evo ? evoLookOfRank(evo, evo.previewRanks[0]!) : undefined, big = evo && l0 ? evoTexture(this, `player_${v}`, evo, l0) : null;'))
@@ -104,7 +127,7 @@ patch(g,
       ("str.t('result.salary', { n: this.salaryNow() })", "''"),
       ('if (share.saveImage) {\n      const save', 'if (LOGICAL_WIDTH < 0 && share.saveImage) {\n      const save'),
       ('const can = !this.practice && sim.canContinue', 'const can = this.day < 0 && !this.practice && sim.canContinue'),
-      ('if (import.meta.env.DEV) (window as unknown as { __mtDay', 'if (import.meta.env.DEV || debugParam("bot")) (window as unknown as { __mtDay'))
+      ('if (import.meta.env.DEV) (window as unknown', 'if (import.meta.env.DEV || debugParam("bot")) (window as unknown'))
 if 'debugParam' not in s: sys.exit('debugParam 가져오기 필요')
 
 env = {**os.environ, 'VITE_DEBUG_QUERY': '1', 'MT_SPRITE_DIR': str(G / 'school-sprites')}
